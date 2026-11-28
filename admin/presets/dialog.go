@@ -16,6 +16,7 @@ type DialogBuilder struct {
 	targetPortal      string
 	contentPortalName string
 	scrollabled       bool
+	mobileFullscreen  bool
 	closerProvided    bool
 	helpURI           string
 	wrap              func(comp *v.VDialogBuilder)
@@ -116,6 +117,13 @@ func (p *DialogBuilder) RootWrap(wrap func(comp h.HTMLComponent) h.HTMLComponent
 	return p
 }
 
+// SetMobileFullscreen opens the dialog on the whole screen on a small one (a
+// phone), as its fullscreen button does.
+func (p *DialogBuilder) SetMobileFullscreen(v bool) *DialogBuilder {
+	p.mobileFullscreen = v
+	return p
+}
+
 func (p *DialogBuilder) SetScrollable(s bool) *DialogBuilder {
 	p.scrollabled = s
 	return p
@@ -161,6 +169,10 @@ func (p *DialogBuilder) Component(comp h.HTMLComponent) h.HTMLComponent {
 		Attr(":model-value", "closer.show").
 		Attr("@update:model-value", CloserModelUpdate).
 		Fullscreen("closer.fullscreen")
+	if p.mobileFullscreen {
+		// on a small screen, the whole of it
+		d.Fullscreen("closer.fullscreen || $vuetify.display.smAndDown")
+	}
 
 	if p.width != "" {
 		d.Width(web.Var("closer.fullscreen ? '100%' : " + p.width))

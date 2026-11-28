@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"fmt"
+	"html"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -63,7 +64,7 @@ func TestListingViews(t *testing.T) {
 		if w.Code != 200 {
 			t.Fatalf("%s: %d %s", event, w.Code, w.Body.String())
 		}
-		return strings.NewReplacer(`<`, "<", `>`, ">", `&`, "&", `\"`, `"`).Replace(w.Body.String())
+		return html.UnescapeString(strings.NewReplacer("\\u003c", "<", "\\u003e", ">", "\\u0026", "&", "\\u0027", "'", `\"`, `"`).Replace(w.Body.String()))
 	}
 
 	// the listing: the table; the switcher of its three views, the table marked
@@ -120,5 +121,74 @@ func TestListingViews(t *testing.T) {
 	l.ViewSwitcher(false)
 	if body = fire(actions.ReloadList, url.Values{}); strings.Contains(body, "data-listing-views") {
 		t.Error("the switcher hidden: shown")
+	}
+}
+
+// The marked of a selection put in order (selectOrderable=1): their tab a
+// list dragged, in the order given (not the listing's), all of them (no
+// pages); a drop gives the marks in the new order, a removal unmarks one;
+// the dialog on the whole screen of a phone.
+func TestListingSelectedOrder(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:selorder_%d?mode=memory&cache=shared", atomic.AddInt64(&selSeq, 1))), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.AutoMigrate(&SelNote{}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 30; i++ {
+		db.Create(&SelNote{ID: uint(i), Name: fmt.Sprintf("zz-%02d", i)})
+	}
+	p := presets.New(i18n.New()).URIPrefix("/admin")
+	p.Permission(perm.New().AllowAll())
+	p.DataOperator(gorm2op.DataOperator(db))
+	nm := p.Model(&SelNote{}).URIName("notes")
+	nm.Listing("ID", "Name").PerPage(10)
+
+	fire := func(event string, q url.Values) string {
+		t.Helper()
+		r := multipartestutils.NewMultipartBuilder().PageURL("/admin/notes?" + q.Encode()).EventFunc(event).BuildEventFuncRequest()
+		w := httptest.NewRecorder()
+		p.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", event, w.Code, w.Body.String())
+		}
+		return html.UnescapeString(strings.NewReplacer("\\u003c", "<", "\\u003e", ">", "\\u0026", "&", "\\u0027", "'", `\"`, `"`).Replace(w.Body.String()))
+	}
+	// 25 marked, in an order of their own (the last first)
+	var ids []string
+	for i := 25; i >= 1; i-- {
+		ids = append(ids, fmt.Sprint(i))
+	}
+	sel := url.Values{presets.SelectedEventParamName: {"pick"}, presets.ParamSelectMany: {"1"},
+		presets.ParamSelectOrderable: {"1"}, presets.ParamSelectedView: {"1"}, presets.ParamSelectedIds: {strings.Join(ids, ",")}}
+	body := fire(actions.OpenListingDialogForSelection, sel)
+	i := strings.Index(body, "data-listing-selection-order")
+	if i < 0 {
+		t.Fatalf("the marked put in order: no list dragged\n%.600s", body)
+	}
+	// its attributes (the items, the drop) before the mark
+	start := strings.LastIndex(body[:i], "vx-sortable-list")
+	if start < 0 {
+		t.Fatalf("no vx-sortable-list\n%.600s", body[max(0, i-600):i])
+	}
+	// its attributes and its item's slot (the removal)
+	list := body[start:min(len(body), i+3000)]
+	// in the order given, all 25 (no page of 10)
+	if a, b := strings.Index(list, `"zz-25"`), strings.Index(list, `"zz-01"`); a < 0 || b < 0 || a > b || !strings.Contains(list, `"zz-13"`) {
+		t.Errorf("the order given, all of them: %.600s", list)
+	}
+	if !strings.Contains(list, "$event.join(',')") || !strings.Contains(list, "remove: true") {
+		t.Error("a drop (the marks in its order), a removal (unmarked): not there")
+	}
+	// on a phone, the whole screen: a vx-dialog (fullscreenOnMobile, by
+	// default), not turned off
+	if !strings.Contains(body, "<vx-dialog") || strings.Contains(body, "fullscreen-on-mobile") {
+		t.Error("the dialog of the selection not on the whole screen of a phone")
+	}
+	// not put in order: the marked in the order of the listing (its view)
+	sel.Del(presets.ParamSelectOrderable)
+	if body = fire(actions.OpenListingDialogForSelection, sel); strings.Contains(body, "data-listing-selection-order") {
+		t.Error("not put in order: a list dragged")
 	}
 }

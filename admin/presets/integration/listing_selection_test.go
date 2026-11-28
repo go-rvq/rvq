@@ -30,9 +30,9 @@ type SelNote struct {
 var selSeq int64
 
 // The listing opened to choose several records: a column to mark them, the
-// ones already chosen fixed, only the marked ones by a button (where they are
-// unmarked), the button that gives them to who opened it; its condition and
-// the filter it hides; no aggregates.
+// ones already chosen fixed, its tabs — the marked ones (where they are
+// unmarked), the listing —, the button that gives them to who opened it;
+// its condition and the filter it hides; no aggregates.
 func TestListingSelectMany(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:selmany_%d?mode=memory&cache=shared", atomic.AddInt64(&selSeq, 1))), &gorm.Config{})
 	if err != nil {
@@ -110,9 +110,10 @@ func TestListingSelectMany(t *testing.T) {
 	if !strings.Contains(body, "rvq-listing-selection__open") || !strings.Contains(body, "href='/admin/notes/1'") {
 		t.Fatal("opened to choose: no link to the detail of the records")
 	}
-	if !strings.Contains(body, "rvq-listing-selection__add") || !strings.Contains(body, "pickNotes") ||
-		!strings.Contains(body, "1,2") || !strings.Contains(body, "Selected (2)") {
-		t.Fatal("opened to choose several: the toggle with the count and the add giving the marked")
+	if !strings.Contains(body, "rvq-listing-selection__done") || !strings.Contains(body, "pickNotes") ||
+		!strings.Contains(body, "1,2") || !strings.Contains(body, "Selected (2)") ||
+		!strings.Contains(body, "data-listing-selection-tab='selected'") || !strings.Contains(body, "data-listing-selection-tab='choose'") {
+		t.Fatal("opened to choose several: its tabs (the marked, their count; the listing) and the done giving the marked")
 	}
 
 	// only the marked ones

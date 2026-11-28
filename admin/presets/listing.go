@@ -581,6 +581,11 @@ func (b *ListingBuilder) search(ctx *web.EventContext) (r SearchResult, err erro
 		return
 	}
 
+	// the marked of a selection put in order: all of them, on one page
+	if isSelectedView(ctx) && isSelectOrderable(ctx) {
+		searchParams.PerPage = int64(len(queryIDs(ctx, ParamSelectedIds)) + 1)
+		searchParams.Page = 1
+	}
 	// the view drawn adjusts its search (a calendar, its month)
 	if v := b.viewOf(ctx); v.prepare != nil {
 		v.prepare(ctx, searchParams)
@@ -1443,6 +1448,8 @@ func (b *ListingBuilder) openListingDialogForSelection(ctx *web.EventContext) (r
 		SetValidHeight(b.dialogHeight).
 		SetContentPortalName(lcb.portals.Main()).
 		SetScrollable(true).
+		// on a phone, the whole screen
+		SetMobileFullscreen(true).
 		Respond(ctx, &r, b.wrapComp(ctx, body))
 	return
 }

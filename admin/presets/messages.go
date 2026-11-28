@@ -112,12 +112,12 @@ type Messages struct {
 	ListingNoRecordToShow                      string                 `i18n:"label='No records', hint='Shown when a listing is empty.'"`
 	ListingSelectedCountNotice                 string                 `i18n:"label='Selected count', hint='How many records are selected.', fields=(;'{count}'='the number')"`
 	ListingClearSelection                      string                 `i18n:"label='Clear selection', hint='Link that unselects every record.'"`
-	ListingSelectionAdd                        string                 `i18n:"label='Add the selected', hint='Button of a listing opened to choose several records: gives the chosen to who opened it.'"`
+	ListingSelectionDone                       string                 `i18n:"label='Done', hint='Button of a listing opened to choose several records: gives the marked ones to who opened it.'"`
 	DetailingOpenLink                          string                 `i18n:"label='Open', hint='A link to the detail of a record: opens it in a dialog; its address may be copied.'"`
-	ListingSelectionSelected                   string                 `i18n:"label='Selected', hint='Button of a listing opened to choose several records: shows only the chosen ones; {count} is how many.', fields=(;'{count}'='the number')"`
+	ListingSelectionSelected                   string                 `i18n:"label='Selected', hint='Tab of a listing opened to choose several records: the marked ones; {count} is how many.', fields=(;'{count}'='the number')"`
 	ListingViewTable                           string                 `i18n:"label='Table', hint='The view of a listing as a table (its columns), in its switcher of views.'"`
 	ListingViewList                            string                 `i18n:"label='List', hint='The view of a listing as a list (the titles of its records), in its switcher of views.'"`
-	ListingSelectionAll                        string                 `i18n:"label='All', hint='Button of a listing opened to choose several records: shows all of them again.'"`
+	ListingSelectionChoose                     string                 `i18n:"label='Choose', hint='Tab of a listing opened to choose several records: the listing, where they are marked.'"`
 	BulkActionNoAvailableRecords               string                 `i18n:"label='Bulk action: none possible', hint='Shown when no selected record can take the action.'"`
 	BulkActionSelectedIdsProcessNoticeTemplate string                 `i18n:"label='Bulk action: some impossible', hint='Shown when some selected records cannot take the action.', fields=(;'{ids}'='those records')"`
 	ConfirmDialogPromptTitle                   string                 `i18n:"label='Confirmation title', hint='Title of a confirmation dialog.'"`
@@ -338,10 +338,10 @@ var Messages_en_US = &Messages{
 	ListingNoRecordToShow:              "No records to show",
 	ListingSelectedCountNotice:         "{count} records are selected. ",
 	ListingClearSelection:              "clear selection",
-	ListingSelectionAdd:                "Add",
+	ListingSelectionDone:               "Done",
 	DetailingOpenLink:                  "Open",
 	ListingSelectionSelected:           "Selected ({count})",
-	ListingSelectionAll:                "All",
+	ListingSelectionChoose:             "Choose",
 	ListingViewTable:                   "Table",
 	ListingViewList:                    "List",
 	BulkActionNoAvailableRecords:       "None of the selected records can be executed with this action.",
@@ -499,10 +499,10 @@ var Messages_pt_BR = &Messages{
 	ListingNoRecordToShow:                      "Nenhum registro a ser mostrado",
 	ListingSelectedCountNotice:                 "{count} registros selecionados. ",
 	ListingClearSelection:                      "limpar seleção",
-	ListingSelectionAdd:                        "Adicionar",
+	ListingSelectionDone:                       "Concluir",
 	DetailingOpenLink:                          "Abrir",
-	ListingSelectionSelected:                   "Selecionadas ({count})",
-	ListingSelectionAll:                        "Todas",
+	ListingSelectionSelected:                   "Selecionados ({count})",
+	ListingSelectionChoose:                     "Selecionar",
 	ListingViewTable:                           "Tabela",
 	ListingViewList:                            "Lista",
 	BulkActionNoAvailableRecords:               "Nenhum dos registros selecionados podem ser executados com esta ação.",

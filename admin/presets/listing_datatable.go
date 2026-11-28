@@ -63,6 +63,10 @@ func (lcb *ListingComponentBuilder) GetTableComponents(ctx *web.EventContext) (
 	// builder, else the columns —, else the view's component
 	view := lcb.b.viewOf(ctx)
 	switch {
+	case isSelectedView(ctx) && isSelectOrderable(ctx):
+		// the marked of a selection put in order: a list dragged
+		dataTable = lcb.selectedOrderList(lcb.viewContext(ctx, &sr, overlayMode))
+		view = nil
 	case view.component != nil:
 		if sr.TotalCount == 0 {
 			dataTable = listingEmpty(MustGetMessages(ctx.Context()))
@@ -80,7 +84,7 @@ func (lcb *ListingComponentBuilder) GetTableComponents(ctx *web.EventContext) (
 	}
 	// the switcher of the views, above them (in the portal of the list: a
 	// reload of it redraws it)
-	if sw := lcb.viewSwitcher(ctx, view, inDialog); sw != nil {
+	if sw := lcb.viewSwitcher(ctx, view, inDialog); view != nil && sw != nil {
 		dataTable = h.Components(sw, dataTable)
 	}
 

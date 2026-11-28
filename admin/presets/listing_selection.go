@@ -12,19 +12,25 @@ import (
 )
 
 // The selection of several records: the listing opened to choose
-// (OpenListingDialogForSelection) with ParamSelectMany=1 shows a column to
-// mark the records — the marks kept across the pages and the filters
-// (ParamSelectedIds) —, a button that shows only the marked ones (a table
-// like the other, where they are unmarked; ParamSelectedView=1) and one that
-// gives them to who opened it: its event (SelectedEventParamName), with the
-// ids (ParamSelectedIds) and its config (SelectedEventConfigParamName). The
-// records already chosen (ParamSelectedDisabledIds) are marked and fixed.
+// (OpenListingDialogForSelection) with ParamSelectMany=1 marks the records
+// — the marks kept across the pages and the filters (ParamSelectedIds) —,
+// in two tabs: "Selected (n)", the marked ones (in the order of the
+// listing, unmarked there; ParamSelectedView=1) — of a selection put in
+// order (ParamSelectOrderable=1), a list dragged into it, their order the
+// one given —, and "Choose", the listing; "Done" gives them to who opened
+// it: its event (SelectedEventParamName), with the ids (ParamSelectedIds, in
+// their order) and its config (SelectedEventConfigParamName). The records
+// already chosen (ParamSelectedDisabledIds) are marked and fixed. On a phone
+// the dialog takes the whole screen.
 // The listing of the selection has no aggregates; SelectionConditionFunc
 // restricts it and SelectionHiddenFilters hides the filters it fixes.
 const (
 	ParamSelectMany          = "selectMany"
 	ParamSelectedView        = "selectedView"
 	ParamSelectedDisabledIds = "selectedDisabledIds"
+	// ParamSelectOrderable: the marked are put in order (their tab, a list
+	// dragged)
+	ParamSelectOrderable = "selectOrderable"
 )
 
 // IsListingSelection says the request is of the listing opened to choose
@@ -37,6 +43,11 @@ func IsListingSelection(ctx *web.EventContext) bool {
 // several records.
 func IsListingSelectMany(ctx *web.EventContext) bool {
 	return IsListingSelection(ctx) && ctx.R.URL.Query().Get(ParamSelectMany) == "1"
+}
+
+// isSelectOrderable says the marked of the selection are put in order.
+func isSelectOrderable(ctx *web.EventContext) bool {
+	return IsListingSelectMany(ctx) && ctx.R.URL.Query().Get(ParamSelectOrderable) == "1"
 }
 
 // isSelectedView says the listing of the selection shows only the marked.
@@ -113,42 +124,85 @@ func (b *ListingBuilder) selectionFilterData(ctx *web.EventContext, fd vx.Filter
 	return r
 }
 
-// selectionActions are the buttons of the listing opened to choose several:
-// the marked ones only (or all again) and the one that gives them to who
-// opened it.
+// selectionActions are the bar of the listing opened to choose several: its
+// tabs — the marked ones (their count), the listing — and the button that
+// gives the marked to who opened it.
 func (lcb *ListingComponentBuilder) selectionActions(ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
 	var (
-		qs        = ctx.R.URL.Query()
-		selected  = queryIDs(ctx, ParamSelectedIds)
-		portalID  = ctx.R.FormValue(ParamPortalID)
-		target    = ctx.R.FormValue(ParamTargetPortal)
-		toggleTo  = "1"
-		toggleTxt = strings.ReplaceAll(msgr.ListingSelectionSelected, "{count}", strconv.Itoa(len(selected)))
-		toggleIco = "mdi-checkbox-multiple-marked-outline"
+		qs       = ctx.R.URL.Query()
+		selected = queryIDs(ctx, ParamSelectedIds)
+		portalID = ctx.R.FormValue(ParamPortalID)
+		target   = ctx.R.FormValue(ParamTargetPortal)
+		tab      = ""
 	)
 	if isSelectedView(ctx) {
-		toggleTo, toggleTxt, toggleIco = "", msgr.ListingSelectionAll, "mdi-format-list-bulleted"
+		tab = "1"
 	}
-	toggle := PageBarButton(toggleTxt, toggleIco).
-		Attr("@click", web.Plaid().
+	tabs := VTabs(
+		VTab(h.Text(strings.ReplaceAll(msgr.ListingSelectionSelected, "{count}", strconv.Itoa(len(selected))))).
+			Value("1").Attr("data-listing-selection-tab", "selected"),
+		VTab(h.Text(msgr.ListingSelectionChoose)).Value("").Attr("data-listing-selection-tab", "choose"),
+	).ModelValue(tab).Density(DensityCompact).Color(ColorPrimary).
+		Attr("@update:model-value", web.Plaid().
 			URL(ctx.R.RequestURI).
 			EventFunc(actions.UpdateListingDialog).
 			ValidQuery(ParamTargetPortal, target).
 			Query(ParamPortalID, portalID).
-			Query(ParamSelectedView, toggleTo).
+			Query(ParamSelectedView, web.Var("$event")).
 			Query("page", "1").
 			MergeQuery(true).
 			Go()).
-		Class("rvq-listing-selection__toggle")
+		Class("rvq-listing-selection__tabs flex-grow-1")
 
-	add := VBtn(msgr.ListingSelectionAdd).
-		Color("primary").Variant(VariantFlat).PrependIcon("mdi-plus").
-		Disabled(len(selected) == 0).
+	done := VBtn(msgr.ListingSelectionDone).
+		Color("primary").Variant(VariantFlat).PrependIcon("mdi-check").
 		Attr("@click", web.Plaid().
 			EventFunc(qs.Get(SelectedEventParamName)).
 			Query(ParamSelectedIds, strings.Join(selected, ",")).
 			Query(SelectedEventConfigParamName, qs.Get(SelectedEventConfigParamName)).
 			Go()+`;closer.show = false`).
-		Class("ml-2 rvq-listing-selection__add")
-	return h.Components(toggle, add)
+		Class("ml-2 rvq-listing-selection__done")
+	return h.Div(tabs, done).Class("d-flex align-center w-100")
+}
+
+// selectedOrderList is the tab of the marked of a selection put in order: a
+// list dragged, in the order given (ParamSelectedIds) — a drop, the marks in
+// the new order —, each with its removal.
+func (lcb *ListingComponentBuilder) selectedOrderList(vc *ListingViewContext) h.HTMLComponent {
+	ctx := vc.Ctx
+	byID := map[string]any{}
+	for _, obj := range vc.Records() {
+		byID[vc.ID(obj)] = obj
+	}
+	var items []map[string]string
+	for _, id := range queryIDs(ctx, ParamSelectedIds) {
+		if obj, ok := byID[id]; ok {
+			items = append(items, map[string]string{"id": id, "title": vc.Title(obj)})
+		}
+	}
+	reorder := web.Plaid().
+		URL(ctx.R.RequestURI).
+		EventFunc(actions.UpdateListingDialog).
+		ValidQuery(ParamTargetPortal, ctx.R.FormValue(ParamTargetPortal)).
+		Query(ParamPortalID, ctx.R.FormValue(ParamPortalID)).
+		Query(ParamSelectedIds, web.Var("$event.join(',')")).
+		MergeQuery(true).
+		Go()
+	return vx.VXSortableList(
+		web.Slot(
+			h.Div(
+				h.Span("{{ item.title }}").Class("flex-grow-1"),
+				VBtn("").Icon(true).Variant(VariantText).Density(DensityCompact).
+					Children(VIcon("mdi-close").Color("error")).
+					Attr("@click", "$event.stopPropagation(); "+web.Plaid().
+						URL(ctx.R.RequestURI).
+						EventFunc(actions.UpdateListingDialog).
+						ValidQuery(ParamTargetPortal, ctx.R.FormValue(ParamTargetPortal)).
+						Query(ParamPortalID, ctx.R.FormValue(ParamPortalID)).
+						Query(ParamSelectedIds, web.Var(`{value: item.id, add: false, remove: true}`)).
+						MergeQuery(true).
+						Go()),
+			).Class("d-flex align-center"),
+		).Name("item").Scope("{ item }"),
+	).Items(items).Attr("@change", reorder).Attr("data-listing-selection-order", true)
 }
