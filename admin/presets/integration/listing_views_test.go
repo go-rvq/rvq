@@ -222,9 +222,17 @@ func TestListingSelectedOrder(t *testing.T) {
 	if !strings.Contains(body, "<vx-dialog") || strings.Contains(body, "fullscreen-on-mobile") {
 		t.Error("the dialog of the selection not on the whole screen of a phone")
 	}
-	// not put in order: the marked in the order of the listing (its view)
+	// all of them on one page: no pagination to turn
+	if strings.Contains(body, "Rows per page") {
+		t.Error("the marked put in order: a pagination")
+	}
+	// not put in order: the marked in the order of the listing (its view),
+	// paged
 	sel.Del(presets.ParamSelectOrderable)
 	if body = fire(actions.OpenListingDialogForSelection, sel); strings.Contains(body, "data-listing-selection-order") {
 		t.Error("not put in order: a list dragged")
+	}
+	if !strings.Contains(body, "Rows per page") {
+		t.Error("not put in order: no pagination")
 	}
 }

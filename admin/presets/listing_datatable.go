@@ -524,6 +524,10 @@ func (lcb *ListingComponentBuilder) BuildTableAdditions(ctx *web.EventContext, s
 		// the pagination component and the no-record message to page.
 		return
 	}
+	if isSelectedView(ctx) && isSelectOrderable(ctx) {
+		// the marked put in order: all of them on one page, none to turn
+		return
+	}
 
 	msgr := MustGetMessages(ctx.Context())
 
