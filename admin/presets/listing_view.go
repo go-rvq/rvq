@@ -453,6 +453,10 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 				item.Active(true).Color("primary").AppendIcon("mdi-check")
 			}
 		}
+		// a line between the items
+		if i > 0 {
+			items = append(items, VDivider())
+		}
 		items = append(items, item)
 	}
 	return VList(items...).Density(DensityCompact).Attr("data-listing-view", ListingViewList), nil

@@ -90,6 +90,10 @@ func TestListingViews(t *testing.T) {
 	if !strings.Contains(body, "data-listing-view='list'") || !strings.Contains(body, "data-listing-item='1'") || !strings.Contains(body, "zz-one") {
 		t.Fatalf("the list: %.600s", body)
 	}
+	// a line between the items (three: two)
+	if list := body[strings.Index(body, "data-listing-view='list'"):]; strings.Count(list, "<v-divider") != 2 {
+		t.Errorf("the list: %d lines between its 3 items", strings.Count(list, "<v-divider"))
+	}
 	// each item's actions at its end, as the table's row: its menu (Delete)
 	if !strings.Contains(body, "data-listing-item-actions='1'") || !strings.Contains(body, "mdi-dots-horizontal") {
 		t.Errorf("the list: no actions of its items\n%.600s", body)
