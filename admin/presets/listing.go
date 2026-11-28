@@ -76,10 +76,13 @@ type ListingBuilder struct {
 	orderableFields   []*OrderableField
 	selectableColumns bool
 	// the views of the listing (View) and the default ones
-	views                  []*ListingView
-	defaultView            string
-	selectionView          string
-	viewSwitcherHidden     bool
+	views              []*ListingView
+	defaultView        string
+	selectionView      string
+	viewSwitcherHidden bool
+	// the start of an item of the list view (ListItemIcon, ListItemPrepend)
+	listItemIcon           func(ctx *web.EventContext, obj any) string
+	listItemPrepend        func(ctx *web.EventContext, obj any) h.HTMLComponent
 	conditions             []*SQLCondition
 	dialogWidth            string
 	dialogHeight           string

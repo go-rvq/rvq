@@ -113,6 +113,20 @@ func (b *ListingBuilder) ViewSwitcher(v bool) *ListingBuilder {
 	return b
 }
 
+// ListItemIcon is the icon at the start of a record's item in the list view
+// (an icon name, as "mdi-file"; "" none) — by default the model's menu icon.
+func (b *ListingBuilder) ListItemIcon(f func(ctx *web.EventContext, obj any) string) *ListingBuilder {
+	b.listItemIcon = f
+	return b
+}
+
+// ListItemPrepend is the start of a record's item in the list view (an
+// avatar, an image; nil none), in place of its icon (ListItemIcon).
+func (b *ListingBuilder) ListItemPrepend(f func(ctx *web.EventContext, obj any) h.HTMLComponent) *ListingBuilder {
+	b.listItemPrepend = f
+	return b
+}
+
 func (b *ListingBuilder) ensureViews() {
 	if b.views != nil {
 		return
@@ -388,7 +402,8 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 			items = append(items, all)
 		}
 	}
-	for _, obj := range vc.Records() {
+	lb := vc.LCB.b
+	for i, obj := range vc.Records() {
 		id := vc.ID(obj)
 		item := VListItem(VListItemTitle(titleText(vc.Title(obj)))).
 			Attr("data-listing-item", id)
@@ -406,9 +421,28 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 				item.Link(true).Attr("@click", markToExpr(vc.Ctx, id, !marked))
 			}
 		default:
-			if icon := mb.menuIcon; icon != "" {
+			// its start: the one configured, else its icon (the model's)
+			icon := mb.menuIcon
+			if lb.listItemIcon != nil {
+				icon = lb.listItemIcon(vc.Ctx, obj)
+			}
+			// the title and the slots (its start, its end) given together:
+			// Children puts them in place of the ones there
+			children := h.HTMLComponents{VListItemTitle(titleText(vc.Title(obj)))}
+			if lb.listItemPrepend != nil {
+				if c := lb.listItemPrepend(vc.Ctx, obj); c != nil {
+					children = append(children, web.Slot(c).Name("prepend"))
+				}
+			} else if icon != "" {
 				item.PrependIcon(icon)
 			}
+			// its actions at the end, as the table's (not to choose)
+			if !vc.Selection {
+				if acts := vc.Actions(i, id, obj); acts != nil {
+					children = append(children, web.Slot(acts).Name("append"))
+				}
+			}
+			item.Children(children...)
 			if vc.Selection && vc.IsFixed(id) {
 				// chosen already (another place of the selection): not again
 				item.Disabled(true)
@@ -422,6 +456,55 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 		items = append(items, item)
 	}
 	return VList(items...).Density(DensityCompact).Attr("data-listing-view", ListingViewList), nil
+}
+
+// Actions are the actions of the record id (obj, its index i in the page),
+// as the end of the table's row: its icons (the actions Inline) and its
+// menu (the row menu), its portals with them; nil none.
+func (vc *ListingViewContext) Actions(i int, id string, obj any) h.HTMLComponent {
+	b := vc.LCB.b
+	var (
+		out     h.HTMLComponents
+		items   h.HTMLComponents
+		portals []string
+	)
+	addPortal := func(rctx *RecordMenuItemContext, _ string) string {
+		name := vc.tempPortal + "--" + rctx.ID
+		portals = append(portals, name)
+		return name
+	}
+	for _, f := range b.RowMenuOfItems(vc.Ctx).ToRowMenuItemFuncs(vc.tempPortal, addPortal) {
+		switch c := f(i, obj, id, vc.Ctx).(type) {
+		case nil:
+		case h.HTMLComponents:
+			items = append(items, c...)
+		default:
+			items = append(items, c)
+		}
+	}
+	if f := b.RowButtons(vc.Ctx, vc.tempPortal); f != nil {
+		if c := f(i, obj, id, vc.Ctx); c != nil {
+			out = append(out, c)
+		}
+	}
+	if len(items) > 0 {
+		out = append(out, VMenu(
+			web.Slot(
+				VBtn("").Icon(true).Variant(VariantText).Size(SizeSmall).
+					Children(VIcon("mdi-dots-horizontal")).Attr("v-bind", "props"),
+			).Name("activator").Scope("{ props }"),
+			VList(items...).Density(DensityCompact).Attr("slim", true),
+		).ZIndex(50000))
+	}
+	for _, p := range portals {
+		out = append(out, web.Portal().Name(p))
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	// a click there is its own, not the item's (its open)
+	return h.Div(out...).Class("d-flex align-center flex-nowrap noprint").
+		Attr("@click.stop", "").Attr("data-listing-item-actions", id)
 }
 
 // titleText is the title of a record as text: never a Vue template (v-pre —

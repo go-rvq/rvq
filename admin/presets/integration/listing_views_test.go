@@ -90,6 +90,23 @@ func TestListingViews(t *testing.T) {
 	if !strings.Contains(body, "data-listing-view='list'") || !strings.Contains(body, "data-listing-item='1'") || !strings.Contains(body, "zz-one") {
 		t.Fatalf("the list: %.600s", body)
 	}
+	// each item's actions at its end, as the table's row: its menu (Delete)
+	if !strings.Contains(body, "data-listing-item-actions='1'") || !strings.Contains(body, "mdi-dots-horizontal") {
+		t.Errorf("the list: no actions of its items\n%.600s", body)
+	}
+	// its icon by default the model's — or the one of each record, or a
+	// start of its own
+	l.ListItemIcon(func(_ *web.EventContext, obj any) string { return fmt.Sprintf("mdi-icon-%d", obj.(*SelNote).ID) })
+	if body = fire(actions.ReloadList, url.Values{presets.ParamView: {"list"}}); !strings.Contains(body, "mdi-icon-1") || !strings.Contains(body, "mdi-icon-2") {
+		t.Error("the list: the icon of each record not drawn")
+	}
+	l.ListItemPrepend(func(_ *web.EventContext, obj any) h.HTMLComponent {
+		return h.Span("").Attr("data-avatar", obj.(*SelNote).ID)
+	})
+	if body = fire(actions.ReloadList, url.Values{presets.ParamView: {"list"}}); !strings.Contains(body, "data-avatar='1'") || strings.Contains(body, "mdi-icon-1") {
+		t.Error("the list: the start of its own not drawn in place of the icon")
+	}
+	l.ListItemIcon(nil).ListItemPrepend(nil)
 	// a view of the model, its search prepared
 	body = fire(actions.ReloadList, url.Values{presets.ParamView: {"cards"}})
 	if !strings.Contains(body, "data-cards") || !strings.Contains(body, "card zz-two") || !prepared {

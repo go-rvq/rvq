@@ -1,7 +1,6 @@
 package presets
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -64,8 +63,14 @@ func isSelectedView(ctx *web.EventContext) bool {
 func queryIDs(ctx *web.EventContext, name string) (ids []string) {
 	// each once, in its first place (a page marked all again, its marked
 	// ones already there)
+	// (a set: linear, however many come)
+	seen := map[string]struct{}{}
 	for _, id := range strings.Split(ctx.R.URL.Query().Get(name), ",") {
-		if id = strings.TrimSpace(id); id != "" && !slices.Contains(ids, id) {
+		if id = strings.TrimSpace(id); id == "" {
+			continue
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
 			ids = append(ids, id)
 		}
 	}
