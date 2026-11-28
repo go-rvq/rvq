@@ -315,8 +315,6 @@ it('openSelectionFunc: the listing chooses; a chip of many replaced in its place
   await wrapper.findAll('.vx-advanced-select__item-text')[1].trigger('click')
   expect(calls.at(-1).replace).toBe(1)
   expect(calls.at(-1).selected).toEqual(['1', '2', '3'])
-  // the title of the one replaced, said at the top of the choice
-  expect(calls.at(-1).replacing).toBe('two')
   const uid = calls.at(-1).uid
   w.__vxSelects[uid]([{ ID: '9', Text: 'nine' }], 1)
   await nextTick()

@@ -684,9 +684,7 @@ const openDialog = (replace?: any) => {
     props.openSelectionFunc({
       uid,
       replace: r,
-      selected: internalSelectedItems.value.map((x) => x[props.itemValue]),
-      // the title of the one replaced (said at the top of the choice)
-      replacing: r >= 0 ? internalSelectedItems.value[r]?.[props.itemText] || '' : ''
+      selected: internalSelectedItems.value.map((x) => x[props.itemValue])
     })
     return
   }

@@ -83,7 +83,7 @@ func (lcb *ListingComponentBuilder) GetTableComponents(ctx *web.EventContext) (
 		}
 	}
 	// the one a choice replaces, said above
-	if rb := replacingBanner(ctx, MustGetMessages(ctx.Context())); rb != nil {
+	if rb := lcb.replacingBanner(ctx, MustGetMessages(ctx.Context())); rb != nil {
 		dataTable = h.Components(rb, dataTable)
 	}
 	// the switcher of the views, above them (in the portal of the list: a

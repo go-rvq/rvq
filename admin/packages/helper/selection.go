@@ -125,7 +125,7 @@ func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable
 		.query(%s, %t && !one ? '1' : '')
 		.query(%s, o.replace >= 0 ? (o.selected[o.replace] || '') : o.selected.join(','))
 		.query(%s, others.join(','))
-		.query(%s, o.replace >= 0 ? (o.replacing || '') : '')
+		.query(%s, o.replace >= 0 ? (o.selected[o.replace] || '') : '')
 		.go()
 }`, cfg, many,
 		h.JSONString(listing), h.JSONString(actions.OpenListingDialogForSelection),

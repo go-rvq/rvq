@@ -344,7 +344,7 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 	var items h.HTMLComponents
 	for _, obj := range vc.Records() {
 		id := vc.ID(obj)
-		item := VListItem(VListItemTitle(h.Text(vc.Title(obj)))).
+		item := VListItem(VListItemTitle(titleText(vc.Title(obj)))).
 			Attr("data-listing-item", id)
 		switch {
 		case vc.Many:
@@ -352,7 +352,7 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 			marked := vc.IsMarked(id)
 			box := VCheckboxBtn().ModelValue(marked).Disabled(vc.IsFixed(id)).Density(DensityCompact).
 				Attr("@update:model-value", vc.Mark(id)).Attr("@click.stop", "")
-			item.Children(web.Slot(box).Name("prepend"), VListItemTitle(h.Text(vc.Title(obj))))
+			item.Children(web.Slot(box).Name("prepend"), VListItemTitle(titleText(vc.Title(obj))))
 			if !vc.IsFixed(id) {
 				// a statement (no function called at once: Vue takes a text
 				// that begins as one for the handler itself, and calls it as
@@ -376,6 +376,12 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 		items = append(items, item)
 	}
 	return VList(items...).Density(DensityCompact).Attr("data-listing-view", ListingViewList), nil
+}
+
+// titleText is the title of a record as text: never a Vue template (v-pre —
+// a record named "{{ … }}" is not evaluated).
+func titleText(title string) h.HTMLComponent {
+	return h.Span(title).Attr("v-pre", true)
 }
 
 // viewSwitcher is the switcher of the views of the listing at the top of

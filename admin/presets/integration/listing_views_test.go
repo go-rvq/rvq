@@ -110,12 +110,27 @@ func TestListingViews(t *testing.T) {
 	}
 	// one replacing another: said at the top, its cancel; the others fixed
 	// (disabled), not chosen again
+	// (the id of the one replaced: its title read here, as text)
 	body = fire(actions.OpenListingDialogForSelection, url.Values{presets.SelectedEventParamName: {"pickNote"},
-		presets.ParamSelectReplacing: {"zz-two"}, presets.ParamSelectedDisabledIds: {"1"}})
-	if !strings.Contains(body, "data-listing-selection-replacing") || !strings.Contains(body, "Replacing: zz-two") ||
-		!strings.Contains(body, "rvq-listing-selection__cancel") {
+		presets.ParamSelectReplacing: {"2"}, presets.ParamSelectedDisabledIds: {"1"}})
+	if !strings.Contains(body, "data-listing-selection-replacing") || !strings.Contains(body, "Replacing: ") ||
+		!strings.Contains(body, "rvq-listing-selection__cancel") || !strings.Contains(body, "v-pre") {
 		t.Errorf("replacing: no banner\n%.600s", body)
 	}
+	// a text of the client's (a template, say) in place of the id: no banner,
+	// nothing of it drawn
+	body = fire(actions.OpenListingDialogForSelection, url.Values{presets.SelectedEventParamName: {"pickNote"},
+		presets.ParamSelectReplacing: {"{{ 7*7 }}"}})
+	if strings.Contains(body, "data-listing-selection-replacing") || strings.Contains(body, "7*7") {
+		t.Error("replacing: a text of the client's drawn")
+	}
+	// a record named as a template: its title as text (v-pre), not evaluated
+	db.Create(&SelNote{ID: 9, Name: "{{ 6*7 }}", Kind: "a"})
+	body = fire(actions.ReloadList, url.Values{presets.ParamView: {"list"}})
+	if i := strings.Index(body, "{{ 6*7 }}"); i < 0 || !strings.Contains(body[max(0, i-40):i], "v-pre") {
+		t.Errorf("a title as a template: not v-pre\n%.300s", body[max(0, i-200):max(0, i)])
+	}
+	db.Delete(&SelNote{ID: 9})
 	// several: a box each, the marked checked, the fixed disabled
 	sel = url.Values{presets.SelectedEventParamName: {"pickNotes"}, presets.ParamSelectMany: {"1"},
 		presets.ParamSelectedIds: {"1"}, presets.ParamSelectedDisabledIds: {"3"}}

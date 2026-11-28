@@ -31,8 +31,10 @@ const (
 	// ParamSelectOrderable: the marked are put in order (their tab, a list
 	// dragged)
 	ParamSelectOrderable = "selectOrderable"
-	// ParamSelectReplacing is the title of the one a choice of one replaces
-	// (an item of several): said at its top, with its cancel
+	// ParamSelectReplacing is the id of the one a choice of one replaces (an
+	// item of several): its title said at its top (read here, with the
+	// permission of reading it — never a text of the client's), with its
+	// cancel
 	ParamSelectReplacing = "selectReplacing"
 )
 
@@ -171,16 +173,28 @@ func (lcb *ListingComponentBuilder) selectionActions(ctx *web.EventContext, msgr
 }
 
 // replacingBanner is the top of the listing opened to choose the one that
-// replaces another (ParamSelectReplacing): "Replacing: X", its cancel
-// (closing it, nothing changed); nil none.
-func replacingBanner(ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
-	title := ctx.R.URL.Query().Get(ParamSelectReplacing)
-	if title == "" || !IsListingSelection(ctx) {
+// replaces another (ParamSelectReplacing: its id): "Replacing: X" — its
+// title read here (the permission of reading it, its fetch in the model's
+// scope), drawn as text (v-pre: no Vue template of it) —, its cancel
+// (closing it, nothing changed); nil none, or one the user does not read.
+func (lcb *ListingComponentBuilder) replacingBanner(ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
+	key := ctx.R.URL.Query().Get(ParamSelectReplacing)
+	if key == "" || !IsListingSelection(ctx) {
 		return nil
 	}
+	mb := lcb.b.mb
+	id, err := mb.ParseRecordID(key)
+	if err != nil || mb.Permissioner().Reader(ctx.R, id, ParentsModelID(ctx.R)...).Denied() {
+		return nil
+	}
+	rec := mb.NewModel()
+	if fetch := mb.Detailing().GetFetchFunc(); fetch == nil || fetch(rec, id, ctx) != nil {
+		return nil
+	}
+	text := strings.ReplaceAll(msgr.ListingSelectionReplacing, "{title}", mb.RecordTitle(rec, ctx))
 	return VAlert(
 		h.Div(
-			h.Span(strings.ReplaceAll(msgr.ListingSelectionReplacing, "{title}", title)).Class("flex-grow-1"),
+			h.Span(text).Attr("v-pre", true).Class("flex-grow-1"),
 			VBtn(msgr.Cancel).Variant(VariantText).Size(SizeSmall).Attr("@click", "closer.show = false").
 				Class("rvq-listing-selection__cancel"),
 		).Class("d-flex align-center"),
