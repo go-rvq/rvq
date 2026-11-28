@@ -115,12 +115,24 @@ func TestListingSelectMany(t *testing.T) {
 		!strings.Contains(body, "data-listing-selection-tab='selected'") || !strings.Contains(body, "data-listing-selection-tab='choose'") {
 		t.Fatal("opened to choose several: its tabs (the marked, their count; the listing) and the done giving the marked")
 	}
+	// the done at the bottom: in the card's actions, after the listing
+	d := strings.Index(body, "rvq-listing-selection__done")
+	if p := strings.Index(body, "--SelectionDone"); p < 0 || d < p || !strings.Contains(body[p:d], "v-card-actions") ||
+		d < strings.Index(body, "zz-three") {
+		t.Fatal("opened to choose several: the done not at the bottom (v-card-actions)")
+	}
 
 	// only the marked ones
 	sel.Set(presets.ParamSelectedView, "1")
 	body = fire(actions.UpdateListingDialog, sel)
 	if !strings.Contains(body, "zz-one") || !strings.Contains(body, "zz-two") || strings.Contains(body, "zz-three") {
 		t.Fatal("the marked only: the ones of selected_ids")
+	}
+	// the done renewed with the marks of now
+	sel.Set(presets.ParamSelectedIds, "2")
+	if body = fire(actions.UpdateListingDialog, sel); !strings.Contains(body, "SelectionDone") ||
+		!strings.Contains(body, "rvq-listing-selection__done") {
+		t.Fatal("the update: the done (its portal) not renewed")
 	}
 	sel.Set(presets.ParamSelectedIds, "")
 	body = fire(actions.UpdateListingDialog, sel)

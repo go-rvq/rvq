@@ -10,6 +10,7 @@
     ghost-class="vx-sortable-list__ghost"
     tag="div"
     class="vx-sortable-list"
+    :class="{ 'vx-sortable-list--divided': divided }"
     @end="changed"
   >
     <template #item="{ element }">
@@ -43,8 +44,10 @@ const props = withDefaults(
     itemKey?: string
     titleKey?: string
     disabled?: boolean
+    // a line between the items
+    divided?: boolean
   }>(),
-  { itemKey: 'id', titleKey: 'title', disabled: false }
+  { itemKey: 'id', titleKey: 'title', disabled: false, divided: false }
 )
 
 const emit = defineEmits<{
@@ -73,6 +76,9 @@ defineExpose({ list, changed })
 .vx-sortable-list__handle {
   cursor: grab;
   touch-action: none;
+}
+.vx-sortable-list--divided > .vx-sortable-list__item + .vx-sortable-list__item {
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 .vx-sortable-list__ghost {
   opacity: 0.4;

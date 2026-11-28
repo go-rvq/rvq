@@ -283,14 +283,55 @@ func markExpr(ctx *web.EventContext, id string) string {
 // markToExpr is the script that marks the record id (mark) or unmarks it:
 // markExpr of a value given, not the event's.
 func markToExpr(ctx *web.EventContext, id string, mark bool) string {
+	return marksToExpr(ctx, id, mark)
+}
+
+// marksToExpr is markToExpr of the id or the ids ([]string) given.
+func marksToExpr(ctx *web.EventContext, ids any, mark bool) string {
 	return web.Plaid().
 		URL(ctx.R.RequestURI).
 		EventFunc(actions.UpdateListingDialog).
 		ValidQuery(ParamTargetPortal, ctx.R.FormValue(ParamTargetPortal)).
 		Query(ParamPortalID, ctx.R.FormValue(ParamPortalID)).
-		Query(ParamSelectedIds, web.Var(fmt.Sprintf(`{value: %s, add: %t, remove: %t}`, h.JSONString(id), mark, !mark))).
+		Query(ParamSelectedIds, web.Var(fmt.Sprintf(`{value: %s, add: %t, remove: %t}`, h.JSONString(ids), mark, !mark))).
 		MergeQuery(true).
 		Go()
+}
+
+// selectAllItem is the top of the list opened to choose several: its box
+// marks all of the page (but the fixed ones) — or unmarks them, all marked;
+// some, indeterminate —, as the head of the table; nil, none to mark.
+func selectAllItem(vc *ListingViewContext) h.HTMLComponent {
+	// the free ones (not fixed): the marked, the unmarked
+	var marked, unmarked []string
+	for _, obj := range vc.Records() {
+		switch id := vc.ID(obj); {
+		case vc.IsFixed(id):
+		case vc.IsMarked(id):
+			marked = append(marked, id)
+		default:
+			unmarked = append(unmarked, id)
+		}
+	}
+	if len(marked)+len(unmarked) == 0 {
+		return nil
+	}
+	// all marked: unmarked all; else the unmarked marked (the marked not
+	// added again)
+	all := len(unmarked) == 0
+	toggle := marksToExpr(vc.Ctx, unmarked, true)
+	if all {
+		toggle = marksToExpr(vc.Ctx, marked, false)
+	}
+	box := VCheckboxBtn().ModelValue(all).Indeterminate(len(marked) > 0 && !all).Density(DensityCompact).
+		Attr("@click.stop", "").Attr("@update:model-value", toggle)
+	msgr := MustGetMessages(vc.Ctx.Context())
+	return h.HTMLComponents{
+		VListItem(web.Slot(box).Name("prepend"), VListItemTitle(h.Text(msgr.ListingSelectAll))).
+			Link(true).Attr("@click", toggle).
+			Attr("data-listing-select-all", true),
+		VDivider(),
+	}
 }
 
 // recordOpen is the script that opens the record id (obj) of the listing —
@@ -342,6 +383,11 @@ func (lcb *ListingComponentBuilder) recordOpen(ctx *web.EventContext, id string,
 func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 	mb := vc.LCB.b.mb
 	var items h.HTMLComponents
+	if vc.Many {
+		if all := selectAllItem(vc); all != nil {
+			items = append(items, all)
+		}
+	}
 	for _, obj := range vc.Records() {
 		id := vc.ID(obj)
 		item := VListItem(VListItemTitle(titleText(vc.Title(obj)))).

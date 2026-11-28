@@ -29,3 +29,17 @@ it('vx-sortable-list: its items, their handles, the keys of the new order', asyn
   await nextTick()
   expect(off.findAll('.vx-sortable-list__handle').length).toBe(0)
 })
+
+// divided: a line between the items (its class); by default none
+it('vx-sortable-list: divided', async () => {
+  const items = [
+    { id: '1', title: 'one' },
+    { id: '2', title: 'two' }
+  ]
+  const plain = mountTemplate(SortableList, { items })
+  await nextTick()
+  expect(plain.find('.vx-sortable-list--divided').exists()).toBe(false)
+  const divided = mountTemplate(SortableList, { items, divided: true })
+  await nextTick()
+  expect(divided.find('.vx-sortable-list--divided').exists()).toBe(true)
+})

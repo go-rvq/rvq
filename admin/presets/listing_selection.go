@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -61,8 +62,10 @@ func isSelectedView(ctx *web.EventContext) bool {
 }
 
 func queryIDs(ctx *web.EventContext, name string) (ids []string) {
+	// each once, in its first place (a page marked all again, its marked
+	// ones already there)
 	for _, id := range strings.Split(ctx.R.URL.Query().Get(name), ",") {
-		if id = strings.TrimSpace(id); id != "" {
+		if id = strings.TrimSpace(id); id != "" && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}
@@ -130,11 +133,10 @@ func (b *ListingBuilder) selectionFilterData(ctx *web.EventContext, fd vx.Filter
 }
 
 // selectionActions are the bar of the listing opened to choose several: its
-// tabs — the marked ones (their count), the listing — and the button that
-// gives the marked to who opened it.
+// tabs — the marked ones (their count), the listing —; the button that
+// gives the marked to who opened it is at the bottom (selectionDone).
 func (lcb *ListingComponentBuilder) selectionActions(ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
 	var (
-		qs       = ctx.R.URL.Query()
 		selected = queryIDs(ctx, ParamSelectedIds)
 		portalID = ctx.R.FormValue(ParamPortalID)
 		target   = ctx.R.FormValue(ParamTargetPortal)
@@ -160,16 +162,24 @@ func (lcb *ListingComponentBuilder) selectionActions(ctx *web.EventContext, msgr
 			MergeQuery(true).
 			Go()).
 		Class("rvq-listing-selection__tabs flex-grow-1")
+	return h.Div(tabs).Class("d-flex align-center w-100")
+}
 
-	done := VBtn(msgr.ListingSelectionDone).
-		Color("primary").Variant(VariantFlat).PrependIcon("mdi-check").
-		Attr("@click", web.Plaid().
-			EventFunc(qs.Get(SelectedEventParamName)).
-			Query(ParamSelectedIds, strings.Join(selected, ",")).
-			Query(SelectedEventConfigParamName, qs.Get(SelectedEventConfigParamName)).
-			Go()+`;closer.show = false`).
-		Class("ml-2 rvq-listing-selection__done")
-	return h.Div(tabs, done).Class("d-flex align-center w-100")
+// selectionDone are the bottom actions of the listing opened to choose
+// several: its done (the marked given back, the dialog closed), at the end.
+func (lcb *ListingComponentBuilder) selectionDone(ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
+	qs := ctx.R.URL.Query()
+	return VCardActions(
+		VSpacer(),
+		VBtn(msgr.ListingSelectionDone).
+			Color("primary").Variant(VariantFlat).PrependIcon("mdi-check").
+			Attr("@click", web.Plaid().
+				EventFunc(qs.Get(SelectedEventParamName)).
+				Query(ParamSelectedIds, strings.Join(queryIDs(ctx, ParamSelectedIds), ",")).
+				Query(SelectedEventConfigParamName, qs.Get(SelectedEventConfigParamName)).
+				Go()+`;closer.show = false`).
+			Class("rvq-listing-selection__done"),
+	)
 }
 
 // replacingBanner is the top of the listing opened to choose the one that
@@ -240,5 +250,5 @@ func (lcb *ListingComponentBuilder) selectedOrderList(vc *ListingViewContext) h.
 						Go()),
 			).Class("d-flex align-center"),
 		).Name("item").Scope("{ item }"),
-	).Items(items).Attr("@change", reorder).Attr("data-listing-selection-order", true)
+	).Items(items).Divided(true).Attr("@change", reorder).Attr("data-listing-selection-order", true)
 }

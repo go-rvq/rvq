@@ -260,6 +260,12 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 			cb.BottomActions = append(cb.BottomActions, VCardActions(footerActions...))
 		}
 
+		// opened to choose several: its done at the bottom
+		if IsListingSelectMany(ctx) {
+			cb.BottomActions = append(cb.BottomActions,
+				web.Portal(lcb.selectionDone(ctx, msgr)).Name(lcb.portals.SelectionDone()))
+		}
+
 		if !lcb.SearchbarDisabled && (b.mb.layoutConfig == nil || !b.mb.layoutConfig.SearchBoxInvisible) {
 			searchBoxDefault = VResponsive(
 				web.Scope(

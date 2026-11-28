@@ -144,6 +144,26 @@ func TestListingViews(t *testing.T) {
 	if strings.Contains(body, ")(true)") || strings.Contains(body, ")(false)") || strings.Contains(body, "(($event) =>") {
 		t.Error("a handler of the list called as it is drawn")
 	}
+	// select all, as the table: the page's free ones (not the fixed 3) —
+	// some marked, indeterminate, marked all —; all marked, unmarked
+	if !strings.Contains(body, "data-listing-select-all") || !strings.Contains(body, "Select all") ||
+		!strings.Contains(body, `{value: ["2"], add: true, remove: false}`) || !strings.Contains(body, ":indeterminate='true'") {
+		t.Errorf("opened to choose several: no select all of the page\n%.600s", body[max(0, strings.Index(body, "data-listing-select-all")-600):])
+	}
+	sel.Set(presets.ParamSelectedIds, "1,2")
+	if body = fire(actions.OpenListingDialogForSelection, sel); !strings.Contains(body, `{value: ["2","1"], add: false, remove: true}`) {
+		t.Error("all marked: select all does not unmark them")
+	}
+	// marked twice (a page marked all again): each once, counted once
+	sel.Set(presets.ParamSelectedIds, "1,2,1,2")
+	if body = fire(actions.OpenListingDialogForSelection, sel); !strings.Contains(body, "Selected (2)") {
+		t.Error("the marked twice: counted twice")
+	}
+	// all fixed: none to mark
+	sel.Set(presets.ParamSelectedDisabledIds, "1,2,3")
+	if body = fire(actions.OpenListingDialogForSelection, sel); strings.Contains(body, "data-listing-select-all") {
+		t.Error("all fixed: a select all")
+	}
 
 	// the defaults configured: the cards for the listing, the table to choose
 	l.DefaultView("cards").SelectionView(presets.ListingViewTable)

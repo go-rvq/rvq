@@ -119,6 +119,7 @@ type Messages struct {
 	ListingViewList                            string                 `i18n:"label='List', hint='The view of a listing as a list (the titles of its records), in its switcher of views.'"`
 	ListingSelectionReplacing                  string                 `i18n:"label='Replacing: {title}', hint='Top of a listing opened to choose the one that replaces another chosen; {title} is the one replaced.', fields=(;'{title}'='the record replaced')"`
 	ListingSelectionChoose                     string                 `i18n:"label='Choose', hint='Tab of a listing opened to choose several records: the listing, where they are marked.'"`
+	ListingSelectAll                           string                 `i18n:"label='Select all', hint='Top of a list opened to choose several records: marks (or unmarks) all of its page.'"`
 	BulkActionNoAvailableRecords               string                 `i18n:"label='Bulk action: none possible', hint='Shown when no selected record can take the action.'"`
 	BulkActionSelectedIdsProcessNoticeTemplate string                 `i18n:"label='Bulk action: some impossible', hint='Shown when some selected records cannot take the action.', fields=(;'{ids}'='those records')"`
 	ConfirmDialogPromptTitle                   string                 `i18n:"label='Confirmation title', hint='Title of a confirmation dialog.'"`
@@ -343,6 +344,7 @@ var Messages_en_US = &Messages{
 	DetailingOpenLink:                  "Open",
 	ListingSelectionSelected:           "Selected ({count})",
 	ListingSelectionChoose:             "Choose",
+	ListingSelectAll:                   "Select all",
 	ListingSelectionReplacing:          "Replacing: {title}",
 	ListingViewTable:                   "Table",
 	ListingViewList:                    "List",
@@ -505,6 +507,7 @@ var Messages_pt_BR = &Messages{
 	DetailingOpenLink:                          "Abrir",
 	ListingSelectionSelected:                   "Selecionados ({count})",
 	ListingSelectionChoose:                     "Selecionar",
+	ListingSelectAll:                           "Selecionar todos",
 	ListingSelectionReplacing:                  "Trocando: {title}",
 	ListingViewTable:                           "Tabela",
 	ListingViewList:                            "Lista",

@@ -1529,6 +1529,10 @@ func (b *ListingBuilder) updateListingDialog(ctx *web.EventContext) (r web.Event
 			lcb.portals.Actions(),
 			lcb.actionsComponent(MustGetMessages(ctx.Context()), ctx, true),
 		)
+	if IsListingSelectMany(ctx) {
+		// the done at the bottom, with the current selected_ids
+		r.UpdatePortal(lcb.portals.SelectionDone(), lcb.selectionDone(ctx, MustGetMessages(ctx.Context())))
+	}
 	r.RunScript = fmt.Sprintf(`presetsListing.loader.parseUrl(%q)`, ctx.R.RequestURI)
 	return
 }

@@ -56,6 +56,13 @@ func (p *ListingPortals) Actions() string {
 	return p.New("Actions")
 }
 
+// SelectionDone is the portal holding the done of a listing opened to choose
+// several (its bottom actions). It is refreshed on selection changes so the
+// done carries the current selected_ids.
+func (p *ListingPortals) SelectionDone() string {
+	return p.New("SelectionDone")
+}
+
 func (p *ListingPortals) Temp() string {
 	return p.New("Temp")
 }

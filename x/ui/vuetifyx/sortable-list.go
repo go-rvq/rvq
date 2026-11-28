@@ -38,3 +38,8 @@ func (b *VXSortableListBuilder) TitleKey(v string) *VXSortableListBuilder {
 func (b *VXSortableListBuilder) Disabled(v bool) *VXSortableListBuilder {
 	return b.Attr(":disabled", h.JSONString(v))
 }
+
+// Divided draws a line between the items.
+func (b *VXSortableListBuilder) Divided(v bool) *VXSortableListBuilder {
+	return b.Attr(":divided", h.JSONString(v))
+}
