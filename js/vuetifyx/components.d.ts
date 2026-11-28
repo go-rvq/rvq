@@ -75,6 +75,7 @@ declare module 'vue' {
     SendVariablesExample: typeof import('./src/demo/components/SendVariablesExample.vue')['default']
     SeoVars: typeof import('./src/lib/SeoVars.vue')['default']
     SeoVarZipcodes: typeof import('./src/lib/SeoVarZipcodes.vue')['default']
+    SortableList: typeof import('./src/lib/SortableList.vue')['default']
     SourceCodeActionButton: typeof import('./src/lib/TipTap/components/SourceCodeActionButton.vue')['default']
     StringItem: typeof import('./src/lib/Filter/components/StringItem.vue')['default']
     TableAction: typeof import('./src/lib/TipTap/components/TableAction.vue')['default']
