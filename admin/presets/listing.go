@@ -72,9 +72,14 @@ type ListingBuilder struct {
 	// 3. all data will be returned in one page.
 	disablePagination bool
 
-	orderBy                string
-	orderableFields        []*OrderableField
-	selectableColumns      bool
+	orderBy           string
+	orderableFields   []*OrderableField
+	selectableColumns bool
+	// the views of the listing (View) and the default ones
+	views                  []*ListingView
+	defaultView            string
+	selectionView          string
+	viewSwitcherHidden     bool
 	conditions             []*SQLCondition
 	dialogWidth            string
 	dialogHeight           string
@@ -576,6 +581,10 @@ func (b *ListingBuilder) search(ctx *web.EventContext) (r SearchResult, err erro
 		return
 	}
 
+	// the view drawn adjusts its search (a calendar, its month)
+	if v := b.viewOf(ctx); v.prepare != nil {
+		v.prepare(ctx, searchParams)
+	}
 	r.PerPage = searchParams.PerPage
 	r.Page = searchParams.Page
 	// no aggregate for the records alone, nor in the listing opened to choose

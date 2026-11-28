@@ -115,6 +115,8 @@ type Messages struct {
 	ListingSelectionAdd                        string                 `i18n:"label='Add the selected', hint='Button of a listing opened to choose several records: gives the chosen to who opened it.'"`
 	DetailingOpenLink                          string                 `i18n:"label='Open', hint='A link to the detail of a record: opens it in a dialog; its address may be copied.'"`
 	ListingSelectionSelected                   string                 `i18n:"label='Selected', hint='Button of a listing opened to choose several records: shows only the chosen ones; {count} is how many.', fields=(;'{count}'='the number')"`
+	ListingViewTable                           string                 `i18n:"label='Table', hint='The view of a listing as a table (its columns), in its switcher of views.'"`
+	ListingViewList                            string                 `i18n:"label='List', hint='The view of a listing as a list (the titles of its records), in its switcher of views.'"`
 	ListingSelectionAll                        string                 `i18n:"label='All', hint='Button of a listing opened to choose several records: shows all of them again.'"`
 	BulkActionNoAvailableRecords               string                 `i18n:"label='Bulk action: none possible', hint='Shown when no selected record can take the action.'"`
 	BulkActionSelectedIdsProcessNoticeTemplate string                 `i18n:"label='Bulk action: some impossible', hint='Shown when some selected records cannot take the action.', fields=(;'{ids}'='those records')"`
@@ -340,6 +342,8 @@ var Messages_en_US = &Messages{
 	DetailingOpenLink:                  "Open",
 	ListingSelectionSelected:           "Selected ({count})",
 	ListingSelectionAll:                "All",
+	ListingViewTable:                   "Table",
+	ListingViewList:                    "List",
 	BulkActionNoAvailableRecords:       "None of the selected records can be executed with this action.",
 	BulkActionSelectedIdsProcessNoticeTemplate: "Partially selected records cannot be executed with this action: {ids}.",
 	ConfirmDialogPromptText:                    "Are you sure?",
@@ -499,6 +503,8 @@ var Messages_pt_BR = &Messages{
 	DetailingOpenLink:                          "Abrir",
 	ListingSelectionSelected:                   "Selecionadas ({count})",
 	ListingSelectionAll:                        "Todas",
+	ListingViewTable:                           "Tabela",
+	ListingViewList:                            "Lista",
 	BulkActionNoAvailableRecords:               "Nenhum dos registros selecionados podem ser executados com esta ação.",
 	BulkActionSelectedIdsProcessNoticeTemplate: "Registros parcialmente selecionados não podem ser executados com esta ação Pesquisar isso no Goo: {ids}.",
 	BulkActionConfirmationTextTemplate:         "Tem certeza que deseja executar a ação <b>{Action}</b> nos {count} registros?",

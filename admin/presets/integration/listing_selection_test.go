@@ -84,7 +84,10 @@ func TestListingSelectMany(t *testing.T) {
 		t.Fatal("the listing: all the records and the aggregates")
 	}
 
+	// the table (the view of the selection is the list by default:
+	// TestListingViews)
 	sel := url.Values{
+		presets.ParamView:                {presets.ListingViewTable},
 		presets.SelectedEventParamName:   {"pickNotes"},
 		presets.ParamSelectMany:          {"1"},
 		presets.ParamSelectedIds:         {"1,2"},

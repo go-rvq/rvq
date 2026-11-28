@@ -59,14 +59,29 @@ func (lcb *ListingComponentBuilder) GetTableComponents(ctx *web.EventContext) (
 	overlayMode := actions.OverlayMode(ctx.R.FormValue(ParamOverlay))
 	inDialog := overlayMode.IsDialog()
 
-	if lcb.tableBuilder == nil {
-		if dataTable, err = lcb.BuildTable(ctx, &sr, overlayMode); err != nil {
+	// the view of the request (ParamView): the table — the listing's own
+	// builder, else the columns —, else the view's component
+	view := lcb.b.viewOf(ctx)
+	switch {
+	case view.component != nil:
+		if sr.TotalCount == 0 {
+			dataTable = listingEmpty(MustGetMessages(ctx.Context()))
+		} else if dataTable, err = view.component(lcb.viewContext(ctx, &sr, overlayMode)); err != nil {
 			return
 		}
-	} else {
+	case lcb.tableBuilder != nil:
 		if dataTable, err = lcb.tableBuilder(lcb, ctx, &sr, overlayMode); err != nil {
 			return
 		}
+	default:
+		if dataTable, err = lcb.BuildTable(ctx, &sr, overlayMode); err != nil {
+			return
+		}
+	}
+	// the switcher of the views, above them (in the portal of the list: a
+	// reload of it redraws it)
+	if sw := lcb.viewSwitcher(ctx, view, inDialog); sw != nil {
+		dataTable = h.Components(sw, dataTable)
 	}
 
 	datatableAdditions = lcb.BuildTableAdditions(ctx, &sr, inDialog)
@@ -107,16 +122,8 @@ func (lcb *ListingComponentBuilder) BuildTable(ctx *web.EventContext, sr *Search
 			return cell
 		}
 	} else if selection {
-		selectedEventName := ctx.R.URL.Query().Get(SelectedEventParamName)
-		selectedEventConfig := ctx.R.URL.Query().Get(SelectedEventConfigParamName)
 		cellWrapperFunc = func(cell h.MutableAttrHTMLComponent, _, id string, obj interface{}, dataTableID string, ctx *web.EventContext) h.HTMLComponent {
-			onclick := web.Plaid().
-				EventFunc(selectedEventName).
-				Query(ParamSelectedID, id).
-				Query(SelectedEventConfigParamName, selectedEventConfig)
-			cell.SetAttr("@click.self",
-				// the dialog of the listing closes by its closer
-				onclick.Go()+`;closer.show = false`)
+			cell.SetAttr("@click.self", pickExpr(ctx, id))
 			return cell
 		}
 	} else {
@@ -124,52 +131,10 @@ func (lcb *ListingComponentBuilder) BuildTable(ctx *web.EventContext, sr *Search
 
 		cellWrapperFunc = func(cell h.MutableAttrHTMLComponent, _, id string, obj interface{}, dataTableID string, ctx *web.EventContext) (comp h.HTMLComponent) {
 			comp = cell
-
-			onclick := web.Plaid().
-				Query(ParamID, id).
-				URL(b.mb.detailing.mb.Info().ListingHrefCtx(ctx)).
-				Query(ParamPostChangeCallback, reloadCb)
-
-			// The listing hosts one shared overlay per action (see itemFormHosts):
-			// a row just points it at its record and turns it on — no per-row plaid,
-			// one request, and closing destroys the overlay.
-			hosts := GetItemFormHosts(ctx)
-			var open string
-
-			if b.mb.detailing.mb.hasDetailing {
-				if b.mb.detailingDisabled {
-					return
-				}
-
-				if !b.mb.detailing.mb.CanDetailObj(obj, ctx) {
-					return
-				}
-				open = hosts.OpenDetailExpr(id)
-				onclick.EventFunc(actions.Detailing)
-			} else {
-				if b.mb.editingDisabled {
-					return
-				}
-
-				if !b.mb.editing.mb.CanEditObj(obj, ctx) {
-					return
-				}
-				open = hosts.OpenEditExpr(id)
-				onclick.EventFunc(actions.EditForm)
+			open, ok := lcb.recordOpen(ctx, id, obj, overlayMode, tempPortal, reloadCb)
+			if !ok {
+				return
 			}
-
-			onclick.Query(ParamOverlay, overlayMode.Up())
-
-			if overlayMode.Overlayed() {
-				onclick.Query(ParamTargetPortal, tempPortal)
-			}
-
-			if open == "" {
-				// no host around (component rendered outside a listing): fall back to
-				// the self-hosting event.
-				open = onclick.Go()
-			}
-
 			cell.SetAttr("@click.self",
 				open+fmt.Sprintf(`; locals.currEditingListItemID="%s-%s"`, dataTableID, id))
 			cell.SetAttr("@click.middle",
