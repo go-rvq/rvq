@@ -15,19 +15,30 @@
       class="mb-2 vx-advanced-select"
     >
       <template v-if="chips">
-        <div class="d-flex flex-wrap ga-2 pa-1">
+        <!-- many: a chip group (column); one: the chip alone -->
+        <component
+          :is="many ? 'v-chip-group' : 'div'"
+          v-bind="many ? { column: true } : {}"
+          class="d-flex flex-wrap ga-2 pa-1"
+          :class="many ? 'vx-advanced-select__chips' : ''"
+        >
           <!-- the text of the one chosen: clicked, the choice again (its
-               dialog); its open (itemHref) and its removal on its right -->
+               dialog; of many, of it: replaced in its place); its open
+               (itemHref) and its removal on its right. Its color the base
+               one (a group colors only the chip toggled) -->
           <v-chip
-            v-for="item in internalSelectedItems"
-            :color="chipColor"
+            v-for="(item, index) in internalSelectedItems"
+            :key="item[itemValue]"
+            :base-color="chipColor"
             variant="tonal"
             class="vx-advanced-select__chip"
             :class="{ 'cursor-pointer': canChange }"
           >
-            <span class="vx-advanced-select__item-text me-2" @click="canChange && openDialog()">{{
-              item[itemText]
-            }}</span>
+            <span
+              class="vx-advanced-select__item-text me-2"
+              @click.stop="canChange && openDialog(many ? index : -1)"
+              >{{ item[itemText] }}</span
+            >
             <template v-slot:append>
               <v-btn
                 v-if="itemHref"
@@ -69,7 +80,7 @@
               </v-btn>
             </template>
           </v-chip>
-        </div>
+        </component>
       </template>
 
       <v-list v-else density="compact" style="padding: 0">
@@ -278,7 +289,7 @@
 import draggable from 'vuedraggable'
 import VxDialog from '@/lib/Dialog.vue'
 
-import { computed, isReactive, onMounted, ref, toRaw, watch } from 'vue'
+import { computed, isReactive, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { itemsTree } from './advancedSelectTree'
 
 const props = defineProps({
@@ -376,6 +387,11 @@ const props = defineProps({
   // say); its middle button, the address in a new tab
   itemHref: { type: String, default: '' },
   openText: { type: String, default: 'Open' },
+  // openSelectionFunc({uid, selected, replace}): the choice by the listing
+  // of the records (its views, filters, search) in place of the dialog of
+  // the search; what it gives back comes to window.__vxSelects[uid](items,
+  // replace)
+  openSelectionFunc: { type: Function, default: null },
   // chipColor: the color of the chip of a record chosen (chips)
   chipColor: { type: String, default: 'primary' },
   removeText: { type: String, default: 'Remove' }
@@ -633,11 +649,56 @@ const dialogSearch = () => {
   }, 400)
 }
 
-const openDialog = () => {
+// uid: of the select, to whom the choice of the listing comes back
+// (openSelectionFunc)
+const uid = 'vxs' + Math.random().toString(36).slice(2)
+
+// applyChosen puts the items chosen in the listing: in place of the one
+// replaced (replace >= 0; one there already elsewhere, not again), else the
+// ones chosen (of one, the first)
+const applyChosen = (items: any[], replace: number) => {
+  const old = [...internalSelectedItems.value]
+  if (replace >= 0) {
+    const it = items[0]
+    if (!it) return
+    const others = old.filter((_, i) => i !== replace).map((x) => String(x[props.itemValue]))
+    if (others.includes(String(it[props.itemValue]))) return
+    const next = [...old]
+    next[replace] = it
+    internalSelectedItems.value = next
+  } else {
+    internalSelectedItems.value = many ? [...items] : items.slice(0, 1)
+  }
+  setValue(old)
+}
+
+// openDialog opens the choice: the listing of the records (openSelectionFunc,
+// the ones chosen marked; replace: the index of the one replaced, -1 none),
+// else the dialog of the search
+const openDialog = (replace?: any) => {
+  const r = typeof replace === 'number' ? replace : -1
+  if (props.openSelectionFunc) {
+    const w = window as any
+    w.__vxSelects = w.__vxSelects || {}
+    w.__vxSelects[uid] = applyChosen
+    props.openSelectionFunc({
+      uid,
+      replace: r,
+      selected: internalSelectedItems.value.map((x) => x[props.itemValue]),
+      // the title of the one replaced (said at the top of the choice)
+      replacing: r >= 0 ? internalSelectedItems.value[r]?.[props.itemText] || '' : ''
+    })
+    return
+  }
   dialogOpen.value = true
   dialogPage.value = 1
   loadDialog()
 }
+
+onBeforeUnmount(() => {
+  const w = window as any
+  if (w.__vxSelects) delete w.__vxSelects[uid]
+})
 
 // pick chooses item: one, the dialog closes; many, it is marked or unmarked
 // the dialog's items as a tree (itemParent), and the values chosen

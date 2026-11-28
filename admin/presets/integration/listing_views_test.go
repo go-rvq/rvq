@@ -77,6 +77,13 @@ func TestListingViews(t *testing.T) {
 			t.Errorf("the switcher: no %s", v)
 		}
 	}
+	// their icons their own (a tooltip in the button takes the place of an
+	// icon prop)
+	for _, icon := range []string{"mdi-table", "mdi-format-list-bulleted", "mdi-cards"} {
+		if !strings.Contains(body, "<v-icon :icon='\""+icon+"\"'") && !strings.Contains(body, `<v-icon :icon='"`+icon+`"'`) {
+			t.Errorf("the switcher: no icon %s", icon)
+		}
+	}
 	// the list by the request: the titles (the first text of its fields),
 	// a click opening the record
 	body = fire(actions.ReloadList, url.Values{presets.ParamView: {"list"}})
@@ -101,12 +108,26 @@ func TestListingViews(t *testing.T) {
 	if !strings.Contains(body, "data-listing-view='list'") || !strings.Contains(body, `"pickNote"`) || !strings.Contains(body, "mdi-check") {
 		t.Fatalf("opened to choose one: %.800s", body)
 	}
+	// one replacing another: said at the top, its cancel; the others fixed
+	// (disabled), not chosen again
+	body = fire(actions.OpenListingDialogForSelection, url.Values{presets.SelectedEventParamName: {"pickNote"},
+		presets.ParamSelectReplacing: {"zz-two"}, presets.ParamSelectedDisabledIds: {"1"}})
+	if !strings.Contains(body, "data-listing-selection-replacing") || !strings.Contains(body, "Replacing: zz-two") ||
+		!strings.Contains(body, "rvq-listing-selection__cancel") {
+		t.Errorf("replacing: no banner\n%.600s", body)
+	}
 	// several: a box each, the marked checked, the fixed disabled
 	sel = url.Values{presets.SelectedEventParamName: {"pickNotes"}, presets.ParamSelectMany: {"1"},
 		presets.ParamSelectedIds: {"1"}, presets.ParamSelectedDisabledIds: {"3"}}
 	body = fire(actions.OpenListingDialogForSelection, sel)
 	if !strings.Contains(body, "v-checkbox-btn") || !strings.Contains(body, "selected_ids") {
 		t.Fatalf("opened to choose several: %.800s", body)
+	}
+	// no handler that begins as a function called at once: Vue takes it for
+	// the handler, and calls it as it draws — the marks changed, the dialog
+	// drawn again, forever
+	if strings.Contains(body, ")(true)") || strings.Contains(body, ")(false)") || strings.Contains(body, "(($event) =>") {
+		t.Error("a handler of the list called as it is drawn")
 	}
 
 	// the defaults configured: the cards for the listing, the table to choose

@@ -105,9 +105,7 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 	sel := vx.VXSelectOne().Label(label).ItemValue("ID").ItemText("Text").ItemsSearcher(searcher).
 		Dialog(true).DialogTexts(label, msgs.SelectorSelect, msgs.SelectorChange, msgs.SelectorSearch,
 		msgs.SelectorNoItems, msgs.SelectorClose).
-		ItemTexts(msgs.SelectorOpen, msgs.SelectorRemove).
-		// the one chosen a chip: its change and its removal on its right
-		Chips(true)
+		ItemTexts(msgs.SelectorOpen, msgs.SelectorRemove)
 	if configuror != nil {
 		configuror(sel)
 	}
@@ -117,16 +115,7 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 	if b.readonly {
 		sel.Readonly(true)
 	}
-	if b.mb.Info().HasDetailing() {
-		// the text of the one chosen a link to its detail: clicked, in a
-		// dialog (as DetailingLink); its middle button, in a new tab
-		sel.ItemHref(b.mb.Info().DetailingHref("{id}", b.parents...)).
-			Attr("@open-item", web.Plaid().URL(b.mb.Info().ListingHref(b.parents...)).
-				EventFunc(actions.Detailing).
-				Query(presets.ParamID, web.Var("$event.ID")).
-				Query(presets.ParamOverlay, actions.Dialog).
-				Query(presets.ParamTargetPortal, actions.Dialog.PortalName()).Go())
-	}
+	chipsOf(sel, b.mb, b.parents, false, false)
 	value := b.chosen(ctx, sel, enc)
 	sel.Attr(":model-value", h.JSONString(value))
 	if b.onChange != "" {
@@ -176,4 +165,22 @@ func (b *RecordSelectBuilder) chosen(ctx *web.EventContext, sel *vx.VXAdvancedSe
 		sel.Items([]map[string]string{{"ID": id, "Text": fmt.Sprint(rec)}})
 	}
 	return id
+}
+
+// chipsOf makes sel (a select of the records of mb under the parents, in its
+// dialog) the one of the chips: each one chosen a chip — its text changes
+// it, its open (the detail: in a dialog, a new tab by the middle button)
+// and its removal on its right —, the choice by the listing of the records
+// (selectionFunc: its views, its filters; several, many — their order,
+// orderable —; the one of a chip replaced in its place).
+func chipsOf(sel *vx.VXAdvancedSelectBuilder, mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) {
+	sel.Chips(true).OpenSelectionFunc(selectionFunc(mb, parents, many, orderable))
+	if mb.Info().HasDetailing() {
+		sel.ItemHref(mb.Info().DetailingHref("{id}", parents...)).
+			Attr("@open-item", web.Plaid().URL(mb.Info().ListingHref(parents...)).
+				EventFunc(actions.Detailing).
+				Query(presets.ParamID, web.Var("$event.ID")).
+				Query(presets.ParamOverlay, actions.Dialog).
+				Query(presets.ParamTargetPortal, actions.Dialog.PortalName()).Go())
+	}
 }

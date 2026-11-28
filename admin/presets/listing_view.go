@@ -280,6 +280,19 @@ func markExpr(ctx *web.EventContext, id string) string {
 		Go()
 }
 
+// markToExpr is the script that marks the record id (mark) or unmarks it:
+// markExpr of a value given, not the event's.
+func markToExpr(ctx *web.EventContext, id string, mark bool) string {
+	return web.Plaid().
+		URL(ctx.R.RequestURI).
+		EventFunc(actions.UpdateListingDialog).
+		ValidQuery(ParamTargetPortal, ctx.R.FormValue(ParamTargetPortal)).
+		Query(ParamPortalID, ctx.R.FormValue(ParamPortalID)).
+		Query(ParamSelectedIds, web.Var(fmt.Sprintf(`{value: %s, add: %t, remove: %t}`, h.JSONString(id), mark, !mark))).
+		MergeQuery(true).
+		Go()
+}
+
 // recordOpen is the script that opens the record id (obj) of the listing —
 // its detail, else its form, in the overlay of the listing (its hosts:
 // itemFormHosts) —; ok false when it may not be opened.
@@ -341,13 +354,19 @@ func listView(vc *ListingViewContext) (h.HTMLComponent, error) {
 				Attr("@update:model-value", vc.Mark(id)).Attr("@click.stop", "")
 			item.Children(web.Slot(box).Name("prepend"), VListItemTitle(h.Text(vc.Title(obj))))
 			if !vc.IsFixed(id) {
-				item.Link(true).Attr("@click", fmt.Sprintf("(($event) => %s)(%t)", vc.Mark(id), !marked))
+				// a statement (no function called at once: Vue takes a text
+				// that begins as one for the handler itself, and calls it as
+				// it draws)
+				item.Link(true).Attr("@click", markToExpr(vc.Ctx, id, !marked))
 			}
 		default:
 			if icon := mb.menuIcon; icon != "" {
 				item.PrependIcon(icon)
 			}
-			if click := vc.Click(id, obj); click != "" {
+			if vc.Selection && vc.IsFixed(id) {
+				// chosen already (another place of the selection): not again
+				item.Disabled(true)
+			} else if click := vc.Click(id, obj); click != "" {
 				item.Link(true).Attr("@click", click)
 			}
 			if vc.Selection && vc.IsMarked(id) {
@@ -380,10 +399,12 @@ func (lcb *ListingComponentBuilder) viewSwitcher(ctx *web.EventContext, cur *Lis
 		if v.title != nil {
 			title = v.title(ctx.Context())
 		}
-		btn := VBtn("").Icon(v.icon).Size(SizeSmall).Density(DensityComfortable).
+		// its icon a child of its own: a tooltip in the button's slot takes
+		// the place of its icon prop
+		btn := VBtn("").Icon(true).Size(SizeSmall).Density(DensityComfortable).
 			Variant(VariantText).Attr("@click", ev.Go()).
 			Attr("aria-label", title).Attr("data-listing-view-switch", v.name).
-			Children(VTooltip(h.Text(title)).Activator("parent").Location("top"))
+			Children(VIcon(v.icon), VTooltip(h.Text(title)).Activator("parent").Location("top"))
 		if v == cur {
 			btn.Color(ColorPrimary).Variant(VariantTonal)
 		}

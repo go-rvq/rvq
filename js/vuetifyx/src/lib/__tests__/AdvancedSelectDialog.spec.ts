@@ -283,3 +283,89 @@ it('the icons of the one chosen: their texts the ones given', async () => {
     }
   }
 })
+
+// openSelectionFunc: the choice by the listing of the records — called with
+// the select's uid, the ones chosen (in order) and the one replaced (the
+// text of a chip of many: its index); what it gives back
+// (window.__vxSelects[uid]) replaces that one in its place (one chosen
+// elsewhere already, not again), or the ones chosen (many: all; one: the
+// first). Many: a chip group.
+it('openSelectionFunc: the listing chooses; a chip of many replaced in its place', async () => {
+  const calls: any[] = []
+  const wrapper = mountTemplate(AdvancedSelect, {
+    dialog: true,
+    chips: true,
+    many: true,
+    itemValue: 'ID',
+    itemText: 'Text',
+    items: [
+      { ID: '1', Text: 'one' },
+      { ID: '2', Text: 'two' },
+      { ID: '3', Text: 'three' }
+    ],
+    modelValue: ['1', '2', '3'],
+    openSelectionFunc: (o: any) => calls.push(o)
+  })
+  await flush()
+  await nextTick()
+  expect(wrapper.find('.vx-advanced-select__chips').exists()).toBe(true)
+  const w = window as any
+
+  // the text of the second: replaced in its place
+  await wrapper.findAll('.vx-advanced-select__item-text')[1].trigger('click')
+  expect(calls.at(-1).replace).toBe(1)
+  expect(calls.at(-1).selected).toEqual(['1', '2', '3'])
+  // the title of the one replaced, said at the top of the choice
+  expect(calls.at(-1).replacing).toBe('two')
+  const uid = calls.at(-1).uid
+  w.__vxSelects[uid]([{ ID: '9', Text: 'nine' }], 1)
+  await nextTick()
+  expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([['1', '9', '3']])
+  // one chosen elsewhere already: not again
+  w.__vxSelects[uid]([{ ID: '1', Text: 'one' }], 2)
+  await nextTick()
+  expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([['1', '9', '3']])
+
+  // the select chip: all of them, given back in their order
+  await wrapper.find('.vx-advanced-select__open').trigger('click')
+  expect(calls.at(-1).replace).toBe(-1)
+  w.__vxSelects[uid](
+    [
+      { ID: '3', Text: 'three' },
+      { ID: '5', Text: 'five' }
+    ],
+    -1
+  )
+  await nextTick()
+  expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([['3', '5']])
+  wrapper.unmount()
+  expect(w.__vxSelects[uid]).toBeUndefined()
+})
+
+it('openSelectionFunc of one: the first given back', async () => {
+  const calls: any[] = []
+  const wrapper = mountTemplate(AdvancedSelect, {
+    dialog: true,
+    chips: true,
+    itemValue: 'ID',
+    itemText: 'Text',
+    items: [{ ID: '1', Text: 'one' }],
+    modelValue: '1',
+    openSelectionFunc: (o: any) => calls.push(o)
+  })
+  await flush()
+  await nextTick()
+  expect(wrapper.find('.vx-advanced-select__chips').exists()).toBe(false)
+  await wrapper.find('.vx-advanced-select__item-text').trigger('click')
+  expect(calls.at(-1).replace).toBe(-1)
+  ;(window as any).__vxSelects[calls.at(-1).uid](
+    [
+      { ID: '2', Text: 'two' },
+      { ID: '3', Text: 'three' }
+    ],
+    -1
+  )
+  await nextTick()
+  expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['2'])
+  expect(wrapper.text()).toContain('two')
+})

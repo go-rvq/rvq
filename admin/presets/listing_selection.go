@@ -31,6 +31,9 @@ const (
 	// ParamSelectOrderable: the marked are put in order (their tab, a list
 	// dragged)
 	ParamSelectOrderable = "selectOrderable"
+	// ParamSelectReplacing is the title of the one a choice of one replaces
+	// (an item of several): said at its top, with its cancel
+	ParamSelectReplacing = "selectReplacing"
 )
 
 // IsListingSelection says the request is of the listing opened to choose
@@ -133,22 +136,24 @@ func (lcb *ListingComponentBuilder) selectionActions(ctx *web.EventContext, msgr
 		selected = queryIDs(ctx, ParamSelectedIds)
 		portalID = ctx.R.FormValue(ParamPortalID)
 		target   = ctx.R.FormValue(ParamTargetPortal)
-		tab      = ""
+		// the tabs' values never empty: a tab of the value "" is not one —
+		// the tabs (mandatory) would take the first, again and again
+		tab = "choose"
 	)
 	if isSelectedView(ctx) {
-		tab = "1"
+		tab = "selected"
 	}
 	tabs := VTabs(
 		VTab(h.Text(strings.ReplaceAll(msgr.ListingSelectionSelected, "{count}", strconv.Itoa(len(selected))))).
-			Value("1").Attr("data-listing-selection-tab", "selected"),
-		VTab(h.Text(msgr.ListingSelectionChoose)).Value("").Attr("data-listing-selection-tab", "choose"),
+			Value("selected").Attr("data-listing-selection-tab", "selected"),
+		VTab(h.Text(msgr.ListingSelectionChoose)).Value("choose").Attr("data-listing-selection-tab", "choose"),
 	).ModelValue(tab).Density(DensityCompact).Color(ColorPrimary).
 		Attr("@update:model-value", web.Plaid().
 			URL(ctx.R.RequestURI).
 			EventFunc(actions.UpdateListingDialog).
 			ValidQuery(ParamTargetPortal, target).
 			Query(ParamPortalID, portalID).
-			Query(ParamSelectedView, web.Var("$event")).
+			Query(ParamSelectedView, web.Var(`$event === 'selected' ? '1' : ''`)).
 			Query("page", "1").
 			MergeQuery(true).
 			Go()).
@@ -163,6 +168,23 @@ func (lcb *ListingComponentBuilder) selectionActions(ctx *web.EventContext, msgr
 			Go()+`;closer.show = false`).
 		Class("ml-2 rvq-listing-selection__done")
 	return h.Div(tabs, done).Class("d-flex align-center w-100")
+}
+
+// replacingBanner is the top of the listing opened to choose the one that
+// replaces another (ParamSelectReplacing): "Replacing: X", its cancel
+// (closing it, nothing changed); nil none.
+func replacingBanner(ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
+	title := ctx.R.URL.Query().Get(ParamSelectReplacing)
+	if title == "" || !IsListingSelection(ctx) {
+		return nil
+	}
+	return VAlert(
+		h.Div(
+			h.Span(strings.ReplaceAll(msgr.ListingSelectionReplacing, "{title}", title)).Class("flex-grow-1"),
+			VBtn(msgr.Cancel).Variant(VariantText).Size(SizeSmall).Attr("@click", "closer.show = false").
+				Class("rvq-listing-selection__cancel"),
+		).Class("d-flex align-center"),
+	).Type("info").Variant(VariantTonal).Density(DensityCompact).Class("mb-2").Attr("data-listing-selection-replacing", true)
 }
 
 // selectedOrderList is the tab of the marked of a selection put in order: a

@@ -80,6 +80,14 @@ func (b *VXAdvancedSelectBuilder) ItemTexts(open, remove string) *VXAdvancedSele
 	return b.Attr("open-text", open, "remove-text", remove)
 }
 
+// OpenSelectionFunc is a script function ({uid, selected, replace}) that
+// opens the choice in place of the dialog of the search (the listing of
+// the records): what it chooses comes back to window.__vxSelects[uid](items,
+// replace) — replace, the index of the one replaced (-1 none).
+func (b *VXAdvancedSelectBuilder) OpenSelectionFunc(js string) *VXAdvancedSelectBuilder {
+	return b.Attr(":open-selection-func", js)
+}
+
 // Readonly shows the ones chosen alone: no change, no removal, no choice.
 func (b *VXAdvancedSelectBuilder) Readonly(v bool) *VXAdvancedSelectBuilder {
 	return b.Attr(":readonly", v)

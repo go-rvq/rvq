@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 
@@ -104,7 +105,15 @@ type ModelSelectorBuilder struct {
 	configureSelector   func(fctx *presets.FieldContext, input *vx.VXAdvancedSelectBuilder)
 	recordEncodeFactory *RecordEncodeFactory
 	many                bool
+	orderable           bool
 	selectMode          SelectMode
+}
+
+// SetOrderable puts the records chosen (many) in order: in the tab of the
+// marked of its listing, dragged (the order they are saved in).
+func (b *ModelSelectorBuilder) SetOrderable(v bool) *ModelSelectorBuilder {
+	b.orderable = v
+	return b
 }
 
 // SelectMode is how a ModelSelectorBuilder chooses the record.
@@ -332,14 +341,21 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 				}
 			}
 
-			field := reflect.ValueOf(obj).Elem().FieldByName(field.Name)
-			field.Set(reflect.Zero(field.Type()))
-
+			// each one the user reaches (read again: a key forged, refused)
+			var entries []any
 			for _, key := range keys {
-				// the record whole, read (fetchByID)
-				if entry := fetchByID(b.foreignModel, key, ctx); entry != nil {
-					field.Set(reflect.Append(field, reflect.ValueOf(entry)))
+				entry, ok := b.reachable(key, ctx)
+				if !ok {
+					return errors.New(GetMessages(ctx.Context()).SelectorNotReachable)
 				}
+				if entry != nil {
+					entries = append(entries, entry)
+				}
+			}
+			assoc := reflect.ValueOf(obj).Elem().FieldByName(field.Name)
+			assoc.Set(reflect.Zero(assoc.Type()))
+			for _, entry := range entries {
+				assoc.Set(reflect.Append(assoc, reflect.ValueOf(entry)))
 			}
 		} else {
 			// the key the component submits (comp: "<Field>ID" for a
@@ -368,6 +384,10 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 						}
 					}
 				} else {
+					// one the user reaches (read again: a key forged, refused)
+					if _, ok := b.reachable(v[0], ctx); !ok {
+						return errors.New(GetMessages(ctx.Context()).SelectorNotReachable)
+					}
 					s, _ := b.foreignModel.CurrentDataOperator().Schema(obj)
 					// map the selected record's (possibly composite) key onto the
 					// owner's foreign-key columns, in related-primary-key order.
@@ -477,6 +497,8 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 			selector.Dialog(true).DialogTexts(field.Label, msgs.SelectorSelect, msgs.SelectorChange,
 				msgs.SelectorSearch, msgs.SelectorNoItems, msgs.SelectorClose).
 				ItemTexts(msgs.SelectorOpen, msgs.SelectorRemove)
+			// a chip each, chosen by the listing of the records
+			chipsOf(selector, b.foreignModel, parents, b.many, b.orderable)
 		}
 
 		configureSelector(field, selector)
@@ -726,6 +748,19 @@ func ModelSelect(model *presets.ModelBuilder, field string) {
 // no id of it or it is not there. An association saved with records made of
 // their id alone would write them again with their other columns empty —
 // NULL for a model.UUID, refused by a NOT NULL —: what is chosen is read.
+// reachable is the record key of the foreign model when the user reaches
+// it — lists the records, reads it under the parents of the selector,
+// fetches it in the model's scope (RecordSelect.Chosen) —; ok false not
+// (one forged, of another organization); an empty or zero key, none (ok).
+func (b *ModelSelectorBuilder) reachable(key string, ctx *web.EventContext) (rec any, ok bool) {
+	if id, err := b.foreignModel.ParseRecordID(key); err == nil && id.IsZero() || key == "" {
+		return nil, true
+	}
+	parents, _ := presets.ResolveParentsModelID(b.parents, ctx.R)
+	id, rec := RecordSelect(b.foreignModel).Parents(parents...).Value(key).Chosen(ctx)
+	return rec, id != ""
+}
+
 func fetchByID(mb *presets.ModelBuilder, key string, ctx *web.EventContext) any {
 	id, err := mb.ParseRecordID(key)
 	if err != nil || id.IsZero() {

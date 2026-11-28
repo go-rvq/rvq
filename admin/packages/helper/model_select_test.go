@@ -249,6 +249,9 @@ func TestModelSelector_SingleReadsColumnKey(t *testing.T) {
 	mb := b.Model(&selSimpleOwner{})
 	NewModelSelectorBuilder(mb, "Type").SetForeignModel(b.Model(&selSimpleType{})).Build()
 	mb.Editing().Only("Type")
+	// the record chosen (the setter reads it again: one the user does not
+	// reach is refused — TestModelSelector_RefusesUnreachable)
+	db.Create(&selSimpleType{ID: 2})
 
 	for _, key := range []string{"TypeID", "Type"} {
 		ctx := &web.EventContext{R: postFormRequest(url.Values{key: {"2"}})}
@@ -295,5 +298,27 @@ func TestModelSelector_NoneIsNil(t *testing.T) {
 		if owner.TypeID != nil {
 			t.Errorf("none sent as %q: owner.TypeID = %v, want nil", sent, *owner.TypeID)
 		}
+	}
+}
+
+// A key the user does not reach — none such, or forged — is refused under
+// the field (the setter reads it again: RecordSelect.Chosen), the foreign key
+// left as it was.
+func TestModelSelector_RefusesUnreachable(t *testing.T) {
+	db := newSelDB(t, &selSimpleType{}, &selSimpleOwner{})
+	b := presets.New(i18n.New()).DataOperator(gorm2op.DataOperator(db))
+	mb := b.Model(&selSimpleOwner{})
+	NewModelSelectorBuilder(mb, "Type").SetForeignModel(b.Model(&selSimpleType{})).Build()
+	mb.Editing().Only("Type")
+	db.Create(&selSimpleType{ID: 2})
+
+	ctx := &web.EventContext{R: postFormRequest(url.Values{"TypeID": {"99"}})}
+	owner := &selSimpleOwner{ID: 10, TypeID: 1}
+	vErr := mb.Editing().RunSetterFunc(&presets.FieldsSetterOptions{}, ctx, false, owner)
+	if !vErr.HaveErrors() || !strings.Contains(vErr.Error(), Messages_en_US.SelectorNotReachable) {
+		t.Fatalf("a key not reached: no error under the field (%v)", vErr.Error())
+	}
+	if owner.TypeID != 1 {
+		t.Errorf("the foreign key changed: %d", owner.TypeID)
 	}
 }

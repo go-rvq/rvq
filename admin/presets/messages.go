@@ -117,6 +117,7 @@ type Messages struct {
 	ListingSelectionSelected                   string                 `i18n:"label='Selected', hint='Tab of a listing opened to choose several records: the marked ones; {count} is how many.', fields=(;'{count}'='the number')"`
 	ListingViewTable                           string                 `i18n:"label='Table', hint='The view of a listing as a table (its columns), in its switcher of views.'"`
 	ListingViewList                            string                 `i18n:"label='List', hint='The view of a listing as a list (the titles of its records), in its switcher of views.'"`
+	ListingSelectionReplacing                  string                 `i18n:"label='Replacing: {title}', hint='Top of a listing opened to choose the one that replaces another chosen; {title} is the one replaced.', fields=(;'{title}'='the record replaced')"`
 	ListingSelectionChoose                     string                 `i18n:"label='Choose', hint='Tab of a listing opened to choose several records: the listing, where they are marked.'"`
 	BulkActionNoAvailableRecords               string                 `i18n:"label='Bulk action: none possible', hint='Shown when no selected record can take the action.'"`
 	BulkActionSelectedIdsProcessNoticeTemplate string                 `i18n:"label='Bulk action: some impossible', hint='Shown when some selected records cannot take the action.', fields=(;'{ids}'='those records')"`
@@ -342,6 +343,7 @@ var Messages_en_US = &Messages{
 	DetailingOpenLink:                  "Open",
 	ListingSelectionSelected:           "Selected ({count})",
 	ListingSelectionChoose:             "Choose",
+	ListingSelectionReplacing:          "Replacing: {title}",
 	ListingViewTable:                   "Table",
 	ListingViewList:                    "List",
 	BulkActionNoAvailableRecords:       "None of the selected records can be executed with this action.",
@@ -503,6 +505,7 @@ var Messages_pt_BR = &Messages{
 	DetailingOpenLink:                          "Abrir",
 	ListingSelectionSelected:                   "Selecionados ({count})",
 	ListingSelectionChoose:                     "Selecionar",
+	ListingSelectionReplacing:                  "Trocando: {title}",
 	ListingViewTable:                           "Tabela",
 	ListingViewList:                            "Lista",
 	BulkActionNoAvailableRecords:               "Nenhum dos registros selecionados podem ser executados com esta ação.",

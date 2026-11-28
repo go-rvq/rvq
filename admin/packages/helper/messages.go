@@ -18,13 +18,14 @@ type Messages struct {
 	ModuleDescription string           `i18n:"hint='Says what the module is, for whoever translates its texts.'"`
 	ErrFieldRequired  i18n.ErrorString `i18n:"hint='Error of a required field left empty.'"`
 
-	SelectorSelect  string `i18n:"hint='The chip that opens the dialog to choose a record.'"`
-	SelectorChange  string `i18n:"hint='The chip that opens the dialog to change the record chosen.'"`
-	SelectorSearch  string `i18n:"hint='The search field of the dialog of a selector.'"`
-	SelectorNoItems string `i18n:"hint='The list of the dialog of a selector when nothing is found.'"`
-	SelectorClose   string `i18n:"hint='The button that closes the dialog of a selector.'"`
-	SelectorOpen    string `i18n:"hint='Tooltip of the icon beside the record chosen in a selector that opens its detail (a dialog; a new tab by the middle button).'"`
-	SelectorRemove  string `i18n:"hint='Tooltip of the icon beside the record chosen in a selector that removes it from the choice.'"`
+	SelectorSelect       string `i18n:"hint='The chip that opens the dialog to choose a record.'"`
+	SelectorChange       string `i18n:"hint='The chip that opens the dialog to change the record chosen.'"`
+	SelectorSearch       string `i18n:"hint='The search field of the dialog of a selector.'"`
+	SelectorNoItems      string `i18n:"hint='The list of the dialog of a selector when nothing is found.'"`
+	SelectorClose        string `i18n:"hint='The button that closes the dialog of a selector.'"`
+	SelectorOpen         string `i18n:"hint='Tooltip of the icon beside the record chosen in a selector that opens its detail (a dialog; a new tab by the middle button).'"`
+	SelectorNotReachable string `i18n:"hint='Error of a selector given a record the user does not reach (not found, or of another they have no access to).'"`
+	SelectorRemove       string `i18n:"hint='Tooltip of the icon beside the record chosen in a selector that removes it from the choice.'"`
 }
 
 func (m *Messages) FromError(err error) error {
@@ -38,27 +39,29 @@ func (m *Messages) FromError(err error) error {
 
 var (
 	Messages_en_US = &Messages{
-		ModuleDescription: "Words shared by the helper components.",
-		ErrFieldRequired:  i18n.ErrorString(ErrFieldRequired.Error()),
-		SelectorSelect:    "Select",
-		SelectorChange:    "Change",
-		SelectorSearch:    "Search",
-		SelectorNoItems:   "Nothing found",
-		SelectorClose:     "Close",
-		SelectorOpen:      "Open",
-		SelectorRemove:    "Remove",
+		ModuleDescription:    "Words shared by the helper components.",
+		ErrFieldRequired:     i18n.ErrorString(ErrFieldRequired.Error()),
+		SelectorSelect:       "Select",
+		SelectorChange:       "Change",
+		SelectorSearch:       "Search",
+		SelectorNoItems:      "Nothing found",
+		SelectorClose:        "Close",
+		SelectorOpen:         "Open",
+		SelectorRemove:       "Remove",
+		SelectorNotReachable: "Record not found, or you have no access to it",
 	}
 
 	Messages_pt_BR = &Messages{
-		ModuleDescription: "Palavras compartilhadas pelos componentes auxiliares.",
-		ErrFieldRequired:  "Este campo não pode ser vazio",
-		SelectorSelect:    "Selecionar",
-		SelectorChange:    "Trocar",
-		SelectorSearch:    "Pesquisar",
-		SelectorNoItems:   "Nada encontrado",
-		SelectorClose:     "Fechar",
-		SelectorOpen:      "Abrir",
-		SelectorRemove:    "Remover",
+		ModuleDescription:    "Palavras compartilhadas pelos componentes auxiliares.",
+		ErrFieldRequired:     "Este campo não pode ser vazio",
+		SelectorSelect:       "Selecionar",
+		SelectorChange:       "Trocar",
+		SelectorSearch:       "Pesquisar",
+		SelectorNoItems:      "Nada encontrado",
+		SelectorClose:        "Fechar",
+		SelectorOpen:         "Abrir",
+		SelectorRemove:       "Remover",
+		SelectorNotReachable: "Registro não encontrado ou sem acesso",
 	}
 )
 
