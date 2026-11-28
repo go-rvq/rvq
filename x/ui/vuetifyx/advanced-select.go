@@ -90,7 +90,7 @@ func (b *VXAdvancedSelectBuilder) OpenSelectionFunc(js string) *VXAdvancedSelect
 
 // Readonly shows the ones chosen alone: no change, no removal, no choice.
 func (b *VXAdvancedSelectBuilder) Readonly(v bool) *VXAdvancedSelectBuilder {
-	return b.Attr(":readonly", v)
+	return b.Attr(":readonly", h.JSONString(v))
 }
 
 func (b *VXAdvancedSelectBuilder) Chips(v bool) *VXAdvancedSelectBuilder {

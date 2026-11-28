@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/model"
@@ -399,7 +400,10 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 	}
 
 	comp := func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
-		if field.ReadOnly {
+		// read only: of a dialog, the select itself (readonly: its chips,
+		// their open — no change, no removal), as edited; else its text
+		readonly := field.ReadOnly && b.selectMode == SelectDialog
+		if field.ReadOnly && !readonly {
 			if comp := b.ReadonlyComponent(field, ctx); comp == nil {
 				return nil
 			} else {
@@ -473,17 +477,27 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 			}
 		}
 
+		// read only, nothing chosen: nothing drawn
+		if readonly && len(asStrings(assign)) == 0 {
+			return nil
+		}
+
 		is := itemsSearcher(field, searcher)
 		selector := vx.VXSelectOne().
-			Label(field.Label).
+			Label(field.Label)
+		if readonly {
+			// nothing of it sent with the form
+			selector.Readonly(true)
+		} else {
 			// The submitted form key must match what setter reads: the belongs-to
 			// case binds the "<Field>ID" column (formKeySufix "ID"), while a
 			// many-to-many has no such column (formKeySufix "") and setter reads
 			// the association field key itself. A hardcoded "ID" here breaks the
 			// many case (the values arrive under an unread key and the association
 			// is cleared on save).
-			Attr(web.VField(field.FormKey+formKeySufix, assign)...).
-			ItemValue("ID").
+			selector.Attr(web.VField(field.FormKey+formKeySufix, assign)...)
+		}
+		selector.ItemValue("ID").
 			ItemText("Text").
 			ItemsSearcher(is).
 			// :model-value is a Vue (JS) binding: the value must be JSON-encoded
@@ -575,12 +589,10 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 	if !b.detailingDisabled {
 		d := b.Model.Detailing()
 		d.Field(b.Field).
-			ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) (comp h.HTMLComponent) {
-				if comp = b.ReadonlyComponent(field, ctx); comp == nil {
-					return
-				}
-				return vx.VXReadonlyField(comp).
-					Label(field.Label)
+			ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
+				// as the read only of the form (comp)
+				field.ReadOnly = true
+				return comp(field, ctx)
 			})
 
 		d.Except(b.Field + "ID")
@@ -656,6 +668,10 @@ func (b *ModelSelectorBuilder) RecordToString(ctx *web.EventContext, record any,
 	return b.foreignModel.RecordTitle(record, ctx)
 }
 
+// ListSeparator is put between the titles of several records drawn as text
+// (a listing's cell).
+const ListSeparator = " \u2022 "
+
 func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []string, ctx *web.EventContext, link bool) h.HTMLComponent {
 	var (
 		om = presets.GetOverlay(ctx)
@@ -706,6 +722,14 @@ func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []stri
 	)
 
 	if b.many {
+		// as text (a listing's cell): the titles apart, a bullet between —
+		// text only (v-pre: a title is not a Vue template)
+		if !link {
+			if len(text) == 0 {
+				return nil
+			}
+			return h.Span(strings.Join(text, ListSeparator)).Attr("v-pre", true)
+		}
 		var (
 			comp    h.HTMLComponents
 			records = reflect.ValueOf(record)
@@ -772,4 +796,18 @@ func fetchByID(mb *presets.ModelBuilder, key string, ctx *web.EventContext) any 
 		return nil
 	}
 	return r
+}
+
+// asStrings is the ids of an assign (one, or several): none, nil.
+func asStrings(v any) []string {
+	switch t := v.(type) {
+	case string:
+		if t == "" {
+			return nil
+		}
+		return []string{t}
+	case []string:
+		return t
+	}
+	return nil
 }
