@@ -201,3 +201,20 @@ func (c *MailSender) composeWith(b *MessageBuilder) {
 	b.verbatim = true
 	b.idFooter = c.IDFooter
 }
+
+// KindLabel is what the admin calls the kind of a message (contact.received):
+// the label of its family (its prefix, RegisterSubjectFamily); the kind
+// itself, of no family registered.
+func KindLabel(ctx context.Context, kind string) string {
+	name, _, _ := strings.Cut(kind, ".")
+	subjectFamiliesMu.RLock()
+	f, ok := subjectFamilies[name]
+	subjectFamiliesMu.RUnlock()
+	if !ok || f.Label == nil {
+		return kind
+	}
+	if l := f.Label(ctx); l != "" {
+		return l
+	}
+	return kind
+}
