@@ -175,6 +175,10 @@ func (b *RecordSelectBuilder) chosen(ctx *web.EventContext, sel *vx.VXAdvancedSe
 // orderable —; the one of a chip replaced in its place).
 func chipsOf(sel *vx.VXAdvancedSelectBuilder, mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) {
 	sel.Chips(true).OpenSelectionFunc(selectionFunc(mb, parents, many, orderable))
+	if many && orderable {
+		// the chips dragged in the form too
+		sel.Orderable(true)
+	}
 	if mb.Info().HasDetailing() {
 		sel.ItemHref(mb.Info().DetailingHref("{id}", parents...)).
 			Attr("@open-item", web.Plaid().URL(mb.Info().ListingHref(parents...)).

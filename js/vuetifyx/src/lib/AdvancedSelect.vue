@@ -22,64 +22,92 @@
           class="d-flex flex-wrap ga-2 pa-1"
           :class="many ? 'vx-advanced-select__chips' : ''"
         >
-          <!-- the text of the one chosen: clicked, the choice again (its
-               dialog; of many, of it: replaced in its place); its open
-               (itemHref) and its removal on its right. Its color the base
-               one (a group colors only the chip toggled) -->
-          <v-chip
-            v-for="(item, index) in internalSelectedItems"
-            :key="item[itemValue]"
-            :base-color="chipColor"
-            variant="tonal"
-            class="vx-advanced-select__chip"
-            :class="{ 'cursor-pointer': canChange }"
+          <!-- the chips put in order by dragging them by their handle
+               (orderable: dragChips). The text of the one chosen: clicked,
+               the choice again (its dialog; of many, of it: replaced in its
+               place); its open (itemHref) and its removal on its right. Its
+               color the base one (a group colors only the chip toggled).
+               (No comment in the item's slot: one child only) -->
+          <draggable
+            v-model="internalSelectedItems"
+            :item-key="itemValue"
+            :disabled="!dragChips"
+            handle=".vx-advanced-select__chip-handle"
+            ghost-class="vx-advanced-select__chip--ghost"
+            tag="div"
+            class="d-flex flex-wrap ga-2"
+            @start="startDragItems = internalSelectedItems"
+            @change="changeOrder"
           >
-            <span
-              class="vx-advanced-select__item-text me-2"
-              @click.stop="canChange && openDialog(many ? index : -1)"
-              >{{ item[itemText] }}</span
-            >
-            <template v-slot:append>
-              <v-btn
-                v-if="itemHref"
-                density="compact"
-                variant="text"
-                icon
-                size="small"
-                :href="hrefOf(item)"
-                :aria-label="openText"
-                class="vx-advanced-select__item-link"
-                @click.prevent.stop="openItem(item)"
+            <template #item="{ element: item, index }">
+              <v-chip
+                :base-color="chipColor"
+                variant="tonal"
+                class="vx-advanced-select__chip"
+                :class="{ 'cursor-pointer': canChange || openByChip }"
+                :href="openByChip ? hrefOf(item) : undefined"
+                @click="openByChip && chipOpen($event, item)"
               >
-                <v-icon icon="mdi-open-in-new" />
-                <v-tooltip activator="parent" location="top">{{ openText }}</v-tooltip>
-              </v-btn>
-              <v-btn
-                v-else-if="canChange && !many"
-                density="compact"
-                variant="text"
-                icon
-                class="vx-advanced-select__change"
-                @click="openDialog"
-                :aria-label="changeText"
-              >
-                <v-icon icon="mdi-swap-horizontal" />
-                <v-tooltip activator="parent" location="top">{{ changeText }}</v-tooltip>
-              </v-btn>
-              <v-btn
-                v-if="!readonly"
-                density="compact"
-                variant="text"
-                icon
-                class="vx-advanced-select__remove"
-                @click="removeItem(item[itemValue])"
-                :aria-label="removeText"
-              >
-                <v-icon icon="mdi-close" color="error" />
-                <v-tooltip activator="parent" location="top">{{ removeText }}</v-tooltip>
-              </v-btn>
+                <!-- its handle, before its text: the chip dragged by it -->
+                <template v-if="dragChips" v-slot:prepend>
+                  <v-icon
+                    icon="mdi-drag"
+                    size="small"
+                    class="vx-advanced-select__chip-handle cursor-grab me-1"
+                    @click.stop.prevent
+                  />
+                </template>
+                <!-- read only, the chip itself opens it (its link: the middle
+                 click in a new tab) -->
+                <span
+                  class="vx-advanced-select__item-text"
+                  :class="{ 'me-2': !readonly }"
+                  @click="canChange && ($event.stopPropagation(), openDialog(many ? index : -1))"
+                  >{{ item[itemText] }}</span
+                >
+                <template v-slot:append>
+                  <v-btn
+                    v-if="itemHref && !readonly"
+                    density="compact"
+                    variant="text"
+                    icon
+                    size="small"
+                    :href="hrefOf(item)"
+                    :aria-label="openText"
+                    class="vx-advanced-select__item-link"
+                    @click.prevent.stop="openItem(item)"
+                  >
+                    <v-icon icon="mdi-open-in-new" />
+                    <v-tooltip activator="parent" location="top">{{ openText }}</v-tooltip>
+                  </v-btn>
+                  <v-btn
+                    v-else-if="canChange && !many"
+                    density="compact"
+                    variant="text"
+                    icon
+                    class="vx-advanced-select__change"
+                    @click="openDialog"
+                    :aria-label="changeText"
+                  >
+                    <v-icon icon="mdi-swap-horizontal" />
+                    <v-tooltip activator="parent" location="top">{{ changeText }}</v-tooltip>
+                  </v-btn>
+                  <v-btn
+                    v-if="!readonly"
+                    density="compact"
+                    variant="text"
+                    icon
+                    class="vx-advanced-select__remove"
+                    @click="removeItem(item[itemValue])"
+                    :aria-label="removeText"
+                  >
+                    <v-icon icon="mdi-close" color="error" />
+                    <v-tooltip activator="parent" location="top">{{ removeText }}</v-tooltip>
+                  </v-btn>
+                </template>
+              </v-chip>
             </template>
-          </v-chip>
+          </draggable>
         </component>
       </template>
 
@@ -394,6 +422,8 @@ const props = defineProps({
   openSelectionFunc: { type: Function, default: null },
   // chipColor: the color of the chip of a record chosen (chips)
   chipColor: { type: String, default: 'primary' },
+  // orderable: the ones chosen (many) put in order by dragging their chips
+  orderable: { type: Boolean, default: false },
   removeText: { type: String, default: 'Remove' }
 })
 
@@ -415,6 +445,14 @@ const emit = defineEmits()
 const hrefOf = (item: any) =>
   props.itemHref.split('{id}').join(encodeURIComponent(item[props.itemValue]))
 const openItem = (item: any) => emit('openItem', item)
+// the chips dragged: several, in an order, editable
+const dragChips = computed(() => props.many && props.orderable && !props.readonly)
+// read only, with its address: the chip opens the one chosen (no icon)
+const openByChip = computed(() => props.readonly && !!props.itemHref)
+const chipOpen = (e: Event, item: any) => {
+  e.preventDefault()
+  openItem(item)
+}
 // canChange: the one chosen changed by its dialog (its text clicked)
 const canChange = computed(() => props.dialog && !props.readonly)
 
@@ -746,5 +784,8 @@ defineExpose({ openDialog, pick })
 <style>
 .vx-advanced-select__dialog--top {
   z-index: 100010 !important;
+}
+.vx-advanced-select__chip--ghost {
+  opacity: 0.4;
 }
 </style>

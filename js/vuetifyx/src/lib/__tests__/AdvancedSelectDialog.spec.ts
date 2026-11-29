@@ -201,7 +201,7 @@ it('itemHref: its open in place of its change, its text the choice again', async
 })
 
 // readonly: the one chosen alone — no change (its text changes nothing), no
-// removal, no choice — its open still (itemHref)
+// removal, no choice — its open still (itemHref): of a chip, the chip
 it('readonly: no change, no removal, no choice', async () => {
   for (const chips of [false, true]) {
     for (const modelValue of ['3', '']) {
@@ -225,8 +225,18 @@ it('readonly: no change, no removal, no choice', async () => {
       expect(wrapper.find('.vx-advanced-select__open').exists(), at).toBe(false)
       expect(wrapper.text(), at).not.toContain('Pick')
       if (modelValue) {
-        // its open still; its text changes nothing
-        expect(wrapper.find('a.vx-advanced-select__item-link').exists(), at).toBe(true)
+        // its open still — of a chip, the chip itself (a link: the middle
+        // click in a new tab), no icon —; its text changes nothing
+        expect(wrapper.find('a.vx-advanced-select__item-link').exists(), at).toBe(!chips)
+        if (chips) {
+          const chip = wrapper.find('a.vx-advanced-select__chip')
+          expect(chip.attributes('href'), at).toBe('/admin/recs/3')
+          await chip.trigger('click')
+          expect((wrapper.emitted('openItem') as any)?.at(-1)?.[0], at).toEqual({
+            ID: '3',
+            Text: 'rec 3'
+          })
+        }
         const text = wrapper.find('.vx-advanced-select__item-text')
         expect(text.text(), at).toBe('rec 3')
         await text.trigger('click')
@@ -366,4 +376,52 @@ it('openSelectionFunc of one: the first given back', async () => {
   await nextTick()
   expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['2'])
   expect(wrapper.text()).toContain('two')
+})
+
+// orderable (many, editable): each chip a handle before its text; a drop,
+// the value in the new order. Not orderable, of one, or read only: none
+it('chips orderable: dragged by their handle', async () => {
+  const items = [
+    { ID: '1', Text: 'rec 1' },
+    { ID: '2', Text: 'rec 2' },
+    { ID: '3', Text: 'rec 3' }
+  ]
+  const mount = (props: any) =>
+    mountTemplate(AdvancedSelect, {
+      dialog: true,
+      chips: true,
+      many: true,
+      itemValue: 'ID',
+      itemText: 'Text',
+      items,
+      modelValue: ['1', '2', '3'],
+      searchPageFunc: searchPage,
+      ...props
+    })
+  const wrapper = mount({ orderable: true })
+  await flush()
+  await nextTick()
+  const handles = wrapper.findAll('.vx-advanced-select__chip-handle')
+  expect(handles.length).toBe(3)
+  // before its text
+  const chip = wrapper.find('.vx-advanced-select__chip')
+  expect(chip.html().indexOf('chip-handle')).toBeLessThan(chip.html().indexOf('rec 1'))
+
+  const d: any = wrapper.findComponent({ name: 'draggable' })
+  d.vm.$emit('start')
+  d.vm.$emit('update:modelValue', [items[2], items[0], items[1]])
+  d.vm.$emit('change', { moved: { oldIndex: 2, newIndex: 0 } })
+  await nextTick()
+  expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([['3', '1', '2']])
+
+  for (const props of [
+    {},
+    { orderable: true, readonly: true },
+    { orderable: true, many: false, modelValue: '1' }
+  ]) {
+    const w = mount(props)
+    await flush()
+    await nextTick()
+    expect(w.findAll('.vx-advanced-select__chip-handle').length, JSON.stringify(props)).toBe(0)
+  }
 })

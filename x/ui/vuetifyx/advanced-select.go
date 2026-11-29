@@ -93,6 +93,12 @@ func (b *VXAdvancedSelectBuilder) Readonly(v bool) *VXAdvancedSelectBuilder {
 	return b.Attr(":readonly", h.JSONString(v))
 }
 
+// Orderable: the ones chosen (many) put in order by dragging their chips
+// (a handle before their text).
+func (b *VXAdvancedSelectBuilder) Orderable(v bool) *VXAdvancedSelectBuilder {
+	return b.Attr(":orderable", h.JSONString(v))
+}
+
 func (b *VXAdvancedSelectBuilder) Chips(v bool) *VXAdvancedSelectBuilder {
 	b.chips = v
 	return b
