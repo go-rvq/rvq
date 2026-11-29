@@ -160,6 +160,11 @@ func (b *Builder) NewJob(name string) *JobBuilder {
 	return j
 }
 
+// JobTitle is the title of the job of the kind name, in the language of ctx
+// (its own title, else its name's translation): what lists the jobs by
+// their kind shows (a dashboard).
+func (b *Builder) JobTitle(ctx *web.EventContext, name string) string { return b.jobTitle(ctx, name) }
+
 // jobTitle is the title of the job of the kind name, in the language of ctx.
 func (b *Builder) jobTitle(ctx *web.EventContext, name string) string {
 	if jb := b.getJobBuilder(name); jb != nil {
