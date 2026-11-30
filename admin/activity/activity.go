@@ -408,6 +408,12 @@ func (ab *Builder) AddEditRecordWithOldAndContext(ctx context.Context, old, now 
 	return fmt.Errorf("can't find model builder for %v", now)
 }
 
+// ContextWithDB is ctx with db as the database of the records added by it
+// (a transaction of the caller: the record kept or undone with it).
+func (ab *Builder) ContextWithDB(ctx context.Context, db *gorm.DB) context.Context {
+	return context.WithValue(ctx, ab.dbContextKey, db)
+}
+
 // GetDB get db from context
 func (ab *Builder) getDBFromContext(ctx context.Context) *gorm.DB {
 	if contextdb := ctx.Value(ab.dbContextKey); contextdb != nil {

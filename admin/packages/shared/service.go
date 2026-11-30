@@ -88,6 +88,20 @@ type Service struct {
 	installed []installedModel
 	// support are the models read as support (Support)
 	support supportModels
+	// eventHooks are told of each event of the history (OnEvent)
+	eventHooks []EventHook
+}
+
+// EventHook is told of an event of the history, written in tx.
+type EventHook func(tx *gorm.DB, e *Event) error
+
+// OnEvent tells h of each event of the history, in the transaction it is
+// written in (an error of h undoes it): the activity of the records
+// (LogTo), a notice.
+func (s *Service) OnEvent(h EventHook) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.eventHooks = append(s.eventHooks, h)
 }
 
 // MemberHook is told of the user joining or leaving the group of the
@@ -590,7 +604,18 @@ func (s *Service) event(tx *gorm.DB, e Event, o Origin) error {
 	s.mu.Unlock()
 	e.At = at
 	e.IP, e.UserAgent = o.IP, o.UserAgent
-	return tx.Create(&e).Error
+	if err := tx.Create(&e).Error; err != nil {
+		return err
+	}
+	s.mu.RLock()
+	hs := slices.Clone(s.eventHooks)
+	s.mu.RUnlock()
+	for _, h := range hs {
+		if err := h(tx, &e); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func rolePtr(id uuid.UUID) *uuid.UUID {
