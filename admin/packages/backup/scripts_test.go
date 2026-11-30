@@ -184,3 +184,39 @@ func TestScriptsRefuse(t *testing.T) {
 		}
 	}
 }
+
+// A manifest with a link out of the copy and another under it: the one
+// under it left out — nothing made out of the copy.
+func TestScriptsLinkUnderLink(t *testing.T) {
+	outside := t.TempDir()
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	fmt.Fprintf(zw, "#backup-manifest\t1\tx\t2026-01-01T00:00:00Z\tsite\t0\n")
+	fmt.Fprintf(zw, "-\t777\t0\t0\tl\tevil\t%s\n", outside)
+	fmt.Fprintf(zw, "-\t777\t0\t0\tl\tevil/planted\t/etc/passwd\n")
+	zw.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/session"):
+			w.Write([]byte(`{"token":"tok"}`))
+		case strings.HasSuffix(r.URL.Path, "/manifest"):
+			w.Write(gz.Bytes())
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	for _, sc := range []struct{ prog, text string }{
+		{"bash", bashScript(srv.URL+"/b", "x")}, {"python3", pythonScript(srv.URL+"/b", "x")},
+	} {
+		script := filepath.Join(t.TempDir(), "backup")
+		os.WriteFile(script, []byte(sc.text), 0o700)
+		cmd := exec.Command(sc.prog, script, t.TempDir())
+		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
+		out, _ := cmd.CombinedOutput()
+		if _, err := os.Lstat(filepath.Join(outside, "planted")); err == nil {
+			t.Errorf("%s: a link made out of the copy\n%s", sc.prog, out)
+			os.Remove(filepath.Join(outside, "planted"))
+		}
+	}
+}

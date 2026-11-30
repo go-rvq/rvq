@@ -173,7 +173,14 @@ while IFS=$'\t' read -r sum mode mtime size type path target; do
 done <"$MANIFEST"
 for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
   path=${LINKS[i]}
+  # again, now: no link of before on its way (one under another, left out)
+  if ! safe "$path"; then
+    echo "left out (a link on its way): $path" >&2
+    skipped=$((skipped + 1))
+    continue
+  fi
   mkdir -p -- "$(dirname -- "$path")"
+  [ -L "$(dirname -- "$path")" ] && continue
   ln -sfn -- "${LINKS[i + 1]}" "$path"
 done
 echo "downloaded $got, already here $kept, left out $skipped"
@@ -303,7 +310,7 @@ def main():
             os.chmod(full, mode)
         elif kind == 'l':
             # the links last: none written through before every file is
-            links.append((full, unquote(f[6])))
+            links.append((rel, unquote(f[6])))
         elif kind == 'f':
             os.makedirs(os.path.dirname(full), exist_ok=True)
             if os.path.isfile(full) and not os.path.islink(full) and b64sum(full) == sum_:
@@ -323,8 +330,23 @@ def main():
             os.chmod(full, mode)
             os.utime(full, ns=(mtime, mtime))
             done['got'] += 1
-    for full, target in links:
+    root = os.path.realpath(DEST)
+
+    def inside(p):
+        rp = os.path.realpath(p)
+        return rp == root or rp.startswith(root + os.sep)
+
+    for rel, target in links:
+        # again, now: no link of before on its way (one under another, left
+        # out), its folder really in the copy
+        full = safe(rel, True)
+        if full is None or not inside(os.path.dirname(full)):
+            print('left out (a link on its way):', rel, file=sys.stderr)
+            done['skipped'] += 1
+            continue
         os.makedirs(os.path.dirname(full), exist_ok=True)
+        if not inside(os.path.dirname(full)):
+            continue
         if os.path.lexists(full):
             os.remove(full)
         os.symlink(target, full)
