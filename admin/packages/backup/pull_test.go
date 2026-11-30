@@ -197,3 +197,56 @@ func TestPullSelfUpdate(t *testing.T) {
 		t.Errorf("another platform: updated (%q)", got)
 	}
 }
+
+// restore-db: the dump of the copy (its <source>.dump) into the database
+// of its app.backup.yml by pg_restore — none, or the one of its app.yml
+// (production's), refused.
+func TestRestoreDB(t *testing.T) {
+	b, root := setup(t, nil)
+	b.p = nil
+	os.MkdirAll(filepath.Join(root, "data"), 0o755)
+	os.WriteFile(filepath.Join(root, "data/db.dump"), []byte("PGDMP fake"), 0o600)
+	b.core.Source("db", func(ctx context.Context, st *xbackup.State) error {
+		if err := st.FS.Add("data/db.dump"); err != nil {
+			return err
+		}
+		st.FS.Meta("format", "pg_dump-custom")
+		return st.FS.Meta("dump", "data/db.dump")
+	})
+	ready := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), ready.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.clientBase = "/admin/!backup"
+	srv := httptest.NewServer(b.ClientHandler(nil))
+	defer srv.Close()
+	dest := t.TempDir()
+	if _, err := client.Pull(context.Background(), client.Options{Base: srv.URL + b.clientBase, Key: "rk_1", State: ready.ID, Dest: dest}); err != nil {
+		t.Fatal(err)
+	}
+	argsFile := filepath.Join(t.TempDir(), "args")
+	fake := filepath.Join(t.TempDir(), "pg_restore")
+	os.WriteFile(fake, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > "+argsFile+"\n"), 0o755)
+	restore := func() error {
+		return client.RestoreDB(context.Background(), client.RestoreOptions{Dest: dest, PgRestore: fake})
+	}
+	prod := "env:\n  DB_PARAMS: \"user=app password=x dbname=prod host=127.0.0.1 port=5432\"\n"
+	os.WriteFile(filepath.Join(dest, client.AppYML), []byte(prod), 0o600)
+	if err := restore(); err == nil || !strings.Contains(err.Error(), client.AppBackupYML) {
+		t.Errorf("no app.backup.yml: %v", err)
+	}
+	os.WriteFile(filepath.Join(dest, client.AppBackupYML), []byte("env:\n  DB_PARAMS: \"dbname=prod host=localhost\"\n"), 0o600)
+	if err := restore(); err == nil || !strings.Contains(err.Error(), "production") {
+		t.Errorf("the database of production: %v", err)
+	}
+	os.WriteFile(filepath.Join(dest, client.AppBackupYML), []byte("env:\n  DB_PARAMS: \"user=copy dbname=copy host=localhost port=5433\"\n"), 0o600)
+	if err := restore(); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(argsFile)
+	for _, want := range []string{"--clean", "--if-exists", "--no-owner", "user=copy dbname=copy host=localhost port=5433", filepath.Join(dest, "data/db.dump")} {
+		if !strings.Contains(string(got), want+"\n") {
+			t.Errorf("pg_restore %q: no %q", got, want)
+		}
+	}
+}

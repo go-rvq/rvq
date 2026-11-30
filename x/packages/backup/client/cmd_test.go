@@ -23,8 +23,8 @@ func TestRunPull(t *testing.T) {
 	if err := RunPull(context.Background(), "app", []string{"--key", "rk_1"}, &out, &errOut); err == nil {
 		t.Error("the key as a flag: taken")
 	}
-	if handled, _ := RunIfAsked([]string{"app", "backup", "restore-db"}); handled {
-		t.Error("not pull: handled")
+	if handled, _ := RunIfAsked([]string{"app", "backup", "other"}); handled {
+		t.Error("not a command of the client: handled")
 	}
 	if handled, _ := RunIfAsked([]string{"app", "serve"}); handled {
 		t.Error("another command: handled")

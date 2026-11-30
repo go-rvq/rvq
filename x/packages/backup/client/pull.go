@@ -7,6 +7,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -29,8 +30,11 @@ import (
 )
 
 // Dir is the folder of the client in the directory of the copy: its cache
-// of sums, its trash, its downloads begun.
+// of sums, its trash, its downloads begun, the manifest of the copy.
 const Dir = ".backup"
+
+// ManifestFile is the manifest of the state of the copy, in Dir.
+const ManifestFile = "manifest.gz"
 
 // Options are what Pull does.
 type Options struct {
@@ -209,9 +213,17 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 		res.Body.Close()
 		return nil, fmt.Errorf("backup client: the manifest: %s", res.Status)
 	}
-	m, err := backup.ReadManifest(res.Body)
+	raw, err := io.ReadAll(res.Body)
 	res.Body.Close()
 	if err != nil {
+		return nil, err
+	}
+	m, err := backup.ReadManifest(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	// the manifest of the copy, for what comes after it (restore-db, verify)
+	if err := writeFileAtomic(filepath.Join(p.root, Dir, ManifestFile), raw); err != nil {
 		return nil, err
 	}
 	p.o.Log("state %s: %d entries", m.Header.ID, len(m.Entries))
@@ -673,4 +685,25 @@ func (ix *localIndex) add(p *puller, rel, full string, fi fs.FileInfo) {
 	if _, ok := ix.bySum[s]; !ok {
 		ix.bySum[s] = full
 	}
+}
+
+// writeFileAtomic writes data to p whole or not at all (a file beside,
+// renamed), 0600.
+func writeFileAtomic(p string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(p), filepath.Base(p)+".*")
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(data); err == nil {
+		err = f.Close()
+	} else {
+		f.Close()
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), p)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }

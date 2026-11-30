@@ -10,16 +10,22 @@ import (
 	"os/signal"
 )
 
-// RunIfAsked runs `NAME backup pull …` (args, as os.Args) before the
-// application is built: no database, no boot — the client only. Called
+// RunIfAsked runs `NAME backup pull|restore-db …` (args, as os.Args)
+// before the application is built: no boot — the client only. Called
 // first in main; handled false when args are not such a run.
 func RunIfAsked(args []string) (handled bool, code int) {
-	if len(args) < 3 || args[1] != "backup" || args[2] != "pull" {
+	if len(args) < 3 || args[1] != "backup" {
+		return false, 0
+	}
+	run := map[string]func(ctx context.Context, name string, args []string, out, errOut io.Writer) error{
+		"pull": RunPull, "restore-db": RunRestore,
+	}[args[2]]
+	if run == nil {
 		return false, 0
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := RunPull(ctx, args[0], args[3:], os.Stdout, os.Stderr); err != nil {
+	if err := run(ctx, args[0], args[3:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "ERROR:", err)
 		return true, 1
 	}
