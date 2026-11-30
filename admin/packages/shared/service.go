@@ -1108,18 +1108,21 @@ func (s *Service) MemberChanged(ctx context.Context, group, user string, added b
 	})
 }
 
-// GroupsReordered says the groups of the user are in the order groups: what
-// the order of the groups decides for them — the None of a group on a record,
-// beaten by an access of a group before it — made again.
-func (s *Service) GroupsReordered(ctx context.Context, user string, groups []string) error {
+// GroupsReordered says the groups of the user changed order — the order of
+// Users.Groups —: what the order of the groups decides for them — the None
+// of a group on a record, beaten by an access of a group before it — made
+// again.
+func (s *Service) GroupsReordered(ctx context.Context, user string) error {
+	groups := s.o.Users.Groups(ctx, user)
 	return s.o.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return s.GroupsReorderedIn(tx, user, groups)
 	})
 }
 
 // GroupsReorderedIn is GroupsReordered in tx — the one where the order
-// changed (user.OnGroupOrderChange). No event: who reaches what does not
-// change by itself, only the group that decides it.
+// changed (user.OnGroupOrderChange) —, groups the order as written there
+// (read again from tx: the hook gives it). No event: who reaches what does
+// not change by itself, only the group that decides it.
 func (s *Service) GroupsReorderedIn(tx *gorm.DB, user string, groups []string) error {
 	if len(groups) < 2 {
 		return nil

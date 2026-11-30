@@ -358,12 +358,12 @@ func TestInstallGroupNone(t *testing.T) {
 	}
 	want("eva: Revisores before Estagiários", "bia", "dani")
 	f.users.Reorder("eva", "estag", "revisores")
-	if err := f.s.GroupsReordered(f.ctx, "eva", []string{"estag", "revisores"}); err != nil {
+	if err := f.s.GroupsReordered(f.ctx, "eva"); err != nil {
 		t.Fatal(err)
 	}
 	want("eva: Estagiários first", "bia", "dani", "eva")
 	f.users.Reorder("eva", "revisores", "estag")
-	if err := f.s.GroupsReordered(f.ctx, "eva", []string{"revisores", "estag"}); err != nil {
+	if err := f.s.GroupsReordered(f.ctx, "eva"); err != nil {
 		t.Fatal(err)
 	}
 	want("eva: Revisores first again", "bia", "dani")

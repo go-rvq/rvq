@@ -120,6 +120,21 @@ func memberChanged(db *gorm.DB, group, user uuid.UUID, added bool, by string) er
 
 var ErrGroupName = errors.New("user: a group needs a name")
 
+// ErrGroupOrder: an order of the groups of a user that is not theirs — a
+// group they are not in, one twice, one of theirs left out.
+var ErrGroupOrder = errors.New("user: not the groups of the user")
+
+// changeGroups runs fn in a transaction of db, the version of the groups
+// moved after it is done: a stack made while it ran (with what it had not
+// written yet) is not kept (GroupGeneration).
+func changeGroups(db *gorm.DB, fn func(tx *gorm.DB) error) error {
+	err := db.Transaction(fn)
+	if err == nil {
+		groupGeneration.Add(1)
+	}
+	return err
+}
+
 // CreateGroup makes a group.
 func CreateGroup(db *gorm.DB, name, description string) (*Group, error) {
 	if strings.TrimSpace(name) == "" {
@@ -132,7 +147,7 @@ func CreateGroup(db *gorm.DB, name, description string) (*Group, error) {
 // AddMember puts the user in the group, the last of their groups; already
 // there, nothing.
 func AddMember(db *gorm.DB, group, user uuid.UUID, by string) error {
-	return db.Transaction(func(tx *gorm.DB) error {
+	return changeGroups(db, func(tx *gorm.DB) error {
 		var n int64
 		if err := tx.Model(&GroupMember{}).Where("group_id = ? AND user_id = ?", group, user).Count(&n).Error; err != nil {
 			return err
@@ -158,7 +173,7 @@ func AddMember(db *gorm.DB, group, user uuid.UUID, by string) error {
 // RemoveMember takes the user out of the group: what they had by it, no
 // more.
 func RemoveMember(db *gorm.DB, group, user uuid.UUID, by string) error {
-	return db.Transaction(func(tx *gorm.DB) error {
+	return changeGroups(db, func(tx *gorm.DB) error {
 		res := tx.Where("group_id = ? AND user_id = ?", group, user).Delete(&GroupMember{})
 		if res.Error != nil || res.RowsAffected == 0 {
 			return res.Error
@@ -169,7 +184,7 @@ func RemoveMember(db *gorm.DB, group, user uuid.UUID, by string) error {
 
 // DeleteGroup deletes the group: its members out of it (each told).
 func DeleteGroup(db *gorm.DB, group uuid.UUID, by string) error {
-	return db.Transaction(func(tx *gorm.DB) error {
+	return changeGroups(db, func(tx *gorm.DB) error {
 		var users []uuid.UUID
 		if err := tx.Model(&GroupMember{}).Where("group_id = ?", group).Pluck("user_id", &users).Error; err != nil {
 			return err
@@ -195,21 +210,48 @@ func GroupsOf(db *gorm.DB, user uuid.UUID) (out []*Group, err error) {
 }
 
 // SetGroupPositions keeps the order of the groups of the user: each its
-// place in ids — in a transaction, the hooks of the order told
-// (OnGroupOrderChange).
+// place in ids — every group of theirs, once (else ErrGroupOrder, nothing
+// changed) —, in a transaction, the hooks of the order told
+// (OnGroupOrderChange) the order as written.
 func SetGroupPositions(db *gorm.DB, user uuid.UUID, ids []uuid.UUID) error {
-	return db.Transaction(func(tx *gorm.DB) error {
+	return changeGroups(db, func(tx *gorm.DB) error {
+		var have []uuid.UUID
+		if err := tx.Model(&GroupMember{}).Where("user_id = ?", user).Pluck("group_id", &have).Error; err != nil {
+			return err
+		}
+		seen := map[uuid.UUID]bool{}
+		for _, g := range ids {
+			if seen[g] || !slices.Contains(have, g) {
+				return ErrGroupOrder
+			}
+			seen[g] = true
+		}
+		if len(seen) != len(have) {
+			return ErrGroupOrder
+		}
 		for i, g := range ids {
-			if err := tx.Model(&GroupMember{}).Where("user_id = ? AND group_id = ?", user, g).Update("position", i).Error; err != nil {
-				return err
+			res := tx.Model(&GroupMember{}).Where("user_id = ? AND group_id = ?", user, g).Update("position", i)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return ErrGroupOrder
 			}
 		}
-		groupGeneration.Add(1)
+		// the order as written, read again: what the hooks decide by
+		gs, err := GroupsOf(tx, user)
+		if err != nil {
+			return err
+		}
+		order := make([]uuid.UUID, len(gs))
+		for i, g := range gs {
+			order[i] = g.ID
+		}
 		hooksMu.Lock()
 		hs := slices.Clone(orderHooks)
 		hooksMu.Unlock()
 		for _, h := range hs {
-			if err := h(tx, user, ids); err != nil {
+			if err := h(tx, user, order); err != nil {
 				return err
 			}
 		}

@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"slices"
@@ -176,5 +177,23 @@ func TestGroupOrderHook(t *testing.T) {
 	gs, _ := GroupsOf(db, eva)
 	if len(gs) != 2 || gs[0].ID != b.ID {
 		t.Errorf("a hook's error: the order changed anyway (%s first)", gs[0].Name)
+	}
+
+	// not the user's groups: refused, nothing changed, no hook told
+	fail = false
+	told = nil
+	other, _ := CreateGroup(db, "OC", "")
+	for name, ids := range map[string][]uuid.UUID{
+		"a group they are not in": {a.ID, other.ID},
+		"one twice":               {a.ID, a.ID},
+		"one left out":            {a.ID},
+		"one more":                {a.ID, b.ID, other.ID},
+	} {
+		if err := SetGroupPositions(db, eva, ids); !errors.Is(err, ErrGroupOrder) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if gs, _ = GroupsOf(db, eva); gs[0].ID != b.ID || told != nil {
+		t.Errorf("an order refused: changed (%s first) or told (%v)", gs[0].Name, told)
 	}
 }
