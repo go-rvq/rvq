@@ -68,7 +68,7 @@ import {
   type Tab,
   canvas as newCanvas,
   changes,
-  colored,
+  coloredPreview,
   croppedSize,
   cropped,
   annotated,
@@ -353,7 +353,7 @@ function makeCut() {
     cutKey = key
     cutPrev.value = cropped(orientedPrev.value, e, FIXO_IS_SIZE, kPrev.value)
   }
-  colorPrev.value = colored(cutPrev.value!, e)
+  colorPrev.value = coloredPreview(cutPrev.value!, e)
   stats.value = null
 }
 
@@ -1284,7 +1284,7 @@ function paintPreview() {
     const k = kPrev.value
     img = newCanvas(r.width * k, r.height * k)
     img.getContext('2d')!.drawImage(orientedPrev.value, r.x * k, r.y * k, r.width * k, r.height * k, 0, 0, img.width, img.height)
-    img = annotated(colored(img, e), {...e, annotations: []})
+    img = annotated(coloredPreview(img, e), {...e, annotations: []})
   } else {
     img = compare.value ? orientedPrev.value : annotated(colorPrev.value || orientedPrev.value, e, (colorPrev.value?.width || 1) / Math.max(1, cutSize.value.w))
   }

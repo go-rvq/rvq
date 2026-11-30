@@ -10,6 +10,7 @@ import type {Quad, Pixels} from './perspective'
 import {isWholeImage, outputSize, warp} from './perspective'
 import type {Colors} from './colors'
 import {applyColors, isNeutral, neutral} from './colors'
+import {glColored} from './colors-gl'
 import type {Annotation} from './annotations'
 import {drawAll} from './annotations'
 import {canvas, oriented, type Rotation} from './orient'
@@ -182,6 +183,14 @@ export function turnedSize(w: number, h: number, rotate: number): {width: number
 export function colored(src: HTMLCanvasElement, e: Edit): HTMLCanvasElement {
   if (isNeutral(e.colors)) return src
   return canvasOf(applyColors(pixelsOf(src), e.colors))
+}
+
+// coloredPreview: colored for what is seen — by WebGL when there is one (a
+// control dragged followed at once), else as colored. The image saved is
+// colored's (render).
+export function coloredPreview(src: HTMLCanvasElement, e: Edit): HTMLCanvasElement {
+  if (isNeutral(e.colors)) return src
+  return glColored(src, e.colors) ?? colored(src, e)
 }
 
 // annotated: the annotations over the image (scaled by k).

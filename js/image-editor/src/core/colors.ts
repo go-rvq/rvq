@@ -205,18 +205,22 @@ export function toneLUT(c: Colors): Uint8ClampedArray {
   return lut
 }
 
+// gains: the gain of each channel — the white balance; the temperature, red
+// and blue apart; the tint, green against magenta (applyColors, and the
+// preview by WebGL, colors-gl).
+export function gains(c: Colors): [number, number, number] {
+  const t = c.temperature / 100
+  const tn = c.tint / 100
+  return [c.wb[0] * (1 + 0.15 * t + 0.05 * tn), c.wb[1] * (1 - 0.1 * tn), c.wb[2] * (1 - 0.15 * t + 0.05 * tn)]
+}
+
 // applyColors: the controls on the pixels (a copy).
 export function applyColors(px: Pixels, c: Colors): Pixels {
   const out = new Uint8ClampedArray(px.data)
   if (isNeutral(c)) return {width: px.width, height: px.height, data: out}
   const lut = toneLUT(c)
   const sat = 1 + c.saturation / 100
-  // temperature: red and blue apart; tint: green against magenta
-  const t = c.temperature / 100
-  const tn = c.tint / 100
-  const gr = c.wb[0] * (1 + 0.15 * t + 0.05 * tn)
-  const gg = c.wb[1] * (1 - 0.1 * tn)
-  const gb = c.wb[2] * (1 - 0.15 * t + 0.05 * tn)
+  const [gr, gg, gb] = gains(c)
   for (let i = 0; i < out.length; i += 4) {
     let r = clamp(out[i] * gr)
     let g = clamp(out[i + 1] * gg)
