@@ -362,7 +362,38 @@ func (b *Builder) downloadSection(s *BackupState, ctx *web.EventContext) h.HTMLC
 			routeRow("GET", base+"/"+s.ID+"/files/<path>", m.RouteFiles),
 		)).Density(v.DensityCompact).Attr("data-backup-routes", true),
 		h.Div(h.Text(m.KeyNeeded)).Class("mt-2 text-caption"),
+		b.howToUse(m, base, s.ID),
 	).Attr("data-backup-download", true)
+}
+
+// howToUse are the ways of downloading the state id of base, in tabs: the
+// client of the application, a Bash script, a Python one — the address and
+// the state filled, the key in the environment.
+func (b *Builder) howToUse(m *Messages, base, id string) h.HTMLComponent {
+	code := func(language, text string) h.HTMLComponent {
+		return h.Tag("vx-code").Attr(":code", h.JSONString(text)).Attr("language", language).Attr(":line-numbers", "false")
+	}
+	tabs := []struct {
+		key, title string
+		body       h.HTMLComponent
+	}{
+		{"client", m.TabClient, h.Div(h.Div(h.Text(m.ClientHint)).Class("text-caption mb-2"), code("bash", clientCommand(base, id)))},
+		{"bash", m.TabBash, code("bash", bashScript(base, id))},
+		{"python", m.TabPython, code("python", pythonScript(base, id))},
+	}
+	var heads, items h.HTMLComponents
+	for _, t := range tabs {
+		heads = append(heads, v.VTab(h.Text(t.title)).Value(t.key).Attr("data-backup-howto-tab", t.key))
+		items = append(items, v.VWindowItem(t.body).Value(t.key))
+	}
+	return h.Div(
+		h.Div(h.Strong(m.HowToUse)).Class("mt-4"),
+		h.Div(h.Text(m.ScriptsKey)).Class("text-caption mb-1"),
+		web.Scope(
+			v.VTabs(heads...).Attr("v-model", "locals.tab").Density(v.DensityCompact).Color(v.ColorPrimary),
+			v.VWindow(items...).Attr("v-model", "locals.tab").Class("mt-2"),
+		).Slot("{ locals }").LocalsInit(`{tab: "client"}`),
+	).Attr("data-backup-howto", true)
 }
 
 // configureSessions: the history of the downloads of a state, read only.

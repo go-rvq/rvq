@@ -85,6 +85,12 @@ type Messages struct {
 	RouteFiles                      string `i18n:"hint='What the route !files gives.'"`
 	StateIDLabel                    string `i18n:"hint='Label of the id of the state, for the client.'"`
 	KeyNeeded                       string `i18n:"hint='Says what an access key needs to download.'"`
+	HowToUse                        string `i18n:"hint='Title of the ways of downloading a state (the tabs of the client, Bash and Python).'"`
+	TabClient                       string `i18n:"hint='Tab: the client of the application (app backup pull).'"`
+	TabBash                         string `i18n:"hint='Tab: a Bash script (curl).'"`
+	TabPython                       string `i18n:"hint='Tab: a Python script (its standard library).'"`
+	ScriptsKey                      string `i18n:"hint='Says the access key goes in the environment (BACKUP_KEY), never in the script.'"`
+	ClientHint                      string `i18n:"hint='Says why the client of the application is the way recommended.'"`
 	PartialWarning                  string `i18n:"hint='Warning of a partial state.'"`
 	ColSource                       string `i18n:"hint='Column of the table by source: the source.'"`
 	ColFiles                        string `i18n:"hint='Column of the table by source: the files.'"`
@@ -185,6 +191,12 @@ var Messages_en_US = &Messages{
 	RouteFiles:                      "a file of the manifest (the token; Range, If-Match)",
 	StateIDLabel:                    "State",
 	KeyNeeded:                       "The client opens a session with an access key (your profile › Access keys) that does not deny this page's Download permission.",
+	HowToUse:                        "How to download",
+	TabClient:                       "Client (app)",
+	TabBash:                         "Bash (curl)",
+	TabPython:                       "Python",
+	ScriptsKey:                      "The access key goes in the environment, BACKUP_KEY — never in the script. The scripts download only what is missing or differs; run again, they resume.",
+	ClientHint:                      "The recommended way: the same program of the application compares with what you have, copies moved files locally, keeps the removed ones in a trash, downloads in parallel and resumes.",
 	PartialWarning:                  "Partial: some sources were left out — it does not start the application alone.",
 	ColSource:                       "Source",
 	ColFiles:                        "Files",
@@ -285,6 +297,12 @@ var Messages_pt_BR = &Messages{
 	RouteFiles:                      "um arquivo do manifesto (pelo token; Range, If-Match)",
 	StateIDLabel:                    "State",
 	KeyNeeded:                       "O cliente abre uma sessão com uma chave de acesso (o seu perfil › Chaves de acesso) que não negue a permissão Baixar desta página.",
+	HowToUse:                        "Como baixar",
+	TabClient:                       "Cliente (app)",
+	TabBash:                         "Bash (curl)",
+	TabPython:                       "Python",
+	ScriptsKey:                      "A chave de acesso vai no ambiente, BACKUP_KEY — nunca no script. Os scripts baixam só o que falta ou difere; rodados de novo, retomam.",
+	ClientHint:                      "O caminho recomendado: o próprio programa da aplicação compara com o que você já tem, copia localmente os arquivos movidos, guarda os removidos numa lixeira, baixa em paralelo e retoma.",
 	PartialWarning:                  "Parcial: algumas fontes ficaram de fora — não sobe a aplicação sozinho.",
 	ColSource:                       "Fonte",
 	ColFiles:                        "Arquivos",
