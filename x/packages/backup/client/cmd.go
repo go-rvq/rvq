@@ -38,7 +38,7 @@ func RunPull(ctx context.Context, name string, args []string, out, errOut io.Wri
 	workers := fs.Int("workers", 6, "the downloads at a time")
 	insecure := fs.Bool("insecure-http", false, "take an http address of another machine (the key and the data without TLS)")
 	quiet := fs.Bool("quiet", false, "say only the summary")
-	noSelf := fs.Bool("no-self-update", false, "do not update this program to the binary of the state first")
+	self := fs.Bool("self-update", false, "update this program to the binary of the state first, and run again (https only: the binary is run)")
 	fs.Usage = func() {
 		fmt.Fprintf(errOut, "usage: BACKUP_KEY=… %s backup pull [flags]\n\n"+
 			"Brings a state of the backup into a directory: only what is missing or differs, a file moved\n"+
@@ -60,7 +60,7 @@ func RunPull(ctx context.Context, name string, args []string, out, errOut io.Wri
 		return fmt.Errorf("the access key: BACKUP_KEY")
 	}
 	o := Options{Base: *from, Key: key, State: *state, Dest: *dest, Workers: *workers, Insecure: *insecure,
-		SelfUpdate: !*noSelf}
+		SelfUpdate: *self}
 	if !*quiet {
 		o.Log = func(format string, a ...any) { fmt.Fprintf(errOut, format+"\n", a...) }
 	}

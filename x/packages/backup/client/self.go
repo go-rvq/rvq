@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
-	"strings"
 
 	"github.com/go-rvq/rvq/x/packages/backup"
 )
+
+// AppSource is the source of the state whose binary the client takes
+// (backup.AppSource, registered as "app").
+const AppSource = "app"
 
 // UpdatedEnv is the variable a client run again after it updated itself
 // has: the sum of the binary it became (no update again to the same: a
@@ -35,7 +37,13 @@ func (u *Updated) Error() string {
 // path of the program updated; "" when it is the same, or it cannot be
 // (another platform, a state with no binary, a folder not writable: said).
 func (p *puller) selfUpdate(ctx context.Context, m *backup.Manifest) (*Updated, error) {
-	src, rel := sourceMeta(m, "binary")
+	// the binary is run: only over TLS (or on this machine), only the one of
+	// the source of the application
+	if p.base.Scheme != "https" && !local(p.base.Hostname()) {
+		return nil, errors.New("backup client: the program is updated over https only (the binary is run)")
+	}
+	rel := m.Header.Meta[AppSource+".binary"]
+	src := AppSource
 	if rel == "" {
 		return nil, nil
 	}
@@ -103,20 +111,4 @@ func (p *puller) selfUpdate(ctx context.Context, m *backup.Manifest) (*Updated, 
 		return nil, err
 	}
 	return &Updated{Path: exe, Sum: e.Sum.String()}, nil
-}
-
-// sourceMeta is the meta name of a source of m ("<source>.<name>", the
-// first source in order that has it): the source and the value; "" none.
-func sourceMeta(m *backup.Manifest, name string) (source, value string) {
-	var keys []string
-	for k := range m.Header.Meta {
-		if strings.HasSuffix(k, "."+name) {
-			keys = append(keys, k)
-		}
-	}
-	sort.Strings(keys)
-	if len(keys) == 0 {
-		return "", ""
-	}
-	return strings.TrimSuffix(keys[0], "."+name), m.Header.Meta[keys[0]]
 }

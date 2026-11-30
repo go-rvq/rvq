@@ -52,8 +52,9 @@ type Options struct {
 	HTTP *http.Client
 	// Log, when given, is told what is done.
 	Log func(format string, args ...any)
-	// SelfUpdate makes the program the binary of the state first (its
-	// platform's): Pull answers *Updated, to run it again.
+	// SelfUpdate makes the program the binary of the state first — of the
+	// source AppSource, of its platform, over https only (it is run) —:
+	// Pull answers *Updated, to run it again. Off by default.
 	SelfUpdate bool
 	// Executable is the program updated ("": the one running).
 	Executable string
