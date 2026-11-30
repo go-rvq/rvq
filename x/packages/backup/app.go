@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -13,6 +14,9 @@ import (
 type AppOptions struct {
 	// Binary is the program ("": the one running, os.Executable).
 	Binary string
+	// Platform is the binary's, GOOS/GOARCH (Binary "": the one running's;
+	// else "", unknown: no client updates itself by it).
+	Platform string
 	// Config are the files of the configuration, of the root — those not
 	// there are left out (default: app.yml, app.yaml, .env). The secure
 	// key (.secure_key) is never one: the copy makes its own.
@@ -21,15 +25,18 @@ type AppOptions struct {
 
 // AppSource is the source of the application itself: its binary — at its
 // path of the root, or "app" when it is out of it — and its configuration.
-// Meta: "binary", its path in the state; "config", the files, ",".
+// Meta: "binary", its path in the state; "platform", its GOOS/GOARCH (the
+// client updates itself by it, of its own platform only); "config", the
+// files, ",".
 func AppSource(o AppOptions) SourceFunc {
 	return func(ctx context.Context, st *State) error {
-		bin := o.Binary
+		bin, platform := o.Binary, o.Platform
 		if bin == "" {
 			var err error
 			if bin, err = os.Executable(); err != nil {
 				return err
 			}
+			platform = runtime.GOOS + "/" + runtime.GOARCH
 		}
 		bin, err := filepath.EvalSymlinks(bin)
 		if err != nil {
@@ -44,6 +51,11 @@ func AppSource(o AppOptions) SourceFunc {
 		}
 		if err := st.FS.Meta("binary", at); err != nil {
 			return err
+		}
+		if platform != "" {
+			if err := st.FS.Meta("platform", platform); err != nil {
+				return err
+			}
 		}
 		config := o.Config
 		if config == nil {

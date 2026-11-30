@@ -52,6 +52,11 @@ type Options struct {
 	HTTP *http.Client
 	// Log, when given, is told what is done.
 	Log func(format string, args ...any)
+	// SelfUpdate makes the program the binary of the state first (its
+	// platform's): Pull answers *Updated, to run it again.
+	SelfUpdate bool
+	// Executable is the program updated ("": the one running).
+	Executable string
 }
 
 // Report is what a pull did.
@@ -209,6 +214,13 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 		return nil, err
 	}
 	p.o.Log("state %s: %d entries", m.Header.ID, len(m.Entries))
+	if p.o.SelfUpdate {
+		if u, err := p.selfUpdate(ctx, m); err != nil {
+			return nil, err
+		} else if u != nil {
+			return nil, u
+		}
+	}
 
 	local, err := p.scan(m)
 	if err != nil {
@@ -495,70 +507,16 @@ func (p *puller) fetch(ctx context.Context, e backup.Entry) error {
 		return nil
 	}
 	part := filepath.Join(p.root, Dir, "tmp", e.Sum.String()+".part")
-	var have int64
-	if fi, err := os.Lstat(part); err == nil && fi.Mode().IsRegular() {
-		have = fi.Size()
+	n, err := p.downloadTo(ctx, e, part)
+	if errors.Is(err, errChanged) {
+		p.o.Log("changed since the state, left for the next: %s", e.Path)
+		p.mu.Lock()
+		p.report.Changed++
+		p.mu.Unlock()
+		return nil
 	}
-	if have > e.Size {
-		os.Remove(part)
-		have = 0
-	}
-	n := int64(0)
-	if have < e.Size || e.Size == 0 {
-		tok, err := p.session(ctx)
-		if err != nil {
-			return err
-		}
-		hdr := map[string]string{"If-Match": `"` + e.Sum.String() + `"`}
-		if have > 0 {
-			hdr["Range"] = fmt.Sprintf("bytes=%d-", have)
-			hdr["If-Range"] = `"` + e.Sum.String() + `"`
-		}
-		res, err := p.do(ctx, http.MethodGet, p.report.State+"/files/"+e.Path, tok, hdr)
-		if err != nil {
-			return err
-		}
-		defer res.Body.Close()
-		flags := os.O_WRONLY | os.O_CREATE
-		switch res.StatusCode {
-		case http.StatusOK:
-			flags |= os.O_TRUNC
-		case http.StatusPartialContent:
-			flags |= os.O_APPEND
-		case http.StatusPreconditionFailed:
-			p.o.Log("changed since the state, left for the next: %s", e.Path)
-			os.Remove(part)
-			p.mu.Lock()
-			p.report.Changed++
-			p.mu.Unlock()
-			return nil
-		default:
-			return fmt.Errorf("%s", res.Status)
-		}
-		f, err := os.OpenFile(part, flags, 0o600)
-		if err != nil {
-			return err
-		}
-		n, err = io.Copy(f, res.Body)
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
-			return err
-		}
-	}
-	if _, err := os.Stat(part); errors.Is(err, fs.ErrNotExist) {
-		if err := os.WriteFile(part, nil, 0o600); err != nil {
-			return err
-		}
-	}
-	fi, err := os.Lstat(part)
 	if err != nil {
 		return err
-	}
-	if s, err := backup.SumFile(nil, part, fi); err != nil || s != e.Sum {
-		os.Remove(part)
-		return fmt.Errorf("a wrong sum: downloaded again next time")
 	}
 	if err := p.put(part, full, e); err != nil {
 		return err
@@ -568,6 +526,76 @@ func (p *puller) fetch(ctx context.Context, e backup.Entry) error {
 	p.report.Bytes += n
 	p.mu.Unlock()
 	return nil
+}
+
+// downloadTo brings the file of e into part — resumed (Range, If-Range)
+// from what part has, asked with If-Match (changed since the state:
+// errChanged) —, its sum checked: the bytes brought.
+func (p *puller) downloadTo(ctx context.Context, e backup.Entry, part string) (int64, error) {
+	var have int64
+	if fi, err := os.Lstat(part); err == nil && fi.Mode().IsRegular() {
+		have = fi.Size()
+	} else if err == nil {
+		return 0, fmt.Errorf("%w: %s not a file", ErrNotSafe, part)
+	}
+	if have > e.Size {
+		os.Remove(part)
+		have = 0
+	}
+	n := int64(0)
+	if have < e.Size || e.Size == 0 {
+		tok, err := p.session(ctx)
+		if err != nil {
+			return 0, err
+		}
+		hdr := map[string]string{"If-Match": `"` + e.Sum.String() + `"`}
+		if have > 0 {
+			hdr["Range"] = fmt.Sprintf("bytes=%d-", have)
+			hdr["If-Range"] = `"` + e.Sum.String() + `"`
+		}
+		res, err := p.do(ctx, http.MethodGet, p.report.State+"/files/"+e.Path, tok, hdr)
+		if err != nil {
+			return 0, err
+		}
+		defer res.Body.Close()
+		flags := os.O_WRONLY | os.O_CREATE
+		switch res.StatusCode {
+		case http.StatusOK:
+			flags |= os.O_TRUNC
+		case http.StatusPartialContent:
+			flags |= os.O_APPEND
+		case http.StatusPreconditionFailed:
+			os.Remove(part)
+			return 0, errChanged
+		default:
+			return 0, fmt.Errorf("%s", res.Status)
+		}
+		f, err := os.OpenFile(part, flags, 0o600)
+		if err != nil {
+			return 0, err
+		}
+		n, err = io.Copy(f, res.Body)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return n, err
+		}
+	}
+	if _, err := os.Stat(part); errors.Is(err, fs.ErrNotExist) {
+		if err := os.WriteFile(part, nil, 0o600); err != nil {
+			return n, err
+		}
+	}
+	fi, err := os.Lstat(part)
+	if err != nil {
+		return n, err
+	}
+	if s, err := backup.SumFile(nil, part, fi); err != nil || s != e.Sum {
+		os.Remove(part)
+		return n, fmt.Errorf("a wrong sum: downloaded again next time")
+	}
+	return n, nil
 }
 
 // localFile is a file here: its sum, its mode, its time.

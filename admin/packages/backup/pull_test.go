@@ -2,13 +2,16 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	xbackup "github.com/go-rvq/rvq/x/packages/backup"
 	"github.com/go-rvq/rvq/x/packages/backup/client"
 )
 
@@ -121,5 +124,76 @@ func TestPull(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(outside); len(ents) != 0 || r.Downloaded != 0 {
 		t.Errorf("through a link: %v %+v", ents, r)
+	}
+}
+
+// The client updates itself first (SelfUpdate) to the binary of the state:
+// another program here, made the one of the state (runnable), Pull answers
+// Updated (run again); the same, the pull goes on; a binary of another
+// platform, or the same one asked again (UpdatedEnv), not updated.
+func TestPullSelfUpdate(t *testing.T) {
+	b, root := setup(t, nil)
+	b.p = nil
+	os.MkdirAll(filepath.Join(root, "bin"), 0o755)
+	os.WriteFile(filepath.Join(root, "bin/app"), []byte("the new program"), 0o755)
+	platform := runtime.GOOS + "/" + runtime.GOARCH
+	b.core.Source("app", func(ctx context.Context, st *xbackup.State) error {
+		if err := st.FS.Add("bin/app"); err != nil {
+			return err
+		}
+		if err := st.FS.Meta("binary", "bin/app"); err != nil {
+			return err
+		}
+		return st.FS.Meta("platform", platform)
+	})
+	ready := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), ready.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.clientBase = "/admin/!backup"
+	srv := httptest.NewServer(b.ClientHandler(nil))
+	defer srv.Close()
+
+	exe := filepath.Join(t.TempDir(), "app")
+	os.WriteFile(exe, []byte("the old program"), 0o755)
+	opts := func() client.Options {
+		return client.Options{Base: srv.URL + b.clientBase, Key: "rk_1", State: ready.ID, Dest: t.TempDir(),
+			SelfUpdate: true, Executable: exe, Log: func(f string, a ...any) { t.Logf(f, a...) }}
+	}
+	_, err := client.Pull(context.Background(), opts())
+	var u *client.Updated
+	if !errors.As(err, &u) || u.Path != exe {
+		t.Fatalf("updated: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "the new program" {
+		t.Errorf("the program: %q", got)
+	}
+	if fi, _ := os.Stat(exe); fi.Mode().Perm()&0o100 == 0 {
+		t.Errorf("not runnable: %v", fi.Mode())
+	}
+	// run again (the same binary now): the pull goes on
+	t.Setenv(client.UpdatedEnv, u.Sum)
+	if r, err := client.Pull(context.Background(), opts()); err != nil || r.Downloaded == 0 {
+		t.Errorf("again: %+v %v", r, err)
+	}
+	// the same asked again and still another: an error, not a loop
+	os.WriteFile(exe, []byte("tampered"), 0o755)
+	if _, err := client.Pull(context.Background(), opts()); err == nil || !strings.Contains(err.Error(), "not again") {
+		t.Errorf("a loop: %v", err)
+	}
+	t.Setenv(client.UpdatedEnv, "")
+	// another platform: not updated, the pull goes on
+	platform = "plan9/mips"
+	other := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), other.ID); err != nil {
+		t.Fatal(err)
+	}
+	o := opts()
+	o.State = other.ID
+	if _, err := client.Pull(context.Background(), o); err != nil {
+		t.Errorf("another platform: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "tampered" {
+		t.Errorf("another platform: updated (%q)", got)
 	}
 }
