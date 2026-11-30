@@ -342,4 +342,29 @@ func TestInstallGroupNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("bia's own access revoked", "bia", "dani")
+
+	// a group before the one of None decides: its Viewer; the groups of the
+	// user put in another order, the None decides
+	f.users.AddGroup("revisores", "Revisores")
+	f.share("admin_docs", doc.ID, shared.GroupSubject("revisores"), "Viewer", "ana")
+	f.users.Add(&sharedtest.User{ID: "eva", Name: "Eva"})
+	f.users.Join("eva", "revisores")
+	if err := f.s.MemberChanged(f.ctx, "revisores", "eva", true, "ana", origin); err != nil {
+		t.Fatal(err)
+	}
+	f.users.Join("eva", "estag")
+	if err := f.s.MemberChanged(f.ctx, "estag", "eva", true, "ana", origin); err != nil {
+		t.Fatal(err)
+	}
+	want("eva: Revisores before Estagiários", "bia", "dani")
+	f.users.Reorder("eva", "estag", "revisores")
+	if err := f.s.GroupsReordered(f.ctx, "eva", []string{"estag", "revisores"}); err != nil {
+		t.Fatal(err)
+	}
+	want("eva: Estagiários first", "bia", "dani", "eva")
+	f.users.Reorder("eva", "revisores", "estag")
+	if err := f.s.GroupsReordered(f.ctx, "eva", []string{"revisores", "estag"}); err != nil {
+		t.Fatal(err)
+	}
+	want("eva: Revisores first again", "bia", "dani")
 }

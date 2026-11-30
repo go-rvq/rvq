@@ -92,6 +92,13 @@ func (u *Users) Join(user, group string) {
 	u.users[user].Groups = append(u.users[user].Groups, group)
 }
 
+// Reorder puts the groups of the user in the order groups.
+func (u *Users) Reorder(user string, groups ...string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.users[user].Groups = slices.Clone(groups)
+}
+
 func (u *Users) Leave(user, group string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()

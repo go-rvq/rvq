@@ -140,3 +140,41 @@ func TestPreferenceAndEmail(t *testing.T) {
 		t.Error("an account that is no address")
 	}
 }
+
+// The groups of a user put in another order: the hooks of the order told,
+// in its transaction, with the order — an error of one, the order kept as
+// before.
+func TestGroupOrderHook(t *testing.T) {
+	db := groupsDB(t)
+	eva := uuid.New()
+	a, _ := CreateGroup(db, "OA", "")
+	b, _ := CreateGroup(db, "OB", "")
+	for _, g := range []*Group{a, b} {
+		if err := AddMember(db, g.ID, eva, "root"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var told []uuid.UUID
+	var fail bool
+	OnGroupOrderChange(func(_ *gorm.DB, u uuid.UUID, groups []uuid.UUID) error {
+		if u != eva {
+			return nil
+		}
+		told = slices.Clone(groups)
+		if fail {
+			return fmt.Errorf("refused")
+		}
+		return nil
+	})
+	if err := SetGroupPositions(db, eva, []uuid.UUID{b.ID, a.ID}); err != nil || !slices.Equal(told, []uuid.UUID{b.ID, a.ID}) {
+		t.Fatalf("told %v %v", told, err)
+	}
+	fail = true
+	if err := SetGroupPositions(db, eva, []uuid.UUID{a.ID, b.ID}); err == nil {
+		t.Fatal("a hook's error: no error")
+	}
+	gs, _ := GroupsOf(db, eva)
+	if len(gs) != 2 || gs[0].ID != b.ID {
+		t.Errorf("a hook's error: the order changed anyway (%s first)", gs[0].Name)
+	}
+}

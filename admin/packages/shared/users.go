@@ -94,8 +94,16 @@ func (a adminUsers) GroupName(ctx context.Context, id string) string {
 
 // ListenGroups puts in the history of the records shared with a group its
 // members joining and leaving (user.OnMemberChange).
+// — and the groups of a user put in another order (user.OnGroupOrderChange).
 func (s *Service) ListenGroups() {
 	user.OnMemberChange(func(db *gorm.DB, group, u uuid.UUID, added bool, by string) error {
 		return s.MemberChangedIn(db, group.String(), u.String(), added, by, Origin{})
+	})
+	user.OnGroupOrderChange(func(db *gorm.DB, u uuid.UUID, groups []uuid.UUID) error {
+		ids := make([]string, len(groups))
+		for i, g := range groups {
+			ids[i] = g.String()
+		}
+		return s.GroupsReorderedIn(db, u.String(), ids)
 	})
 }

@@ -1108,6 +1108,44 @@ func (s *Service) MemberChanged(ctx context.Context, group, user string, added b
 	})
 }
 
+// GroupsReordered says the groups of the user are in the order groups: what
+// the order of the groups decides for them — the None of a group on a record,
+// beaten by an access of a group before it — made again.
+func (s *Service) GroupsReordered(ctx context.Context, user string, groups []string) error {
+	return s.o.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return s.GroupsReorderedIn(tx, user, groups)
+	})
+}
+
+// GroupsReorderedIn is GroupsReordered in tx — the one where the order
+// changed (user.OnGroupOrderChange). No event: who reaches what does not
+// change by itself, only the group that decides it.
+func (s *Service) GroupsReorderedIn(tx *gorm.DB, user string, groups []string) error {
+	if len(groups) < 2 {
+		return nil
+	}
+	subs := make([]string, len(groups))
+	for i, g := range groups {
+		subs[i] = GroupSubject(g)
+	}
+	var acc []Access
+	if err := tx.Preload("Role").Where("subject IN ?", subs).Find(&acc).Error; err != nil {
+		return err
+	}
+	for i := range acc {
+		a := &acc[i]
+		s.mu.RLock()
+		hs := slices.Clone(s.memberHooks[a.Resource])
+		s.mu.RUnlock()
+		for _, h := range hs {
+			if err := h(tx, a, user, groups); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // MemberChangedIn is MemberChanged in tx — the one where the membership
 // changed (user.OnMemberChange).
 func (s *Service) MemberChangedIn(tx *gorm.DB, group, user string, added bool, by string, o Origin) error {

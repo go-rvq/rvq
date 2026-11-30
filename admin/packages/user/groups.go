@@ -78,10 +78,24 @@ func GroupGeneration() int64 { return groupGeneration.Load() }
 // MemberHook is told of a user joining (added) or leaving a group, by by.
 type MemberHook func(db *gorm.DB, group, user uuid.UUID, added bool, by string) error
 
+// OrderHook is told of the groups of the user put in another order (groups,
+// in it), in the transaction of the change.
+type OrderHook func(db *gorm.DB, user uuid.UUID, groups []uuid.UUID) error
+
 var (
 	hooksMu     sync.Mutex
 	memberHooks []MemberHook
+	orderHooks  []OrderHook
 )
+
+// OnGroupOrderChange adds a hook told of the groups of a user put in another
+// order (SetGroupPositions): what decides by the order of the groups (the
+// None of a group in a sharing), again.
+func OnGroupOrderChange(h OrderHook) {
+	hooksMu.Lock()
+	defer hooksMu.Unlock()
+	orderHooks = append(orderHooks, h)
+}
 
 // OnMemberChange adds a hook told of the members of the groups changing
 // (e.g. the history of the sharing).
@@ -181,15 +195,26 @@ func GroupsOf(db *gorm.DB, user uuid.UUID) (out []*Group, err error) {
 }
 
 // SetGroupPositions keeps the order of the groups of the user: each its
-// place in ids.
+// place in ids — in a transaction, the hooks of the order told
+// (OnGroupOrderChange).
 func SetGroupPositions(db *gorm.DB, user uuid.UUID, ids []uuid.UUID) error {
-	for i, g := range ids {
-		if err := db.Model(&GroupMember{}).Where("user_id = ? AND group_id = ?", user, g).Update("position", i).Error; err != nil {
-			return err
+	return db.Transaction(func(tx *gorm.DB) error {
+		for i, g := range ids {
+			if err := tx.Model(&GroupMember{}).Where("user_id = ? AND group_id = ?", user, g).Update("position", i).Error; err != nil {
+				return err
+			}
 		}
-	}
-	groupGeneration.Add(1)
-	return nil
+		groupGeneration.Add(1)
+		hooksMu.Lock()
+		hs := slices.Clone(orderHooks)
+		hooksMu.Unlock()
+		for _, h := range hs {
+			if err := h(tx, user, ids); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // MembersOf are the users of the group.
