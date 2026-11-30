@@ -56,6 +56,7 @@ https://* | http://localhost[:/]* | http://127.0.0.1[:/]* | http://\[::1\][:/]*)
 esac
 mkdir -p "$DEST"
 cd "$DEST"
+ROOT=$(pwd -P)
 
 # a session: a token of the state (renewed before it ends)
 TOKEN=""
@@ -86,10 +87,19 @@ urlpath() {
   done
   printf '%s' "$out"
 }
-# a path that is safe: relative, no "..", no link on the way nor at it
+# inside: the folder of the path, as it really is, in the copy (no link
+# took it out)
+inside() {
+  local p
+  p=$(cd -- "$(dirname -- "$1")" 2>/dev/null && pwd -P) || return 1
+  case "$p/" in "$ROOT"/*) return 0 ;; esac
+  return 1
+}
+# a path that is safe: relative, no "..", no empty part, no link on the
+# way nor at it
 safe() {
-  case "$1" in '' | /* | '"'*) return 1 ;; esac
-  case "/$1/" in */../* | */./*) return 1 ;; esac
+  case "$1" in '' | /* | '"'* | */) return 1 ;; esac
+  case "/$1/" in */../* | */./* | *//*) return 1 ;; esac
   local d
   d=$(dirname -- "$1")
   while [ "$d" != "." ] && [ "$d" != "/" ]; do
@@ -132,7 +142,7 @@ while IFS=$'\t' read -r sum mode mtime size type path target; do
     else
       mkdir -p -- "$(dirname -- "$path")"
       part="$path.part"
-      if [ -L "$part" ]; then
+      if ! inside "$path" || [ -L "$part" ]; then
         echo "left out (a link at its .part): $path" >&2
         skipped=$((skipped + 1))
         continue
@@ -180,7 +190,11 @@ for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
     continue
   fi
   mkdir -p -- "$(dirname -- "$path")"
-  [ -L "$(dirname -- "$path")" ] && continue
+  if [ -L "$(dirname -- "$path")" ] || ! inside "$path"; then
+    echo "left out (out of the copy): $path" >&2
+    skipped=$((skipped + 1))
+    continue
+  fi
   ln -sfn -- "${LINKS[i + 1]}" "$path"
 done
 echo "downloaded $got, already here $kept, left out $skipped"
@@ -245,7 +259,8 @@ def b64sum(path):
 def safe(rel, link=False):
     # relative, no "..", no link on the way nor at it (nothing written
     # through one) — of a link, the one there replaced
-    if not rel or os.path.isabs(rel) or '..' in rel.split('/'):
+    parts = rel.split('/')
+    if not rel or os.path.isabs(rel) or any(p in ('', '.', '..') for p in parts):
         return None
     full = os.path.join(DEST, rel)
     d = os.path.dirname(full) if link else full

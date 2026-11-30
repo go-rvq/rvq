@@ -185,8 +185,8 @@ func TestScriptsRefuse(t *testing.T) {
 	}
 }
 
-// A manifest with a link out of the copy and another under it: the one
-// under it left out — nothing made out of the copy.
+// A manifest with a link out of the copy and others under it (evil/x,
+// evil/, evil//x): those left out — nothing made out of the copy.
 func TestScriptsLinkUnderLink(t *testing.T) {
 	outside := t.TempDir()
 	var gz bytes.Buffer
@@ -194,6 +194,8 @@ func TestScriptsLinkUnderLink(t *testing.T) {
 	fmt.Fprintf(zw, "#backup-manifest\t1\tx\t2026-01-01T00:00:00Z\tsite\t0\n")
 	fmt.Fprintf(zw, "-\t777\t0\t0\tl\tevil\t%s\n", outside)
 	fmt.Fprintf(zw, "-\t777\t0\t0\tl\tevil/planted\t/etc/passwd\n")
+	fmt.Fprintf(zw, "-\t777\t0\t0\tl\tevil/\t/etc/passwd\n")
+	fmt.Fprintf(zw, "-\t777\t0\t0\tl\tevil//planted2\t/etc/passwd\n")
 	zw.Close()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -214,9 +216,11 @@ func TestScriptsLinkUnderLink(t *testing.T) {
 		cmd := exec.Command(sc.prog, script, t.TempDir())
 		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
 		out, _ := cmd.CombinedOutput()
-		if _, err := os.Lstat(filepath.Join(outside, "planted")); err == nil {
-			t.Errorf("%s: a link made out of the copy\n%s", sc.prog, out)
-			os.Remove(filepath.Join(outside, "planted"))
+		if ents, _ := os.ReadDir(outside); len(ents) > 0 {
+			t.Errorf("%s: made out of the copy: %v\n%s", sc.prog, ents, out)
+			for _, e := range ents {
+				os.Remove(filepath.Join(outside, e.Name()))
+			}
 		}
 	}
 }
