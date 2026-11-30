@@ -77,6 +77,12 @@ func RestoreDB(ctx context.Context, o RestoreOptions) error {
 	if fi, err := os.Lstat(filepath.Join(dest, AppBackupYML)); err == nil && !fi.Mode().IsRegular() {
 		return fmt.Errorf("backup restore-db: %s is not a file: refused", AppBackupYML)
 	}
+	// nor one the pull wrote by another name (the same file)
+	for _, e := range m.Entries {
+		if e.Type == backup.TypeFile && protected(dest, filepath.Join(dest, filepath.FromSlash(e.Path))) {
+			return fmt.Errorf("backup restore-db: %s is a file of the state (%s): refused", AppBackupYML, e.Path)
+		}
+	}
 	copyDB, err := dbParamsOf(filepath.Join(dest, AppBackupYML))
 	if err != nil {
 		return fmt.Errorf("backup restore-db: %s: %w (the database of the copy — never production's)", AppBackupYML, err)

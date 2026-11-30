@@ -349,11 +349,18 @@ func safePath(rel string) bool {
 	}
 	parts := strings.Split(rel, "/")
 	for _, s := range parts {
-		if s == "" || s == "." || s == ".." {
+		if s == "" || s == "." || s == ".." || shortName(s) {
 			return false
 		}
 	}
 	return !strings.EqualFold(fold(parts[0]), Dir) && !strings.EqualFold(fold(rel), AppBackupYML)
+}
+
+// shortName says s looks like a short name of Windows (8.3: "APP~1.YML"),
+// which may be another file's.
+func shortName(s string) bool {
+	i := strings.IndexByte(s, '~')
+	return i >= 0 && i+1 < len(s) && s[i+1] >= '0' && s[i+1] <= '9'
 }
 
 // fold is a name as a file system that drops the dots and the spaces at its
@@ -371,7 +378,34 @@ func (p *puller) place(rel string) (string, error) {
 	if fi, err := os.Lstat(full); err == nil && fi.IsDir() {
 		return "", fmt.Errorf("%w: a folder there", ErrNotSafe)
 	}
+	if protected(p.root, full) || protected(p.root, dir) {
+		return "", fmt.Errorf("%w: the client's own", ErrNotSafe)
+	}
 	return full, nil
+}
+
+// protected says full is — by any name the file system gives it (its case,
+// a short name of Windows) — the client's folder (or in it) or the
+// app.backup.yml of the copy: the same file (os.SameFile), not the same
+// name.
+func protected(root, full string) bool {
+	fi, err := os.Lstat(full)
+	if err != nil {
+		return false
+	}
+	if c, err := os.Lstat(filepath.Join(root, AppBackupYML)); err == nil && os.SameFile(fi, c) {
+		return true
+	}
+	own, err := os.Lstat(filepath.Join(root, Dir))
+	if err != nil {
+		return false
+	}
+	for d := full; d != root && strings.HasPrefix(d, root+string(filepath.Separator)); d = filepath.Dir(d) {
+		if di, err := os.Lstat(d); err == nil && os.SameFile(di, own) {
+			return true
+		}
+	}
+	return false
 }
 
 // mkdirs makes the folders of dir under the root, refusing a link on the
