@@ -36,6 +36,15 @@ func TestScripts(t *testing.T) {
 	srv := httptest.NewServer(b.ClientHandler(nil))
 	defer srv.Close()
 
+	// the base is the client's: no address of the server in the scripts
+	// but as an example (a comment)
+	for _, text := range []string{bashScript("http://example.test/x", "id"), pythonScript("http://example.test/x", "id")} {
+		for _, line := range strings.Split(text, "\n") {
+			if strings.Contains(line, "example.test") && !strings.HasPrefix(strings.TrimSpace(line), "#") {
+				t.Errorf("the server's address out of a comment: %q", line)
+			}
+		}
+	}
 	for _, sc := range []struct {
 		name, prog, text string
 	}{
@@ -52,7 +61,7 @@ func TestScripts(t *testing.T) {
 			run := func() string {
 				t.Helper()
 				cmd := exec.Command(sc.prog, script, dest)
-				cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
+				cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1", "BACKUP_URL="+srv.URL+base)
 				out, err := cmd.CombinedOutput()
 				if err != nil {
 					t.Fatalf("%v\n%s", err, out)
@@ -105,7 +114,7 @@ func TestScripts(t *testing.T) {
 	script := filepath.Join(t.TempDir(), "backup.sh")
 	os.WriteFile(script, []byte(bashScript(srv.URL+base, ready.ID)), 0o700)
 	cmd := exec.Command("bash", script, t.TempDir())
-	cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
+	cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1", "BACKUP_URL="+srv.URL+base)
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "changed since the state, left out: public/b.txt") ||
 		!strings.Contains(string(out), "downloaded 2,") {
@@ -136,25 +145,25 @@ func TestScriptsRefuse(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	run := func(prog, text, dest string) (string, error) {
+	run := func(prog, text, dest, url string) (string, error) {
 		script := filepath.Join(t.TempDir(), "backup")
 		os.WriteFile(script, []byte(text), 0o700)
 		cmd := exec.Command(prog, script, dest)
-		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
+		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1", "BACKUP_URL="+url)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
 	for _, sc := range []struct{ prog, text string }{
 		{"bash", bashScript(srv.URL+"/b", "x")}, {"python3", pythonScript(srv.URL+"/b", "x")},
 	} {
-		out, err := run(sc.prog, sc.text, t.TempDir())
+		out, err := run(sc.prog, sc.text, t.TempDir(), srv.URL+"/b")
 		if err == nil || !strings.Contains(out, "not valid") && !strings.Contains(out, "invalid literal") {
 			t.Errorf("%s: a manifest with a command: %v\n%s", sc.prog, err, out)
 		}
 		if _, err := os.Stat(marker); err == nil {
 			t.Fatalf("%s: the command of the manifest ran", sc.prog)
 		}
-		if out, err := run(sc.prog, strings.Replace(sc.text, srv.URL+"/b", "http://example.test/b", 1), t.TempDir()); err == nil ||
+		if out, err := run(sc.prog, sc.text, t.TempDir(), "http://example.test/b"); err == nil ||
 			!strings.Contains(out, "not https") {
 			t.Errorf("%s: not https: %v\n%s", sc.prog, err, out)
 		}
@@ -178,7 +187,7 @@ func TestScriptsRefuse(t *testing.T) {
 		os.WriteFile(outside, []byte("mine"), 0o644)
 		os.MkdirAll(filepath.Join(dest, "public"), 0o755)
 		os.Symlink(outside, filepath.Join(dest, "public/b.txt"))
-		out, _ := run(sc.prog, sc.text, dest)
+		out, _ := run(sc.prog, sc.text, dest, srv2.URL+b.clientBase)
 		if got, _ := os.ReadFile(outside); string(got) != "mine" {
 			t.Errorf("%s: written through a link: %q\n%s", sc.prog, got, out)
 		}
@@ -214,7 +223,7 @@ func TestScriptsLinkUnderLink(t *testing.T) {
 		script := filepath.Join(t.TempDir(), "backup")
 		os.WriteFile(script, []byte(sc.text), 0o700)
 		cmd := exec.Command(sc.prog, script, t.TempDir())
-		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
+		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1", "BACKUP_URL="+srv.URL+"/b")
 		out, _ := cmd.CombinedOutput()
 		if ents, _ := os.ReadDir(outside); len(ents) > 0 {
 			t.Errorf("%s: made out of the copy: %v\n%s", sc.prog, ents, out)

@@ -79,6 +79,7 @@ type Messages struct {
 	ServiceDesc                     string `i18n:"hint='What the backup’s service serves.'"`
 	ClientURL                       string `i18n:"hint='Label of the routes the client downloads by.'"`
 	ClientRoutes                    string `i18n:"hint='Says the client’s routes are not the admin’s pages.'"`
+	ClientBase                      string `i18n:"hint='Says the routes are relative to the base of the client (how it reaches the backup), this browser\\'s an example.'"`
 	RouteLatest                     string `i18n:"hint='What the route !latest gives.'"`
 	RouteSession                    string `i18n:"hint='What the route !session gives.'"`
 	RouteManifest                   string `i18n:"hint='What the route !manifest gives.'"`
@@ -185,6 +186,7 @@ var Messages_en_US = &Messages{
 	ServiceDesc:                     "The states of the backup to a client: by an access key, a session, its token; the manifest also to the admin's session.",
 	ClientURL:                       "Routes of the client",
 	ClientRoutes:                    "Out of the admin's pages and of its login: an access key opens a session (its token for the others).",
+	ClientBase:                      "Relative to the base of the client — the address it reaches the backup by (BACKUP_URL); from this browser:",
 	RouteLatest:                     "the id of the newest state ready and whole",
 	RouteSession:                    "a session: its token (the access key)",
 	RouteManifest:                   "the manifest (the token)",
@@ -195,7 +197,7 @@ var Messages_en_US = &Messages{
 	TabClient:                       "Client (app)",
 	TabBash:                         "Bash (curl)",
 	TabPython:                       "Python",
-	ScriptsKey:                      "The access key goes in the environment, BACKUP_KEY — never in the script. The scripts download only what is missing or differs; run again, they resume.",
+	ScriptsKey:                      "The address of the backup as the client reaches it goes in the environment, BACKUP_URL, and so does the access key, BACKUP_KEY — never in the script. The scripts download only what is missing or differs; run again, they resume.",
 	ClientHint:                      "The recommended way: the same program of the application compares with what you have, copies moved files locally, keeps the removed ones in a trash, downloads in parallel and resumes.",
 	PartialWarning:                  "Partial: some sources were left out — it does not start the application alone.",
 	ColSource:                       "Source",
@@ -291,6 +293,7 @@ var Messages_pt_BR = &Messages{
 	ServiceDesc:                     "Os states do backup a um cliente: por uma chave de acesso, uma sessão, o seu token; o manifesto também à sessão do admin.",
 	ClientURL:                       "Rotas do cliente",
 	ClientRoutes:                    "Fora das páginas do admin e do seu login: uma chave de acesso abre uma sessão (o token dela vale para as outras).",
+	ClientBase:                      "Relativas à base do cliente — o endereço pelo qual ele alcança o backup (BACKUP_URL); deste navegador:",
 	RouteLatest:                     "o id do state pronto e completo mais novo",
 	RouteSession:                    "uma sessão: o seu token (pela chave de acesso)",
 	RouteManifest:                   "o manifesto (pelo token)",
@@ -301,7 +304,7 @@ var Messages_pt_BR = &Messages{
 	TabClient:                       "Cliente (app)",
 	TabBash:                         "Bash (curl)",
 	TabPython:                       "Python",
-	ScriptsKey:                      "A chave de acesso vai no ambiente, BACKUP_KEY — nunca no script. Os scripts baixam só o que falta ou difere; rodados de novo, retomam.",
+	ScriptsKey:                      "O endereço do backup como o cliente o alcança vai no ambiente, BACKUP_URL, e a chave de acesso também, BACKUP_KEY — nunca no script. Os scripts baixam só o que falta ou difere; rodados de novo, retomam.",
 	ClientHint:                      "O caminho recomendado: o próprio programa da aplicação compara com o que você já tem, copia localmente os arquivos movidos, guarda os removidos numa lixeira, baixa em paralelo e retoma.",
 	PartialWarning:                  "Parcial: algumas fontes ficaram de fora — não sobe a aplicação sozinho.",
 	ColSource:                       "Fonte",

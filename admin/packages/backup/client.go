@@ -182,13 +182,15 @@ func (b *Builder) serveSession(w http.ResponseWriter, r *http.Request) {
 func (b *Builder) answerSession(w http.ResponseWriter, session uuid.UUID, id string, now time.Time) {
 	exp := now.Add(b.tokenTTL)
 	_ = b.db.Model(&BackupSession{}).Where("id = ?", session).Update("expires_at", exp).Error
-	base := b.ClientPath() + "/" + id
+	// the routes relative to the base of the client (the address it reaches
+	// the backup by: its scheme, host and prefix its own — a proxy, another
+	// container), never a link of the server's
 	writeJSON(w, map[string]any{
 		"token":    signToken(b.secret, sessionToken{Session: session, State: id, Expires: exp}),
 		"expires":  exp.UTC(),
 		"state":    id,
-		"manifest": base + "/manifest",
-		"files":    base + "/files/",
+		"manifest": id + "/manifest",
+		"files":    id + "/files/",
 	})
 }
 

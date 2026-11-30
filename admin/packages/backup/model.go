@@ -344,6 +344,8 @@ func (b *Builder) downloadSection(s *BackupState, ctx *web.EventContext) h.HTMLC
 	if b.mb.Permissioner().ReqListDo(ctx.R, PermDownload).Denied() {
 		return files
 	}
+	// the base of the client: how it reaches the backup (this browser's
+	// address only an example — a proxy, another container have theirs)
 	base := clientBase(ctx.R) + b.ClientPath()
 	manifest := b.ClientPath() + "/" + s.ID + "/manifest"
 	return h.Div(
@@ -355,11 +357,12 @@ func (b *Builder) downloadSection(s *BackupState, ctx *web.EventContext) h.HTMLC
 		// of its login), at ClientPath
 		h.Div(h.Strong(m.ClientURL)).Class("mt-3"),
 		h.Div(h.Text(m.ClientRoutes)).Class("text-caption mb-1"),
+		h.Div(h.Text(m.ClientBase+" "), h.Code(base)).Class("text-caption mb-1").Attr("data-backup-base", true),
 		v.VTable(h.Tbody(
-			routeRow("GET", base+"/latest", m.RouteLatest),
-			routeRow("POST", base+"/"+s.ID+"/session", m.RouteSession),
-			routeRow("GET", base+"/"+s.ID+"/manifest", m.RouteManifest),
-			routeRow("GET", base+"/"+s.ID+"/files/<path>", m.RouteFiles),
+			routeRow("GET", "latest", m.RouteLatest),
+			routeRow("POST", s.ID+"/session", m.RouteSession),
+			routeRow("GET", s.ID+"/manifest", m.RouteManifest),
+			routeRow("GET", s.ID+"/files/<path>", m.RouteFiles),
 		)).Density(v.DensityCompact).Attr("data-backup-routes", true),
 		h.Div(h.Text(m.KeyNeeded)).Class("mt-2 text-caption"),
 		b.howToUse(m, base, s.ID),

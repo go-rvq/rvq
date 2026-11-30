@@ -23,29 +23,40 @@ func pyQuote(s string) string {
 	return "'" + r.Replace(s) + "'"
 }
 
-// clientCommand is the command of the client of the application.
+// clientCommand is the command of the client of the application: its base
+// the client's (BACKUP_URL; base, this browser's, an example).
 func clientCommand(base, id string) string {
-	return "BACKUP_KEY=… app backup pull --from " + shellQuote(base) + " --state " + shellQuote(id) + " --dest ./backup\n"
+	return "# BACKUP_URL: the backup as this machine reaches it, e.g. " + base + "\n" +
+		"BACKUP_URL=… BACKUP_KEY=… app backup pull --from \"$BACKUP_URL\" --state " + shellQuote(id) + " --dest ./backup\n"
 }
 
 // bashScript is the script in Bash (curl, gzip, sha256sum, base64, od) that
-// downloads the state id of base into the directory of its argument (".").
+// downloads the state id into the directory of its argument ("."): its base
+// the client's (BACKUP_URL), base — this browser's — an example in it.
 func bashScript(base, id string) string {
-	return strings.NewReplacer("@BASE@", shellQuote(base), "@STATE@", shellQuote(id)).Replace(bashTemplate)
+	return strings.NewReplacer("@EXAMPLE@", comment(base), "@STATE@", shellQuote(id)).Replace(bashTemplate)
 }
 
 // pythonScript is the script in Python 3 (its standard library) that
-// downloads the state id of base into the directory of its argument (".").
+// downloads the state id into the directory of its argument (".") — its
+// base the client's (BACKUP_URL).
 func pythonScript(base, id string) string {
-	return strings.NewReplacer("@BASE@", pyQuote(base), "@STATE@", pyQuote(id)).Replace(pythonTemplate)
+	return strings.NewReplacer("@EXAMPLE@", comment(base), "@STATE@", pyQuote(id)).Replace(pythonTemplate)
 }
+
+// comment is s fit for a comment of a line (no line break).
+func comment(s string) string { return strings.NewReplacer("\n", " ", "\r", " ").Replace(s) }
 
 const bashTemplate = `#!/usr/bin/env bash
 # Downloads the backup state into the directory given (the current one by
 # default): only what is missing or differs; run again, it resumes.
-# The access key in the environment: BACKUP_KEY=… ./backup.sh /path/to/copy
+# The base and the access key in the environment:
+#   BACKUP_URL=… BACKUP_KEY=… ./backup.sh /path/to/copy
+# BACKUP_URL is the backup as this machine reaches it (a proxy, another
+# container: its own), e.g. @EXAMPLE@
 set -euo pipefail
-BASE=@BASE@
+: "${BACKUP_URL:?set BACKUP_URL to the address of the backup}"
+BASE=${BACKUP_URL%/}
 STATE=@STATE@
 DEST="${1:-.}"
 : "${BACKUP_KEY:?set BACKUP_KEY to the access key}"
@@ -204,11 +215,16 @@ const pythonTemplate = `#!/usr/bin/env python3
 # Downloads the backup state into the directory given (the current one by
 # default): only what is missing or differs, several at a time; run again,
 # it resumes. Its standard library only.
-# The access key in the environment: BACKUP_KEY=… python3 backup.py /path/to/copy
+# The base and the access key in the environment:
+#   BACKUP_URL=… BACKUP_KEY=… python3 backup.py /path/to/copy
+# BACKUP_URL is the backup as this machine reaches it (a proxy, another
+# container: its own), e.g. @EXAMPLE@
 import ast, base64, concurrent.futures, gzip, hashlib, json, os, re, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 
-BASE = @BASE@
+BASE = os.environ.get('BACKUP_URL', '').rstrip('/')
+if not BASE:
+    sys.exit('set BACKUP_URL to the address of the backup')
 STATE = @STATE@
 DEST = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.')
 KEY = os.environ.get('BACKUP_KEY')

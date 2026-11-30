@@ -317,14 +317,19 @@ func TestClient(t *testing.T) {
 	if err := json.Unmarshal([]byte(body(do("POST", base+"/"+ready.ID+"/session", "rk_1"))), &sess); err != nil || sess.Token == "" {
 		t.Fatalf("session %+v %v", sess, err)
 	}
+	// its routes relative to the base of the client: no address, no prefix
+	// of the server's
+	if sess.Manifest != ready.ID+"/manifest" || sess.Files != ready.ID+"/files/" {
+		t.Errorf("the routes of the session: %q %q", sess.Manifest, sess.Files)
+	}
 	if b.keys.(*fakeKeys).served != 1 {
 		t.Error("the key's use not told")
 	}
 	// the manifest, by the token; not by a key
-	if res := do("GET", sess.Manifest, "rk_1"); res.StatusCode != 401 {
+	if res := do("GET", base+"/"+sess.Manifest, "rk_1"); res.StatusCode != 401 {
 		t.Errorf("manifest by a key: %d", res.StatusCode)
 	}
-	res := do("GET", sess.Manifest, sess.Token)
+	res := do("GET", base+"/"+sess.Manifest, sess.Token)
 	m, err := backup.ReadManifest(res.Body)
 	res.Body.Close()
 	if err != nil || m.Header.ID != ready.ID || res.Header.Get("ETag") == "" {
@@ -333,24 +338,24 @@ func TestClient(t *testing.T) {
 	e, _ := m.Find("public/a.txt")
 
 	// a file: whole, a range, If-Match
-	if got := body(do("GET", sess.Files+"public/a.txt", sess.Token)); got != "hello world" {
+	if got := body(do("GET", base+"/"+sess.Files+"public/a.txt", sess.Token)); got != "hello world" {
 		t.Errorf("file %q", got)
 	}
-	res = do("GET", sess.Files+"public/a.txt", sess.Token, "Range", "bytes=6-", "If-Range", `"`+e.Sum.String()+`"`)
+	res = do("GET", base+"/"+sess.Files+"public/a.txt", sess.Token, "Range", "bytes=6-", "If-Range", `"`+e.Sum.String()+`"`)
 	if got := body(res); res.StatusCode != http.StatusPartialContent || got != "world" {
 		t.Errorf("range %d %q", res.StatusCode, got)
 	}
-	if res := do("GET", sess.Files+"public/a.txt", sess.Token, "If-Match", `"other"`); res.StatusCode != http.StatusPreconditionFailed {
+	if res := do("GET", base+"/"+sess.Files+"public/a.txt", sess.Token, "If-Match", `"other"`); res.StatusCode != http.StatusPreconditionFailed {
 		t.Errorf("if-match: %d", res.StatusCode)
 	}
 	for _, p := range []string{"public/none", "public", "../x"} {
-		if res := do("GET", sess.Files+p, sess.Token); res.StatusCode != http.StatusNotFound {
+		if res := do("GET", base+"/"+sess.Files+p, sess.Token); res.StatusCode != http.StatusNotFound {
 			t.Errorf("%s: %d", p, res.StatusCode)
 		}
 	}
 	// a token of another state
 	other := signToken(b.secret, sessionToken{Session: uuid.New(), State: "zzz", Expires: time.Now().Add(time.Hour)})
-	if res := do("GET", sess.Files+"public/a.txt", other); res.StatusCode != 401 {
+	if res := do("GET", base+"/"+sess.Files+"public/a.txt", other); res.StatusCode != 401 {
 		t.Errorf("another state's token: %d", res.StatusCode)
 	}
 	// renewed by its token
