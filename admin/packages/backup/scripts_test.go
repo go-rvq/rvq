@@ -1,7 +1,11 @@
 package backup
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -106,5 +110,77 @@ func TestScripts(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), "changed since the state, left out: public/b.txt") ||
 		!strings.Contains(string(out), "downloaded 2,") {
 		t.Errorf("a file changed since the state: %v\n%s", err, out)
+	}
+}
+
+// The scripts against what they should not trust: a manifest with a
+// command in a number (refused whole, nothing run), a file of the copy that
+// is a link out of it (left out, what it points to untouched), an address
+// not https (refused).
+func TestScriptsRefuse(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "pwned")
+	evil := "a[$(touch " + marker + ")]"
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	fmt.Fprintf(zw, "#backup-manifest\t1\tx\t2026-01-01T00:00:00Z\tsite\t0\n")
+	fmt.Fprintf(zw, "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU\t644\t%s\t0\tf\tpublic/a.txt\n", evil)
+	zw.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/session"):
+			w.Write([]byte(`{"token":"tok"}`))
+		case strings.HasSuffix(r.URL.Path, "/manifest"):
+			w.Write(gz.Bytes())
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	run := func(prog, text, dest string) (string, error) {
+		script := filepath.Join(t.TempDir(), "backup")
+		os.WriteFile(script, []byte(text), 0o700)
+		cmd := exec.Command(prog, script, dest)
+		cmd.Env = append(os.Environ(), "BACKUP_KEY=rk_1")
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	for _, sc := range []struct{ prog, text string }{
+		{"bash", bashScript(srv.URL+"/b", "x")}, {"python3", pythonScript(srv.URL+"/b", "x")},
+	} {
+		out, err := run(sc.prog, sc.text, t.TempDir())
+		if err == nil || !strings.Contains(out, "not valid") && !strings.Contains(out, "invalid literal") {
+			t.Errorf("%s: a manifest with a command: %v\n%s", sc.prog, err, out)
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("%s: the command of the manifest ran", sc.prog)
+		}
+		if out, err := run(sc.prog, strings.Replace(sc.text, srv.URL+"/b", "http://example.test/b", 1), t.TempDir()); err == nil ||
+			!strings.Contains(out, "not https") {
+			t.Errorf("%s: not https: %v\n%s", sc.prog, err, out)
+		}
+	}
+
+	// a file of the copy a link out of it: left out, the outside untouched
+	b, _ := setup(t, nil)
+	b.p = nil
+	ready := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), ready.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.clientBase = "/admin/!backup"
+	srv2 := httptest.NewServer(b.ClientHandler(nil))
+	defer srv2.Close()
+	for _, sc := range []struct{ prog, text string }{
+		{"bash", bashScript(srv2.URL+b.clientBase, ready.ID)}, {"python3", pythonScript(srv2.URL+b.clientBase, ready.ID)},
+	} {
+		dest := t.TempDir()
+		outside := filepath.Join(t.TempDir(), "outside.txt")
+		os.WriteFile(outside, []byte("mine"), 0o644)
+		os.MkdirAll(filepath.Join(dest, "public"), 0o755)
+		os.Symlink(outside, filepath.Join(dest, "public/b.txt"))
+		out, _ := run(sc.prog, sc.text, dest)
+		if got, _ := os.ReadFile(outside); string(got) != "mine" {
+			t.Errorf("%s: written through a link: %q\n%s", sc.prog, got, out)
+		}
 	}
 }

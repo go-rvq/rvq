@@ -49,6 +49,11 @@ BASE=@BASE@
 STATE=@STATE@
 DEST="${1:-.}"
 : "${BACKUP_KEY:?set BACKUP_KEY to the access key}"
+# the key and the data only over TLS (but on this machine)
+case "$BASE" in
+https://* | http://localhost[:/]* | http://127.0.0.1[:/]* | http://\[::1\][:/]*) ;;
+*) echo "refused: not https ($BASE)" >&2; exit 1 ;;
+esac
 mkdir -p "$DEST"
 cd "$DEST"
 
@@ -81,10 +86,10 @@ urlpath() {
   done
   printf '%s' "$out"
 }
-# a path that is safe: relative, no "..", no link on the way
+# a path that is safe: relative, no "..", no link on the way nor at it
 safe() {
-  case "$1" in /* | '"'*) return 1 ;; esac
-  case "/$1/" in */../*) return 1 ;; esac
+  case "$1" in '' | /* | '"'*) return 1 ;; esac
+  case "/$1/" in */../* | */./*) return 1 ;; esac
   local d
   d=$(dirname -- "$1")
   while [ "$d" != "." ] && [ "$d" != "/" ]; do
@@ -99,19 +104,27 @@ trap 'rm -f "$MANIFEST"' EXIT
 curl -fsS -H "Authorization: Bearer $TOKEN" "$BASE/$STATE/manifest" | gzip -dc >"$MANIFEST"
 
 got=0 kept=0 skipped=0
+LINKS=()
 while IFS=$'\t' read -r sum mode mtime size type path target; do
   case "$sum" in '#'*) continue ;; esac
-  if ! safe "$path"; then
+  # every field as the manifest writes it, before any is used (nothing of
+  # it run): a manifest otherwise is refused whole
+  case "$type" in f | d | l) ;; *) echo "a manifest not valid (type)" >&2; exit 1 ;; esac
+  case "$mode" in '' | *[!0-7]*) echo "a manifest not valid (mode)" >&2; exit 1 ;; esac
+  case "$mtime$size" in '' | *[!0-9]*) echo "a manifest not valid (numbers)" >&2; exit 1 ;; esac
+  if [ "$type" = f ]; then
+    case "$sum" in *[!A-Za-z0-9_-]*) echo "a manifest not valid (sum)" >&2; exit 1 ;; esac
+    [ ${#sum} -eq 43 ] || { echo "a manifest not valid (sum)" >&2; exit 1; }
+  fi
+  if ! safe "$path" || { [ -L "$path" ] && [ "$type" != l ]; }; then
     echo "left out (use the client): $path" >&2
     skipped=$((skipped + 1))
     continue
   fi
   case "$type" in
   d) mkdir -p -- "$path" && chmod "$mode" -- "$path" ;;
-  l)
-    mkdir -p -- "$(dirname -- "$path")"
-    ln -sfn -- "$target" "$path"
-    ;;
+  # the links last: none written through before every file is
+  l) LINKS+=("$path" "$target") ;;
   f)
     want=$(hexsum "$sum")
     if [ -f "$path" ] && [ ! -L "$path" ] && [ "$(sha256sum -- "$path" | cut -d' ' -f1)" = "$want" ]; then
@@ -119,6 +132,11 @@ while IFS=$'\t' read -r sum mode mtime size type path target; do
     else
       mkdir -p -- "$(dirname -- "$path")"
       part="$path.part"
+      if [ -L "$part" ]; then
+        echo "left out (a link at its .part): $path" >&2
+        skipped=$((skipped + 1))
+        continue
+      fi
       have=0
       [ -f "$part" ] && have=$(stat -c %s -- "$part")
       if [ "$have" -lt "$size" ] || [ "$size" -eq 0 ]; then
@@ -153,6 +171,11 @@ while IFS=$'\t' read -r sum mode mtime size type path target; do
     ;;
   esac
 done <"$MANIFEST"
+for ((i = 0; i < ${#LINKS[@]}; i += 2)); do
+  path=${LINKS[i]}
+  mkdir -p -- "$(dirname -- "$path")"
+  ln -sfn -- "${LINKS[i + 1]}" "$path"
+done
 echo "downloaded $got, already here $kept, left out $skipped"
 `
 
@@ -161,7 +184,7 @@ const pythonTemplate = `#!/usr/bin/env python3
 # default): only what is missing or differs, several at a time; run again,
 # it resumes. Its standard library only.
 # The access key in the environment: BACKUP_KEY=… python3 backup.py /path/to/copy
-import ast, base64, concurrent.futures, gzip, hashlib, json, os, sys, threading, time
+import ast, base64, concurrent.futures, gzip, hashlib, json, os, re, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 
 BASE = @BASE@
@@ -170,6 +193,10 @@ DEST = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else '.')
 KEY = os.environ.get('BACKUP_KEY')
 if not KEY:
     sys.exit('set BACKUP_KEY to the access key')
+# the key and the data only over TLS (but on this machine)
+_u = urllib.parse.urlsplit(BASE)
+if _u.scheme != 'https' and not (_u.scheme == 'http' and _u.hostname in ('localhost', '127.0.0.1', '::1')):
+    sys.exit('refused: not https (' + BASE + ')')
 WORKERS = 6
 
 lock = threading.Lock()
@@ -208,12 +235,13 @@ def b64sum(path):
     return base64.urlsafe_b64encode(h.digest()).rstrip(b'=').decode()
 
 
-def safe(rel):
-    # relative, no "..", no link on the way (nothing written through one)
+def safe(rel, link=False):
+    # relative, no "..", no link on the way nor at it (nothing written
+    # through one) — of a link, the one there replaced
     if not rel or os.path.isabs(rel) or '..' in rel.split('/'):
         return None
     full = os.path.join(DEST, rel)
-    d = os.path.dirname(full)
+    d = os.path.dirname(full) if link else full
     while d != DEST and d.startswith(DEST + os.sep):
         if os.path.islink(d):
             return None
@@ -223,6 +251,8 @@ def safe(rel):
 
 def fetch(sum_, rel, full, size):
     part = full + '.part'
+    if os.path.islink(part):
+        raise RuntimeError('a link at its .part: ' + rel)
     have = os.path.getsize(part) if os.path.exists(part) else 0
     if have < size or size == 0:
         headers = {'If-Match': f'"{sum_}"'}
@@ -230,9 +260,11 @@ def fetch(sum_, rel, full, size):
             headers.update({'Range': f'bytes={have}-', 'If-Range': f'"{sum_}"'})
         url = f'{BASE}/{STATE}/files/' + urllib.parse.quote(rel)
         try:
-            with get(url, headers) as r, open(part, 'ab' if r.status == 206 else 'wb') as out:
-                while chunk := r.read(1 << 20):
-                    out.write(chunk)
+            with get(url, headers) as r:
+                flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | (os.O_APPEND if r.status == 206 else os.O_TRUNC)
+                with os.fdopen(os.open(part, flags, 0o600), 'wb') as out:
+                    while chunk := r.read(1 << 20):
+                        out.write(chunk)
         except urllib.error.HTTPError as e:
             if e.code == 412:
                 if os.path.exists(part):
@@ -252,13 +284,16 @@ def main():
     os.makedirs(DEST, exist_ok=True)
     with get(f'{BASE}/{STATE}/manifest') as r:
         lines = gzip.decompress(r.read()).decode().splitlines()
-    files, done = [], {'got': 0, 'kept': 0, 'skipped': 0}
+    files, links, done = [], [], {'got': 0, 'kept': 0, 'skipped': 0}
     for line in lines:
         if line.startswith('#'):
             continue
         f = line.split('\t')
-        sum_, mode, mtime, size, kind, rel = f[0], int(f[1], 8), int(f[2]), int(f[3]), f[4], unquote(f[5])
-        full = safe(rel)
+        kind = f[4]
+        if kind not in ('f', 'd', 'l') or (kind == 'f' and not re.fullmatch(r'[A-Za-z0-9_-]{43}', f[0])):
+            sys.exit('a manifest not valid')
+        sum_, mode, mtime, size, rel = f[0], int(f[1], 8), int(f[2]), int(f[3]), unquote(f[5])
+        full = safe(rel, kind == 'l')
         if full is None:
             print('left out:', rel, file=sys.stderr)
             done['skipped'] += 1
@@ -267,10 +302,8 @@ def main():
             os.makedirs(full, exist_ok=True)
             os.chmod(full, mode)
         elif kind == 'l':
-            os.makedirs(os.path.dirname(full), exist_ok=True)
-            if os.path.lexists(full):
-                os.remove(full)
-            os.symlink(unquote(f[6]), full)
+            # the links last: none written through before every file is
+            links.append((full, unquote(f[6])))
         elif kind == 'f':
             os.makedirs(os.path.dirname(full), exist_ok=True)
             if os.path.isfile(full) and not os.path.islink(full) and b64sum(full) == sum_:
@@ -290,6 +323,11 @@ def main():
             os.chmod(full, mode)
             os.utime(full, ns=(mtime, mtime))
             done['got'] += 1
+    for full, target in links:
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        if os.path.lexists(full):
+            os.remove(full)
+        os.symlink(target, full)
     print('downloaded {got}, already here {kept}, left out {skipped}'.format(**done))
 
 
