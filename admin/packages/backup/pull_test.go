@@ -243,6 +243,28 @@ func TestRestoreDB(t *testing.T) {
 	if err := restore(); err != nil {
 		t.Fatal(err)
 	}
+	// a variable in it: as written, nothing of the environment of the client
+	t.Setenv("SECRET_OF_THE_CLIENT", "s3cret")
+	os.WriteFile(filepath.Join(dest, client.AppBackupYML), []byte("env:\n  DB_PARAMS: \"user=copy dbname=copy host=localhost port=5433 password=${SECRET_OF_THE_CLIENT}\"\n"), 0o600)
+	if err := restore(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(argsFile); strings.Contains(string(got), "s3cret") {
+		t.Errorf("the environment of the client in DB_PARAMS: %q", got)
+	}
+	// an app.backup.yml as a link: refused
+	os.Remove(filepath.Join(dest, client.AppBackupYML))
+	other := filepath.Join(t.TempDir(), "x.yml")
+	os.WriteFile(other, []byte("env:\n  DB_PARAMS: \"dbname=copy\"\n"), 0o600)
+	os.Symlink(other, filepath.Join(dest, client.AppBackupYML))
+	if err := restore(); err == nil {
+		t.Error("an app.backup.yml link: taken")
+	}
+	os.Remove(filepath.Join(dest, client.AppBackupYML))
+	os.WriteFile(filepath.Join(dest, client.AppBackupYML), []byte("env:\n  DB_PARAMS: \"user=copy dbname=copy host=localhost port=5433\"\n"), 0o600)
+	if err := restore(); err != nil {
+		t.Fatal(err)
+	}
 	got, _ := os.ReadFile(argsFile)
 	for _, want := range []string{"--clean", "--if-exists", "--no-owner", "user=copy dbname=copy host=localhost port=5433", filepath.Join(dest, "data/db.dump")} {
 		if !strings.Contains(string(got), want+"\n") {

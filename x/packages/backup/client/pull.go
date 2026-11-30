@@ -339,7 +339,8 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 	return &p.report, nil
 }
 
-// safePath: relative, clean, no "..", no empty part, not the client's own.
+// safePath: relative, clean, no "..", no empty part, not the client's own
+// (its folder, the app.backup.yml of the copy).
 func safePath(rel string) bool {
 	if rel == "" || strings.HasPrefix(rel, "/") || path.Clean(rel) != rel || rel == "." {
 		return false
@@ -349,7 +350,9 @@ func safePath(rel string) bool {
 			return false
 		}
 	}
-	return rel != Dir && !strings.HasPrefix(rel, Dir+"/")
+	// the client's own folder, the configuration of the copy (app.backup.yml:
+	// the user's, never the server's)
+	return rel != Dir && !strings.HasPrefix(rel, Dir+"/") && rel != AppBackupYML
 }
 
 // place is the path of rel in the copy, its folders made — none a link (the

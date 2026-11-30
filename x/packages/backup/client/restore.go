@@ -69,6 +69,14 @@ func RestoreDB(ctx context.Context, o RestoreOptions) error {
 		return fmt.Errorf("backup restore-db: the dump %s: not in the copy (backup pull first)", dumpFile)
 	}
 
+	// the configuration of the copy is the client's own: never one the state
+	// brought (the server would choose where the dump goes), never a link
+	if _, in := m.Find(AppBackupYML); in {
+		return fmt.Errorf("backup restore-db: the state has an %s: refused (the configuration of the copy is yours, not the server's)", AppBackupYML)
+	}
+	if fi, err := os.Lstat(filepath.Join(dest, AppBackupYML)); err == nil && !fi.Mode().IsRegular() {
+		return fmt.Errorf("backup restore-db: %s is not a file: refused", AppBackupYML)
+	}
 	copyDB, err := dbParamsOf(filepath.Join(dest, AppBackupYML))
 	if err != nil {
 		return fmt.Errorf("backup restore-db: %s: %w (the database of the copy — never production's)", AppBackupYML, err)
@@ -114,8 +122,9 @@ func dumpOf(m *backup.Manifest) (string, error) {
 	return "", errors.New("backup restore-db: the state has no dump of a database")
 }
 
-// dbParamsOf is the DB_PARAMS of the env: of the app.yml p (its variables
-// expanded from the environment).
+// dbParamsOf is the DB_PARAMS of the env: of the app.yml p, as written —
+// no variable expanded (none of the environment of the client goes in it;
+// libpq reads its own, PGPASSWORD…).
 func dbParamsOf(p string) (string, error) {
 	content, err := os.ReadFile(p)
 	if err != nil {
@@ -131,7 +140,7 @@ func dbParamsOf(p string) (string, error) {
 	if !ok {
 		return "", errors.New("no DB_PARAMS in its env")
 	}
-	s := os.ExpandEnv(fmt.Sprint(v))
+	s := fmt.Sprint(v)
 	if strings.TrimSpace(s) == "" {
 		return "", errors.New("DB_PARAMS empty")
 	}
