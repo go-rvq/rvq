@@ -71,6 +71,11 @@ func (c *MailSender) SendByMethod(senderName string, b *MessageBuilder) (err err
 		}
 		return sender.Send(b)
 	}
+	// a copy in standby (Suspend): nothing goes out by the real senders —
+	// recorded as not sent
+	if Suspended() {
+		return ErrSuspended
+	}
 
 	switch senderName {
 	case "GMAIL":
