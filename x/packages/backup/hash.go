@@ -178,3 +178,20 @@ func (h *hasher) sum() (s Sum) {
 	copy(s[:], h.h.Sum(nil))
 	return
 }
+
+// SumFile is the sha256 of the file at path (fi its Lstat): the one of c
+// when the file did not change since (CacheKey), else hashed and kept in c
+// (nil: no cache).
+func SumFile(c HashCache, path string, fi fs.FileInfo) (Sum, error) {
+	k := keyOf(path, fi)
+	if c != nil {
+		if s, ok := c.Lookup(k); ok {
+			return s, nil
+		}
+	}
+	s, err := hashFile(path, fi)
+	if err == nil && c != nil {
+		c.Store(k, s)
+	}
+	return s, err
+}
