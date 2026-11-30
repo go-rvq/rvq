@@ -71,7 +71,7 @@ func RestoreDB(ctx context.Context, o RestoreOptions) error {
 
 	// the configuration of the copy is the client's own: never one the state
 	// brought (the server would choose where the dump goes), never a link
-	if _, in := m.Find(AppBackupYML); in {
+	if inManifest(m, AppBackupYML) {
 		return fmt.Errorf("backup restore-db: the state has an %s: refused (the configuration of the copy is yours, not the server's)", AppBackupYML)
 	}
 	if fi, err := os.Lstat(filepath.Join(dest, AppBackupYML)); err == nil && !fi.Mode().IsRegular() {
@@ -213,4 +213,15 @@ func RunRestore(ctx context.Context, name string, args []string, out, errOut io.
 		return fmt.Errorf("unexpected arguments: %v", fs.Args())
 	}
 	return RestoreDB(ctx, RestoreOptions{Dest: *dest, NoClean: *noClean, Out: out, Err: errOut})
+}
+
+// inManifest says m has an entry that is name — its case, the dots and the
+// spaces at its end aside (one file, where the file system ignores them).
+func inManifest(m *backup.Manifest, name string) bool {
+	for _, e := range m.Entries {
+		if strings.EqualFold(fold(e.Path), name) {
+			return true
+		}
+	}
+	return false
 }

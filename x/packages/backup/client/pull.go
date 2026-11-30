@@ -339,21 +339,26 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 	return &p.report, nil
 }
 
-// safePath: relative, clean, no "..", no empty part, not the client's own
-// (its folder, the app.backup.yml of the copy).
+// safePath: relative, clean, no "..", no empty part, no ":" (a stream of
+// Windows), not the client's own (its folder, the app.backup.yml of the
+// copy) — told apart as a file system that ignores the case or the dots
+// and spaces at the end of a name would (one of them is the same file).
 func safePath(rel string) bool {
-	if rel == "" || strings.HasPrefix(rel, "/") || path.Clean(rel) != rel || rel == "." {
+	if rel == "" || strings.HasPrefix(rel, "/") || path.Clean(rel) != rel || rel == "." || strings.ContainsAny(rel, ":\\") {
 		return false
 	}
-	for _, s := range strings.Split(rel, "/") {
+	parts := strings.Split(rel, "/")
+	for _, s := range parts {
 		if s == "" || s == "." || s == ".." {
 			return false
 		}
 	}
-	// the client's own folder, the configuration of the copy (app.backup.yml:
-	// the user's, never the server's)
-	return rel != Dir && !strings.HasPrefix(rel, Dir+"/") && rel != AppBackupYML
+	return !strings.EqualFold(fold(parts[0]), Dir) && !strings.EqualFold(fold(rel), AppBackupYML)
 }
+
+// fold is a name as a file system that drops the dots and the spaces at its
+// end sees it.
+func fold(name string) string { return strings.TrimRight(name, ". ") }
 
 // place is the path of rel in the copy, its folders made — none a link (the
 // real folder in the copy) —; rel itself not a folder.
