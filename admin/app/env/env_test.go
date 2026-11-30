@@ -2,6 +2,7 @@ package env
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -79,5 +80,36 @@ func TestParseAppSecurity(t *testing.T) {
 	}
 	if sec, err = ParseAppSecurity([]byte("env:\n  A: 1\n")); err != nil || sec.SecureKeyLogin {
 		t.Errorf("none: %+v %v", sec, err)
+	}
+}
+
+// The files of a directory: the app.yml, the app.backup.yml over it; a copy
+// of a backup (.backup/state) only with its app.backup.yml — its commands
+// of the backup aside.
+func TestFilesAndCopyGuard(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, APP_YML), []byte("env: {}\n"), 0o600)
+	names, _ := filesIn(dir, "")
+	if len(names) != 1 || filepath.Base(names[0]) != APP_YML {
+		t.Errorf("the app.yml: %v", names)
+	}
+	if isCopy, err := copyGuard(dir, names, []string{"app"}); isCopy || err != nil {
+		t.Errorf("not a copy: %v %v", isCopy, err)
+	}
+	os.MkdirAll(filepath.Join(dir, ".backup"), 0o700)
+	os.WriteFile(filepath.Join(dir, BackupCopyMark), []byte("x\n"), 0o600)
+	if _, err := copyGuard(dir, names, []string{"app"}); err == nil || !strings.Contains(err.Error(), APP_BACKUP_YML) {
+		t.Errorf("a copy with no app.backup.yml: %v", err)
+	}
+	if isCopy, err := copyGuard(dir, names, []string{"app", "backup", "pull"}); !isCopy || err != nil {
+		t.Errorf("a copy, the client: %v %v", isCopy, err)
+	}
+	os.WriteFile(filepath.Join(dir, APP_BACKUP_YML), []byte("env: {}\n"), 0o600)
+	names, _ = filesIn(dir, "")
+	if len(names) != 2 || filepath.Base(names[1]) != APP_BACKUP_YML {
+		t.Errorf("over the app.yml: %v", names)
+	}
+	if isCopy, err := copyGuard(dir, names, []string{"app"}); !isCopy || err != nil {
+		t.Errorf("a copy with its app.backup.yml: %v %v", isCopy, err)
 	}
 }

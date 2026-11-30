@@ -124,23 +124,64 @@ func envValue(v any) (string, error) {
 	}
 }
 
+// APP_BACKUP_YML is the configuration of a copy of a backup (the client's
+// directory: its database, its port — never production's), read over the
+// app.yml beside it.
+const APP_BACKUP_YML = "app.backup.yml"
+
+// BackupCopyMark is what the client of the backup leaves in a copy it made
+// (backup pull): a directory with it is a copy.
+const BackupCopyMark = ".backup/state"
+
 // files are the configuration files read: ENV_FILES ("," apart), else the
 // app.yml (or app.yaml) in PKG_DIR, else its .env; required are those
 // ENV_FILES names.
 func files() (names []string, required bool) {
-	if envf := os.Getenv("ENV_FILES"); envf != "" {
-		return strings.Split(envf, ","), true
+	return filesIn(PKG_DIR, os.Getenv("ENV_FILES"))
+}
+
+// filesIn are the files of dir (envFiles: ENV_FILES): the app.yml, and the
+// app.backup.yml over it when there is one.
+func filesIn(dir, envFiles string) (names []string, required bool) {
+	if envFiles != "" {
+		return strings.Split(envFiles, ","), true
 	}
 	for _, name := range []string{APP_YML, APP_YAML, DOT_ENV} {
-		p := filepath.Join(PKG_DIR, name)
+		p := filepath.Join(dir, name)
 		if _, err := os.Stat(p); err == nil {
 			if name == DOT_ENV {
-				fmt.Fprintf(os.Stderr, "WARNING: %s is deprecated: move its variables to the env: of %s\n", p, filepath.Join(PKG_DIR, APP_YML))
+				fmt.Fprintf(os.Stderr, "WARNING: %s is deprecated: move its variables to the env: of %s\n", p, filepath.Join(dir, APP_YML))
 			}
-			return []string{p}, false
+			names = []string{p}
+			break
 		}
 	}
-	return nil, false
+	if p := filepath.Join(dir, APP_BACKUP_YML); fileExists(p) {
+		names = append(names, p)
+	}
+	return names, false
+}
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// copyGuard: a copy of a backup (dir has BackupCopyMark) runs only with its
+// app.backup.yml among the files read (names) — the app.yml there is
+// production's, its database too —; the commands of the backup (args
+// "backup …": the client, restore-db) aside. isCopy says it is one.
+func copyGuard(dir string, names, args []string) (isCopy bool, err error) {
+	if !fileExists(filepath.Join(dir, BackupCopyMark)) {
+		return false, nil
+	}
+	if len(args) > 1 && args[1] == "backup" {
+		return true, nil
+	}
+	for _, n := range names {
+		if filepath.Base(n) == APP_BACKUP_YML {
+			return true, nil
+		}
+	}
+	return true, fmt.Errorf("%s is a copy of a backup: its %s is needed (the database of the copy, its port — never production's, the app.yml there is production's)",
+		dir, APP_BACKUP_YML)
 }
 
 func init() {
@@ -193,6 +234,14 @@ func init() {
 	)
 
 	envFiles, required := files()
+	// a copy of a backup: only with its own configuration; standby by
+	// default (BACKUP_COPY)
+	if isCopy, err := copyGuard(PKG_DIR, envFiles, os.Args); err != nil {
+		fmt.Fprintln(os.Stderr, "ERROR:", err)
+		os.Exit(1)
+	} else if isCopy && os.Getenv("BACKUP_COPY") == "" {
+		os.Setenv("BACKUP_COPY", "1")
+	}
 
 	if value := os.Getenv("LOGIN_INITIAL_USER_PASSWORD"); value == "" {
 		if data, err := os.ReadFile(InitialUserPasswordFile); err != nil {
