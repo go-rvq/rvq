@@ -246,6 +246,45 @@ func LongTextFieldComponentFunc(field *FieldContext, _ *web.EventContext) *VText
 		Disabled(field.ReadOnly))
 }
 
+// IconFieldComponentFunc is the field of an icon's name (mdi-…): the icon
+// shown, chosen in a dialog that searches the icons of the font by name
+// (vx-icon-input). In a detail, the icon and its name (AsIcon).
+func IconFieldComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLComponent {
+	return FieldWithHint(field, vx.VXIconInput().
+		Variant(FieldVariantUnderlined).
+		Attr(web.VField(field.FormKey, field.StringValue())...).
+		Label(field.InputLabel()).
+		ErrorMessages(field.Errors...).
+		Disabled(field.ReadOnly))
+}
+
+// iconViewComponentFunc is an icon's name read: the icon, then its name.
+func iconViewComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLComponent {
+	name := field.StringValue()
+	var c h.HTMLComponent = h.Text("-")
+	if name != "" {
+		c = h.Span("").Children(VIcon(name).Size(SizeSmall).Class("me-1"), h.Text(name)).Class("d-inline-flex align-center")
+	}
+	return vx.VXReadonlyField(c).Label(field.Label)
+}
+
+// AsIcon makes the field (of a string) an icon's name: chosen in the dialog
+// of the icons (IconFieldComponentFunc) — in a detail or a listing (the mode
+// it is drawn in, not the builder's: an editing's has the detail's too), the
+// icon shown.
+func (f *FieldBuilder) AsIcon() *FieldBuilder {
+	return f.ComponentFunc(IconComponentFunc)
+}
+
+// IconComponentFunc is an icon's name: chosen in a form
+// (IconFieldComponentFunc), shown in a detail or a listing.
+func IconComponentFunc(field *FieldContext, ctx *web.EventContext) h.HTMLComponent {
+	if field.Mode.Dot().HasAny(DETAIL, LIST) {
+		return iconViewComponentFunc(field, ctx)
+	}
+	return IconFieldComponentFunc(field, ctx)
+}
+
 func (f *FieldBuilder) AsSlice() *FieldBuilder {
 	f.ComponentFunc(WriteSortableTextSliceFieldComponentFuncWraper()).SetterFunc(func(obj interface{}, field *FieldContext, ctx *web.EventContext) (err error) {
 		return reflectutils.Set(obj, field.Name, ctx.FormSliceValues(field.FormKey))

@@ -50,6 +50,16 @@ export interface VxMessages {
   tagRemove: string
   /** No tag to choose from. */
   tagsNone: string
+  /** The icon chosen (vx-icon-input): Title of the dialog that chooses an icon, and the placeholder of its field. */
+  iconChoose: string
+  /** The icon chosen (vx-icon-input): Placeholder of the search of the dialog of the icons: the names are English. */
+  iconSearch: string
+  /** The icon chosen (vx-icon-input): Button that uses the name typed as the icon ({name}: the name). */
+  iconUse: string
+  /** The icon chosen (vx-icon-input): The icons found ({total}). */
+  iconCount: string
+  /** The icon chosen (vx-icon-input): Said when no icon has the words searched. */
+  iconNone: string
   /** Label of a year (a month picker). */
   year: string
   /** Label of a month (a month picker). */

@@ -13,6 +13,13 @@ export function validIcon(name) {
   return iconRe.test(n) ? n : ''
 }
 
+// iconInput is the field of an icon of the component vm: vx-icon-input (a
+// dialog that searches the icons of the font by name) where its app has it,
+// else a text field of the name.
+export function iconInput(vm) {
+  return vm?.$?.appContext?.components?.['vx-icon-input'] ? 'vx-icon-input' : 'v-text-field'
+}
+
 export const LinkIcon = Extension.create({
   name: 'linkIcon',
   addGlobalAttributes() {

@@ -12,7 +12,7 @@ import { config, wordsOf } from './config.js'
 import { metaResolver } from './link-cards.js'
 import { metaSearch } from './link-card-picker.js'
 import { searchMixin } from './link-search.js'
-import { validIcon } from './link-icon.js'
+import { iconInput, validIcon } from './link-icon.js'
 
 // hrefOf is the address a link of target has: a path of the site as it is; a
 // record path, its address (resolve: the cards'); '', none.
@@ -88,6 +88,7 @@ export const LinkForm = {
   },
   computed: {
     finder() { return this.search || config.cardSearch || metaSearch() },
+    iconInput() { return iconInput(this) },
   },
   // the facets of the search, asked at once
   mounted() { this.resetSearch() },
@@ -104,9 +105,9 @@ export const LinkForm = {
     prepend-inner-icon="mdi-format-text" :label="words.text || 'Link text'"
     :placeholder="title || words.textHint || 'Empty: the title of the page or post'" persistent-placeholder
     @keydown.enter.prevent="apply" data-link-text></v-text-field>
-  <v-text-field v-if="icons" v-model.trim="iconName" density="compact" variant="outlined" hide-details clearable class="mt-3"
-    :prepend-inner-icon="validIcon(iconName) || 'mdi-shape-outline'" :label="words.icon || 'Icon'" placeholder="mdi-…"
-    data-link-icon></v-text-field>
+  <component :is="iconInput" v-if="icons" v-model.trim="iconName" density="compact" variant="outlined" hide-details clearable class="mt-3"
+    :prepend-inner-icon="validIcon(iconName) || 'mdi-shape-outline'" :label="words.icon || 'Icon'"
+    :placeholder="iconInput === 'v-text-field' ? 'mdi-…' : undefined" data-link-icon></component>
   <v-text-field v-if="finder" v-model="q" density="compact" variant="outlined" hide-details clearable class="mt-3"
     prepend-inner-icon="mdi-magnify" :loading="loading" :label="words.search || 'Search a page or a record'"
     @update:model-value="runSearch()" data-link-q></v-text-field>

@@ -52,6 +52,11 @@ type Messages struct {
 	Settings                   string `json:"settings" i18n:"hint='Title of the settings of a table.'"`
 	Columns                    string `json:"columns" i18n:"hint='Title of the columns of a table.'"`
 	ThemeLight                 string `json:"themeLight" i18n:"hint='Title of the button that turns the theme light.'"`
+	IconChoose                 string `json:"iconChoose" i18n:"hint='Title of the dialog that chooses an icon, and the placeholder of its field.'"`
+	IconSearch                 string `json:"iconSearch" i18n:"hint='Placeholder of the search of the dialog of the icons: the names are English.'"`
+	IconUse                    string `json:"iconUse" i18n:"hint='Button that uses the name typed as the icon ({name}: the name).'"`
+	IconCount                  string `json:"iconCount" i18n:"hint='The icons found ({total}).'"`
+	IconNone                   string `json:"iconNone" i18n:"hint='Said when no icon has the words searched.'"`
 	ThemeDark                  string `json:"themeDark" i18n:"hint='Title of the button that turns the theme dark.'"`
 	Year                       string `json:"year" i18n:"hint='Label of a year (a month picker).'"`
 	Month                      string `json:"month" i18n:"hint='Label of a month (a month picker).'"`
@@ -437,6 +442,11 @@ var Messages_en_US = &Messages{
 	Settings:                    "Settings",
 	Columns:                     "Columns",
 	ThemeLight:                  "Light",
+	IconChoose:                  "Choose an icon",
+	IconSearch:                  "Search by name (e.g. home, arrow left)",
+	IconUse:                     "Use {name}",
+	IconCount:                   "{total} icons",
+	IconNone:                    "No icon found",
 	ThemeDark:                   "Dark",
 	Year:                        "Year",
 	Month:                       "Month",
@@ -820,6 +830,11 @@ var Messages_pt_BR = &Messages{
 	Settings:                    "Configurações",
 	Columns:                     "Colunas",
 	ThemeLight:                  "Claro",
+	IconChoose:                  "Escolher um ícone",
+	IconSearch:                  "Buscar pelo nome (ex.: home, arrow left)",
+	IconUse:                     "Usar {name}",
+	IconCount:                   "{total} ícones",
+	IconNone:                    "Nenhum ícone encontrado",
 	ThemeDark:                   "Escuro",
 	Year:                        "Ano",
 	Month:                       "Mês",

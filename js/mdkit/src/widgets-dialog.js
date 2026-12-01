@@ -16,6 +16,7 @@ import { cardTarget } from './link-cards.js'
 import { drawButtons, widgetStyle } from './widgets.js'
 import { vendorOf } from './blocks.js'
 import LinkPicker from './link-picker.js'
+import { iconInput } from './link-icon.js'
 
 const WORDS = {
   buttons: 'Buttons', tabs: 'Tabs', align: 'Alignment', start: 'Left', center: 'Center', end: 'Right', stretch: 'Fill the line',
@@ -46,10 +47,12 @@ const lookFields = `
     <template #selection="{ item }"><span class="mdkit-swatch" :data-color="item.value || undefined"></span>{{ item.title }}</template>
     <template #item="{ props, item }"><v-list-item v-bind="props"><template #prepend><span class="mdkit-swatch" :data-color="item.value || undefined"></span></template></v-list-item></template>
   </v-select>
-  <v-text-field v-model.trim="it.iconLeft" :label="w.iconLeft" :prepend-inner-icon="validIcon(it.iconLeft) || 'mdi-shape-outline'"
-    placeholder="mdi-…" density="compact" variant="outlined" hide-details clearable style="flex:1 1 10rem" data-widget-icon-left></v-text-field>
-  <v-text-field v-model.trim="it.iconRight" :label="w.iconRight" :append-inner-icon="validIcon(it.iconRight) || 'mdi-shape-outline'"
-    placeholder="mdi-…" density="compact" variant="outlined" hide-details clearable style="flex:1 1 10rem" data-widget-icon-right></v-text-field>
+  <component :is="iconInput" v-model.trim="it.iconLeft" :label="w.iconLeft" :prepend-inner-icon="validIcon(it.iconLeft) || 'mdi-shape-outline'"
+    :placeholder="iconInput === 'v-text-field' ? 'mdi-…' : undefined" density="compact" variant="outlined" hide-details clearable
+    style="flex:1 1 10rem" data-widget-icon-left></component>
+  <component :is="iconInput" v-model.trim="it.iconRight" :label="w.iconRight" :append-inner-icon="validIcon(it.iconRight) || 'mdi-shape-outline'"
+    :placeholder="iconInput === 'v-text-field' ? 'mdi-…' : undefined" density="compact" variant="outlined" hide-details clearable
+    style="flex:1 1 10rem" data-widget-icon-right></component>
 </div>`
 
 const alignField = `
@@ -103,6 +106,7 @@ export const ButtonsDialog = {
   computed: {
     value() { return { align: this.align, group: this.group, items: this.items.map((it) => this.clean(it)) } },
     previewHTML() { return buttonsHTML(this.value) },
+    iconInput() { return iconInput(this) },
   },
   watch: {
     previewHTML() { this.$nextTick(() => this.drawPreview()) },
@@ -223,6 +227,7 @@ export const TabsDialog = {
   data: () => ({ show: false, align: 'start', items: [], active: 0, there: false, done: null, seq: 0 }),
   computed: {
     it() { return this.items[this.active] || null },
+    iconInput() { return iconInput(this) },
   },
   template: `
 <v-dialog v-model="show" max-width="1100" scrollable data-tabs-dialog>

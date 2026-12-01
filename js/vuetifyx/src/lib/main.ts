@@ -34,6 +34,7 @@ import {registerTiptapPlugin} from '@/lib/TipTap/plugins'
 import {install as installMdKit, watchLinkCards, watchBlocks} from '@rvq/mdkit'
 import {VuetifyViewer} from 'vuetify-pro-tiptap'
 import {VXBtn} from '@/lib/VXBtn'
+import VXIconInput from '@/lib/VXIconInput'
 import VXArraySorter from '@/lib/VXArraySorter'
 import { Portal } from '@rvq/portal'
 import Messages from '@/lib/Messages'
@@ -94,6 +95,8 @@ const vuetifyx = {
     app.component('vx-markdown-editor', VXMarkdownEditor)
     app.component('vx-tiptap-viewer', VuetifyViewer)
     app.component('vx-btn', VXBtn)
+    // an icon chosen: a dialog that searches the font's icons by name
+    app.component('vx-icon-input', VXIconInput)
     app.component('vx-array-sorter', VXArraySorter)
     app.component('rvq-portal', Portal)
     app.component('vx-messages', Messages)
