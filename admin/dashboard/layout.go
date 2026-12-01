@@ -204,6 +204,14 @@ func (b *Panel) arrange(p *Prefs, given []Section) {
 	p.Sections = out
 }
 
+// titleMissing says the section id of ss saved with title has none and
+// needs one: a new section, or one of the user's own (the title required);
+// a group's keeps its own.
+func titleMissing(ss []Section, id, title string) bool {
+	s := section(ss, id)
+	return (s == nil || s.Custom) && strings.TrimSpace(title) == ""
+}
+
 // saveSection makes a section of the user's own (id "": a new one, last),
 // or changes its title and icon; a section (its own, or a group's) put in
 // parent ("" at the top; not in itself nor under itself).

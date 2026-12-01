@@ -8,6 +8,7 @@ import (
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
+	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
 // The customize mode of the dashboard: its tools — a new section, the
@@ -52,10 +53,13 @@ func (b *Panel) sectionDialog(msgs *Messages) h.HTMLComponent {
 			v.VCardText(
 				// a group's section: its title and icon the group's
 				h.Div(
+					// required: marked as a required field of the forms
+					// (aria-required: " *" after its label), said when empty
 					v.VTextField().Label(msgs.SectionTitle).Attr("v-model", "locals.secTitle").Autofocus(true).
+						Attr("aria-required", "true").Attr(":rules", "[v => !!(v || '').trim() || "+h.JSONString(msgs.SectionTitleRequired)+"]").
 						Variant(v.VariantOutlined).Density(v.DensityCompact).Attr("data-dashboard-section-title", true),
-					v.VTextField().Label(msgs.SectionIcon).Attr("v-model", "locals.secIcon").Placeholder("mdi-…").
-						Attr(":prepend-inner-icon", "/^mdi-[a-z0-9-]+$/.test(locals.secIcon || '') ? locals.secIcon : 'mdi-shape-outline'").
+					// the icon chosen in the dialog of the icons (searched by name)
+					vx.VXIconInput().Label(msgs.SectionIcon).Attr("v-model", "locals.secIcon").
 						Variant(v.VariantOutlined).Density(v.DensityCompact).Class("mt-2").Attr("data-dashboard-section-icon", true),
 				).Attr("v-if", "locals.secCustom"),
 				// the section it is in: a tree

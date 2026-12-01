@@ -266,3 +266,21 @@ func TestCache(t *testing.T) {
 		t.Errorf("invalidate: loads %d", n)
 	}
 }
+
+// The title of a section: required of a new one and of the user's own;
+// a group's keeps its own (none given).
+func TestSectionTitleMissing(t *testing.T) {
+	ss := []Section{{ID: "g"}, {ID: "mine", Custom: true, Title: "Mine"}}
+	for _, c := range []struct {
+		id, title string
+		want      bool
+	}{
+		{"", "", true}, {"", "  ", true}, {"", "New", false},
+		{"mine", "", true}, {"mine", "Mine", false},
+		{"g", "", false},
+	} {
+		if got := titleMissing(ss, c.id, c.title); got != c.want {
+			t.Errorf("%q %q: %v", c.id, c.title, got)
+		}
+	}
+}

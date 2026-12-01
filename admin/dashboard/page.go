@@ -3,6 +3,7 @@ package dashboard
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -720,8 +721,8 @@ func (b *Panel) onPref(ctx *web.EventContext) (r web.EventResponse, err error) {
 	case "section":
 		// a new section, or one of the user's own: its title; a group's:
 		// its parent only
-		if s := section(b.layout(&prefs), arg); (s == nil || s.Custom) && strings.TrimSpace(ctx.R.FormValue("title")) == "" {
-			return r, presets.ErrRecordNotFound
+		if titleMissing(b.layout(&prefs), arg, ctx.R.FormValue("title")) {
+			return r, errors.New(MessagesOf(ctx.Context()).SectionTitleRequired)
 		}
 		b.saveSection(&prefs, arg, ctx.R.FormValue("title"), ctx.R.FormValue("icon"), ctx.R.FormValue("parent"))
 	case "section-delete":
