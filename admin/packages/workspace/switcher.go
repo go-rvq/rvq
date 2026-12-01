@@ -149,12 +149,12 @@ func (b *Builder) defaultsDialog(ctx *web.EventContext) (r web.EventResponse, er
 	}
 
 	box := func(label, value string) h.HTMLComponent {
-		return v.VCheckbox().Label(label).Value(value).Attr("v-model", "form.devices").
+		return v.VCheckbox().Label(label).Attr("value", value).Attr("v-model", "locals.devices").
 			HideDetails(true).Density(v.DensityCompact).Attr("data-device", value)
 	}
 	save := web.Plaid().EventFunc(SaveDefaultsEvent).Query("ws", ws).
-		Query("devices", web.Var("form.devices")).
-		Query("browser", web.Var("form.browser ? '1' : ''")).Go()
+		Query("devices", web.Var("locals.devices")).
+		Query("browser", web.Var("locals.browser ? '1' : ''")).Go()
 	body := web.Scope(
 		v.VDialog(
 			v.VCard(
@@ -166,7 +166,7 @@ func (b *Builder) defaultsDialog(ctx *web.EventContext) (r web.EventResponse, er
 					box(m.DeviceTablet, DeviceTablet),
 					box(m.DeviceComputer, DeviceComputer),
 					v.VDivider().Class("my-2"),
-					v.VCheckbox().Label(m.ThisBrowser).Attr("v-model", "form.browser").
+					v.VCheckbox().Label(m.ThisBrowser).Attr("v-model", "locals.browser").
 						HideDetails(true).Density(v.DensityCompact).Attr("data-device", "browser"),
 				),
 				v.VCardActions(
@@ -177,8 +177,7 @@ func (b *Builder) defaultsDialog(ctx *web.EventContext) (r web.EventResponse, er
 				),
 			),
 		).Attr("v-model", "locals.show").MaxWidth("420"),
-	).Slot("{ locals, form }").LocalsInit(`{show: true}`).
-		FormInit(map[string]any{"devices": checked, "browser": browser})
+	).Slot("{ locals }").LocalsInit(map[string]any{"show": true, "devices": checked, "browser": browser})
 	r.UpdatePortals = append(r.UpdatePortals, &web.PortalUpdate{Name: defaultsPortal, Body: body})
 	return
 }
