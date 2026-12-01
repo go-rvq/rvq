@@ -90,6 +90,9 @@ type puller struct {
 	at     time.Time
 	cache  *backup.FileCache
 	report Report
+	// placed are the files downloaded and put in place, by sum: the source
+	// of the other paths of their content
+	placed map[backup.Sum]string
 }
 
 // Pull brings the state of o into o.Dest.
@@ -328,12 +331,10 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 		return nil, err
 	}
 	if len(dups) > 0 {
-		placed := map[backup.Sum]string{}
-		for _, e := range get {
-			placed[e.Sum] = filepath.Join(p.root, filepath.FromSlash(e.Path))
-		}
 		for _, e := range dups {
-			src, ok := placed[e.Sum]
+			p.mu.Lock()
+			src, ok := p.placed[e.Sum]
+			p.mu.Unlock()
 			full, err := p.place(e.Path)
 			if !ok || err != nil {
 				p.report.Skipped++
@@ -517,13 +518,20 @@ func (p *puller) copyLocal(src, full string, e backup.Entry) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	in, err := os.Open(src)
+	// the source a file here, never a link followed; no more than the size
+	// of the entry read
+	in, err := os.OpenFile(src, os.O_RDONLY|syscallNoFollow, 0)
 	if err != nil {
 		tmp.Close()
 		return err
 	}
+	if fi, err := in.Stat(); err != nil || !fi.Mode().IsRegular() {
+		in.Close()
+		tmp.Close()
+		return fmt.Errorf("%w: %s not a file", ErrNotSafe, src)
+	}
 	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(tmp, h), in)
+	_, err = io.Copy(io.MultiWriter(tmp, h), io.LimitReader(in, e.Size+1))
 	in.Close()
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
@@ -622,6 +630,10 @@ func (p *puller) fetch(ctx context.Context, e backup.Entry) error {
 		return err
 	}
 	p.mu.Lock()
+	if p.placed == nil {
+		p.placed = map[backup.Sum]string{}
+	}
+	p.placed[e.Sum] = full
 	p.report.Downloaded++
 	p.report.Bytes += n
 	p.mu.Unlock()
