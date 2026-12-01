@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/go-rvq/rvq/x/account"
 	stdhtml "html"
 	"net/http"
 	"net/url"
@@ -55,7 +56,9 @@ type Builder struct {
 	menuTopItems                          map[string]ComponentFunc
 	menuRootFuncs                         []MenuRootFunc
 	// menuView: the view of the main menu of a request (a workspace's)
-	menuView                MenuViewFunc
+	menuView MenuViewFunc
+	// viewHome: where the admin\'s home of no view goes (ViewHome)
+	viewHome                ViewHomeFunc
 	preMenuItems            []*SideMenuItem
 	userMenuItems           []*UserMenuItem
 	topBarItems             []ComponentFunc
@@ -1689,6 +1692,10 @@ func (b *Builder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = b.withView(r)
 	if name := ViewOf(r.Context()); name != "" {
 		w = &viewWriter{ResponseWriter: w, base: b.prefix, name: name}
+	} else if to := b.homeRedirect(r); to != "" {
+		// the home of no view: the view its defaults say (ViewHome)
+		http.Redirect(w, r, account.URL(b.prefix, to, account.IndexOf(r)), http.StatusFound)
+		return
 	}
 
 	if b.handler == nil {

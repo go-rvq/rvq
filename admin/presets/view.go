@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	h "github.com/go-rvq/htmlgo"
+	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/account"
 )
 
@@ -158,4 +159,31 @@ document.addEventListener("submit",function(e){var fm=e.target;if(!fm||!fm.getAt
 if(v){var g=fix(v);if(g!==v)fm.setAttribute("action",g)}},true);
 var here=fix(location.pathname+location.search+location.hash);if(here!==location.pathname+location.search+location.hash)rs.call(history,history.state,"",here);
 })();`, strings.TrimSuffix(prefix, "/"), name, ViewHeader))
+}
+
+// ViewHomeFunc is where a request of the admin's home (its prefix, no view
+// in its path: a login, a link of the top bar, a bookmark) goes: the address
+// of a view (its home), "" none — the admin as it is.
+type ViewHomeFunc func(r *http.Request) string
+
+// ViewHome sets where the admin's home goes when no view is in its path (the
+// defaults of the workspaces).
+func (b *Builder) ViewHome(f ViewHomeFunc) *Builder {
+	b.viewHome = f
+	return b
+}
+
+// homeRedirect is the address a request of the admin's home, of no view,
+// is sent to (ViewHome): a page opened (not an event, not a portal), "" else.
+func (b *Builder) homeRedirect(r *http.Request) string {
+	if b.viewHome == nil || r.Method != http.MethodGet || ViewOf(r.Context()) != "" {
+		return ""
+	}
+	if p := strings.TrimSuffix(r.URL.Path, "/"); p != strings.TrimSuffix(b.prefix, "/") {
+		return ""
+	}
+	if r.URL.Query().Has(web.EventFuncIDName) || r.Header.Get(ViewHeader) != "" {
+		return ""
+	}
+	return b.viewHome(r)
 }

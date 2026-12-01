@@ -99,3 +99,36 @@ func TestViewRequests(t *testing.T) {
 		t.Errorf("views off: %s %s", seenPath, seenView)
 	}
 }
+
+// The home of no view (a login, a bookmark): to where ViewHome says — an
+// account's in it —; not an event, not a POST, not a page already of a view,
+// not another page.
+func TestViewHome(t *testing.T) {
+	b := menuBuilder().URIPrefix("/admin")
+	b.MenuView(func(ctx *web.EventContext) *MenuView { return nil })
+	b.ViewHome(func(r *http.Request) string { return "/admin/@site/posts" })
+	b.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	loc := func(r *http.Request) string {
+		w := httptest.NewRecorder()
+		b.ServeHTTP(w, r)
+		return w.Header().Get("Location")
+	}
+	if got := loc(httptest.NewRequest("GET", "/admin", nil)); got != "/admin/@site/posts" {
+		t.Errorf("the home: %q", got)
+	}
+	r := httptest.NewRequest("GET", "/admin/", nil)
+	r = r.WithContext(account.WithIndex(r.Context(), 2))
+	if got := loc(r); got != "/admin/u/2/@site/posts" {
+		t.Errorf("the home of an account: %q", got)
+	}
+	for name, r := range map[string]*http.Request{
+		"an event":     httptest.NewRequest("GET", "/admin?"+web.EventFuncIDName+"=x", nil),
+		"a POST":       httptest.NewRequest("POST", "/admin", nil),
+		"of a view":    httptest.NewRequest("GET", "/admin/@other", nil),
+		"another page": httptest.NewRequest("GET", "/admin/posts", nil),
+	} {
+		if got := loc(r); got != "" {
+			t.Errorf("%s: sent to %q", name, got)
+		}
+	}
+}
