@@ -294,18 +294,25 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 
 	// what is here and not in the state, in a folder of its sources: to the
 	// trash (the folders of the state only: nothing else of the directory)
+	// the state is its entries and the folders above them (a file of a
+	// source may come with no entry of its folders)
 	inState := map[string]bool{}
 	for _, e := range m.Entries {
-		inState[e.Path] = true
+		for d := e.Path; d != "." && d != "/" && !inState[d]; d = path.Dir(d) {
+			inState[d] = true
+		}
 	}
+	// the highest one out of the state goes whole; what is in it, with it
 	stamp := time.Now().UTC().Format("20060102-150405")
+	var gone []string
 	for _, rel := range local.all {
-		if inState[rel] || !local.roots[strings.SplitN(rel, "/", 2)[0]] {
+		if inState[rel] || !local.roots[strings.SplitN(rel, "/", 2)[0]] || under(rel, gone) {
 			continue
 		}
 		if err := p.trash(rel, stamp); err != nil {
 			return nil, err
 		}
+		gone = append(gone, rel)
 		p.report.Trashed++
 	}
 
@@ -337,6 +344,16 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 		p.o.Log("the cache of the sums not saved: %v", err)
 	}
 	return &p.report, nil
+}
+
+// under says rel is in one of the folders dirs.
+func under(rel string, dirs []string) bool {
+	for _, d := range dirs {
+		if strings.HasPrefix(rel, d+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // safePath: relative, clean, no "..", no empty part, no ":" (a stream of
@@ -709,8 +726,9 @@ func (p *puller) scan(m *backup.Manifest) (*localIndex, error) {
 			return nil, err
 		}
 	}
-	// the deepest first: a folder trashed after what is in it
-	sort.Slice(ix.all, func(i, j int) bool { return len(ix.all[i]) > len(ix.all[j]) })
+	// the highest first: a folder out of the state trashed whole, before
+	// what is in it
+	sort.Slice(ix.all, func(i, j int) bool { return strings.Count(ix.all[i], "/") < strings.Count(ix.all[j], "/") })
 	return ix, nil
 }
 

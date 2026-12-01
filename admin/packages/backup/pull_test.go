@@ -86,6 +86,17 @@ func TestPull(t *testing.T) {
 	if m, _ := filepath.Glob(filepath.Join(dest, client.Dir, "trash", "*", "public/moved.txt")); len(m) != 1 {
 		t.Errorf("the trash: %v", m)
 	}
+	// a folder here out of the state, with folders in it: to the trash
+	// whole (once)
+	os.MkdirAll(filepath.Join(dest, "public/extra/deep"), 0o755)
+	os.WriteFile(filepath.Join(dest, "public/extra/deep/x.txt"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(dest, "public/extra/y.txt"), []byte("y"), 0o644)
+	if r = pull(ready.ID); r.Trashed != 1 {
+		t.Errorf("a folder out of the state: %+v", r)
+	}
+	if m, _ := filepath.Glob(filepath.Join(dest, client.Dir, "trash", "*", "public/extra/deep/x.txt")); len(m) != 1 {
+		t.Errorf("the folder in the trash: %v", m)
+	}
 	// what is out of the folders of the state: untouched
 	os.WriteFile(filepath.Join(dest, "mine.txt"), []byte("mine"), 0o644)
 
@@ -223,6 +234,15 @@ func TestRestoreDB(t *testing.T) {
 	dest := t.TempDir()
 	if _, err := client.Pull(context.Background(), client.Options{Base: srv.URL + b.clientBase, Key: "rk_1", State: ready.ID, Dest: dest}); err != nil {
 		t.Fatal(err)
+	}
+	// again: the dump (its folder with no entry in the state) kept, nothing
+	// to the trash
+	if r, err := client.Pull(context.Background(), client.Options{Base: srv.URL + b.clientBase, Key: "rk_1", State: ready.ID, Dest: dest}); err != nil ||
+		r.Trashed != 0 || r.Kept == 0 {
+		t.Fatalf("again: %+v %v", r, err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "data/db.dump")); err != nil {
+		t.Fatalf("the dump trashed: %v", err)
 	}
 	argsFile := filepath.Join(t.TempDir(), "args")
 	fake := filepath.Join(t.TempDir(), "pg_restore")
