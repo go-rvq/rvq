@@ -27,7 +27,9 @@ func pyQuote(s string) string {
 // the client's (BACKUP_URL; base, this browser's, an example).
 func clientCommand(base, id string) string {
 	return "# BACKUP_URL: the backup as this machine reaches it, e.g. " + base + "\n" +
-		"BACKUP_URL=… BACKUP_KEY=… app backup pull --from \"$BACKUP_URL\" --state " + shellQuote(id) + " --dest ./backup\n"
+		"BACKUP_URL=… BACKUP_KEY=… app backup pull --from \"$BACKUP_URL\" --state " + shellQuote(id) + " --dest ./backup\n" +
+		"# the copy against its state (every file read)\n" +
+		"app backup verify --dest ./backup\n"
 }
 
 // bashScript is the script in Bash (curl, gzip, sha256sum, base64, od) that

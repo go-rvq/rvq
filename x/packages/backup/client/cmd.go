@@ -10,7 +10,7 @@ import (
 	"os/signal"
 )
 
-// RunIfAsked runs `NAME backup pull|restore-db …` (args, as os.Args)
+// RunIfAsked runs `NAME backup pull|restore-db|verify|keygen|sign …` (args, as os.Args)
 // before the application is built: no boot — the client only. Called
 // first in main; handled false when args are not such a run.
 func RunIfAsked(args []string) (handled bool, code int) {
@@ -18,7 +18,8 @@ func RunIfAsked(args []string) (handled bool, code int) {
 		return false, 0
 	}
 	run := map[string]func(ctx context.Context, name string, args []string, out, errOut io.Writer) error{
-		"pull": RunPull, "restore-db": RunRestore,
+		"pull": RunPull, "restore-db": RunRestore, "verify": RunVerify,
+		"keygen": RunKeygen, "sign": RunSign,
 	}[args[2]]
 	if run == nil {
 		return false, 0
@@ -81,7 +82,7 @@ func RunPull(ctx context.Context, name string, args []string, out, errOut io.Wri
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "state %s: downloaded %d (%d bytes), copied here %d, mode or time %d, already here %d, to the trash %d, changed since the state %d, left out %d\n",
-		r.State, r.Downloaded, r.Bytes, r.Copied, r.Fixed, r.Kept, r.Trashed, r.Changed, r.Skipped)
+	fmt.Fprintf(out, "state %s: downloaded %d (%d bytes), copied here %d, mode or time %d, already here %d, checked out %d, to the trash %d, changed since the state %d, left out %d\n",
+		r.State, r.Downloaded, r.Bytes, r.Copied, r.Fixed, r.Kept, r.CheckedOut, r.Trashed, r.Changed, r.Skipped)
 	return nil
 }

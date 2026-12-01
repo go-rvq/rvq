@@ -121,9 +121,49 @@ BACKUP_URL='https://your-site/admin/!backup' BACKUP_KEY=hck_… \
   is downloaded — in parallel (`--workers`), a download interrupted resumed.
 - What is in the folders of the state and left it goes to
   **`.backup/trash/<date>/`**; nothing else of the directory is touched.
+- The **files of the site** come as the repository (the `.git`) and what
+  was not committed; the client writes the rest of the worktree from the
+  index (it needs `git`). It never uses the config, the hooks or the
+  filters of the server's `.git`: it makes a repository of its own in
+  `.backup/git/`. Do not run `git` straight on the copy's `.git` without
+  checking its config.
 - Run it again whenever: only what changed comes.
-- `--self-update` first makes the program the binary of the state (of the
-  same platform; https only: the binary is run) and runs again.
+- **`app backup verify --dest /srv/copy`** checks the copy against the
+  state: every file read (`--fast` takes the cache), the folders, the
+  links, the worktree against the index, and nothing more in the folders
+  of the state. It ends with an error when something does not match;
+  `--metadata` shows the mode and the time too.
+
+### The self-update: `--self-update`
+
+`--self-update` first makes the program the binary of the state and runs
+again. The binary is run, so it is taken only:
+
+- **signed** by a key the program running trusts — the key of who builds,
+  never the server's (one that took the server would sign what it wished);
+- of the same platform, and over https only.
+
+Who builds makes the key once and keeps it off the server:
+
+```
+app backup keygen --out ~/.keys/backup-sign.key   # says the public key
+```
+
+The public key goes into the program as it is built:
+
+```
+go build -ldflags "-X github.com/go-rvq/rvq/x/packages/backup/client.TrustedKeys=<public key>" …
+```
+
+and each binary is signed before it goes to the server — `app.sig` beside
+it, which the backup takes with it:
+
+```
+app backup sign --key ~/.keys/backup-sign.key ./app
+```
+
+A program with no key, a binary with no signature or signed by another
+key: the update is refused (an error) and nothing changes.
 
 The tabs **Client (app)**, **Bash (curl)** and **Python** of the detail of
 a state have the command and two scripts ready, with the id of the state.

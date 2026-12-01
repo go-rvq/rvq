@@ -9,6 +9,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -57,11 +58,15 @@ type Options struct {
 	// Log, when given, is told what is done.
 	Log func(format string, args ...any)
 	// SelfUpdate makes the program the binary of the state first — of the
-	// source AppSource, of its platform, over https only (it is run) —:
+	// source AppSource, of its platform, signed by a key trusted
+	// (TrustedKeys), over https only (it is run) —:
 	// Pull answers *Updated, to run it again. Off by default.
 	SelfUpdate bool
 	// Executable is the program updated ("": the one running).
 	Executable string
+	// TrustedKeys are the keys whose signature of the binary the self-update
+	// takes (nil: TrustedKeys of the package, set as the program is built).
+	TrustedKeys []ed25519.PublicKey
 }
 
 // Report is what a pull did.
@@ -75,6 +80,9 @@ type Report struct {
 	// trash; Changed: changed on the server since the state (412), left for
 	// the next one; Skipped: a path not safe.
 	Trashed, Changed, Skipped int
+	// CheckedOut: files of the worktree of a repository of the state,
+	// written from its index (gitSources).
+	CheckedOut int
 }
 
 // ErrNotSafe is a path of the manifest the client does not write: absolute,
@@ -315,9 +323,12 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 	}
 	// the highest one out of the state goes whole; what is in it, with it
 	stamp := time.Now().UTC().Format("20060102-150405")
+	// the worktree of a repository: its files come of its index, after
+	// (p.worktrees) — what is out of both, trashed then
+	repos := gitSources(m)
 	var gone []string
 	for _, rel := range local.all {
-		if inState[rel] || !local.roots[strings.SplitN(rel, "/", 2)[0]] || under(rel, gone) {
+		if inState[rel] || !local.roots[strings.SplitN(rel, "/", 2)[0]] || under(rel, gone) || inWorktree(repos, rel) {
 			continue
 		}
 		if err := p.trash(rel, stamp); err != nil {
@@ -363,6 +374,9 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 			return nil, err
 		}
 	}
+	if err := p.worktrees(ctx, m, inState, stamp); err != nil {
+		return nil, err
+	}
 	// the folders' times after what is in them; the deepest first
 	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i].Path) > len(dirs[j].Path) })
 	for _, e := range dirs {
@@ -373,6 +387,17 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 		p.o.Log("the cache of the sums not saved: %v", err)
 	}
 	return &p.report, nil
+}
+
+// inWorktree says rel is in the worktree of one of repos (not its git
+// directory).
+func inWorktree(repos []gitSource, rel string) bool {
+	for _, g := range repos {
+		if g.in(rel) {
+			return true
+		}
+	}
+	return false
 }
 
 // under says rel is in one of the folders dirs.

@@ -119,9 +119,50 @@ BACKUP_URL='https://seu-site/admin/!backup' BACKUP_KEY=hck_… \
   baixado — em paralelo (`--workers`), retomando um download interrompido.
 - O que está nas pastas do state e saiu dele vai para
   **`.backup/trash/<data>/`**; nada mais do diretório é tocado.
+- Os **arquivos do site** vêm como o repositório (o `.git`) e o que não
+  estava commitado; o cliente escreve o resto da cópia de trabalho pelo
+  índice (precisa do `git`). Ele nunca usa a config, os hooks ou os
+  filtros do `.git` do servidor: faz um repositório seu em
+  `.backup/git/`. Não rode `git` direto no `.git` da cópia sem conferir a
+  config dele.
 - Rode de novo quando quiser: só o que mudou vem.
-- `--self-update` troca antes o programa pelo binário do state (da mesma
-  plataforma; só https: o binário é executado) e roda de novo.
+- **`app backup verify --dest /srv/copia`** confere a cópia contra o
+  state: cada arquivo lido (`--fast` usa o cache), as pastas, os links, a
+  cópia de trabalho contra o índice, e nada a mais nas pastas do state.
+  Termina com erro se algo não confere; `--metadata` mostra também o modo
+  e a data.
+
+### A autoatualização: `--self-update`
+
+`--self-update` troca antes o programa pelo binário do state e roda de
+novo. O binário é executado, então só é aceito:
+
+- **assinado** por uma chave em que o programa que roda confia — a chave
+  de quem compila, nunca a do servidor (quem tomasse o servidor assinaria
+  o que quisesse);
+- da mesma plataforma, e só por https.
+
+Quem compila faz a chave uma vez e a guarda fora do servidor:
+
+```
+app backup keygen --out ~/.chaves/backup-sign.key   # diz a chave pública
+```
+
+A chave pública entra no programa ao compilar:
+
+```
+go build -ldflags "-X github.com/go-rvq/rvq/x/packages/backup/client.TrustedKeys=<chave pública>" …
+```
+
+e cada binário é assinado antes de ir para o servidor — `app.sig` ao lado
+dele, que o backup leva junto:
+
+```
+app backup sign --key ~/.chaves/backup-sign.key ./app
+```
+
+Um programa sem chave, um binário sem assinatura ou assinado por outra
+chave: a troca é recusada (um erro) e nada muda.
 
 As abas **Cliente (app)**, **Bash (curl)** e **Python** do detalhe de um
 state trazem o comando e dois scripts prontos, com o id do state.

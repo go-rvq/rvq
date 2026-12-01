@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"net/http/httptest"
 	"os"
@@ -148,12 +149,28 @@ func TestPullSelfUpdate(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, "bin"), 0o755)
 	os.WriteFile(filepath.Join(root, "bin/app"), []byte("the new program"), 0o755)
 	platform := runtime.GOOS + "/" + runtime.GOARCH
+	// signed by who builds: the key the client trusts
+	privText, pubText, _ := xbackup.GenerateSigningKey()
+	priv, _ := xbackup.ParsePrivateKey(privText)
+	trusted, _ := xbackup.ParsePublicKeys(pubText)
+	signed := true
 	b.core.Source("app", func(ctx context.Context, st *xbackup.State) error {
 		if err := st.FS.Add("bin/app"); err != nil {
 			return err
 		}
 		if err := st.FS.Meta("binary", "bin/app"); err != nil {
 			return err
+		}
+		if signed {
+			fi, _ := os.Stat(filepath.Join(root, "bin/app"))
+			sum, _ := xbackup.SumFile(nil, filepath.Join(root, "bin/app"), fi)
+			os.WriteFile(filepath.Join(root, "bin/app.sig"), xbackup.AddSignature(nil, priv, sum, platform), 0o644)
+			if err := st.FS.Add("bin/app.sig"); err != nil {
+				return err
+			}
+			if err := st.FS.Meta("signature", "bin/app.sig"); err != nil {
+				return err
+			}
 		}
 		return st.FS.Meta("platform", platform)
 	})
@@ -169,7 +186,21 @@ func TestPullSelfUpdate(t *testing.T) {
 	os.WriteFile(exe, []byte("the old program"), 0o755)
 	opts := func() client.Options {
 		return client.Options{Base: srv.URL + b.clientBase, Key: "rk_1", State: ready.ID, Dest: t.TempDir(),
-			SelfUpdate: true, Executable: exe, Log: func(f string, a ...any) { t.Logf(f, a...) }}
+			SelfUpdate: true, Executable: exe, TrustedKeys: trusted, Log: func(f string, a ...any) { t.Logf(f, a...) }}
+	}
+	// a program that trusts no key, or another one: not updated, an error
+	o := opts()
+	o.TrustedKeys = []ed25519.PublicKey{}
+	if _, err := client.Pull(context.Background(), o); err == nil || !strings.Contains(err.Error(), "trusts no key") {
+		t.Errorf("no key trusted: %v", err)
+	}
+	_, otherPub, _ := xbackup.GenerateSigningKey()
+	o.TrustedKeys, _ = xbackup.ParsePublicKeys(otherPub)
+	if _, err := client.Pull(context.Background(), o); !errors.Is(err, xbackup.ErrNotSigned) {
+		t.Errorf("another key: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "the old program" {
+		t.Fatalf("updated by a binary not trusted: %q", got)
 	}
 	_, err := client.Pull(context.Background(), opts())
 	var u *client.Updated
@@ -193,13 +224,28 @@ func TestPullSelfUpdate(t *testing.T) {
 		t.Errorf("a loop: %v", err)
 	}
 	t.Setenv(client.UpdatedEnv, "")
+	// a state whose binary is not signed: refused
+	signed = false
+	os.WriteFile(filepath.Join(root, "bin/app"), []byte("not signed"), 0o755)
+	unsigned := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), unsigned.ID); err != nil {
+		t.Fatal(err)
+	}
+	o = opts()
+	o.State = unsigned.ID
+	if _, err := client.Pull(context.Background(), o); err == nil || !strings.Contains(err.Error(), "not signed") {
+		t.Errorf("not signed: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "tampered" {
+		t.Errorf("not signed: updated (%q)", got)
+	}
 	// another platform: not updated, the pull goes on
 	platform = "plan9/mips"
 	other := queue(t, b, &BackupState{})
 	if err := b.Build(context.Background(), other.ID); err != nil {
 		t.Fatal(err)
 	}
-	o := opts()
+	o = opts()
 	o.State = other.ID
 	if _, err := client.Pull(context.Background(), o); err != nil {
 		t.Errorf("another platform: %v", err)

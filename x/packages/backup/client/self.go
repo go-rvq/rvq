@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"os"
@@ -14,6 +15,22 @@ import (
 // AppSource is the source of the state whose binary the client takes
 // (backup.AppSource, registered as "app").
 const AppSource = "app"
+
+// TrustedKeys are the public keys (base64url, separated by commas) whose
+// signature of a binary the client takes when it updates itself — of who
+// builds the application, never of the server. Set as the program is
+// built (go build -ldflags "-X github.com/go-rvq/rvq/x/packages/backup/client.TrustedKeys=…"),
+// or by the program before RunIfAsked; none: the client updates itself to
+// no binary.
+var TrustedKeys string
+
+// trusted are the keys of o (Options.TrustedKeys), else of TrustedKeys.
+func (o Options) trusted() ([]ed25519.PublicKey, error) {
+	if o.TrustedKeys != nil {
+		return o.TrustedKeys, nil
+	}
+	return backup.ParsePublicKeys(TrustedKeys)
+}
 
 // UpdatedEnv is the variable a client run again after it updated itself
 // has: the sum of the binary it became (no update again to the same: a
@@ -55,6 +72,10 @@ func (p *puller) selfUpdate(ctx context.Context, m *backup.Manifest) (*Updated, 
 	if !ok || e.Type != backup.TypeFile {
 		return nil, nil
 	}
+	keys, err := p.o.trusted()
+	if err != nil {
+		return nil, err
+	}
 	exe := p.o.Executable
 	if exe == "" {
 		var err error
@@ -62,7 +83,7 @@ func (p *puller) selfUpdate(ctx context.Context, m *backup.Manifest) (*Updated, 
 			return nil, err
 		}
 	}
-	exe, err := filepath.EvalSymlinks(exe)
+	exe, err = filepath.EvalSymlinks(exe)
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +98,10 @@ func (p *puller) selfUpdate(ctx context.Context, m *backup.Manifest) (*Updated, 
 	}
 	if os.Getenv(UpdatedEnv) == e.Sum.String() {
 		return nil, errors.New("backup client: updated to the binary of the state, and still another: not again")
+	}
+	// signed by a key this program trusts, before it is brought
+	if err := p.verifySignature(ctx, m, src, e, keys); err != nil {
+		return nil, err
 	}
 	// beside the program: renamed over it (the one running keeps its file)
 	part := exe + ".backup-update"
@@ -111,4 +136,35 @@ func (p *puller) selfUpdate(ctx context.Context, m *backup.Manifest) (*Updated, 
 		return nil, err
 	}
 	return &Updated{Path: exe, Sum: e.Sum.String()}, nil
+}
+
+// verifySignature says the binary e of the state m (of the source src) is
+// signed by one of keys: its signature (the "<source>.signature" of the
+// state, a small file) brought and checked — of its sum and its platform.
+func (p *puller) verifySignature(ctx context.Context, m *backup.Manifest, src string, e backup.Entry, keys []ed25519.PublicKey) error {
+	if len(keys) == 0 {
+		return errors.New("backup client: this program trusts no key of a signature (built without TrustedKeys): it updates itself to no binary")
+	}
+	rel := m.Header.Meta[src+".signature"]
+	if rel == "" {
+		return fmt.Errorf("backup client: the binary of the state is not signed (no %s beside it): not taken", backup.SigSuffix)
+	}
+	se, ok := m.Find(rel)
+	if !ok || se.Type != backup.TypeFile || se.Size > 64<<10 || !safePath(rel) {
+		return fmt.Errorf("backup client: the signature of the binary %q: not a file of the state", rel)
+	}
+	part := filepath.Join(p.root, Dir, "tmp", se.Sum.String()+".part")
+	defer os.Remove(part)
+	if _, err := p.downloadTo(ctx, se, part); err != nil {
+		return fmt.Errorf("backup client: the signature of the binary: %w", err)
+	}
+	sig, err := os.ReadFile(part)
+	if err != nil {
+		return err
+	}
+	if err := backup.VerifySignature(sig, keys, e.Sum, m.Header.Meta[src+".platform"]); err != nil {
+		return fmt.Errorf("backup client: the binary of the state: %w: not taken", err)
+	}
+	p.o.Log("the binary of the state is signed by a key trusted")
+	return nil
 }
