@@ -2,8 +2,10 @@ package presets
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
+	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/perm"
@@ -70,11 +72,26 @@ func (b *EditingBuilder) doCreate(
 		return
 	}
 
+	// go on to its edit (SaveContinueBtn), where it may be edited
+	continueEditing := !silent && ctx.R.FormValue(ParamContinue) != "" && b.mb.Editing().CanContinueEditing(ctx)
+
 	b = b.CreatingBuilder()
 	obj := b.mb.NewModel()
 
 	if b.mb.permissioner.ReqCreator(ctx.R).Denied() {
 		return perm.PermissionDenied
+	}
+
+	overlay := actions.OverlayMode(ctx.R.FormValue(ParamOverlay))
+	// in a dialog or a drawer: the form of its edit in it, of the record as
+	// stored — read after the deferred done of below (registered after this
+	// one, it runs before: the record committed)
+	if continueEditing && overlay.Overlayed() {
+		defer func() {
+			if err == nil {
+				err = b.mb.Editing().continueEditing(ctx, r, obj)
+			}
+		}()
 	}
 
 	resetSaveContext := web.WithContextValue(ctx, CtxSaveContext, context.Background())
@@ -158,13 +175,49 @@ func (b *EditingBuilder) doCreate(
 		r.ReloadPortals = append(r.ReloadPortals, cb.ReloadPortals...)
 	}
 
-	overlay := actions.OverlayMode(ctx.R.FormValue(ParamOverlay))
-	if overlay.Overlayed() {
+	switch {
+	case continueEditing && overlay.Overlayed():
+		// the form of its edit in its place (above, once committed)
+	case continueEditing:
+		// the page of its edit
+		r.PushState = web.Location(nil).URL(b.mb.Info().EditingHrefCtx(ctx, id))
+	case overlay.Overlayed():
 		web.AppendRunScripts(r, "closer.show = false")
-	} else {
+	default:
 		r.PushState = web.Location(nil)
 	}
 	return
+}
+
+// continueEditing answers, in place of the form of a new record, the form of
+// the edit of made, just created — read as stored, in the same dialog or
+// drawer (respondFormEdit, its portal). A record the user may not edit
+// (its restriction), or no more there: the dialog or drawer closed, as a save.
+func (b *EditingBuilder) continueEditing(ctx *web.EventContext, r *web.EventResponse, made any) error {
+	obj := b.mb.NewModel()
+	if err := b.Fetcher(obj, b.mb.MustRecordID(made), ctx); err != nil {
+		web.AppendRunScripts(r, "closer.show = false")
+		return nil
+	}
+	if b.mb.permissioner.ReqObjectUpdater(ctx.R, obj).Denied() || !b.CanEditObj(obj, ctx) {
+		web.AppendRunScripts(r, "closer.show = false")
+		return nil
+	}
+	er, err := b.respondFormEdit(ctx, obj)
+	if err != nil {
+		return err
+	}
+	r.UpdatePortals = append(r.UpdatePortals, er.UpdatePortals...)
+	r.ReloadPortals = append(r.ReloadPortals, er.ReloadPortals...)
+	if er.RunScript != "" {
+		web.AppendRunScripts(r, er.RunScript)
+	}
+	// its address the edit's, replaced (a reload opens it, Back still closes
+	// it): no more the new one's; saved, the guard of its form from what it
+	// holds now (not the new one's: its changes saved)
+	web.AppendRunScripts(r, fmt.Sprintf("closer.replaceUrl && closer.replaceUrl(%s); closer.saved && closer.saved()",
+		h.JSONString(b.mb.Info().EditingHrefCtx(ctx, vx.ObjectID(obj)))))
+	return nil
 }
 
 func (b *EditingBuilder) formNew(ctx *web.EventContext) (r web.EventResponse, err error) {

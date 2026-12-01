@@ -12,7 +12,7 @@
 // watcher per component would fire the callbacks once per adopter.
 
 import { reactive } from 'vue'
-import { installCloserUrlSync } from './closer-url'
+import { closerUrlReplace, installCloserUrlSync } from './closer-url'
 
 export type CloserCallback = (closer: any) => void
 
@@ -43,6 +43,13 @@ export interface Closer {
   requestClose(): boolean
   /** On while the confirmation of a held close is shown (vx-form-guard). */
   confirmClose: boolean
+  /** The overlay, open, now stands for url (its address replaced: no new
+   * entry of the history; see closer-url.ts). */
+  replaceUrl(url: string): void
+  /** What the overlay shows was saved and it stays open (a record made, its
+   * edit drawn in it): the guard of its form takes its baseline again when
+   * the form is drawn (form-guard.ts). */
+  saved(): void
   $parent?: any
 
   [k: string]: any
@@ -158,6 +165,26 @@ export function asCloser(target: any): any {
       self.confirmClose = false
       self.show = false
       return true
+    }
+  })
+
+  Object.defineProperty(target, 'replaceUrl', {
+    enumerable: false,
+    configurable: true,
+    value: function (this: any, url: string) {
+      const self = this || target
+      self.url = url
+      closerUrlReplace(self, url)
+    }
+  })
+
+  Object.defineProperty(target, 'saved', {
+    enumerable: false,
+    configurable: true,
+    value: function (this: any) {
+      const self = this || target
+      self.__guardRebase = true
+      self.confirmClose = false
     }
   })
 

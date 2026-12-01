@@ -9,7 +9,8 @@ import { describe, expect, it } from "bun:test";
 // @ts-expect-error corejs @ alias resolved by corejs tsconfig
 import { createCloser } from "../../../corejs/src/closer";
 // @ts-expect-error corejs @ alias resolved by corejs tsconfig
-import { FormBaseline, fieldsOf, keyOf } from "../../../corejs/src/form-guard";
+import FormGuard, { FormBaseline, fieldsOf, keyOf } from "../../../corejs/src/form-guard";
+import { createApp, h, reactive } from "vue";
 
 describe("closer guards", () => {
   it("closes when no guard holds", () => {
@@ -87,5 +88,44 @@ describe("the content of the form", () => {
     const f1 = new File(["ab"], "a.txt", { lastModified: 1 });
     const f2 = new File(["abc"], "a.txt", { lastModified: 1 });
     expect(keyOf(f1)).not.toBe(keyOf(f2));
+  });
+});
+
+describe("the form drawn again in the same overlay", () => {
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+  const draw = (closer: any, form: any) => {
+    const app = createApp({ render: () => h(FormGuard as any, { form }) });
+    app.provide("closer", closer);
+    app.mount(document.createElement("div"));
+    return app;
+  };
+
+  it("keeps its baseline (a save refused: its changes still not saved)", async () => {
+    const closer = createCloser({});
+    closer.show = true;
+    const form = reactive<any>({ Title: "" });
+    let app = draw(closer, form);
+    await wait();
+    form.Title = "typed";
+    app.unmount();
+    app = draw(closer, form);
+    await wait();
+    expect(closer.requestClose()).toBe(false);
+    app.unmount();
+  });
+
+  it("saved (a record made, its edit drawn in it): its baseline what it holds now", async () => {
+    const closer = createCloser({});
+    closer.show = true;
+    const form = reactive<any>({ Title: "" });
+    let app = draw(closer, form);
+    await wait();
+    form.Title = "typed";
+    closer.saved();
+    app.unmount();
+    app = draw(closer, form);
+    await wait();
+    expect(closer.requestClose()).toBe(true);
+    app.unmount();
   });
 });

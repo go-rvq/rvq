@@ -164,6 +164,9 @@ func (b *EditingBuilder) SaveBtn(ctx *web.EventContext, id string, edit bool, ta
 	if targetPortal != "" {
 		queries.Del(ParamTargetPortal)
 	}
+	// the form of the edit a creation went on to (SaveContinueBtn) saves as
+	// any edit
+	queries.Del(ParamContinue)
 
 	onClick := web.Plaid().
 		EventFunc(event).
@@ -182,6 +185,44 @@ func (b *EditingBuilder) SaveBtn(ctx *web.EventContext, id string, edit bool, ta
 		Icon(true).
 		Density("comfortable").
 		Children(VIcon("mdi-content-save"))).Form()
+}
+
+// CanContinueEditing says the form of a new record offers to go on to its
+// edit (SaveContinueBtn): the model is edited, and the user may edit its
+// records.
+func (b *EditingBuilder) CanContinueEditing(ctx *web.EventContext) bool {
+	return !b.mb.editingDisabled && !b.mb.singleton && b.mb.permissioner.ReqAnyUpdater(ctx.R).Allowed()
+}
+
+// SaveContinueBtn is the button of the form of a new record, beside its save
+// (SaveBtn): it saves it (actions.Create, ParamContinue) and goes on to its
+// edit in the same place — the dialog or the drawer showing it, the page its
+// edit's (doCreate).
+func (b *EditingBuilder) SaveContinueBtn(ctx *web.EventContext, targetPortal string) h.HTMLComponent {
+	queries := ctx.Queries()
+	if targetPortal != "" {
+		queries.Del(ParamTargetPortal)
+	}
+	queries.Set(ParamContinue, "1")
+	title := MustGetMessages(ctx.Context()).SaveAndContinueEditing
+	onClick := web.Plaid().
+		EventFunc(actions.Create).
+		Queries(queries).
+		Method("POST").
+		ValidQuery(ParamTargetPortal, targetPortal).
+		URL(b.mb.Info().ListingHrefCtx(ctx))
+	return web.Scope(VBtn("").
+		Color("primary").
+		Variant(VariantTonal).
+		Attr(":disabled", "isFetching").
+		Attr(":loading", "isFetching").
+		Attr("data-event", actions.Create+"-continue").
+		Attr("title", title, "aria-label", title).
+		Attr("@click", onClick.Go()).
+		Icon(true).
+		Density("comfortable").
+		Class("me-1").
+		Children(VIcon("mdi-content-save-edit"))).Form()
 }
 
 func (b *EditingBuilder) ConfigureForm(f *Form) *Form {
@@ -217,6 +258,11 @@ func (b *EditingBuilder) ConfigureForm(f *Form) *Form {
 
 	if !disableUpdateBtn {
 		f.PrimaryAction = b.SaveBtn(f.b.ctx, f.b.id, f.b.mode != NEW, f.Portal)
+		// a new one: beside it, saved and its edit opened in the same place,
+		// where it may be edited
+		if f.b.mode == NEW && b.CanContinueEditing(ctx) {
+			f.PrimaryAction = h.Components(b.SaveContinueBtn(ctx, f.Portal), f.PrimaryAction)
+		}
 	}
 
 	if b.topRightActionsFunc != nil {

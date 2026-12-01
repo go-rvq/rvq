@@ -92,6 +92,24 @@ describe("open/close callbacks", () => {
 });
 
 describe("address bar, LIFO", () => {
+  it("replaceUrl: the same overlay at another address — no new entry, Back still closes it", () => {
+    const c = createCloser({ url: "/admin/articles/new" });
+    c.show = true;
+    expect(window.location.pathname).toBe("/admin/articles/new");
+    const entries = window.history.length;
+
+    // the record made, now edited in the same overlay
+    c.replaceUrl("/admin/articles/7/edit");
+    expect(window.location.pathname).toBe("/admin/articles/7/edit");
+    expect(window.history.length).toBe(entries);
+    expect(closerUrlStack()).toEqual([{ url: "/admin/articles/7/edit", prev: "/admin/articles" }]);
+
+    // Back: closed, at the address it was opened from
+    back("/admin/articles");
+    expect(c.show).toBe(false);
+    expect(closerUrlStack()).toEqual([]);
+  });
+
   it("shows the overlay's clean URL and restores the previous one", () => {
     const detail = createCloser({ url: "/admin/articles/1" });
 

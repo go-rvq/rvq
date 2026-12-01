@@ -44,6 +44,9 @@ const (
 	ParamAfterDeleteEvent = "presets_after_delete_event"
 	ParamPortalID         = "portal_id"
 	ParamTargetPortal     = "target_portal"
+	// ParamContinue asks a creation to go on to the edit of the record made, in
+	// the same dialog, drawer or page (SaveContinueBtn).
+	ParamContinue = "continue"
 	// ParamToolbarAction says an action is done by its button of the
 	// detailing's toolbar (ActionBuilder.ToolbarButton), and where the detail
 	// is: "overlay" — it stays open, the button shows it again, the listing

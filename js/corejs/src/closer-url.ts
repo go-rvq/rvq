@@ -156,6 +156,29 @@ export function closerUrlClose(closer: any) {
   }
 }
 
+/**
+ * The overlay of closer now stands for another address — the same overlay
+ * showing another thing (a record just made, now edited) —: its entry takes
+ * url, and the address bar too when it is the top one, replaced (never a new
+ * entry of the history: Back still closes it). Nothing while it has none.
+ */
+export function closerUrlReplace(closer: any, url: string) {
+  if (!url) {
+    return
+  }
+  let i = stack.findIndex((e) => e.closer === closer)
+  if (i < 0) {
+    i = stack.length - 1 // the one open, of a closer given again
+  }
+  if (i < 0) {
+    return
+  }
+  stack[i].url = url
+  if (i === stack.length - 1 && !suppressed) {
+    window.history.replaceState(null, '', url)
+  }
+}
+
 /** Registers the address-bar hooks on a closer (no-op while it has no url). */
 export function installCloserUrlSync(closer: any) {
   closer.openCallbacks.push(closerUrlOpen)

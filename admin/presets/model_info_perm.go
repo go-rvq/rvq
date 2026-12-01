@@ -193,6 +193,14 @@ func (p *ModelPermissioner) ReqObjectActioner(r *http.Request, obj any, action s
 	return p.ReqObjectReader(r, obj).Do(action)
 }
 
+// ReqAnyUpdater says the user may edit any record of the model (of its
+// parents) — "<*>:@edit", as the permissions list it: no record yet, the
+// form of a new one (SaveContinueBtn).
+func (p *ModelPermissioner) ReqAnyUpdater(r *http.Request) *perm.Verifier {
+	anyRecord := ID{Fields: []model.Field{model.SingleField("ID")}, Values: []any{perm.Anything}}
+	return p.Updater(r, anyRecord, ParentsModelID(r)...)
+}
+
 func (p *ModelPermissioner) ReqCreator(r *http.Request) *perm.Verifier {
 	return p.Creator(r, ParentsModelID(r)...)
 }

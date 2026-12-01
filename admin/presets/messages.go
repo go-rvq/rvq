@@ -62,6 +62,7 @@ type Messages struct {
 	ModuleDescription          string `i18n:"hint='Says what the module is, for whoever translates its texts.'"`
 	SuccessfullyUpdated        string `i18n:"hint='Shown once a record was saved.'"`
 	SuccessfullyCreated        string `i18n:"hint='Shown once a record was created.'"`
+	SaveAndContinueEditing     string `i18n:"hint='Button of the form of a new record: saves it and goes on to its edit, in the same place.'"`
 	SuccessfullyDeleted        string `i18n:"hint='Shown once a record was deleted.'"`
 	SuccessfullyExecutedAction string `i18n:"hint='Shown once an action ran.'"`
 	Search                     string `i18n:"hint='Placeholder of the search of a listing.'"`
@@ -300,6 +301,7 @@ var Messages_en_US = &Messages{
 	YouAreHere:                         "You Are Here",
 	SuccessfullyUpdated:                "Successfully Updated",
 	SuccessfullyCreated:                "Successfully Created",
+	SaveAndContinueEditing:             "Save and keep editing",
 	SuccessfullyDeleted:                "Successfully Deleted",
 	Search:                             "Search",
 	New:                                "New",
@@ -459,6 +461,7 @@ var Messages_pt_BR = &Messages{
 	TheMaleTitle:                       "O %s",
 	SuccessfullyUpdated:                "Atualizado com Sucesso",
 	SuccessfullyCreated:                "Cadastrado com Sucesso",
+	SaveAndContinueEditing:             "Salvar e continuar editando",
 	SuccessfullyDeleted:                "Excluído com Sucesso",
 	SuccessfullyExecutedAction:         "Ação executada com Sucesso",
 	Search:                             "Pesquisa",

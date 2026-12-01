@@ -8,7 +8,9 @@
 // their values as they mount (v-assign), some later than others (a tab drawn
 // when it is opened), so a key appearing is its initial value, not a change.
 // The baseline is the closer's, for the opening: the form drawn again (a save
-// refused, its errors) keeps it — the changes are still not saved.
+// refused, its errors) keeps it — the changes are still not saved. A save that
+// keeps the overlay open (a record made, its edit drawn in it: closer.saved())
+// asks for a new one: taken when the form is drawn again.
 
 import { defineComponent, inject, onBeforeUnmount, onMounted, watch, type PropType } from 'vue'
 
@@ -70,6 +72,12 @@ export default defineComponent({
       }
       // the form of the opening: the latest drawn
       closer.__guardForm = props.form
+      // saved, the overlay open (closer.saved()): what it holds now is the
+      // baseline
+      if (closer.__guardBaseline && closer.__guardRebase) {
+        closer.__guardBaseline = new FormBaseline()
+      }
+      closer.__guardRebase = false
       if (!closer.__guardBaseline) {
         closer.__guardBaseline = new FormBaseline()
         // a new opening: a new baseline
