@@ -104,10 +104,15 @@ const SwitchAccountQuery = "rvq_switch"
 // being one it may not see — said by a notice.
 const NoAccessQuery = "rvq_no_access"
 
-// URIPrefixCtx is the prefix of the admin for the account of the request:
-// /admin, or /admin/u/N for the account N of a browser holding several.
+// URIPrefixCtx is the prefix of the admin for the account and the view of
+// the request: /admin, /admin/u/N for the account N of a browser holding
+// several, …/@name in a view (view.go).
 func (b *Builder) URIPrefixCtx(ctx context.Context) string {
-	return account.PrefixCtx(ctx, b.prefix)
+	p := account.PrefixCtx(ctx, b.prefix)
+	if name := ViewOf(ctx); name != "" {
+		p += "/" + ViewMark + name
+	}
+	return p
 }
 
 // the built-in items of the user menu

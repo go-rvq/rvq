@@ -139,6 +139,11 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 		if n := account.IndexOf(ctx.R); n > 0 {
 			ctx.Injector.HeadHTMLComponent("rvq-account", accountScript(b.prefix, n), true)
 		}
+		// a page of a view (/@name: a workspace's) stays in it: its links,
+		// its requests (view.go)
+		if name := ViewOf(ctx.R.Context()); name != "" {
+			ctx.Injector.HeadHTMLComponent("rvq-view", viewScript(b.prefix, name), true)
+		}
 
 		var helpBar h.HTMLComponent
 		if b.helpBarFunc != nil {

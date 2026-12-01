@@ -1684,6 +1684,12 @@ func (b *Builder) AfterBuild(f func()) *Builder {
 func (b *Builder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = web.ParseRequest(r)
 	r = b.withTimeLocation(r)
+	// a view of the admin named in the path (/@name: view.go), its redirects
+	// in it
+	r = b.withView(r)
+	if name := ViewOf(r.Context()); name != "" {
+		w = &viewWriter{ResponseWriter: w, base: b.prefix, name: name}
+	}
 
 	if b.handler == nil {
 		b.Build()
