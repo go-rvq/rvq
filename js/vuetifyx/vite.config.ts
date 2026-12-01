@@ -13,6 +13,7 @@ import svgLoader from 'vite-svg-loader';
 import {defineConfig, loadEnv} from 'vite'
 import {fileURLToPath, URL} from 'node:url'
 import {existsSync, realpathSync} from 'node:fs'
+import {vuetifyGlobal} from '../vuetify/vuetify-global.mjs'
 
 // The diff browser (<vx-diff-browser>) is gad's git-vuetify's (web/git-vuetify,
 // src/diff): from the source of a gad checkout — GAD_DIR, or the one beside
@@ -32,7 +33,7 @@ const prosemirror = (name: string) => realpathSync(resolve(tiptapPm, '../..', na
 if (!existsSync(gadDiff)) throw new Error(`vuetifyx: no ${gadDiff} (set GAD_DIR to a gad checkout with its submodules)`)
 
 // https://vitejs.dev/config/
-export default ({mode}) => {
+export default ({command, mode}) => {
   process.env = {...process.env, ...loadEnv(mode, process.cwd())};
   return defineConfig({
     build: {
@@ -46,14 +47,14 @@ export default ({mode}) => {
       },
       copyPublicDir: false,
       rollupOptions: {
-        external: ['vue', 'vuetify'],
+        // Vuetify: the page's (vuetifyGlobal), never a copy of its own
+        external: ['vue'],
         output: {
           assetFileNames: (assetInfo) => {
             return 'vuetifyxjs.css'
           },
           globals: {
-            vue: 'Vue',
-            vuetify: 'Vuetify'
+            vue: 'Vue'
           }
         }
       },
@@ -68,13 +69,19 @@ export default ({mode}) => {
         template: { transformAssetUrls }
       }),
       vueJsx(),
+      // the build: Vuetify the page's (window.Vuetify, js/vuetify) — one
+      // theme, one stack of overlays, one version —, its components of the
+      // templates from it (Components, Vuetify3Resolver: vuetify/components)
+      vuetifyGlobal(),
+      // the demo and the tests: Vuetify itself, its components imported
+      // (autoImport) — in the build it would import a copy of them
       // https://github.com/vuetifyjs/vuetify-loader/tree/master/packages/vite-plugin#readme
-      Vuetify({
+      ...(command === 'build' ? [] : [Vuetify({
         autoImport: { labs: true },
         styles: {
           configFile: 'src/styles/settings.scss',
         },
-      }),
+      })]),
       Components({
         dts: true,
         dirs: ['src/demo/components', 'src/lib'],

@@ -30,9 +30,9 @@
     "dockview-vue": "^7.0.4",
     "marked": "^18.0.5",
     "prismjs": "^1.29.0",
-    "vue": "^3.4.0",
+    "vue": "3.5.39",
     "vue-i18n": "^11.1.11",
-    "vuetify": "^3.8.0"
+    "vuetify": "3.12.9"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.0",

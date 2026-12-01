@@ -1,0 +1,14 @@
+[
+  "lib/framework.js",
+  "lib/components/index.js",
+  "lib/labs/components.js",
+  "lib/directives/index.js",
+  "lib/locale/index.js",
+  "lib/util/index.js",
+  "lib/util/propsFactory.js",
+  "lib/composables/color.js",
+  "lib/composables/component.js",
+  "lib/composables/density.js",
+  "lib/composables/theme.js",
+  "lib/components/VBtn/VBtn.js"
+]

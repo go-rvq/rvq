@@ -7,40 +7,28 @@ import (
 
 	rvqjs "github.com/go-rvq/rvq/js"
 	"github.com/go-rvq/rvq/web"
-	"github.com/go-rvq/rvq/x/osenv"
 )
 
-var customizeVuetifyCSS = osenv.GetBool("RVQ_CUSTOMIZE_VUETIFY_CSS", "Use customized styles for vuetify", true)
-
+// JSComponentsPack is the page's one Vuetify (js/vuetify, src/runtime.js):
+// window.Vuetify — createVuetify with every component (the labs' too) and
+// directive, its locales (__locale_messages) and the modules the bundles of
+// rvq/js take of it (__modules) —, of the version of the workspace of
+// rvq/js (its tests check it). Loaded before those bundles.
 func JSComponentsPack() web.ComponentsPack {
 	return web.ComponentsPackBuilder(func(ctx *web.ComponentsPackBuilderContext) {
-		FS, _ := fs.Sub(rvqjs.VuetifyRuntime, "vuetify/runtime-dist")
-		ctx.AppendFile(FS, "vuetify.min.js")
-		ctx.AppendFile(FS, "vuetify-labs.min.js")
-		ctx.WriteString("window.Vuetify.__locale_messages = ")
-		ctx.AppendFile(FS, "locale.json")
+		FS, _ := fs.Sub(rvqjs.Vuetify, "vuetify/dist/vuetify")
+		ctx.AppendFile(FS, "vuetify.js")
 	})
 }
 
+// CSSComponentsPack is its CSS (the admin's settings of Vuetify, the font of
+// the icons), the font's files served by HandleMaterialDesignIcons.
 func CSSComponentsPack() web.ComponentsPack {
-	var v []byte
-	var err error
-	if customizeVuetifyCSS {
-		v, err = rvqjs.Vuetify.ReadFile("vuetify/dist/vuetify/assets/index.css")
-	} else {
-		v, err = rvqjs.VuetifyRuntime.ReadFile("vuetify/runtime-dist/vuetify.min.css")
-		// v2, err := assetsbox.ReadFile("dist/vuetify-labs.min.css")
-		// if err != nil {
-		//	panic(err)
-		// }
-		// v = append(v, v2...)
-	}
-	v = append(v, ';')
+	v, err := rvqjs.Vuetify.ReadFile("vuetify/dist/vuetify/assets/index.css")
 	if err != nil {
 		panic(err)
 	}
-
-	return web.ComponentsPack(v)
+	return web.ComponentsPack(append(v, ';'))
 }
 
 func fontEot() web.ComponentsPack {
@@ -53,6 +41,14 @@ func fontEot() web.ComponentsPack {
 
 func fontTtf() web.ComponentsPack {
 	v, err := rvqjs.Vuetify.ReadFile("vuetify/dist/vuetify/assets/materialdesignicons-webfont.ttf")
+	if err != nil {
+		panic(err)
+	}
+	return web.ComponentsPack(v)
+}
+
+func fontWoff2() web.ComponentsPack {
+	v, err := rvqjs.Vuetify.ReadFile("vuetify/dist/vuetify/assets/materialdesignicons-webfont.woff2")
 	if err != nil {
 		panic(err)
 	}
@@ -81,7 +77,7 @@ func HandleMaterialDesignIcons(prefix string, mux muxer) {
 		fontEot()))
 	mux.Handle(prefix+"/vuetify/assets/materialdesignicons-webfont.ttf", web.PacksHandler("font/ttf", fontTtf()))
 	mux.Handle(prefix+"/vuetify/assets/materialdesignicons-webfont.woff", web.PacksHandler("font/woff", fontWoff()))
-	mux.Handle(prefix+"/vuetify/assets/materialdesignicons-webfont.woff2", web.PacksHandler("font/woff2", fontWoff()))
+	mux.Handle(prefix+"/vuetify/assets/materialdesignicons-webfont.woff2", web.PacksHandler("font/woff2", fontWoff2()))
 }
 
 const initVuetify = `(app, vueOptions) => app.use(Vuetify.createVuetify({{vuetifyOpts}}))`

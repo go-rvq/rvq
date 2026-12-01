@@ -13,7 +13,7 @@
         "@ckeditor/ckeditor5-vue": "^7.3.0",
         "@webspellchecker/wproofreader-ckeditor5": "^3.1.2",
         "ckeditor5": "^44.2.1",
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
       },
       "devDependencies": {
         "@babel/types": "^7.24.0",
@@ -37,7 +37,7 @@
         "vite-svg-loader": "^5.1.0",
         "vitest": "^1.6.0",
         "vue-tsc": "^2.2.8",
-        "vuetify": "^3.8.1",
+        "vuetify": "3.12.9",
       },
     },
     "corejs": {
@@ -55,7 +55,7 @@
         "formdata-polyfill": "^4.0.10",
         "lodash": "^4.17.21",
         "query-string": "^9.0.0",
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
         "vue-codemirror": "^6.1.1",
         "vue-global-events": "^3.0.1",
         "whatwg-fetch": "^3.6.20",
@@ -81,7 +81,7 @@
         "vite": "^6.0.9",
         "vitest": "^1.6.0",
         "vue-tsc": "^2.2.8",
-        "vuetify": "^3.8.1",
+        "vuetify": "3.12.9",
       },
     },
     "cropper": {
@@ -89,7 +89,7 @@
       "version": "0.0.0",
       "dependencies": {
         "cropperjs": "^1.6.1",
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
       },
       "devDependencies": {
         "@tsconfig/node20": "^20.1.4",
@@ -108,7 +108,7 @@
       "name": "image-editor",
       "version": "0.0.0",
       "dependencies": {
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
       },
       "devDependencies": {
         "@vitejs/plugin-vue": "^5.2.1",
@@ -124,8 +124,8 @@
         "@happy-dom/global-registrator": "^15.11.7",
         "@vue/compiler-sfc": "^3.5.13",
         "@vue/test-utils": "^2.4.6",
-        "vue": "^3.5.13",
-        "vuetify": "^3.8.1",
+        "vue": "3.5.39",
+        "vuetify": "3.12.9",
       },
     },
     "mdkit": {
@@ -170,7 +170,7 @@
       "name": "@rvq/portal",
       "version": "0.0.0",
       "dependencies": {
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
       },
       "devDependencies": {
         "@vitejs/plugin-vue": "^5.2.1",
@@ -187,7 +187,7 @@
       "name": "redactorjs",
       "version": "0.0.0",
       "dependencies": {
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
       },
       "devDependencies": {
         "@vitejs/plugin-vue": "^5.2.1",
@@ -229,7 +229,7 @@
         "@tiptap/pm": "^3.31.3",
         "@tiptap/starter-kit": "^3.31.3",
         "@tiptap/vue-3": "^3.31.3",
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
       },
       "devDependencies": {
         "@tsconfig/node20": "^20.1.4",
@@ -252,7 +252,7 @@
         "@vitejs/plugin-vue-jsx": "^3.1.0",
         "chart.js": "^4.4.7",
         "vite-svg-loader": "^5.1.0",
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
         "vue-chartjs": "^5.3.2",
         "vue-json-pretty": "^2.4.0",
       },
@@ -276,7 +276,7 @@
         "vite-plugin-vuetify": "^2.1.1",
         "vitest": "^1.6.0",
         "vue-tsc": "^2.2.8",
-        "vuetify": "^3.8.1",
+        "vuetify": "3.12.9",
       },
     },
     "vuetify": {
@@ -286,8 +286,8 @@
         "@mdi/font": "7.4.47",
         "prettier": "^3.4.2",
         "roboto-fontface": "^0.10.0",
-        "vue": "^3.5.13",
-        "vuetify": "^3.8.1",
+        "vue": "3.5.39",
+        "vuetify": "3.12.9",
       },
       "devDependencies": {
         "@vitejs/plugin-vue": "^5.2.1",
@@ -397,7 +397,7 @@
         "roboto-fontface": "^0.10.0",
         "rotate-canvas": "^1.0.0",
         "simple-code-editor": "^2.1.0",
-        "vue": "^3.5.13",
+        "vue": "3.5.39",
         "vue-codemirror": "^6.1.1",
         "vue-draggable-next": "^2.2.1",
         "vue-i18n": "^11.1.11",
@@ -406,7 +406,7 @@
         "vue-temp-var": "^2.0.1",
         "vue3-draggable": "^2.0.9",
         "vuedraggable": "^4.1.0",
-        "vuetify": "^3.8.1",
+        "vuetify": "3.12.9",
         "vuetify-pro-tiptap": "go-rvq/vuetify-pro-tiptap#3e42fcc",
       },
       "devDependencies": {
@@ -483,6 +483,8 @@
     "@tiptap/suggestion": "3.31.3",
     "@tiptap/vue-3": "3.31.3",
     "prosemirror-model": "1.25.11",
+    "vue": "3.5.39",
+    "vuetify": "3.12.9",
   },
   "packages": {
     "@antfu/utils": ["@antfu/utils@0.7.10", "", {}, "sha512-+562v9k4aI80m1+VuMHehNJWLOFjBnXn3tdOitzD0il5b7smkSBal4+a3oKiQTbrwMmN/TBUMDvbdoWDehgOww=="],

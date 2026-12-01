@@ -25,7 +25,7 @@
     "formdata-polyfill": "^4.0.10",
     "lodash": "^4.17.21",
     "query-string": "^9.0.0",
-    "vue": "^3.5.13",
+    "vue": "3.5.39",
     "vue-codemirror": "^6.1.1",
     "vue-global-events": "^3.0.1",
     "whatwg-fetch": "^3.6.20"
@@ -51,6 +51,6 @@
     "vite": "^6.0.9",
     "vitest": "^1.6.0",
     "vue-tsc": "^2.2.8",
-    "vuetify": "^3.8.1"
+    "vuetify": "3.12.9"
   }
 }

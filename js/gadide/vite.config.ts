@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import vueJsx from "@vitejs/plugin-vue-jsx";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
+import { vuetifyGlobal } from "../vuetify/vuetify-global.mjs";
 
 // The IDE of gad (web/ide-vuetify), its Git panels (web/git-vuetify) and its
 // plugins, from the source of a gad
@@ -19,7 +20,9 @@ const src = (rel: string) => {
 // globals (window.Vue, window.Vuetify, window.VueI18n) — one of each, the
 // admin's theme, components and words —, the rest in gadide.js and gadide.css.
 export default defineConfig({
-  plugins: [vue(), vueJsx()],
+  // Vuetify the page's (window.Vuetify, js/vuetify): any of its modules
+  // imported by the IDE, the runtime's (vuetifyGlobal), never a copy
+  plugins: [vue(), vueJsx(), vuetifyGlobal()],
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   resolve: {
     alias: {
@@ -40,14 +43,11 @@ export default defineConfig({
     cssCodeSplit: false,
     lib: { entry: resolve(__dirname, "src/main.ts"), formats: ["iife"], name: "gadidejs", fileName: () => "gadide.js" },
     rollupOptions: {
-      external: ["vue", "vue-i18n", "vuetify", "vuetify/components", "vuetify/directives"],
+      external: ["vue", "vue-i18n"],
       output: {
         globals: {
           vue: "Vue",
           "vue-i18n": "VueI18n",
-          vuetify: "Vuetify",
-          "vuetify/components": "Vuetify.components",
-          "vuetify/directives": "Vuetify.directives",
         },
         assetFileNames: () => "gadide.css",
       },
