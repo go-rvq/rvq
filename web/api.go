@@ -73,6 +73,10 @@ type PortalUpdate struct {
 	Body    h.HTMLComponent      `json:"body,omitempty"`
 	Defer   bool                 `json:"defer,omitempty"`
 	Options *PortalUpdateOptions `json:"options,omitempty"`
+	// AfterPushState: applied in the page the push state of the response
+	// loads, not in this one, which it replaces (a message that outlives the
+	// navigation — its body never in a cookie).
+	AfterPushState bool `json:"afterPushState,omitempty"`
 }
 
 func (u *PortalUpdate) Wrap(f func(comp h.HTMLComponent) h.HTMLComponent) *PortalUpdate {

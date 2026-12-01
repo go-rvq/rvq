@@ -180,6 +180,15 @@ func (w *EventHandlerWrapper) Handle(ctx *web.EventContext) (r web.EventResponse
 
 	if v, ok := ctx.ContextValue(CtxEventHandlerWrapperNoFlash).(bool); !ok || !v {
 		RespondFlash(&r, msgs)
+		if r.PushState != nil {
+			// the page the push state loads replaces this one: the message
+			// shown in it (a code shown once with it, never in a cookie)
+			for _, pu := range r.UpdatePortals {
+				if pu.Name == FlashPortalName {
+					pu.AfterPushState = true
+				}
+			}
+		}
 	} else {
 		if len(msgs) > 0 {
 			ctx.Flash = msgs

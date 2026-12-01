@@ -502,8 +502,15 @@ export class Builder {
           }
         }
 
+        // what goes after the push state (the flash): in the page it loads,
+        // which replaces the one here — else lost with it
+        const afterPushState = r.pushState ? (r.updatePortals || []).filter((pu) => pu.afterPushState) : []
+
         if (r.updatePortals && r.updatePortals.length > 0) {
           for (const pu of r.updatePortals) {
+            if (afterPushState.includes(pu)) {
+              continue
+            }
             if (window.__goplaid.portals[pu.name]) {
               const { updatePortalTemplate } = window.__goplaid.portals[pu.name]
               if (updatePortalTemplate) {
@@ -531,12 +538,17 @@ export class Builder {
         }
 
         if (r.pushState) {
+          const before = afterPushState.map((pu) => window.__goplaid.portals[pu.name])
           return plaid()
             .updateRootTemplate(this._updateRootTemplate)
             .reload()
             .pushState(true)
             .location(r.pushState)
             .go()
+            .then((r2: EventResponse) => {
+              afterPushState.forEach((pu, i) => updatePortalOfNewPage(pu, before[i]))
+              return r2
+            })
         }
 
         this._postFetch.forEach((f) => f(this, r))
@@ -614,4 +626,18 @@ export function requestHeadersOf(vars: any): Record<string, string> {
     }
   }
   return out
+}
+
+// updatePortalOfNewPage updates the portal of pu in the page just loaded:
+// the one that is not old (the page before had it), once it is mounted —
+// the old one at last, when the new page has none.
+function updatePortalOfNewPage(pu: PortalUpdate, old: any, tries = 50) {
+  const portal = window.__goplaid.portals[pu.name]
+  if (portal && (portal !== old || tries <= 0)) {
+    portal.updatePortalTemplate?.(pu.body, pu.options)
+    return
+  }
+  if (tries > 0) {
+    setTimeout(() => updatePortalOfNewPage(pu, old, tries - 1), 10)
+  }
 }

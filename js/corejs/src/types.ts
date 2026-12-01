@@ -30,6 +30,8 @@ export interface PortalUpdate {
   name: string
   body: string
   defer?: boolean
+  // applied in the page the push state loads (a message that outlives it)
+  afterPushState?: boolean
   afterLoaded?: string
   options?:RenderOptions
 }
