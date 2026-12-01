@@ -10,8 +10,12 @@ import (
 // (has Children) or a leaf (Value is the target path). Props carries the item's
 // component props (the prepend icon, and href on leaves).
 type MenuNode struct {
-	Title    string         `json:"title"`
-	Value    string         `json:"value"`
+	Title string `json:"title"`
+	Value string `json:"value"`
+	// Key is its stable key (a model's, a page's, a group's: MenuModelKey…),
+	// what a view of the menu keeps (MenuView); "" for a node of
+	// AddMenuRootFunc, or a record's
+	Key      string         `json:"key,omitempty"`
 	Props    map[string]any `json:"props,omitempty"`
 	Children []*MenuNode    `json:"children,omitempty"`
 	// lazy: its children come when it is opened — an empty array, which is

@@ -54,24 +54,26 @@ type Builder struct {
 	brandProfileSwitchLanguageDisplayFunc func(brand, profile, switchLanguage h.HTMLComponent) h.HTMLComponent
 	menuTopItems                          map[string]ComponentFunc
 	menuRootFuncs                         []MenuRootFunc
-	preMenuItems                          []*SideMenuItem
-	userMenuItems                         []*UserMenuItem
-	topBarItems                           []ComponentFunc
-	postMenuItems                         []*SideMenuItem
-	preMenuOrder                          []string
-	postMenuOrder                         []string
-	notificationCountFunc                 func(ctx *web.EventContext) int
-	notificationContentFunc               ComponentFunc
-	notificationSources                   []NotificationSource
-	brandTitle                            string
-	vuetifyOptions                        string
-	progressBarColor                      string
-	rightDrawerWidth                      string
-	printButtonDisabled                   bool
-	writeFieldDefaults                    *FieldDefaults
-	listFieldDefaults                     *FieldDefaults
-	detailFieldDefaults                   *FieldDefaults
-	extraAssets                           []*extraAsset
+	// menuView: the view of the main menu of a request (a workspace's)
+	menuView                MenuViewFunc
+	preMenuItems            []*SideMenuItem
+	userMenuItems           []*UserMenuItem
+	topBarItems             []ComponentFunc
+	postMenuItems           []*SideMenuItem
+	preMenuOrder            []string
+	postMenuOrder           []string
+	notificationCountFunc   func(ctx *web.EventContext) int
+	notificationContentFunc ComponentFunc
+	notificationSources     []NotificationSource
+	brandTitle              string
+	vuetifyOptions          string
+	progressBarColor        string
+	rightDrawerWidth        string
+	printButtonDisabled     bool
+	writeFieldDefaults      *FieldDefaults
+	listFieldDefaults       *FieldDefaults
+	detailFieldDefaults     *FieldDefaults
+	extraAssets             []*extraAsset
 	// groupPagesSet: the indexes of the menu groups registered
 	// (setupGroupPages)
 	groupPagesSet bool
@@ -821,6 +823,11 @@ var defaultMenuIconREs = []defaultMenuIconRE{
 // tree, the rail, the search of the top bar), the groups to open (the way to
 // the active item) and the active item.
 func (b *Builder) menuNodes(ctx *web.EventContext) (nodes []*MenuNode, openedGroups, activated []string) {
+	return b.menuNodesOf(ctx, b.MenuViewOf(ctx))
+}
+
+// menuNodesOf is the main menu of ctx, as view shows it (nil: whole).
+func (b *Builder) menuNodesOf(ctx *web.EventContext, view *MenuView) (nodes []*MenuNode, openedGroups, activated []string) {
 	var (
 		mMap = make(map[string]*ModelBuilder)
 		pMap = make(map[string]*HttpPageBuilder)
@@ -860,7 +867,7 @@ func (b *Builder) menuNodes(ctx *web.EventContext) (nodes []*MenuNode, openedGro
 			props["prependIcon"] = p.menuIcon
 		}
 		describe(ctx.Context(), props, p.TDescription(ctx.Context()))
-		node := &MenuNode{Title: p.TTitle(ctx.Context()), Value: p.fullPath, Props: props}
+		node := &MenuNode{Title: p.TTitle(ctx.Context()), Value: p.fullPath, Key: MenuPageKey(p.path), Props: props}
 		// its sub-pages in the menu (Sub, InMenu): its children — the one
 		// shown active, after it (its path is under the page's)
 		for _, sub := range b.pagesRegistrator.httpPages {
@@ -885,6 +892,9 @@ func (b *Builder) menuNodes(ctx *web.EventContext) (nodes []*MenuNode, openedGro
 		// its listing (MenuNodeOf)
 		if m.HasMenuRecordSelector() && !m.MenuRecordSelectorConfig().External {
 			node, active, opened := m.MenuNodeOf(ctx, nil)
+			if node != nil {
+				node.Key = MenuModelKey(m.id)
+			}
 			openedGroups = append(openedGroups, opened...)
 			if active != "" {
 				activated = []string{active}
@@ -908,6 +918,7 @@ func (b *Builder) menuNodes(ctx *web.EventContext) (nodes []*MenuNode, openedGro
 		node := &MenuNode{
 			Title: m.TPageLabel(ctx.Context()),
 			Value: href,
+			Key:   MenuModelKey(m.id),
 			Props: map[string]any{"href": href, "prependIcon": icon},
 		}
 		describe(ctx.Context(), node.Props, m.TDescription(ctx.Context()))
@@ -986,6 +997,7 @@ func (b *Builder) menuNodes(ctx *web.EventContext) (nodes []*MenuNode, openedGro
 		return &MenuNode{
 			Title:    title,
 			Value:    menuKey(MenuItemGroup, v.name),
+			Key:      MenuGroupKey(v.name),
 			Props:    props,
 			Children: children,
 		}, active
@@ -1022,6 +1034,11 @@ func (b *Builder) menuNodes(ctx *web.EventContext) (nodes []*MenuNode, openedGro
 	// The root's items, in order. Anything never moved sits here in the order it
 	// was registered, so a model or page nobody placed still shows up.
 	nodes, _ = itemNodes(b.MenuTree().items)
+	// a view (a workspace's): the items it shows, of the ones above (the
+	// permissions')
+	if view != nil {
+		nodes = view.filter(nodes)
+	}
 
 	// the root nodes made at each request (AddMenuRootFunc), first: what
 	// depends on the request — the organization selected, say

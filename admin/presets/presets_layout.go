@@ -367,6 +367,12 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 
 		pr.Body = innerPr.Wrapers.Wrap(pr.Body)
 
+		// the main menu as it opens: the browser's, or the view's (a
+		// workspace's) once as it is entered (menu_view.go)
+		navDrawer, navRail, menuView := menuVarsOf(b.MenuViewOf(ctx),
+			`window.name !== "`+EmbeddedWindowName+`" && window.innerWidth >= 960`,
+			`(() => { try { return window.localStorage.getItem("`+NavRailStorageKey+`") === "1" } catch (e) { return false } })()`)
+
 		pr.Body = vue.UserComponent(pr.Body).
 			AssignMany("vars", `{
 	presetsRightDrawer: false, 
@@ -379,9 +385,10 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 	presetsListingDialog: false,
 	// a narrow screen (Vuetify's md breakpoint): the menu starts hidden
 	navMobile: window.innerWidth < 960,
-	navDrawer: window.name !== "`+EmbeddedWindowName+`" && window.innerWidth >= 960,
+	navDrawer: `+navDrawer+`,
 	// the main menu as its icons alone (kept in the browser: menu_rail.go)
-	navRail: (() => { try { return window.localStorage.getItem("`+NavRailStorageKey+`") === "1" } catch (e) { return false } })(),
+	navRail: `+navRail+`,
+	__menuView: `+menuView+`,
 	contentPageMenu: false,
 	menuFilter: "",
 	printer: {show:false},
