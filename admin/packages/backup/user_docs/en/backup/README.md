@@ -151,6 +151,11 @@ env:
 - The copy starts in **standby**: nothing goes out of it — no jobs, no
   mails, no reading of the inbox; the top of the admin says **Standby**.
   Promoting it is `HERMON_STANDBY=0`.
+- One logs in to the copy with the **accounts and passwords of the source
+  database**. What the server had only in the environment of its process
+  (the `compose`, systemd), not in its `app.yml`, does not come —
+  `LOGIN_INITIAL_USER_PASSWORD`, say: put in the `app.backup.yml` what is
+  missing.
 
 ## Permissions
 

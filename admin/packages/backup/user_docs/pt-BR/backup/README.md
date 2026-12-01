@@ -148,6 +148,10 @@ env:
 - A cópia sobe em **standby**: nada sai dela — sem tarefas, sem e-mails,
   sem ler a caixa de entrada; o topo do admin diz **Standby**. Promovê-la é
   `HERMON_STANDBY=0`.
+- Entra-se na cópia com as **contas e senhas do banco de origem**. O que o
+  servidor tinha só no ambiente do processo (o `compose`, o systemd), e não
+  no seu `app.yml`, não vem — `LOGIN_INITIAL_USER_PASSWORD`, por exemplo:
+  ponha no `app.backup.yml` o que faltar.
 
 ## Permissões
 
