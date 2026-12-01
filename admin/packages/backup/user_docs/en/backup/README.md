@@ -65,7 +65,9 @@ are in **Links**, where they can be revoked.
 ## Downloading a state
 
 A program downloads a state with an **access key** (your profile › **Access
-keys**) that does not deny the permission **Download** of this page. The key
+keys**, by the **+** of the list: its code shows once). A key reaches only
+what its lines grant: give it `admin:backup:*` (this page, with
+**Download**) — and nothing else. The key
 opens a **session**, which gives a **token**; the token downloads the
 manifest and the files — and renews the session — for an hour.
 
@@ -93,6 +95,62 @@ is 412 instead of a mixed file.
 The manifest is a compressed text (gzip), a line per entry, apart by tabs:
 the sha256 (base64url, no `=`), the mode, the time, the size, the kind (`f`
 file, `d` folder, `l` link) and the path.
+
+## The client: `app backup pull`
+
+The program of the application itself brings a state into a directory with
+the real structure of the application — the binary, the configuration, the
+dump of the database, the files of the site, the uploads. It runs with no
+database and starts nothing.
+
+```
+BACKUP_URL='https://your-site/admin/!backup' BACKUP_KEY=hck_… \
+  app backup pull --dest /srv/copy
+```
+
+- **`BACKUP_URL`** (or `--from`) is the address of the backup **as this
+  machine reaches it** — through a proxy, from another container: its own.
+  The routes of the server are relative to it. https only (http on this
+  machine only; `--insecure-http` allows it).
+- **`BACKUP_KEY`** is the access key — by the environment only, never a
+  flag (it would show in the processes and the history).
+- `--state <id>` brings a state; without it, the newest ready and complete.
+- It compares with what the directory has by the sha256 (a cache in
+  `.backup/sums.gz`): the same stays; only the mode or the time, fixed; a
+  file moved is **copied here**, not downloaded; what is missing or differs
+  is downloaded — in parallel (`--workers`), a download interrupted resumed.
+- What is in the folders of the state and left it goes to
+  **`.backup/trash/<date>/`**; nothing else of the directory is touched.
+- Run it again whenever: only what changed comes.
+- `--self-update` first makes the program the binary of the state (of the
+  same platform; https only: the binary is run) and runs again.
+
+The tabs **Client (app)**, **Bash (curl)** and **Python** of the detail of
+a state have the command and two scripts ready, with the id of the state.
+
+## The copy running
+
+The `app.yml` that comes in the state is **production's** (the database,
+the secrets). A copy starts only with its own **`app.backup.yml`**, beside
+it, read over it: the database of the copy, its port.
+
+```yaml
+# /srv/copy/app.backup.yml — yours, never the server's
+env:
+  DB_PARAMS: "user=… password=… dbname=copy host=localhost port=5432"
+  SERVER_ADDR: "127.0.0.1:9030"
+```
+
+- **`app backup restore-db --dest /srv/copy`** loads the dump of the state
+  into the database of the `app.backup.yml` (`pg_restore --clean`;
+  `PG_RESTORE` chooses the program). It refuses the database of the
+  `app.yml` (production's) and an `app.backup.yml` that came from the
+  server.
+- With no `app.backup.yml`, the copy **does not start** (its `app.yml` is
+  production's).
+- The copy starts in **standby**: nothing goes out of it — no jobs, no
+  mails, no reading of the inbox; the top of the admin says **Standby**.
+  Promoting it is `HERMON_STANDBY=0`.
 
 ## Permissions
 

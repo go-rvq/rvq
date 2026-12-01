@@ -64,7 +64,9 @@ baixa o state inteiro sem login (veja a ação). Os links criados ficam em
 ## Baixar um state
 
 Um programa baixa um state com uma **chave de acesso** (o seu perfil ›
-**Chaves de acesso**) que não negue a permissão **Baixar** desta página.
+**Chaves de acesso**, pelo **+** da lista: o código aparece uma vez). A
+chave só alcança o que as suas linhas concedem: dê a ela `admin:backup:*`
+(esta página, com **Baixar**) — e nada mais.
 A chave abre uma **sessão**, que dá um **token**; o token baixa o manifesto
 e os arquivos — e renova a sessão — por uma hora.
 
@@ -92,6 +94,60 @@ resposta é 412 em vez de um arquivo misturado.
 O manifesto é um texto compactado (gzip), uma linha por entrada, separada
 por tabulações: o sha256 (base64url, sem `=`), o modo, a data, o tamanho, o
 tipo (`f` arquivo, `d` pasta, `l` link) e o caminho.
+
+## O cliente: `app backup pull`
+
+O próprio programa da aplicação traz um state para um diretório com a
+estrutura real da aplicação — o binário, a configuração, o dump do banco,
+os arquivos do site, os envios. Ele roda sem banco e sem subir nada.
+
+```
+BACKUP_URL='https://seu-site/admin/!backup' BACKUP_KEY=hck_… \
+  app backup pull --dest /srv/copia
+```
+
+- **`BACKUP_URL`** (ou `--from`) é o endereço do backup **como esta
+  máquina o alcança** — por um proxy, de outro container: o seu. As rotas
+  do servidor são relativas a ele. Só https (http só na própria máquina;
+  `--insecure-http` libera).
+- **`BACKUP_KEY`** é a chave de acesso — só pelo ambiente, nunca numa
+  opção (ela apareceria nos processos e no histórico).
+- `--state <id>` traz um state; sem ele, o pronto e completo mais novo.
+- Compara com o que já está no diretório pelo sha256 (um cache em
+  `.backup/sums.gz`): o igual fica; só o modo ou a data, ajustados; um
+  arquivo movido é **copiado aqui**, não baixado; o que falta ou difere é
+  baixado — em paralelo (`--workers`), retomando um download interrompido.
+- O que está nas pastas do state e saiu dele vai para
+  **`.backup/trash/<data>/`**; nada mais do diretório é tocado.
+- Rode de novo quando quiser: só o que mudou vem.
+- `--self-update` troca antes o programa pelo binário do state (da mesma
+  plataforma; só https: o binário é executado) e roda de novo.
+
+As abas **Cliente (app)**, **Bash (curl)** e **Python** do detalhe de um
+state trazem o comando e dois scripts prontos, com o id do state.
+
+## A cópia rodando
+
+O `app.yml` que vem no state é o **de produção** (o banco, os segredos).
+Uma cópia só sobe com o seu próprio **`app.backup.yml`**, ao lado dele, lido
+por cima: o banco da cópia, a sua porta.
+
+```yaml
+# /srv/copia/app.backup.yml — seu, nunca do servidor
+env:
+  DB_PARAMS: "user=… password=… dbname=copia host=localhost port=5432"
+  SERVER_ADDR: "127.0.0.1:9030"
+```
+
+- **`app backup restore-db --dest /srv/copia`** carrega o dump do state no
+  banco do `app.backup.yml` (`pg_restore --clean`; `PG_RESTORE` escolhe o
+  programa). Recusa o banco do `app.yml` (o de produção) e um
+  `app.backup.yml` que tenha vindo do servidor.
+- Sem `app.backup.yml`, a cópia **não sobe** (o `app.yml` dela é o de
+  produção).
+- A cópia sobe em **standby**: nada sai dela — sem tarefas, sem e-mails,
+  sem ler a caixa de entrada; o topo do admin diz **Standby**. Promovê-la é
+  `HERMON_STANDBY=0`.
 
 ## Permissões
 
