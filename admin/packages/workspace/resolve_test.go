@@ -200,6 +200,11 @@ func TestDefaultOf(t *testing.T) {
 	if g := got(r); g != "g2" {
 		t.Errorf("this browser's: %q", g)
 	}
+	r = desk()
+	r.AddCookie(&http.Cookie{Name: BrowserCookie, Value: AdminName})
+	if g := got(r); g != "" {
+		t.Errorf("this browser's, the admin whole: %q", g)
+	}
 	// one the user sees no more: skipped
 	must(t, s.SetDefault(OwnerUser, alice, DeviceAny, gone))
 	if g := got(desk()); g != "g1" {

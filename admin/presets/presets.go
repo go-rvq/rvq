@@ -1039,7 +1039,7 @@ func (b *Builder) menuNodesOf(ctx *web.EventContext, view *MenuView) (nodes []*M
 	nodes, _ = itemNodes(b.MenuTree().items)
 	// a view (a workspace's): the items it shows, of the ones above (the
 	// permissions')
-	if view != nil {
+	if view != nil && len(view.Items) > 0 {
 		nodes = view.filter(nodes)
 	}
 

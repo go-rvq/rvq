@@ -46,6 +46,7 @@ type MenuView struct {
 	// Items are the keys of the items shown: a model, a page — with what is
 	// under it —, a group whole (what is created in it later too). A group
 	// not in it shows the items of it that are; with none, it is not shown.
+	// No items: the whole menu.
 	Items []string
 	// Menu is how the menu opens ("": as the browser keeps it).
 	Menu MenuState

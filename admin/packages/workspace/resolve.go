@@ -109,7 +109,7 @@ func DeviceKind(r *http.Request) string {
 }
 
 // DefaultOf is the workspace the user u begins in on r: this browser's
-// (its cookie), the user's of this kind of device, the user's of any, the one
+// (its cookie; AdminName, the admin whole), the user's of this kind of device, the user's of any, the one
 // of the first of their groups that has one (of this kind of device, then of
 // any) — a default the user sees no more skipped —; nil when none (the admin
 // whole).
@@ -126,8 +126,11 @@ func (s *Store) DefaultOf(r *http.Request, u uuid.UUID) (*Workspace, error) {
 			bySlug[w.Slug] = w
 		}
 	}
-	// this browser's
+	// this browser's (the admin whole: none)
 	if c, err := r.Cookie(account.CookieName(BrowserCookie, account.IndexOf(r))); err == nil {
+		if c.Value == AdminName {
+			return nil, nil
+		}
 		if w := bySlug[c.Value]; w != nil {
 			return w, nil
 		}

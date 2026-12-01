@@ -60,8 +60,11 @@ type Workspace struct {
 	Home     string `gorm:"size:400"`
 	Position int    `gorm:"not null;default:0"`
 
-	// GroupIDs are its groups (WorkspaceGroup), of a workspace of groups.
-	GroupIDs []string `gorm:"-"`
+	// Groups are the ids of its groups (WorkspaceGroup), of a workspace of
+	// groups; DefaultFor the kinds of device it is their default on
+	// (WorkspaceDefault) — what its form edits.
+	Groups     []string `gorm:"-"`
+	DefaultFor []string `gorm:"-"`
 }
 
 // BeforeCreate gives it its id.

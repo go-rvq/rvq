@@ -28,6 +28,13 @@ Every path of the admin — what follows its prefix (`/admin`) — is one of:
 Nothing else: a package never serves a path of its own out of these (no
 `mux.Handle(prefix+"/my-thing/…")`).
 
+Two segments go before them and are no path of their own: an account's
+`/u/N` (x/account: the account N of a browser holding several) and a
+view's `/@<name>` (presets views, `presets.MenuView`: a workspace of the
+admin, go-rvq/rvq#21) — `/admin/u/1/@site/posts` is the page `/admin/posts`
+of the account 1 in the view `site`. The `@` never begins a model's or a
+page's path; `/admin/@admin` is the admin whole.
+
 ## Why
 
 - **Stable**: a service's path is the same whatever the menu (a model moved
