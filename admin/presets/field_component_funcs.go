@@ -2,6 +2,7 @@ package presets
 
 import (
 	"fmt"
+	"regexp"
 	"time"
 
 	h "github.com/go-rvq/htmlgo"
@@ -258,22 +259,36 @@ func IconFieldComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLComp
 		Disabled(field.ReadOnly))
 }
 
-// iconViewComponentFunc is an icon's name read: the icon, then its name.
+// iconViewComponentFunc is an icon's name read: the icon, then its name —
+// as text (v-pre: a value is never a Vue template).
 func iconViewComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLComponent {
 	name := field.StringValue()
 	var c h.HTMLComponent = h.Text("-")
 	if name != "" {
-		c = h.Span("").Children(VIcon(name).Size(SizeSmall).Class("me-1"), h.Text(name)).Class("d-inline-flex align-center")
+		c = h.Span("").Children(VIcon(name).Size(SizeSmall).Class("me-1"), h.Span(name).Attr("v-pre", true)).
+			Class("d-inline-flex align-center")
 	}
 	return vx.VXReadonlyField(c).Label(field.Label)
+}
+
+// iconNameRe is the name of an icon of the font (mdi-…).
+var iconNameRe = regexp.MustCompile(`^mdi-[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// validIconName refuses a value of a field of an icon that is not the name
+// of one (empty: none, taken).
+func validIconName(field *FieldContext) (verr web.ValidationErrors) {
+	if v := field.StringValue(); v != "" && !iconNameRe.MatchString(v) {
+		verr.FieldError(field.FormKey, MustGetMessages(field.EventContext.Context()).ErrIconName)
+	}
+	return
 }
 
 // AsIcon makes the field (of a string) an icon's name: chosen in the dialog
 // of the icons (IconFieldComponentFunc) — in a detail or a listing (the mode
 // it is drawn in, not the builder's: an editing's has the detail's too), the
-// icon shown.
+// icon shown —, a value that is not the name of one refused (ErrIconName).
 func (f *FieldBuilder) AsIcon() *FieldBuilder {
-	return f.ComponentFunc(IconComponentFunc)
+	return f.ComponentFunc(IconComponentFunc).Validator(FieldValidatorFunc(validIconName))
 }
 
 // IconComponentFunc is an icon's name: chosen in a form

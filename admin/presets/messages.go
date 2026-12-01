@@ -163,6 +163,7 @@ type Messages struct {
 	ErrEmptyParamID     i18n.ErrorString `i18n:"label='Empty ID', hint='Error when a record was asked for without its id.'"`
 	ErrPermissionDenied i18n.ErrorString `i18n:"hint='Error when the user may not do what was asked.'"`
 	ErrFieldRequired    i18n.ErrorString `i18n:"hint='Error of a required field left empty.'"`
+	ErrIconName         string           `i18n:"hint='Error of a field of an icon whose value is not the name of one (mdi-…).'"`
 
 	// Optimistic locking of the edit form (see record_stamp.go).
 	// ErrRecordChangedBy takes the author's name and e-mail.
@@ -399,6 +400,7 @@ var Messages_en_US = &Messages{
 		"Reload it and make your changes again, so that nothing saved in the meantime is lost.",
 	ErrRecordStampMissing: "This form is out of date and cannot be saved. Reload it and make your changes again.",
 	ErrFieldRequired:      i18n.ErrorString(ErrFieldRequired.Error()),
+	ErrIconName:           "Not the name of an icon (mdi-…)",
 	CopiedToClipboard:     "Copied to clipboard",
 	PermSetReaders:        "Reading",
 	PermSetReadersDesc:    "to see: the listing and the records",
@@ -555,6 +557,7 @@ var Messages_pt_BR = &Messages{
 		"Recarregue-o e refaça suas alterações, para que nada do que foi salvo nesse meio tempo se perca.",
 	ErrRecordStampMissing: "Este formulário está desatualizado e não pode ser salvo. Recarregue-o e refaça suas alterações.",
 	ErrFieldRequired:      "Este campo não pode ser vazio",
+	ErrIconName:           "Não é o nome de um ícone (mdi-…)",
 
 	PrinterOptions: PrinterOptionsMessages{
 		Title:          "Opções de Impressão",

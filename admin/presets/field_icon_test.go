@@ -25,9 +25,18 @@ func TestIconField(t *testing.T) {
 		}
 	}
 	out = h.MustString(iconViewComponentFunc(field, ctx), context.Background())
-	if !strings.Contains(out, "mdi-web") || !strings.Contains(out, "v-icon") {
+	if !strings.Contains(out, "mdi-web") || !strings.Contains(out, "v-icon") || !strings.Contains(out, "v-pre") {
 		t.Errorf("read: %s", out)
 	}
+	// a value that is no icon's name refused (a Vue template among them);
+	// empty, taken
+	for v, bad := range map[string]bool{"mdi-web": false, "": false, "{{ 1+1 }}": true, "mdi-Web": true, "web": true} {
+		field.Obj = &rec{Icon: v}
+		if verr := validIconName(field); verr.HaveErrors() != bad {
+			t.Errorf("%q: refused %v", v, verr.HaveErrors())
+		}
+	}
+	field.Obj = &rec{Icon: "mdi-web"}
 	// AsIcon: by the mode drawn in — a form's input, a detail's icon
 	for mode, want := range map[FieldMode]string{EDIT: "<vx-icon-input", NEW: "<vx-icon-input", DETAIL: "<v-icon"} {
 		field.Mode = FieldModeStack{mode}
