@@ -241,3 +241,10 @@
 .rvq-global-search__input input {
     font-size: 1.05rem;
 }
+/* A required field (FieldBuilder.Required; aria-required="true" on its input
+   — Vuetify gives an input its attributes not props — or on a wrapper of
+   it): " *" after the label of its input, the label's text as it is. */
+.v-input:has(:is(input, textarea)[aria-required="true"]) .v-label::after,
+[aria-required="true"] .v-input .v-label::after {
+    content: " *";
+}

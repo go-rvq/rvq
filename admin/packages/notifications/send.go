@@ -68,10 +68,10 @@ func (b *Builder) configureSend(lb *presets.ListingBuilder) {
 					Attr(":variant", fmt.Sprintf(`form[%q] === %q ? "flat" : "outlined"`, sendLevel, l)))
 			}
 			return h.Div(
-				v.VAutocomplete().Label(m.SendTo+" *").Items(items).ItemTitle("title").ItemValue("value").
+				v.VAutocomplete().Label(m.SendTo).Attr("aria-required", "true").Items(items).ItemTitle("title").ItemValue("value").
 					Multiple(true).Chips(true).ClosableChips(true).
 					Attr(web.VField(sendTo, []string{})...).Attr("data-send-to", true),
-				v.VTextField().Label(m.NotificationTitle+" *").Attr(web.VField(sendTitle, "")...),
+				v.VTextField().Label(m.NotificationTitle).Attr("aria-required", "true").Attr(web.VField(sendTitle, "")...),
 				// rich text, as the body of a page; files
 				h.Div(vx.VXTipTapEditor().Label(m.NotificationBody+" *").Output("html").
 					Attr(web.VField(sendBody, "")...)).Class("mb-2").Attr("data-send-body", true),

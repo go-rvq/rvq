@@ -574,6 +574,9 @@ func (b *FieldBuilder) ToComponent(ctx *FieldContext) (comp h.HTMLComponent) {
 		}
 	}()
 	comp = b.compFunc(ctx, ctx.EventContext)
+	if ctx.Required {
+		markRequired(comp)
+	}
 	for _, f := range ctx.ComponentHandlers {
 		comp = f(ctx, comp)
 	}
@@ -615,16 +618,37 @@ func (b *FieldBuilder) Validate(ctx *FieldContext) (err web.ValidationErrors) {
 
 func (b *FieldBuilder) ConfigureContext(ctx *FieldContext) {
 	b.Setup.Setup(ctx)
-	if b.required {
-		if !ctx.Mode.Dot().HasAny(DETAIL, LIST) {
-			if ctx.Label != "" {
-				ctx.Label += " *"
-			}
-		}
+	if b.required && !ctx.Mode.Dot().HasAny(DETAIL, LIST) {
+		ctx.Required = true
 	}
 	b.ToComponentSetup.Setup(ctx)
 }
 
+// markRequired marks comp — the component of a required field — as required
+// (aria-required="true"; not the attribute required, which a form of the page
+// would check in the browser): on the input of an input of Vuetify (its
+// attributes not props go to its input), on a wrapper else. The admin's
+// style (assets/fix-layout.css) then shows " *" after the label of its
+// v-input — the label's text as it is.
+func markRequired(comp h.HTMLComponent) {
+	if t, ok := comp.(h.TagGetter); ok {
+		if tb := t.GetHTMLTagBuilder(); tb != nil {
+			tb.Attr("aria-required", "true")
+		}
+	}
+}
+
+// Required makes the field required. In a form (not in a detail nor a
+// listing) its context is Required (FieldContext.Required) and its component
+// is marked aria-required="true": the admin's style shows " *" after the
+// label of its input — no " *" to put in the label, whose text stays as it is
+// (FieldContext.Label: in messages, headers, the same). Its Validate reports
+// ErrFieldRequired when its value is empty.
+//
+// A field drawn out of the presets (a dialog of its own) is marked the same:
+// its input with aria-required="true" (Attr("aria-required", "true") on a
+// VTextField, a VSelect…), never Required(true) of the tag (the attribute
+// required: the browser's own check, in the form of the page).
 func (b *FieldBuilder) Required(v bool) *FieldBuilder {
 	b.required = v
 	return b
