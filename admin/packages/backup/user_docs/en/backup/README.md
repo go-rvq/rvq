@@ -141,6 +141,9 @@ again. The binary is run, so it is taken only:
 
 - **signed** by a key the program running trusts — the key of who builds,
   never the server's (one that took the server would sign what it wished);
+- **newer** than the program running: the signature says when it was
+  issued, and the client keeps its binary's beside it (`app.sig`). An older
+  binary — signed in its day and served again — is refused;
 - of the same platform, and over https only.
 
 Who builds makes the key once and keeps it off the server:

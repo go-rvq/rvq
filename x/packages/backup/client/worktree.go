@@ -62,10 +62,14 @@ func repo(root string, g gitSource) (string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", errNoGit
 	}
-	src := filepath.Join(root, filepath.FromSlash(g.gitDir))
-	if fi, err := os.Lstat(src); err != nil || !fi.IsDir() {
-		return "", fmt.Errorf("%s: not a folder here", g.gitDir)
+	// the worktree, the git directory and its objects: real folders of the
+	// copy, no link on the way (git writes the worktree: never out of it)
+	for _, rel := range []string{g.worktree, g.gitDir, g.gitDir + "/objects"} {
+		if err := realDir(root, rel); err != nil {
+			return "", err
+		}
 	}
+	src := filepath.Join(root, filepath.FromSlash(g.gitDir))
 	dir := filepath.Join(root, Dir, "git", g.name)
 	if err := os.RemoveAll(dir); err != nil {
 		return "", err
@@ -104,6 +108,28 @@ func repo(root string, g gitSource) (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// realDir says rel is a folder of root, each part of its way a real
+// folder (no link, no file): nil, or ErrNotSafe.
+func realDir(root, rel string) error {
+	if !safePath(rel) {
+		return fmt.Errorf("%w: %q", ErrNotSafe, rel)
+	}
+	cur := root
+	for _, s := range strings.Split(rel, "/") {
+		cur = filepath.Join(cur, s)
+		fi, err := os.Lstat(cur)
+		switch {
+		case err != nil:
+			return fmt.Errorf("%s: not a folder here", rel)
+		case fi.Mode()&fs.ModeSymlink != 0:
+			return fmt.Errorf("%w: a link on the way of %s (%s)", ErrNotSafe, rel, cur)
+		case !fi.IsDir():
+			return fmt.Errorf("%w: a file on the way of %s (%s)", ErrNotSafe, rel, cur)
+		}
+	}
+	return nil
 }
 
 // copyPlain copies the file src (a file, never through a link) to dst.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -19,10 +20,12 @@ import (
 // would sign what it wished). The signature is the file beside the binary,
 // <binary>.sig (AppSource takes it with the binary): a line per key,
 //
-//	ed25519 <public key> <signature>
+//	ed25519 <public key> <issued> <signature>
 //
-// both base64url, the signature of SignedMessage(the sum of the binary,
-// its platform).
+// the keys base64url, issued the time of the signature (unix seconds), the
+// signature of SignedMessage(the sum of the binary, its platform, issued).
+// A client takes no binary issued before its own (a rollback: an older
+// binary, signed in its day, served again).
 const SigSuffix = ".sig"
 
 // sigPrefix opens a line of a signature file.
@@ -31,12 +34,12 @@ const sigPrefix = "ed25519"
 // ErrNotSigned is a binary with no signature of a key trusted.
 var ErrNotSigned = errors.New("backup: the binary is not signed by a key trusted")
 
-// SignedMessage is what is signed of a binary: its sum and its platform
+// SignedMessage is what is signed of a binary: its sum, its platform
 // (GOOS/GOARCH) — a binary signed for one platform is not taken for
-// another —, under a name of its own (a signature of this is of nothing
-// else).
-func SignedMessage(sum Sum, platform string) []byte {
-	return []byte("rvq-backup-binary-v1\n" + sum.String() + "\n" + platform + "\n")
+// another — and when it was issued, under a name of its own (a signature
+// of this is of nothing else).
+func SignedMessage(sum Sum, platform string, issued int64) []byte {
+	return []byte("rvq-backup-binary-v2\n" + sum.String() + "\n" + platform + "\n" + strconv.FormatInt(issued, 10) + "\n")
 }
 
 // GenerateSigningKey is a new key: its private key (the seed, base64url —
@@ -92,58 +95,66 @@ func ParsePublicKeys(s string) (keys []ed25519.PublicKey, err error) {
 }
 
 // SignatureLine is the line of the signature of the binary of sum, of the
-// platform, by priv.
-func SignatureLine(priv ed25519.PrivateKey, sum Sum, platform string) string {
+// platform, issued then, by priv.
+func SignatureLine(priv ed25519.PrivateKey, sum Sum, platform string, issued int64) string {
 	enc := base64.RawURLEncoding
 	return sigPrefix + " " + enc.EncodeToString(priv.Public().(ed25519.PublicKey)) + " " +
-		enc.EncodeToString(ed25519.Sign(priv, SignedMessage(sum, platform)))
+		strconv.FormatInt(issued, 10) + " " +
+		enc.EncodeToString(ed25519.Sign(priv, SignedMessage(sum, platform, issued)))
 }
 
 // AddSignature puts the line of priv in the signature file sig: the line of
 // another key kept, the one of the same key replaced.
-func AddSignature(sig []byte, priv ed25519.PrivateKey, sum Sum, platform string) []byte {
+func AddSignature(sig []byte, priv ed25519.PrivateKey, sum Sum, platform string, issued int64) []byte {
 	pub := base64.RawURLEncoding.EncodeToString(priv.Public().(ed25519.PublicKey))
 	var out bytes.Buffer
 	sc := bufio.NewScanner(bytes.NewReader(sig))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
-		if len(f) == 3 && f[0] == sigPrefix && f[1] == pub {
+		if len(f) >= 3 && f[0] == sigPrefix && f[1] == pub {
 			continue
 		}
 		if len(f) > 0 {
 			out.WriteString(strings.Join(f, " ") + "\n")
 		}
 	}
-	out.WriteString(SignatureLine(priv, sum, platform) + "\n")
+	out.WriteString(SignatureLine(priv, sum, platform, issued) + "\n")
 	return out.Bytes()
 }
 
 // VerifySignature says sig (a signature file) has the signature of the
-// binary of sum, of the platform, by one of the keys trusted: nil, or
-// ErrNotSigned (no key trusted: none).
-func VerifySignature(sig []byte, trusted []ed25519.PublicKey, sum Sum, platform string) error {
+// binary of sum, of the platform, by one of the keys trusted: when it was
+// issued (the latest, of several), or ErrNotSigned (no key trusted: none).
+func VerifySignature(sig []byte, trusted []ed25519.PublicKey, sum Sum, platform string) (issued int64, err error) {
 	if len(trusted) == 0 {
-		return fmt.Errorf("%w (none trusted)", ErrNotSigned)
+		return 0, fmt.Errorf("%w (none trusted)", ErrNotSigned)
 	}
-	msg := SignedMessage(sum, platform)
+	found := false
 	sc := bufio.NewScanner(bytes.NewReader(sig))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
-		if len(f) != 3 || f[0] != sigPrefix {
+		if len(f) != 4 || f[0] != sigPrefix {
 			continue
 		}
 		pub, err1 := base64.RawURLEncoding.DecodeString(f[1])
-		s, err2 := base64.RawURLEncoding.DecodeString(f[2])
-		if err1 != nil || err2 != nil || len(pub) != ed25519.PublicKeySize || len(s) != ed25519.SignatureSize {
+		when, err2 := strconv.ParseInt(f[2], 10, 64)
+		s, err3 := base64.RawURLEncoding.DecodeString(f[3])
+		if err1 != nil || err2 != nil || err3 != nil || len(pub) != ed25519.PublicKeySize || len(s) != ed25519.SignatureSize {
 			continue
 		}
 		for _, k := range trusted {
-			if bytes.Equal(k, pub) && ed25519.Verify(k, msg, s) {
-				return nil
+			if bytes.Equal(k, pub) && ed25519.Verify(k, SignedMessage(sum, platform, when), s) {
+				if !found || when > issued {
+					issued = when
+				}
+				found = true
 			}
 		}
 	}
-	return ErrNotSigned
+	if !found {
+		return 0, ErrNotSigned
+	}
+	return issued, nil
 }
 
 // modesIgnored says the system has no modes of Unix (the file's mode says

@@ -140,6 +140,10 @@ novo. O binário é executado, então só é aceito:
 - **assinado** por uma chave em que o programa que roda confia — a chave
   de quem compila, nunca a do servidor (quem tomasse o servidor assinaria
   o que quisesse);
+- **mais novo** que o programa que roda: a assinatura diz quando foi
+  emitida, e o cliente guarda a do seu binário ao lado dele (`app.sig`).
+  Um binário mais antigo — assinado no seu tempo e servido de novo — é
+  recusado;
 - da mesma plataforma, e só por https.
 
 Quem compila faz a chave uma vez e a guarda fora do servidor:

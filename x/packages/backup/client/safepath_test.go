@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -52,5 +53,31 @@ func TestLibpqParams(t *testing.T) {
 		if got := libpqParams(in); got != want {
 			t.Errorf("%q: %q", in, got)
 		}
+	}
+}
+
+// The worktree of a repository and its git directory: real folders of the
+// copy — a link on the way (to out of it), a file, refused —, before git
+// writes there.
+func TestRealDir(t *testing.T) {
+	root := t.TempDir()
+	out := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "site/.git/objects"), 0o755)
+	os.Symlink(out, filepath.Join(root, "linked"))
+	os.MkdirAll(filepath.Join(root, "via"), 0o755)
+	os.Symlink(out, filepath.Join(root, "via/x"))
+	os.WriteFile(filepath.Join(root, "file"), nil, 0o644)
+	if err := realDir(root, "site/.git/objects"); err != nil {
+		t.Errorf("a real folder: %v", err)
+	}
+	for _, rel := range []string{"linked", "via/x", "file", "missing", "../out", "/abs"} {
+		if err := realDir(root, rel); err == nil {
+			t.Errorf("%s: taken", rel)
+		}
+	}
+	// a repository whose worktree is a link: refused, nothing made
+	os.MkdirAll(filepath.Join(out, ".git/objects"), 0o755)
+	if _, err := repo(root, gitSource{name: "s", gitDir: "linked/.git", worktree: "linked"}); err == nil || errors.Is(err, errNoGit) {
+		t.Errorf("a worktree linked out: %v", err)
 	}
 }

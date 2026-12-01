@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/go-rvq/rvq/x/packages/backup"
 )
@@ -53,8 +54,8 @@ func RunKeygen(_ context.Context, name string, args []string, out, errOut io.Wri
 }
 
 // RunSign is the command `backup sign` (args its flags and the binary): the
-// signature of the binary by the private key, in <binary>.sig (the line of
-// another key kept).
+// signature of the binary by the private key, issued now, in <binary>.sig
+// (the line of another key kept).
 func RunSign(_ context.Context, name string, args []string, out, errOut io.Writer) error {
 	fs := flag.NewFlagSet(name+" backup sign", flag.ContinueOnError)
 	fs.SetOutput(errOut)
@@ -92,7 +93,7 @@ func RunSign(_ context.Context, name string, args []string, out, errOut io.Write
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if err := writeFileAtomic(bin+backup.SigSuffix, backup.AddSignature(old, priv, sum, *platform)); err != nil {
+	if err := writeFileAtomic(bin+backup.SigSuffix, backup.AddSignature(old, priv, sum, *platform, time.Now().Unix())); err != nil {
 		return err
 	}
 	// the signature is public: read by the server as the binary is

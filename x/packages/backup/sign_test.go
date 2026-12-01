@@ -27,15 +27,22 @@ func TestSignature(t *testing.T) {
 		t.Fatalf("the public key: %v %v", keys, err)
 	}
 	sum := Sum{1, 2, 3}
-	sig := AddSignature(nil, priv, sum, "linux/amd64")
-	if err := VerifySignature(sig, keys, sum, "linux/amd64"); err != nil {
-		t.Errorf("signed: %v", err)
+	sig := AddSignature(nil, priv, sum, "linux/amd64", 100)
+	if issued, err := VerifySignature(sig, keys, sum, "linux/amd64"); err != nil || issued != 100 {
+		t.Errorf("signed: %d %v", issued, err)
+	}
+	// the time is signed: another one in the line, refused
+	forged := []byte(strings.Replace(string(sig), " 100 ", " 200 ", 1))
+	verr := func(sig []byte, keys []ed25519.PublicKey, sum Sum, platform string) error {
+		_, err := VerifySignature(sig, keys, sum, platform)
+		return err
 	}
 	for name, err := range map[string]error{
-		"another binary":   VerifySignature(sig, keys, Sum{9}, "linux/amd64"),
-		"another platform": VerifySignature(sig, keys, sum, "windows/amd64"),
-		"none trusted":     VerifySignature(sig, nil, sum, "linux/amd64"),
-		"garbage":          VerifySignature([]byte("ed25519 x y\nnothing\n"), keys, sum, "linux/amd64"),
+		"another binary":   verr(sig, keys, Sum{9}, "linux/amd64"),
+		"another platform": verr(sig, keys, sum, "windows/amd64"),
+		"another time":     verr(forged, keys, sum, "linux/amd64"),
+		"none trusted":     verr(sig, nil, sum, "linux/amd64"),
+		"garbage":          verr([]byte("ed25519 x 1 y\nnothing\n"), keys, sum, "linux/amd64"),
 	} {
 		if !errors.Is(err, ErrNotSigned) {
 			t.Errorf("%s: %v", name, err)
@@ -43,20 +50,24 @@ func TestSignature(t *testing.T) {
 	}
 	_, otherPub, _ := GenerateSigningKey()
 	other, _ := ParsePublicKeys(otherPub)
-	if err := VerifySignature(sig, other, sum, "linux/amd64"); !errors.Is(err, ErrNotSigned) {
+	if err := verr(sig, other, sum, "linux/amd64"); !errors.Is(err, ErrNotSigned) {
 		t.Errorf("another key: %v", err)
 	}
 
 	// a second key beside; the first signing again, its line replaced
 	otherPrivText, _, _ := GenerateSigningKey()
 	otherPriv, _ := ParsePrivateKey(otherPrivText)
-	sig = AddSignature(sig, otherPriv, sum, "linux/amd64")
-	sig = AddSignature(sig, priv, sum, "linux/amd64")
+	sig = AddSignature(sig, otherPriv, sum, "linux/amd64", 300)
+	sig = AddSignature(sig, priv, sum, "linux/amd64", 150)
 	if n := strings.Count(string(sig), "\n"); n != 2 {
 		t.Errorf("%d lines:\n%s", n, sig)
 	}
-	if err := VerifySignature(sig, []ed25519.PublicKey{otherPriv.Public().(ed25519.PublicKey)}, sum, "linux/amd64"); err != nil {
-		t.Errorf("the second key: %v", err)
+	if issued, err := VerifySignature(sig, []ed25519.PublicKey{otherPriv.Public().(ed25519.PublicKey)}, sum, "linux/amd64"); err != nil || issued != 300 {
+		t.Errorf("the second key: %d %v", issued, err)
+	}
+	// both trusted: the latest
+	if issued, _ := VerifySignature(sig, []ed25519.PublicKey{keys[0], otherPriv.Public().(ed25519.PublicKey)}, sum, "linux/amd64"); issued != 300 {
+		t.Errorf("both: %d", issued)
 	}
 
 	// a private key others may read, refused

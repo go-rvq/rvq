@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-rvq/rvq/x/packages/backup"
 )
@@ -67,10 +68,10 @@ func TestRunKeygenSign(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := backup.VerifySignature(sig, keys, sum, "linux/arm64"); err != nil {
-		t.Errorf("the signature: %v", err)
+	if issued, err := backup.VerifySignature(sig, keys, sum, "linux/arm64"); err != nil || time.Since(time.Unix(issued, 0)) > time.Minute {
+		t.Errorf("the signature: %d %v", issued, err)
 	}
-	if err := backup.VerifySignature(sig, keys, sum, "linux/amd64"); err == nil {
+	if _, err := backup.VerifySignature(sig, keys, sum, "linux/amd64"); err == nil {
 		t.Error("taken for another platform")
 	}
 }

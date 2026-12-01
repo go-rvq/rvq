@@ -154,6 +154,7 @@ func TestPullSelfUpdate(t *testing.T) {
 	priv, _ := xbackup.ParsePrivateKey(privText)
 	trusted, _ := xbackup.ParsePublicKeys(pubText)
 	signed := true
+	issued := time.Now().Unix()
 	b.core.Source("app", func(ctx context.Context, st *xbackup.State) error {
 		if err := st.FS.Add("bin/app"); err != nil {
 			return err
@@ -164,7 +165,7 @@ func TestPullSelfUpdate(t *testing.T) {
 		if signed {
 			fi, _ := os.Stat(filepath.Join(root, "bin/app"))
 			sum, _ := xbackup.SumFile(nil, filepath.Join(root, "bin/app"), fi)
-			os.WriteFile(filepath.Join(root, "bin/app.sig"), xbackup.AddSignature(nil, priv, sum, platform), 0o644)
+			os.WriteFile(filepath.Join(root, "bin/app.sig"), xbackup.AddSignature(nil, priv, sum, platform, issued), 0o644)
 			if err := st.FS.Add("bin/app.sig"); err != nil {
 				return err
 			}
@@ -213,6 +214,10 @@ func TestPullSelfUpdate(t *testing.T) {
 	if fi, _ := os.Stat(exe); fi.Mode().Perm()&0o100 == 0 {
 		t.Errorf("not runnable: %v", fi.Mode())
 	}
+	// its signature beside it: the floor of the next
+	if _, err := os.Stat(exe + xbackup.SigSuffix); err != nil {
+		t.Errorf("no signature beside the program: %v", err)
+	}
 	// run again (the same binary now): the pull goes on
 	t.Setenv(client.UpdatedEnv, u.Sum)
 	if r, err := client.Pull(context.Background(), opts()); err != nil || r.Downloaded == 0 {
@@ -224,6 +229,24 @@ func TestPullSelfUpdate(t *testing.T) {
 		t.Errorf("a loop: %v", err)
 	}
 	t.Setenv(client.UpdatedEnv, "")
+	// an older binary, signed in its day, served again: refused (a
+	// rollback); the program as it is
+	os.WriteFile(exe, []byte("the new program"), 0o755)
+	os.WriteFile(filepath.Join(root, "bin/app"), []byte("an old program"), 0o755)
+	issued -= 3600
+	older := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), older.ID); err != nil {
+		t.Fatal(err)
+	}
+	o = opts()
+	o.State = older.ID
+	if _, err := client.Pull(context.Background(), o); err == nil || !strings.Contains(err.Error(), "rollback") {
+		t.Errorf("an older binary: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "the new program" {
+		t.Errorf("an older binary: updated (%q)", got)
+	}
+	os.WriteFile(exe, []byte("tampered"), 0o755)
 	// a state whose binary is not signed: refused
 	signed = false
 	os.WriteFile(filepath.Join(root, "bin/app"), []byte("not signed"), 0o755)
