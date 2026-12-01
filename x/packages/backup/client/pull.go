@@ -264,7 +264,10 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 
 	// each file: as it is; only its mode or time; copied from another path
 	// here (before the trash takes it); else downloaded
-	var get []backup.Entry
+	// a content downloaded once: the other paths of the same sum copied
+	// from it after (their .part would be the same)
+	var get, dups []backup.Entry
+	planned := map[backup.Sum]bool{}
 	for _, e := range files {
 		full, err := p.place(e.Path)
 		if err != nil {
@@ -289,6 +292,11 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 				continue
 			}
 		}
+		if planned[e.Sum] {
+			dups = append(dups, e)
+			continue
+		}
+		planned[e.Sum] = true
 		get = append(get, e)
 	}
 
@@ -318,6 +326,26 @@ func (p *puller) pull(ctx context.Context) (*Report, error) {
 
 	if err := p.download(ctx, get); err != nil {
 		return nil, err
+	}
+	if len(dups) > 0 {
+		placed := map[backup.Sum]string{}
+		for _, e := range get {
+			placed[e.Sum] = filepath.Join(p.root, filepath.FromSlash(e.Path))
+		}
+		for _, e := range dups {
+			src, ok := placed[e.Sum]
+			full, err := p.place(e.Path)
+			if !ok || err != nil {
+				p.report.Skipped++
+				continue
+			}
+			if err := p.copyLocal(src, full, e); err != nil {
+				// its first not here (changed since the state): left for the next
+				p.report.Changed++
+				continue
+			}
+			p.report.Copied++
+		}
 	}
 	for _, e := range links {
 		full, err := p.place(e.Path)

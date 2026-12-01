@@ -292,3 +292,34 @@ func TestRestoreDB(t *testing.T) {
 		}
 	}
 }
+
+// Files of one content (the same sum) at several paths: downloaded once,
+// the others copied from it — not one .part fought over by the workers.
+func TestPullSameContent(t *testing.T) {
+	b, root := setup(t, nil)
+	b.p = nil
+	os.MkdirAll(filepath.Join(root, "public/same"), 0o755)
+	for i := 0; i < 10; i++ {
+		os.WriteFile(filepath.Join(root, "public/same", string(rune('a'+i))+".txt"), []byte("one content"), 0o644)
+	}
+	ready := queue(t, b, &BackupState{})
+	if err := b.Build(context.Background(), ready.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.clientBase = "/admin/!backup"
+	srv := httptest.NewServer(b.ClientHandler(nil))
+	defer srv.Close()
+	dest := t.TempDir()
+	r, err := client.Pull(context.Background(), client.Options{Base: srv.URL + b.clientBase, Key: "rk_1", State: ready.ID, Dest: dest, Workers: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Downloaded != 3 || r.Copied != 9 {
+		t.Errorf("once: %+v", r)
+	}
+	for i := 0; i < 10; i++ {
+		if got, _ := os.ReadFile(filepath.Join(dest, "public/same", string(rune('a'+i))+".txt")); string(got) != "one content" {
+			t.Errorf("%c: %q", 'a'+i, got)
+		}
+	}
+}
