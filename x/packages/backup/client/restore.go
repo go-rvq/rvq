@@ -101,7 +101,7 @@ func RestoreDB(ctx context.Context, o RestoreOptions) error {
 	if !o.NoClean {
 		args = append(args, "--clean", "--if-exists")
 	}
-	args = append(args, "--dbname", copyDB, dumpFile)
+	args = append(args, "--dbname", libpqParams(copyDB), dumpFile)
 	fmt.Fprintf(o.Out, "restoring %s into the database of %s (%s)\n", dump, AppBackupYML, describeDB(copyDB))
 	cmd := exec.CommandContext(ctx, prog, args...)
 	cmd.Stdout, cmd.Stderr = o.Out, o.Err
@@ -192,6 +192,62 @@ func sameDB(a, b string) bool {
 	ha, pa, na := dbParts(a)
 	hb, pb, nb := dbParts(b)
 	return ha == hb && pa == pb && na == nb
+}
+
+// libpqKeys are the keys of a conninfo libpq knows: the others of a
+// DB_PARAMS (TimeZone, the driver's) refused by pg_restore.
+var libpqKeys = map[string]bool{
+	"host": true, "hostaddr": true, "port": true, "dbname": true, "user": true, "password": true,
+	"passfile": true, "sslmode": true, "sslcert": true, "sslkey": true, "sslrootcert": true, "sslcrl": true,
+	"sslpassword": true, "sslnegotiation": true, "connect_timeout": true, "application_name": true,
+	"options": true, "target_session_attrs": true, "service": true, "channel_binding": true,
+	"gssencmode": true, "require_auth": true, "keepalives": true,
+}
+
+// libpqParams is params with the keys of libpq only (a postgres:// URL as
+// it is): what pg_restore takes.
+func libpqParams(params string) string {
+	if u, err := url.Parse(params); err == nil && (u.Scheme == "postgres" || u.Scheme == "postgresql") {
+		return params
+	}
+	var out []string
+	for _, f := range conninfoFields(params) {
+		k, _, _ := strings.Cut(f, "=")
+		if libpqKeys[k] {
+			out = append(out, f)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// conninfoFields are the key=value of a conninfo, a value in single quotes
+// kept whole (its spaces).
+func conninfoFields(s string) (out []string) {
+	var cur strings.Builder
+	quoted := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '\\' && i+1 < len(s):
+			cur.WriteByte(c)
+			i++
+			cur.WriteByte(s[i])
+		case c == '\'':
+			quoted = !quoted
+			cur.WriteByte(c)
+		case (c == ' ' || c == '\t') && !quoted:
+			if cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+			}
+		default:
+			cur.WriteByte(c)
+		}
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return
 }
 
 // describeDB is the database of params without its password.

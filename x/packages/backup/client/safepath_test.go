@@ -40,3 +40,17 @@ func TestProtected(t *testing.T) {
 		}
 	}
 }
+
+// The DB_PARAMS for pg_restore: the keys of libpq only (TimeZone, the
+// driver's, out), a quoted value whole; a URL as it is.
+func TestLibpqParams(t *testing.T) {
+	for in, want := range map[string]string{
+		"user=a password=b dbname=c host=h port=1 sslmode=disable TimeZone=America/Sao_Paulo": "user=a password=b dbname=c host=h port=1 sslmode=disable",
+		"dbname=c password='a b' TimeZone=UTC application_name=x":                             "dbname=c password='a b' application_name=x",
+		"postgres://u:p@h:5/db?sslmode=disable":                                               "postgres://u:p@h:5/db?sslmode=disable",
+	} {
+		if got := libpqParams(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
