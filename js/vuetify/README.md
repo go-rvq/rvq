@@ -1,6 +1,6 @@
 # js/vuetify — the page's one Vuetify
 
-The admin's page has **one Vue and one Vuetify**, of the version of the
+The admin's page has **one Vue, one vue-i18n and one Vuetify**, of the version of the
 workspace of `rvq/js` (`js/package.json`, `overrides`): one theme, one stack
 of overlays (a dialog opened from a dialog is above it, and has the focus),
 one version.
@@ -35,21 +35,24 @@ Vuetify itself.
 The page loads this runtime before those bundles (`x/ui/vuetify`'s
 `JSComponentsPack`).
 
-## Vue
+## Vue and vue-i18n
 
-`window.Vue` is `corejs`'s `dist/vue.global.*.js`, copied from the `vue`
-package of the workspace (`make -C ../corejs vue`), never downloaded.
+`window.Vue` and `window.VueI18n` are `corejs`'s `dist/vue.global.*.js` and
+`dist/vue-i18n*.js`, copied from the packages of the workspace
+(`make -C ../corejs vue`), never downloaded; their production builds, the
+dev ones with `RVQ_WEB_VUE_DEBUG`. A bundle takes them as globals
+(`external`: `vue`, `vue-i18n`), never a copy.
 
 ## The lock
 
 `js/versions_test.go` (in `go test ./...`, so in the hook of a commit)
 fails when
 
-- a `package.json` of `rvq/js` declares `vue` or `vuetify` of a version
-  other than the workspace's (exact), or installs another;
-- the page's Vue (`corejs/dist`) or Vuetify (`dist/vuetify/vuetify.js`) is
-  of another version;
-- a bundle (`*/dist/*.js`) carries a Vuetify of its own;
+- a `package.json` of `rvq/js` declares `vue`, `vue-i18n` or `vuetify` of a
+  version other than the workspace's (exact), or installs another;
+- the page's Vue, vue-i18n (`corejs/dist`) or Vuetify
+  (`dist/vuetify/vuetify.js`) is of another version;
+- a bundle (`*/dist/*.js`) carries a Vuetify or a vue-i18n of its own;
 - a module of `runtime-modules.json` is not in `src/runtime.js`.
 
 To change the version: `overrides` of `js/package.json` and the

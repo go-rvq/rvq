@@ -47,14 +47,17 @@ export default ({command, mode}) => {
       },
       copyPublicDir: false,
       rollupOptions: {
-        // Vuetify: the page's (vuetifyGlobal), never a copy of its own
-        external: ['vue'],
+        // Vuetify: the page's (vuetifyGlobal), never a copy of its own; Vue
+        // and vue-i18n: the page's globals (window.Vue, window.VueI18n:
+        // corejs's) — a copy of vue-i18n would be another version
+        external: ['vue', 'vue-i18n'],
         output: {
           assetFileNames: (assetInfo) => {
             return 'vuetifyxjs.css'
           },
           globals: {
-            vue: 'Vue'
+            vue: 'Vue',
+            'vue-i18n': 'VueI18n'
           }
         }
       },

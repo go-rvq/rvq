@@ -1,27 +1,23 @@
 /*!
-  * vue-i18n v11.1.12
-  * (c) 2025 kazuya kawaguchi
+  * vue-i18n v11.4.16
+  * (c) 2026 kazuya kawaguchi
   * Released under the MIT License.
   */
-var VueI18n = (function (exports, vue) {
+var VueI18n = (function (exports, Vue) {
   'use strict';
 
-  function warn(msg, err) {
-      if (typeof console !== 'undefined') {
-          console.warn(`[intlify] ` + msg);
-          /* istanbul ignore if */
-          if (err) {
-              console.warn(err.stack);
-          }
+  function _interopNamespaceDefault(e) {
+    var n = Object.create(null);
+    if (e) {
+      for (var k in e) {
+        n[k] = e[k];
       }
+    }
+    n.default = e;
+    return Object.freeze(n);
   }
-  const hasWarned = {};
-  function warnOnce(msg) {
-      if (!hasWarned[msg]) {
-          hasWarned[msg] = true;
-          warn(msg);
-      }
-  }
+
+  var Vue__namespace = /*#__PURE__*/_interopNamespaceDefault(Vue);
 
   /**
    * Original Utilities
@@ -68,6 +64,9 @@ var VueI18n = (function (exports, vue) {
       .replace(/\u2029/g, '\\u2029')
       .replace(/\u0027/g, '\\u0027');
   const isNumber = (val) => typeof val === 'number' && isFinite(val);
+  function toDevtoolsGroupId(type, key) {
+      return isString(key) || isNumber(key) ? `${type}:${key}` : type;
+  }
   const isDate = (val) => toTypeString(val) === '[object Date]';
   const isRegExp = (val) => toTypeString(val) === '[object RegExp]';
   const isEmptyObject = (val) => isPlainObject(val) && Object.keys(val).length === 0;
@@ -89,57 +88,32 @@ var VueI18n = (function (exports, vue) {
                               ? global
                               : create()));
   };
-  function escapeHtml(rawText) {
-      return rawText
-          .replace(/&/g, '&amp;') // escape `&` first to avoid double escaping
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&apos;')
-          .replace(/\//g, '&#x2F;') // escape `/` to prevent closing tags or JavaScript URLs
-          .replace(/=/g, '&#x3D;'); // escape `=` to prevent attribute injection
-  }
-  function escapeAttributeValue(value) {
-      return value
-          .replace(/&(?![a-zA-Z0-9#]{2,6};)/g, '&amp;') // escape unescaped `&`
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&apos;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;');
-  }
-  function sanitizeTranslatedHtml(html) {
-      // Escape dangerous characters in attribute values
-      // Process attributes with double quotes
-      html = html.replace(/(\w+)\s*=\s*"([^"]*)"/g, (_, attrName, attrValue) => `${attrName}="${escapeAttributeValue(attrValue)}"`);
-      // Process attributes with single quotes
-      html = html.replace(/(\w+)\s*=\s*'([^']*)'/g, (_, attrName, attrValue) => `${attrName}='${escapeAttributeValue(attrValue)}'`);
-      // Detect and neutralize event handler attributes
-      const eventHandlerPattern = /\s*on\w+\s*=\s*["']?[^"'>]+["']?/gi;
-      if (eventHandlerPattern.test(html)) {
-          {
-              warn('Potentially dangerous event handlers detected in translation. ' +
-                  'Consider removing onclick, onerror, etc. from your translation messages.');
-          }
-          // Neutralize event handler attributes by escaping 'on'
-          html = html.replace(/(\s+)(on)(\w+\s*=)/gi, '$1&#111;n$3');
-      }
-      // Disable javascript: URLs in various contexts
-      const javascriptUrlPattern = [
-          // In href, src, action, formaction attributes
-          /(\s+(?:href|src|action|formaction)\s*=\s*["']?)\s*javascript:/gi,
-          // In style attributes within url()
-          /(style\s*=\s*["'][^"']*url\s*\(\s*)javascript:/gi
-      ];
-      javascriptUrlPattern.forEach(pattern => {
-          html = html.replace(pattern, '$1javascript&#58;');
-      });
-      return html;
-  }
   const hasOwnProperty = Object.prototype.hasOwnProperty;
   function hasOwn(obj, key) {
       return hasOwnProperty.call(obj, key);
   }
   /* eslint-enable */
+  /**
+   * Get `obj[key]` only when `key` is an own property of `obj`, so that a key
+   * such as `constructor` does not read a property inherited from
+   * `Object.prototype`.
+   * The property is read before the check, so that a reactive `obj` tracks
+   * `key` even when it is missing.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function getOwn(obj, key) {
+      const value = obj[key];
+      return hasOwn(obj, key) ? value : undefined;
+  }
+  /**
+   * Whether `key` is a property name of `Object.prototype`, such as `__proto__`,
+   * `constructor` or `toString`.
+   * On a plain object, such a key reads a built-in, and assigning to `__proto__`
+   * replaces the prototype.
+   */
+  function isObjectPrototypeKey(key) {
+      return hasOwn(Object.prototype, key);
+  }
   /**
    * Useful Utilities By Evan you
    * Modified by kazuya kawaguchi
@@ -205,6 +179,155 @@ var VueI18n = (function (exports, vue) {
       return res.join('\n');
   }
 
+  function warn(msg, err) {
+      if (typeof console !== 'undefined') {
+          console.warn(`[intlify] ` + msg);
+          /* istanbul ignore if */
+          if (err) {
+              console.warn(err.stack);
+          }
+      }
+  }
+  const hasWarned = {};
+  function warnOnce(msg) {
+      if (!hasWarned[msg]) {
+          hasWarned[msg] = true;
+          warn(msg);
+      }
+  }
+
+  function escapeHtml(rawText) {
+      return rawText
+          .replace(/&/g, '&amp;') // escape `&` first to avoid double escaping
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;')
+          .replace(/\//g, '&#x2F;') // escape `/` to prevent closing tags or JavaScript URLs
+          .replace(/=/g, '&#x3D;'); // escape `=` to prevent attribute injection
+  }
+  function escapeAttributeValue(value) {
+      return value
+          .replace(/&(?![a-z0-9#]{2,6};)/gi, '&amp;') // escape unescaped `&`
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+  }
+  const javascriptSchemePattern = /^javascript:/i;
+  const urlAttributePattern = /^(?:href|src|action|formaction)$/i;
+  const numericCharacterReferencePattern = /&#(?:x([0-9a-f]+)|(\d+));?/gi;
+  const namedWhitespaceCharacterReferencePattern = /&(?:Tab|NewLine);/g;
+  const colonCharacterReferencePattern = /&colon;?/gi;
+  // eslint-disable-next-line no-control-regex -- URL scheme normalization requires the full control range
+  const controlOrWhitespacePattern = /[\u0000-\u0020\u007f-\u009f]/g;
+  const eventHandlerPattern = /(?:^|[\s"'<>/])on\w+\s*=\s*["']?[^"'>]+["']?/i;
+  const eventHandlerAttributePattern = /(^|[\s"'<>/])on(\w+\s*=)/gi;
+  // `srcdoc` holds a whole HTML document: its value is entity-decoded and then parsed again,
+  // so neither escaping the value nor neutralizing `on*` inside it makes it inert
+  const srcdocPattern = /(?:^|[\s"'<>/])srcdoc\s*=/i;
+  const srcdocAttributePattern = /(^|[\s"'<>/])s(rcdoc\s*=)/gi;
+  const unquotedUrlAttributePattern = /(^|[\s"'<>/])((?:href|src|action|formaction)\s*=\s*)([^\s"'=<>`]+)/gi;
+  function decodeNumericCharacterReference(match, hex, decimal) {
+      const digits = hex || decimal;
+      if (!digits) {
+          return match;
+      }
+      const codePoint = Number.parseInt(digits, hex ? 16 : 10);
+      return codePoint <= 0x7f ? String.fromCharCode(codePoint) : match;
+  }
+  function hasJavascriptScheme(value) {
+      const normalized = value
+          .replace(numericCharacterReferencePattern, decodeNumericCharacterReference)
+          .replace(namedWhitespaceCharacterReferencePattern, '')
+          .replace(colonCharacterReferencePattern, ':')
+          .replace(controlOrWhitespacePattern, '');
+      return javascriptSchemePattern.test(normalized);
+  }
+  function sanitizeStyleValue(value) {
+      const urlPattern = /url\s*\(/gi;
+      let sanitized = '';
+      let cursor = 0;
+      let match;
+      while ((match = urlPattern.exec(value)) !== null) {
+          const urlStart = match.index;
+          const openParenIndex = urlPattern.lastIndex - 1;
+          let index = openParenIndex + 1;
+          let depth = 1;
+          let quote = null;
+          for (; index < value.length; index++) {
+              const char = value[index];
+              if (quote) {
+                  if (char === quote) {
+                      quote = null;
+                  }
+                  continue;
+              }
+              if (char === '"' || char === "'") {
+                  quote = char;
+              }
+              else if (char === '(') {
+                  depth++;
+              }
+              else if (char === ')') {
+                  depth--;
+                  if (depth === 0) {
+                      break;
+                  }
+              }
+          }
+          if (depth !== 0) {
+              break;
+          }
+          const rawUrlValue = value.slice(openParenIndex + 1, index).trim();
+          const unquotedUrlValue = (rawUrlValue.startsWith('"') && rawUrlValue.endsWith('"')) ||
+              (rawUrlValue.startsWith("'") && rawUrlValue.endsWith("'"))
+              ? rawUrlValue.slice(1, -1).trim()
+              : rawUrlValue;
+          sanitized += value.slice(cursor, urlStart);
+          sanitized += hasJavascriptScheme(unquotedUrlValue)
+              ? 'url(about:blank)'
+              : value.slice(urlStart, index + 1);
+          cursor = index + 1;
+      }
+      return sanitized + value.slice(cursor);
+  }
+  function sanitizeAttributeValue(attrName, value) {
+      if (urlAttributePattern.test(attrName) && hasJavascriptScheme(value)) {
+          return 'about:blank';
+      }
+      const sanitizedValue = attrName.toLowerCase() === 'style' ? sanitizeStyleValue(value) : value;
+      return escapeAttributeValue(sanitizedValue);
+  }
+  function sanitizeTranslatedHtml(html) {
+      // Escape dangerous characters in attribute values
+      // Process attributes with double quotes
+      html = html.replace(/([\w:-]+)\s*=\s*"([^"]*)"/g, (_, attrName, attrValue) => `${attrName}="${sanitizeAttributeValue(attrName, attrValue)}"`);
+      // Process attributes with single quotes
+      html = html.replace(/([\w:-]+)\s*=\s*'([^']*)'/g, (_, attrName, attrValue) => `${attrName}='${sanitizeAttributeValue(attrName, attrValue)}'`);
+      // Detect and neutralize event handler attributes
+      if (eventHandlerPattern.test(html)) {
+          {
+              warn('Potentially dangerous event handlers detected in translation. ' +
+                  'Consider removing onclick, onerror, etc. from your translation messages.');
+          }
+          // Neutralize event handler attributes by escaping 'on'
+          html = html.replace(eventHandlerAttributePattern, '$1&#111;n$2');
+      }
+      // Detect and neutralize `srcdoc` attributes
+      if (srcdocPattern.test(html)) {
+          {
+              warn('Potentially dangerous srcdoc attribute detected in translation. ' +
+                  'Consider removing srcdoc from your translation messages.');
+          }
+          // Neutralize `srcdoc` by escaping 's': character references are not decoded in attribute names
+          html = html.replace(srcdocAttributePattern, '$1&#115;$2');
+      }
+      // Disable javascript: URLs in unquoted attributes
+      html = html.replace(unquotedUrlAttributePattern, (match, boundary, prefix, attrValue) => hasJavascriptScheme(attrValue) ? `${boundary}${prefix}about:blank` : match);
+      return html;
+  }
+
   /**
    * Event emitter, forked from the below:
    * - original repository url: https://github.com/developit/mitt
@@ -249,8 +372,12 @@ var VueI18n = (function (exports, vue) {
   const isNotObjectOrIsArray = (val) => !isObject(val) || isArray(val);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function deepCopy(src, des) {
-      // src and des should both be objects, and none of them can be a array
-      if (isNotObjectOrIsArray(src) || isNotObjectOrIsArray(des)) {
+      // src and des should both be objects, and none of them can be a array.
+      // des can't be `Object.prototype` either: copying into it would pollute
+      // every object
+      if (isNotObjectOrIsArray(src) ||
+          isNotObjectOrIsArray(des) ||
+          des === Object.prototype) {
           throw new Error('Invalid value');
       }
       const stack = [{ src, des }];
@@ -261,20 +388,22 @@ var VueI18n = (function (exports, vue) {
               if (key === '__proto__') {
                   return;
               }
-              // if src[key] is an object/array, set des[key]
-              // to empty object/array to prevent setting by reference
-              if (isObject(src[key]) && !isObject(des[key])) {
-                  des[key] = Array.isArray(src[key]) ? [] : create();
+              const value = src[key];
+              if (isArray(value)) {
+                  // replace arrays instead of merging them, without retaining source references
+                  const copied = [];
+                  copied.length = value.length;
+                  des[key] = copied;
+                  stack.push({ src: value, des: copied });
               }
-              if (isNotObjectOrIsArray(des[key]) || isNotObjectOrIsArray(src[key])) {
-                  // replace with src[key] when:
-                  // src[key] or des[key] is not an object, or
-                  // src[key] or des[key] is an array
-                  des[key] = src[key];
+              else if (isObject(value)) {
+                  if (!isObject(des[key]) || isArray(des[key])) {
+                      des[key] = create();
+                  }
+                  stack.push({ src: value, des: des[key] });
               }
               else {
-                  // src[key] and des[key] are both objects, merge them
-                  stack.push({ src: src[key], des: des[key] });
+                  des[key] = value;
               }
           });
       }
@@ -716,7 +845,24 @@ var VueI18n = (function (exports, vue) {
           let buf = '';
           while (true) {
               const ch = scnr.currentChar();
-              if (ch === "{" /* TokenChars.BraceLeft */ ||
+              if (ch === '\\') {
+                  const nextCh = scnr.peek();
+                  if (nextCh === "{" /* TokenChars.BraceLeft */ ||
+                      nextCh === "}" /* TokenChars.BraceRight */ ||
+                      nextCh === "@" /* TokenChars.LinkedAlias */ ||
+                      nextCh === "|" /* TokenChars.Pipe */ ||
+                      nextCh === '\\') {
+                      buf += ch + nextCh;
+                      scnr.next();
+                      scnr.next();
+                  }
+                  else {
+                      scnr.resetPeek();
+                      buf += ch;
+                      scnr.next();
+                  }
+              }
+              else if (ch === "{" /* TokenChars.BraceLeft */ ||
                   ch === "}" /* TokenChars.BraceRight */ ||
                   ch === "@" /* TokenChars.LinkedAlias */ ||
                   ch === "|" /* TokenChars.Pipe */ ||
@@ -1102,6 +1248,11 @@ var VueI18n = (function (exports, vue) {
   const ERROR_DOMAIN$2 = 'parser';
   // Backslash backslash, backslash quote, uHHHH, UHHHHHH.
   const KNOWN_ESCAPES = /(?:\\\\|\\'|\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{6}))/g;
+  // Text context escape sequences: \\, \@, \{, \}, \|
+  const TEXT_ESCAPES = /\\([\\@{}|])/g;
+  function fromTextEscapeSequence(_match, char) {
+      return char;
+  }
   function fromEscapeSequence(match, codePoint4, codePoint6) {
       switch (match) {
           case `\\\\`:
@@ -1157,7 +1308,7 @@ var VueI18n = (function (exports, vue) {
       function parseText(tokenizer, value) {
           const context = tokenizer.context();
           const node = startNode(3 /* NodeTypes.Text */, context.offset, context.startLoc);
-          node.value = value;
+          node.value = value.replace(TEXT_ESCAPES, fromTextEscapeSequence);
           endNode(node, tokenizer.currentOffset(), tokenizer.currentPosition());
           return node;
       }
@@ -1586,7 +1737,7 @@ var VueI18n = (function (exports, vue) {
   /// <reference types="source-map-js" />
   const ERROR_DOMAIN = 'parser';
   function createCodeGenerator(ast, options) {
-      const { sourceMap, filename, breakLineCode, needIndent: _needIndent } = options;
+      const { filename, breakLineCode, needIndent: _needIndent } = options;
       const location = options.location !== false;
       const _context = {
           filename,
@@ -1735,7 +1886,7 @@ var VueI18n = (function (exports, vue) {
       const filename = isString(options.filename)
           ? options.filename
           : 'message.intl';
-      const sourceMap = !!options.sourceMap;
+      !!options.sourceMap;
       // prettier-ignore
       const breakLineCode = options.breakLineCode != null
           ? options.breakLineCode
@@ -1745,9 +1896,7 @@ var VueI18n = (function (exports, vue) {
       const needIndent = options.needIndent ? options.needIndent : mode !== 'arrow';
       const helpers = ast.helpers || [];
       const generator = createCodeGenerator(ast, {
-          mode,
           filename,
-          sourceMap,
           breakLineCode,
           needIndent
       });
@@ -1991,13 +2140,15 @@ var VueI18n = (function (exports, vue) {
           // compose message function from AST
           const msg = format(ast);
           // if occurred compile error, don't cache
-          return !detectError
-              ? (compileCache[cacheKey] = msg)
-              : msg;
+          return !detectError ? (compileCache[cacheKey] = msg) : msg;
       }
       else {
+          // the message compiler is not included in this build (e.g. the runtime-only builds), so return a string message as is
           if (!isMessageAST(message)) {
-              warn(`the message that is resolve with key '${context.key}' is not supported for jit compilation`);
+              {
+                  warn(`Cannot compile the message of '${context.key}' key, because the message compiler is not included in this build. ` +
+                      `Pre-compile the message. So translate function returns the message as is.`);
+              }
               return (() => message);
           }
           // AST case (passed from bundler)
@@ -2008,8 +2159,7 @@ var VueI18n = (function (exports, vue) {
                   return cached;
               }
               // compose message function from message (AST)
-              return (compileCache[cacheKey] =
-                  format(message));
+              return (compileCache[cacheKey] = format(message));
           }
           else {
               return format(message);
@@ -2101,7 +2251,7 @@ var VueI18n = (function (exports, vue) {
    * @remarks
    * A fallback locale function implemented with a simple fallback algorithm.
    *
-   * Basically, it returns the value as specified in the `fallbackLocale` props, and is processed with the fallback inside intlify.
+   * Basically, the chain consists of `start` plus the specified fallback: for a string or array `fallbackLocale`, the value as specified in the props is used; for a map `fallbackLocale`, the map's **keys** are used and the `default` key is skipped since it is not a locale name.
    *
    * @param ctx - A {@link CoreContext | context}
    * @param fallback - A {@link FallbackLocale | fallback locale}
@@ -2118,7 +2268,7 @@ var VueI18n = (function (exports, vue) {
               ...(isArray(fallback)
                   ? fallback
                   : isObject(fallback)
-                      ? Object.keys(fallback)
+                      ? Object.keys(fallback).filter(locale => locale !== 'default')
                       : isString(fallback)
                           ? [fallback]
                           : [start])
@@ -2129,6 +2279,9 @@ var VueI18n = (function (exports, vue) {
    *
    * @remarks
    * A fallback locale function implemented with a fallback chain algorithm. It's used in VueI18n as default.
+   *
+   * Chains are cached per fallback identity. If you mutate an object or array fallback in place,
+   * pass a new object or array instead so that the chain is recomputed.
    *
    * @param ctx - A {@link CoreContext | context}
    * @param fallback - A {@link FallbackLocale | fallback locale}
@@ -2143,32 +2296,54 @@ var VueI18n = (function (exports, vue) {
   function fallbackWithLocaleChain(ctx, fallback, start) {
       const startLocale = isString(start) ? start : DEFAULT_LOCALE;
       const context = ctx;
-      if (!context.__localeChainCache) {
-          context.__localeChainCache = new Map();
-      }
-      let chain = context.__localeChainCache.get(startLocale);
-      if (!chain) {
-          chain = [];
-          // first block defined by start
-          let block = [start];
-          // while any intervening block found
-          while (isArray(block)) {
-              block = appendBlockToChain(chain, block, fallback);
+      // NOTE: chains are cached per fallback value, not per serialized content.
+      // object / array fallbacks are keyed by identity in a WeakMap so that their
+      // entries are released together with the fallback itself.
+      let chains;
+      if (isObject(fallback)) {
+          if (!context.__localeChainObjectCache) {
+              context.__localeChainObjectCache = new WeakMap();
           }
-          // prettier-ignore
-          // last block defined by default
-          const defaults = isArray(fallback) || !isPlainObject(fallback)
-              ? fallback
-              : fallback['default']
-                  ? fallback['default']
-                  : null;
-          // convert defaults to array
-          block = isString(defaults) ? [defaults] : defaults;
-          if (isArray(block)) {
-              appendBlockToChain(chain, block, false);
+          chains = context.__localeChainObjectCache.get(fallback);
+          if (!chains) {
+              chains = new Map();
+              context.__localeChainObjectCache.set(fallback, chains);
           }
-          context.__localeChainCache.set(startLocale, chain);
       }
+      else {
+          if (!context.__localeChainCache) {
+              context.__localeChainCache = new Map();
+          }
+          chains = context.__localeChainCache.get(fallback);
+          if (!chains) {
+              chains = new Map();
+              context.__localeChainCache.set(fallback, chains);
+          }
+      }
+      const cached = chains.get(startLocale);
+      if (cached) {
+          return cached;
+      }
+      const chain = [];
+      // first block defined by start
+      let block = [start];
+      // while any intervening block found
+      while (isArray(block)) {
+          block = appendBlockToChain(chain, block, fallback);
+      }
+      // prettier-ignore
+      // last block defined by default
+      const defaults = isArray(fallback) || !isPlainObject(fallback)
+          ? fallback
+          : fallback['default']
+              ? fallback['default']
+              : null;
+      // convert defaults to array
+      block = isString(defaults) ? [defaults] : defaults;
+      if (isArray(block)) {
+          appendBlockToChain(chain, block, false);
+      }
+      chains.set(startLocale, chain);
       return chain;
   }
   function appendBlockToChain(chain, block, blocks) {
@@ -2428,7 +2603,9 @@ var VueI18n = (function (exports, vue) {
    * @VueI18nGeneral
    */
   function resolveWithKeyValue(obj, path) {
-      return isObject(obj) ? obj[path] : null;
+      // read only own properties, so that a key such as `toString` does not
+      // resolve a built-in function
+      return isObject(obj) ? getOwn(obj, path) : null;
   }
   /**
    * message resolver
@@ -2462,6 +2639,7 @@ var VueI18n = (function (exports, vue) {
       }
       // resolve path value
       const len = hit.length;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- for generic object
       let last = obj;
       let i = 0;
       while (i < len) {
@@ -2472,6 +2650,12 @@ var VueI18n = (function (exports, vue) {
            * because the AST node is not a key-value structure.
            */
           if (AST_NODE_PROPS_KEYS.includes(key) && isMessageAST(last)) {
+              return null;
+          }
+          if (!isObject(last)) {
+              return null;
+          }
+          if (!hasOwn(last, key)) {
               return null;
           }
           const val = last[key];
@@ -2494,18 +2678,22 @@ var VueI18n = (function (exports, vue) {
       FALLBACK_TO_NUMBER_FORMAT: 4,
       CANNOT_FORMAT_DATE: 5,
       FALLBACK_TO_DATE_FORMAT: 6,
-      EXPERIMENTAL_CUSTOM_MESSAGE_COMPILER: 7
+      EXPERIMENTAL_CUSTOM_MESSAGE_COMPILER: 7,
+      INVALID_NUMBER_ARGUMENT: 8,
+      INVALID_DATE_ARGUMENT: 9
   };
-  const CORE_WARN_CODES_EXTEND_POINT = 8;
+  const CORE_WARN_CODES_EXTEND_POINT = 10;
   /** @internal */
   const warnMessages$1 = {
-      [CoreWarnCodes.NOT_FOUND_KEY]: `Not found '{key}' key in '{locale}' locale messages.`,
+      [CoreWarnCodes.NOT_FOUND_KEY]: `Not found '{key}' key in '{locale}' locale {resource}.`,
       [CoreWarnCodes.FALLBACK_TO_TRANSLATE]: `Fall back to translate '{key}' key with '{target}' locale.`,
       [CoreWarnCodes.CANNOT_FORMAT_NUMBER]: `Cannot format a number value due to not supported Intl.NumberFormat.`,
       [CoreWarnCodes.FALLBACK_TO_NUMBER_FORMAT]: `Fall back to number format '{key}' key with '{target}' locale.`,
       [CoreWarnCodes.CANNOT_FORMAT_DATE]: `Cannot format a date value due to not supported Intl.DateTimeFormat.`,
       [CoreWarnCodes.FALLBACK_TO_DATE_FORMAT]: `Fall back to datetime format '{key}' key with '{target}' locale.`,
-      [CoreWarnCodes.EXPERIMENTAL_CUSTOM_MESSAGE_COMPILER]: `This project is using Custom Message Compiler, which is an experimental feature. It may receive breaking changes or be removed in the future.`
+      [CoreWarnCodes.EXPERIMENTAL_CUSTOM_MESSAGE_COMPILER]: `This project is using Custom Message Compiler, which is an experimental feature. It may receive breaking changes or be removed in the future.`,
+      [CoreWarnCodes.INVALID_NUMBER_ARGUMENT]: `Invalid argument for number formatting: expected a number but received '{value}'.`,
+      [CoreWarnCodes.INVALID_DATE_ARGUMENT]: `Invalid argument for datetime formatting: expected a Date, number, or ISO string but received '{value}'.`
   };
   function getWarnMessage$1(code, ...args) {
       return format$1(warnMessages$1[code], ...args);
@@ -2516,7 +2704,7 @@ var VueI18n = (function (exports, vue) {
    * Intlify core-base version
    * @internal
    */
-  const VERSION$1 = '11.1.12';
+  const VERSION$1 = '11.4.16';
   const NOT_REOSLVED = -1;
   const DEFAULT_LOCALE = 'en-US';
   const MISSING_RESOLVE_VALUE = '';
@@ -2721,7 +2909,7 @@ var VueI18n = (function (exports, vue) {
                   locale,
                   key,
                   type,
-                  groupId: `${type}:${key}`
+                  groupId: toDevtoolsGroupId(type, key)
               });
           }
       }
@@ -2731,15 +2919,37 @@ var VueI18n = (function (exports, vue) {
       }
       else {
           if (isTranslateMissingWarn(missingWarn, key)) {
-              onWarn(getWarnMessage$1(CoreWarnCodes.NOT_FOUND_KEY, { key, locale }));
+              onWarn(getWarnMessage$1(CoreWarnCodes.NOT_FOUND_KEY, {
+                  key,
+                  locale,
+                  resource: type === 'datetime format'
+                      ? 'datetime formats'
+                      : type === 'number format'
+                          ? 'number formats'
+                          : 'messages'
+              }));
           }
           return key;
       }
   }
+  function invalidateLocaleChainCache(ctx, fallback) {
+      const context = ctx;
+      if (isObject(fallback)) {
+          context.__localeChainObjectCache?.delete(fallback);
+      }
+      else {
+          context.__localeChainCache?.delete(fallback);
+      }
+  }
   /** @internal */
   function updateFallbackLocale(ctx, locale, fallback) {
-      const context = ctx;
-      context.__localeChainCache = new Map();
+      invalidateLocaleChainCache(ctx, fallback);
+      // NOTE: getMessageContextOptions() queries the root context with *this*
+      // (local) fallback, so the root holds an entry under the same identity key.
+      // Clearing only the local context leaves a stale chain behind.
+      if (ctx.fallbackContext) {
+          invalidateLocaleChainCache(ctx.fallbackContext, fallback);
+      }
       ctx.localeFallbacker(ctx, fallback, locale);
   }
   /** @internal */
@@ -2763,6 +2973,90 @@ var VueI18n = (function (exports, vue) {
   }
   /* eslint-enable @typescript-eslint/no-explicit-any */
 
+  function resolveFormatLocale(context, key, locale, formats, missingWarn, fallbackWarn, type) {
+      const { fallbackLocale, localeFallbacker, onWarn } = context;
+      const locales = localeFallbacker(context, // eslint-disable-line @typescript-eslint/no-explicit-any
+      fallbackLocale, locale);
+      let from = locale;
+      for (let i = 0; i < locales.length; i++) {
+          const targetLocale = locales[i];
+          if (locale !== targetLocale &&
+              isTranslateFallbackWarn(fallbackWarn, key)) {
+              onWarn(getWarnMessage$1(type === 'datetime format'
+                  ? CoreWarnCodes.FALLBACK_TO_DATE_FORMAT
+                  : CoreWarnCodes.FALLBACK_TO_NUMBER_FORMAT, {
+                  key,
+                  target: targetLocale
+              }));
+          }
+          if (locale !== targetLocale) {
+              const emitter = context.__v_emitter;
+              if (emitter) {
+                  emitter.emit('fallback', {
+                      type,
+                      key,
+                      from,
+                      to: targetLocale,
+                      groupId: toDevtoolsGroupId(type, key)
+                  });
+              }
+          }
+          // read only own properties, so that a locale such as `constructor` does not
+          // read a built-in object
+          const format = getOwn(getOwn(formats, targetLocale) || {}, key);
+          if (isPlainObject(format) && isString(targetLocale)) {
+              return targetLocale;
+          }
+          handleMissing(context, key, targetLocale, missingWarn, type);
+          from = targetLocale;
+      }
+      return null;
+  }
+  function getFormatterCacheKey(locale, key, overrides) {
+      let id = `${locale}__${key}`;
+      if (isPlainObject(overrides) && !isEmptyObject(overrides)) {
+          id = `${id}__${JSON.stringify(overrides)}`;
+      }
+      return id;
+  }
+  function clearFormatCache(formatters, locale, format) {
+      for (const key in format) {
+          const prefix = `${locale}__${key}`;
+          for (const id of formatters.keys()) {
+              if (id === prefix || id.startsWith(`${prefix}__`)) {
+                  formatters.delete(id);
+              }
+          }
+      }
+  }
+  function parseFormatArgs(args, options, initialOverrides, optionsKeys) {
+      const [, arg2, arg3, arg4] = args;
+      let overrides = initialOverrides;
+      if (isString(arg2)) {
+          options.key = arg2;
+      }
+      else if (isPlainObject(arg2)) {
+          Object.keys(arg2).forEach(key => {
+              if (optionsKeys.includes(key)) {
+                  overrides[key] = arg2[key];
+              }
+              else {
+                  options[key] = arg2[key];
+              }
+          });
+      }
+      if (isString(arg3)) {
+          options.locale = arg3;
+      }
+      else if (isPlainObject(arg3)) {
+          overrides = arg3;
+      }
+      if (isPlainObject(arg4)) {
+          overrides = arg4;
+      }
+      return overrides;
+  }
+
   const intlDefined = typeof Intl !== 'undefined';
   const Availabilities = {
       dateTimeFormat: intlDefined && typeof Intl.DateTimeFormat !== 'undefined',
@@ -2771,10 +3065,18 @@ var VueI18n = (function (exports, vue) {
 
   // implementation of `datetime` function
   function datetime(context, ...args) {
-      const { datetimeFormats, unresolving, fallbackLocale, onWarn, localeFallbacker } = context;
+      const { datetimeFormats, unresolving, onWarn } = context;
       const { __datetimeFormatters } = context;
       if (!Availabilities.dateTimeFormat) {
           onWarn(getWarnMessage$1(CoreWarnCodes.CANNOT_FORMAT_DATE));
+          return MISSING_RESOLVE_VALUE;
+      }
+      if (!isString(args[0]) && !isDate(args[0]) && !isNumber(args[0])) {
+          {
+              onWarn(getWarnMessage$1(CoreWarnCodes.INVALID_DATE_ARGUMENT, {
+                  value: String(args[0])
+              }));
+          }
           return MISSING_RESOLVE_VALUE;
       }
       const [key, value, options, overrides] = parseDateTimeArgs(...args);
@@ -2786,56 +3088,16 @@ var VueI18n = (function (exports, vue) {
           : context.fallbackWarn;
       const part = !!options.part;
       const locale = getLocale(context, options);
-      const locales = localeFallbacker(context, // eslint-disable-line @typescript-eslint/no-explicit-any
-      fallbackLocale, locale);
       if (!isString(key) || key === '') {
-          return new Intl.DateTimeFormat(locale, overrides).format(value);
+          const formatter = new Intl.DateTimeFormat(locale.replace(/!/g, ''), overrides);
+          return !part ? formatter.format(value) : formatter.formatToParts(value);
       }
-      // resolve format
-      let datetimeFormat = {};
-      let targetLocale;
-      let format = null;
-      let from = locale;
-      let to = null;
-      const type = 'datetime format';
-      for (let i = 0; i < locales.length; i++) {
-          targetLocale = to = locales[i];
-          if (locale !== targetLocale &&
-              isTranslateFallbackWarn(fallbackWarn, key)) {
-              onWarn(getWarnMessage$1(CoreWarnCodes.FALLBACK_TO_DATE_FORMAT, {
-                  key,
-                  target: targetLocale
-              }));
-          }
-          // for vue-devtools timeline event
-          if (locale !== targetLocale) {
-              const emitter = context.__v_emitter;
-              if (emitter) {
-                  emitter.emit('fallback', {
-                      type,
-                      key,
-                      from,
-                      to,
-                      groupId: `${type}:${key}`
-                  });
-              }
-          }
-          datetimeFormat =
-              datetimeFormats[targetLocale] || {};
-          format = datetimeFormat[key];
-          if (isPlainObject(format))
-              break;
-          handleMissing(context, key, targetLocale, missingWarn, type); // eslint-disable-line @typescript-eslint/no-explicit-any
-          from = to;
-      }
-      // checking format and target locale
-      if (!isPlainObject(format) || !isString(targetLocale)) {
+      const targetLocale = resolveFormatLocale(context, key, locale, datetimeFormats, missingWarn, fallbackWarn, 'datetime format');
+      if (!isString(targetLocale)) {
           return unresolving ? NOT_REOSLVED : key;
       }
-      let id = `${targetLocale}__${key}`;
-      if (!isEmptyObject(overrides)) {
-          id = `${id}__${JSON.stringify(overrides)}`;
-      }
+      const format = datetimeFormats[targetLocale][key];
+      const id = getFormatterCacheKey(targetLocale, key, overrides);
       let formatter = __datetimeFormatters.get(id);
       if (!formatter) {
           formatter = new Intl.DateTimeFormat(targetLocale, assign({}, format, overrides));
@@ -2868,9 +3130,9 @@ var VueI18n = (function (exports, vue) {
   ];
   /** @internal */
   function parseDateTimeArgs(...args) {
-      const [arg1, arg2, arg3, arg4] = args;
+      const [arg1] = args;
       const options = create();
-      let overrides = create();
+      const initialOverrides = create();
       let value;
       if (isString(arg1)) {
           // Only allow ISO strings - other date formats are often supported,
@@ -2907,48 +3169,29 @@ var VueI18n = (function (exports, vue) {
       else {
           throw createCoreError(CoreErrorCodes.INVALID_ARGUMENT);
       }
-      if (isString(arg2)) {
-          options.key = arg2;
-      }
-      else if (isPlainObject(arg2)) {
-          Object.keys(arg2).forEach(key => {
-              if (DATETIME_FORMAT_OPTIONS_KEYS.includes(key)) {
-                  overrides[key] = arg2[key];
-              }
-              else {
-                  options[key] = arg2[key];
-              }
-          });
-      }
-      if (isString(arg3)) {
-          options.locale = arg3;
-      }
-      else if (isPlainObject(arg3)) {
-          overrides = arg3;
-      }
-      if (isPlainObject(arg4)) {
-          overrides = arg4;
-      }
+      const overrides = parseFormatArgs(args, options, initialOverrides, DATETIME_FORMAT_OPTIONS_KEYS);
       return [options.key || '', value, options, overrides];
   }
   /** @internal */
   function clearDateTimeFormat(ctx, locale, format) {
       const context = ctx;
-      for (const key in format) {
-          const id = `${locale}__${key}`;
-          if (!context.__datetimeFormatters.has(id)) {
-              continue;
-          }
-          context.__datetimeFormatters.delete(id);
-      }
+      clearFormatCache(context.__datetimeFormatters, locale, format);
   }
 
   // implementation of `number` function
   function number(context, ...args) {
-      const { numberFormats, unresolving, fallbackLocale, onWarn, localeFallbacker } = context;
+      const { numberFormats, unresolving, onWarn } = context;
       const { __numberFormatters } = context;
       if (!Availabilities.numberFormat) {
           onWarn(getWarnMessage$1(CoreWarnCodes.CANNOT_FORMAT_NUMBER));
+          return MISSING_RESOLVE_VALUE;
+      }
+      if (!isNumber(args[0])) {
+          {
+              onWarn(getWarnMessage$1(CoreWarnCodes.INVALID_NUMBER_ARGUMENT, {
+                  value: String(args[0])
+              }));
+          }
           return MISSING_RESOLVE_VALUE;
       }
       const [key, value, options, overrides] = parseNumberArgs(...args);
@@ -2960,56 +3203,16 @@ var VueI18n = (function (exports, vue) {
           : context.fallbackWarn;
       const part = !!options.part;
       const locale = getLocale(context, options);
-      const locales = localeFallbacker(context, // eslint-disable-line @typescript-eslint/no-explicit-any
-      fallbackLocale, locale);
       if (!isString(key) || key === '') {
-          return new Intl.NumberFormat(locale, overrides).format(value);
+          const formatter = new Intl.NumberFormat(locale.replace(/!/g, ''), overrides);
+          return !part ? formatter.format(value) : formatter.formatToParts(value);
       }
-      // resolve format
-      let numberFormat = {};
-      let targetLocale;
-      let format = null;
-      let from = locale;
-      let to = null;
-      const type = 'number format';
-      for (let i = 0; i < locales.length; i++) {
-          targetLocale = to = locales[i];
-          if (locale !== targetLocale &&
-              isTranslateFallbackWarn(fallbackWarn, key)) {
-              onWarn(getWarnMessage$1(CoreWarnCodes.FALLBACK_TO_NUMBER_FORMAT, {
-                  key,
-                  target: targetLocale
-              }));
-          }
-          // for vue-devtools timeline event
-          if (locale !== targetLocale) {
-              const emitter = context.__v_emitter;
-              if (emitter) {
-                  emitter.emit('fallback', {
-                      type,
-                      key,
-                      from,
-                      to,
-                      groupId: `${type}:${key}`
-                  });
-              }
-          }
-          numberFormat =
-              numberFormats[targetLocale] || {};
-          format = numberFormat[key];
-          if (isPlainObject(format))
-              break;
-          handleMissing(context, key, targetLocale, missingWarn, type); // eslint-disable-line @typescript-eslint/no-explicit-any
-          from = to;
-      }
-      // checking format and target locale
-      if (!isPlainObject(format) || !isString(targetLocale)) {
+      const targetLocale = resolveFormatLocale(context, key, locale, numberFormats, missingWarn, fallbackWarn, 'number format');
+      if (!isString(targetLocale)) {
           return unresolving ? NOT_REOSLVED : key;
       }
-      let id = `${targetLocale}__${key}`;
-      if (!isEmptyObject(overrides)) {
-          id = `${id}__${JSON.stringify(overrides)}`;
-      }
+      const format = numberFormats[targetLocale][key];
+      const id = getFormatterCacheKey(targetLocale, key, overrides);
       let formatter = __numberFormatters.get(id);
       if (!formatter) {
           formatter = new Intl.NumberFormat(targetLocale, assign({}, format, overrides));
@@ -3042,47 +3245,20 @@ var VueI18n = (function (exports, vue) {
   ];
   /** @internal */
   function parseNumberArgs(...args) {
-      const [arg1, arg2, arg3, arg4] = args;
+      const [arg1] = args;
       const options = create();
-      let overrides = create();
+      const initialOverrides = create();
       if (!isNumber(arg1)) {
           throw createCoreError(CoreErrorCodes.INVALID_ARGUMENT);
       }
       const value = arg1;
-      if (isString(arg2)) {
-          options.key = arg2;
-      }
-      else if (isPlainObject(arg2)) {
-          Object.keys(arg2).forEach(key => {
-              if (NUMBER_FORMAT_OPTIONS_KEYS.includes(key)) {
-                  overrides[key] = arg2[key];
-              }
-              else {
-                  options[key] = arg2[key];
-              }
-          });
-      }
-      if (isString(arg3)) {
-          options.locale = arg3;
-      }
-      else if (isPlainObject(arg3)) {
-          overrides = arg3;
-      }
-      if (isPlainObject(arg4)) {
-          overrides = arg4;
-      }
+      const overrides = parseFormatArgs(args, options, initialOverrides, NUMBER_FORMAT_OPTIONS_KEYS);
       return [options.key || '', value, options, overrides];
   }
   /** @internal */
   function clearNumberFormat(ctx, locale, format) {
       const context = ctx;
-      for (const key in format) {
-          const id = `${locale}__${key}`;
-          if (!context.__numberFormatters.has(id)) {
-              continue;
-          }
-          context.__numberFormatters.delete(id);
-      }
+      clearFormatCache(context.__numberFormatters, locale, format);
   }
 
   const DEFAULT_MODIFIER = (str) => str;
@@ -3092,60 +3268,53 @@ var VueI18n = (function (exports, vue) {
   const DEFAULT_INTERPOLATE = toDisplayString;
   function pluralDefault(choice, choicesLength) {
       choice = Math.abs(choice);
+      // singular (0) | plural (1)
       if (choicesLength === 2) {
           // prettier-ignore
-          return choice
-              ? choice > 1
-                  ? 1
-                  : 0
+          return choice === 1
+              ? 0
               : 1;
       }
-      return choice ? Math.min(choice, 2) : 0;
+      // zero (0) | singular (1) | plural (2)
+      return Math.min(choice, 2);
   }
   function getPluralIndex(options) {
       // prettier-ignore
       const index = isNumber(options.pluralIndex)
           ? options.pluralIndex
           : -1;
-      // prettier-ignore
-      return options.named && (isNumber(options.named.count) || isNumber(options.named.n))
-          ? isNumber(options.named.count)
-              ? options.named.count
-              : isNumber(options.named.n)
-                  ? options.named.n
-                  : index
-          : index;
-  }
-  function normalizeNamed(pluralIndex, props) {
-      if (!props.count) {
-          props.count = pluralIndex;
-      }
-      if (!props.n) {
-          props.n = pluralIndex;
-      }
+      return isNumber(options.named?.count)
+          ? options.named.count
+          : isNumber(options.named?.n)
+              ? options.named.n
+              : index;
   }
   function createMessageContext(options = {}) {
       const locale = options.locale;
       const pluralIndex = getPluralIndex(options);
-      const pluralRule = isObject(options.pluralRules) &&
-          isString(locale) &&
-          isFunction(options.pluralRules[locale])
+      const pluralRule = isString(locale) &&
+          options.pluralRules &&
+          isFunction(getOwn(options.pluralRules, locale))
           ? options.pluralRules[locale]
           : pluralDefault;
-      const orgPluralRule = isObject(options.pluralRules) &&
-          isString(locale) &&
-          isFunction(options.pluralRules[locale])
-          ? pluralDefault
-          : undefined;
-      const plural = (messages) => {
-          return messages[pluralRule(pluralIndex, messages.length, orgPluralRule)];
-      };
+      const orgPluralRule = pluralRule === pluralDefault ? undefined : pluralDefault;
+      const plural = (messages) => messages[pluralRule(pluralIndex, messages.length, orgPluralRule)];
       const _list = options.list || [];
       const list = (index) => _list[index];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const _named = options.named || create();
-      isNumber(options.pluralIndex) && normalizeNamed(pluralIndex, _named);
-      const named = (key) => _named[key];
+      const _named = options.named || create(); // eslint-disable-line @typescript-eslint/no-explicit-any
+      // `count` and `n` are the implicit named values of a plural call. supply the
+      // plural index for them, without writing into the named values that the
+      // caller passed
+      const hasPluralIndex = isNumber(options.pluralIndex);
+      const named = (key) => {
+          // read only own properties for the names of Object.prototype properties,
+          // such as `toString`, so that the getters of class instances still work as
+          // named values
+          const value = isObjectPrototypeKey(key) ? getOwn(_named, key) : _named[key];
+          return hasPluralIndex && !value && (key === 'count' || key === 'n')
+              ? options.pluralIndex
+              : value;
+      };
       function message(key, useLinked) {
           // prettier-ignore
           const msg = isFunction(options.messages)
@@ -3160,16 +3329,15 @@ var VueI18n = (function (exports, vue) {
               : msg;
       }
       const _modifier = (name) => options.modifiers
-          ? options.modifiers[name]
+          ? getOwn(options.modifiers, name)
           : DEFAULT_MODIFIER;
-      const normalize = isPlainObject(options.processor) && isFunction(options.processor.normalize)
+      const normalize = isFunction(options.processor?.normalize)
           ? options.processor.normalize
           : DEFAULT_NORMALIZE;
-      const interpolate = isPlainObject(options.processor) &&
-          isFunction(options.processor.interpolate)
+      const interpolate = isFunction(options.processor?.interpolate)
           ? options.processor.interpolate
           : DEFAULT_INTERPOLATE;
-      const type = isPlainObject(options.processor) && isString(options.processor.type)
+      const type = isString(options.processor?.type)
           ? options.processor.type
           : DEFAULT_MESSAGE_DATA_TYPE;
       const linked = (key, ...args) => {
@@ -3194,12 +3362,27 @@ var VueI18n = (function (exports, vue) {
               }
           }
           const ret = message(key, true)(ctx);
+          // If the linked message is not resolved (empty string), fall back to the key itself
+          const resolved = ret === '' || ret === undefined ? key : ret;
           const msg = 
           // The message in vnode resolved with linked are returned as an array by processor.nomalize
-          type === 'vnode' && isArray(ret) && modifier
-              ? ret[0]
-              : ret;
-          return modifier ? _modifier(modifier)(msg, type) : msg;
+          type === 'vnode' && isArray(resolved) && modifier
+              ? resolved[0]
+              : resolved;
+          if (!modifier) {
+              return msg;
+          }
+          const modify = _modifier(modifier);
+          if (isFunction(modify)) {
+              return modify(msg, type);
+          }
+          // an unknown modifier, such as a typo, does not stop the translation
+          {
+              warnOnce(`Not found '${modifier}' modifier for the linked message of '${key}' key. ` +
+                  `Use a built-in modifier, or set a custom modifier with 'modifiers' option. ` +
+                  `So the linked message is used as is.`);
+          }
+          return msg;
       };
       const ctx = {
           ["list" /* HelperNameMap.LIST */]: list,
@@ -3210,13 +3393,17 @@ var VueI18n = (function (exports, vue) {
           ["type" /* HelperNameMap.TYPE */]: type,
           ["interpolate" /* HelperNameMap.INTERPOLATE */]: interpolate,
           ["normalize" /* HelperNameMap.NORMALIZE */]: normalize,
-          ["values" /* HelperNameMap.VALUES */]: assign(create(), _list, _named)
+          // custom message compilers read the values, so give them the same `count`
+          // and `n` as `named()`
+          ["values" /* HelperNameMap.VALUES */]: assign(create(), _list, _named, hasPluralIndex ? { count: named('count'), n: named('n') } : {})
       };
       return ctx;
   }
 
   const NOOP_MESSAGE_FUNCTION = () => '';
   const isMessageFunction = (val) => isFunction(val);
+  /** @internal */
+  const isMessageFormat = (val) => isString(val) || isMessageAST(val) || isMessageFunction(val);
   // implementation of `translate` function
   function translate(context, ...args) {
       const { fallbackFormat, postTranslation, unresolving, messageCompiler, fallbackLocale, messages } = context;
@@ -3249,11 +3436,7 @@ var VueI18n = (function (exports, vue) {
       // eslint-disable-next-line prefer-const
       let [formatScope, targetLocale, message] = !resolvedMessage
           ? resolveMessageFormat(context, key, locale, fallbackLocale, fallbackWarn, missingWarn)
-          : [
-              key,
-              locale,
-              messages[locale] || create()
-          ];
+          : [key, locale, getOwn(messages, locale) || create()];
       // NOTE:
       //  Fix to work around `ssrTransfrom` bug in Vite.
       //  https://github.com/vitejs/vite/issues/4306
@@ -3262,10 +3445,7 @@ var VueI18n = (function (exports, vue) {
       let format = formatScope;
       // if you use default message, set it as message format!
       let cacheBaseKey = key;
-      if (!resolvedMessage &&
-          !(isString(format) ||
-              isMessageAST(format) ||
-              isMessageFunction(format))) {
+      if (!resolvedMessage && !isMessageFormat(format)) {
           if (enableDefaultMsg) {
               format = defaultMsgOrKey;
               cacheBaseKey = format;
@@ -3273,19 +3453,15 @@ var VueI18n = (function (exports, vue) {
       }
       // checking message format and target locale
       if (!resolvedMessage &&
-          (!(isString(format) ||
-              isMessageAST(format) ||
-              isMessageFunction(format)) ||
-              !isString(targetLocale))) {
+          (!isMessageFormat(format) || !isString(targetLocale))) {
           return unresolving ? NOT_REOSLVED : key;
       }
-      // TODO: refactor
+      // without a message compiler, `compileMessageFormat()` returns the message as is
       if (isString(format) && context.messageCompiler == null) {
           warn(`The message format compilation is not supported in this build. ` +
               `Because message compiler isn't included. ` +
               `You need to pre-compilation all message format. ` +
-              `So translate function return '${key}'.`);
-          return key;
+              `So translate function returns the message as is.`);
       }
       // setup compile error detecting
       let occurred = false;
@@ -3338,15 +3514,19 @@ var VueI18n = (function (exports, vue) {
       return ret;
   }
   function escapeParams(options) {
+      // a call can pass both list and named values, so escape each of them
       if (isArray(options.list)) {
           options.list = options.list.map(item => isString(item) ? escapeHtml(item) : item);
       }
-      else if (isObject(options.named)) {
-          Object.keys(options.named).forEach(key => {
-              if (isString(options.named[key])) {
-                  options.named[key] = escapeHtml(options.named[key]);
-              }
-          });
+      if (isObject(options.named)) {
+          // escape into a new object, so that the values of the caller are not rewritten
+          const source = options.named;
+          const named = create();
+          for (const key of Object.keys(source)) {
+              const value = source[key];
+              named[key] = isString(value) ? escapeHtml(value) : value;
+          }
+          options.named = named;
       }
   }
   function resolveMessageFormat(context, key, locale, fallbackLocale, fallbackWarn, missingWarn) {
@@ -3368,46 +3548,47 @@ var VueI18n = (function (exports, vue) {
                   target: targetLocale
               }));
           }
+          const emitter = context.__v_emitter
+              ;
           // for vue-devtools timeline event
           if (locale !== targetLocale) {
-              const emitter = context.__v_emitter;
               if (emitter) {
                   emitter.emit('fallback', {
                       type,
                       key,
                       from,
                       to,
-                      groupId: `${type}:${key}`
+                      groupId: toDevtoolsGroupId(type, key)
                   });
               }
           }
-          message =
-              messages[targetLocale] || create();
+          // read only own properties, so that a locale such as `constructor` does not
+          // read a built-in object
+          message = getOwn(messages, targetLocale) || create();
           // for vue-devtools timeline event
           let start = null;
           let startTag;
           let endTag;
-          if (inBrowser) {
+          if (inBrowser && emitter) {
               start = window.performance.now();
               startTag = 'intlify-message-resolve-start';
               endTag = 'intlify-message-resolve-end';
               mark && mark(startTag);
           }
           if ((format = resolveValue(message, key)) === null) {
-              // if null, resolve with object key path
-              format = message[key]; // eslint-disable-line @typescript-eslint/no-explicit-any
+              // if null, resolve with object key path, from own properties only
+              format = getOwn(message, key);
           }
           // for vue-devtools timeline event
-          if (inBrowser) {
+          if (inBrowser && emitter) {
               const end = window.performance.now();
-              const emitter = context.__v_emitter;
               if (emitter && start && format) {
                   emitter.emit('message-resolve', {
                       type: 'message-resolve',
                       key,
                       message: format,
                       time: end - start,
-                      groupId: `${type}:${key}`
+                      groupId: toDevtoolsGroupId(type, key)
                   });
               }
               if (startTag && endTag && mark && measure) {
@@ -3415,7 +3596,7 @@ var VueI18n = (function (exports, vue) {
                   measure('intlify message resolve', startTag, endTag);
               }
           }
-          if (isString(format) || isMessageAST(format) || isMessageFunction(format)) {
+          if (isMessageFormat(format)) {
               break;
           }
           if (!isImplicitFallback(targetLocale, locales)) {
@@ -3444,10 +3625,12 @@ var VueI18n = (function (exports, vue) {
           return msg;
       }
       // for vue-devtools timeline event
+      const emitter = context.__v_emitter
+          ;
       let start = null;
       let startTag;
       let endTag;
-      if (inBrowser) {
+      if (inBrowser && emitter) {
           start = window.performance.now();
           startTag = 'intlify-message-compilation-start';
           endTag = 'intlify-message-compilation-end';
@@ -3455,15 +3638,14 @@ var VueI18n = (function (exports, vue) {
       }
       const msg = messageCompiler(format, getCompileContext(context, targetLocale, cacheBaseKey, format, warnHtmlMessage, onError));
       // for vue-devtools timeline event
-      if (inBrowser) {
+      if (inBrowser && emitter) {
           const end = window.performance.now();
-          const emitter = context.__v_emitter;
           if (emitter && start) {
               emitter.emit('message-compilation', {
                   type: 'message-compilation',
                   message: format,
                   time: end - start,
-                  groupId: `${'translate'}:${key}`
+                  groupId: toDevtoolsGroupId('translate', key)
               });
           }
           if (startTag && endTag && mark && measure) {
@@ -3478,10 +3660,12 @@ var VueI18n = (function (exports, vue) {
   }
   function evaluateMessage(context, msg, msgCtx) {
       // for vue-devtools timeline event
+      const emitter = context.__v_emitter
+          ;
       let start = null;
       let startTag;
       let endTag;
-      if (inBrowser) {
+      if (inBrowser && emitter) {
           start = window.performance.now();
           startTag = 'intlify-message-evaluation-start';
           endTag = 'intlify-message-evaluation-end';
@@ -3489,15 +3673,14 @@ var VueI18n = (function (exports, vue) {
       }
       const messaged = msg(msgCtx);
       // for vue-devtools timeline event
-      if (inBrowser) {
+      if (inBrowser && emitter) {
           const end = window.performance.now();
-          const emitter = context.__v_emitter;
           if (emitter && start) {
               emitter.emit('message-evaluation', {
                   type: 'message-evaluation',
                   value: messaged,
                   time: end - start,
-                  groupId: `${'translate'}:${msg.key}`
+                  groupId: toDevtoolsGroupId('translate', msg.key)
               });
           }
           if (startTag && endTag && mark && measure) {
@@ -3555,7 +3738,6 @@ var VueI18n = (function (exports, vue) {
               onError && onError(err);
               {
                   const _source = getSourceForCodeFrame(source);
-                  const message = `Message compilation error: ${err.message}`;
                   const codeFrame = err.location &&
                       _source &&
                       generateCodeFrame(_source, err.location.start.offset, err.location.end.offset);
@@ -3566,10 +3748,11 @@ var VueI18n = (function (exports, vue) {
                           error: err.message,
                           start: err.location && err.location.start.offset,
                           end: err.location && err.location.end.offset,
-                          groupId: `${'translate'}:${key}`
+                          groupId: toDevtoolsGroupId('translate', key)
                       });
                   }
-                  console.error(codeFrame ? `${message}\n${codeFrame}` : message);
+                  const message = `Message compilation error: ${err.message}`;
+                  throw new SyntaxError(codeFrame ? `${message}\n${codeFrame}` : message);
               }
           },
           onCacheKey: (source) => generateFormatCacheKey(locale, key, source)
@@ -3591,9 +3774,9 @@ var VueI18n = (function (exports, vue) {
           let val = resolveValue(message, key);
           // fallback
           if (val == null && (fallbackContext || useLinked)) {
-              const [, , message] = resolveMessageFormat(fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
+              const [format, , message] = resolveMessageFormat(fallbackContext || context, // NOTE: if has fallbackContext, fallback to root, else if use linked, fallback to local context
               key, locale, fallbackLocale, fallbackWarn, missingWarn);
-              val = resolveValue(message, key);
+              val = format ?? resolveValue(message, key);
           }
           if (isString(val) || isMessageAST(val)) {
               let occurred = false;
@@ -3642,7 +3825,7 @@ var VueI18n = (function (exports, vue) {
    *
    * @VueI18nGeneral
    */
-  const VERSION = '11.1.12';
+  const VERSION = '11.4.16';
   /**
    * This is only called development env
    * istanbul-ignore-next
@@ -3706,19 +3889,21 @@ var VueI18n = (function (exports, vue) {
   const DisposeSymbol = /* #__PURE__*/ makeSymbol('__dispose');
 
   const I18nWarnCodes = {
-      FALLBACK_TO_ROOT: CORE_WARN_CODES_EXTEND_POINT, // 8
-      NOT_FOUND_PARENT_SCOPE: 9,
-      IGNORE_OBJ_FLATTEN: 10,
+      FALLBACK_TO_ROOT: CORE_WARN_CODES_EXTEND_POINT, // 10
+      NOT_FOUND_PARENT_SCOPE: (CORE_WARN_CODES_EXTEND_POINT + 1),
+      IGNORE_OBJ_FLATTEN: (CORE_WARN_CODES_EXTEND_POINT + 2),
       /**
        * @deprecated will be removed at vue-i18n v12
        */
-      DEPRECATE_LEGACY_MODE: 11,
+      DEPRECATE_LEGACY_MODE: (CORE_WARN_CODES_EXTEND_POINT + 3),
       /**
        * @deprecated will be removed at vue-i18n v12
        */
-      DEPRECATE_TRANSLATE_CUSTOME_DIRECTIVE: 12,
+      DEPRECATE_TRANSLATE_CUSTOME_DIRECTIVE: (CORE_WARN_CODES_EXTEND_POINT +
+          4),
       // duplicate `useI18n` calling
-      DUPLICATE_USE_I18N_CALLING: 13
+      DUPLICATE_USE_I18N_CALLING: (CORE_WARN_CODES_EXTEND_POINT + 5),
+      IGNORE_UNSAFE_LOCALE: (CORE_WARN_CODES_EXTEND_POINT + 6)
   };
   const warnMessages = {
       [I18nWarnCodes.FALLBACK_TO_ROOT]: `Fall back to {type} '{key}' with root locale.`,
@@ -3732,13 +3917,26 @@ var VueI18n = (function (exports, vue) {
        * @deprecated will be removed at vue-i18n v12
        */
       [I18nWarnCodes.DEPRECATE_TRANSLATE_CUSTOME_DIRECTIVE]: `'v-t' has been deprecated in v11. Use translate APIs ('t' or '$t') instead.`,
-      [I18nWarnCodes.DUPLICATE_USE_I18N_CALLING]: "Duplicate `useI18n` calling by local scope. Please don't call it on local scope, due to it does not work properly in component."
+      [I18nWarnCodes.DUPLICATE_USE_I18N_CALLING]: "Duplicate `useI18n` calling by local scope. Please don't call it on local scope, due to it does not work properly in component.",
+      [I18nWarnCodes.IGNORE_UNSAFE_LOCALE]: `Ignore '{locale}' locale: it is a property name of Object.prototype`
   };
   function getWarnMessage(code, ...args) {
       return format$1(warnMessages[code], ...args);
   }
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
+  /**
+   * Whether `locale` can't be a key of the locale messages and formats.
+   * A property name of `Object.prototype`, such as `__proto__` or `constructor`,
+   * would read or replace a built-in object, so it is ignored with a warning.
+   */
+  function isUnsafeLocale(locale) {
+      if (isObjectPrototypeKey(locale)) {
+          warn(getWarnMessage(I18nWarnCodes.IGNORE_UNSAFE_LOCALE, { locale }));
+          return true;
+      }
+      return false;
+  }
   /**
    * Transform flat json in obj to normal json in obj
    */
@@ -3783,30 +3981,26 @@ var VueI18n = (function (exports, vue) {
                       hasStringValue = true;
                       break;
                   }
+                  // NOTE: if the next object is a message AST and the next key is a message AST prop key,
+                  // or `cacheKey` (the key to cache the compiled message), do not go into the message AST
+                  // and keep the flat key, so that the message AST is not broken
+                  if (isMessageAST(currentObj[subKeys[i]]) &&
+                      (AST_NODE_PROPS_KEYS.includes(subKeys[i + 1]) ||
+                          subKeys[i + 1] === 'cacheKey')) {
+                      hasStringValue = true;
+                      break;
+                  }
                   currentObj = currentObj[subKeys[i]];
               }
               // update last object value, delete old property
               if (!hasStringValue) {
-                  if (!isMessageAST(currentObj)) {
-                      currentObj[subKeys[lastIndex]] = obj[key];
-                      delete obj[key];
-                  }
-                  else {
-                      /**
-                       * NOTE:
-                       * if the last object is a message AST and subKeys[lastIndex] has message AST prop key, ignore to copy and key deletion
-                       */
-                      if (!AST_NODE_PROPS_KEYS.includes(subKeys[lastIndex])) {
-                          delete obj[key];
-                      }
-                  }
+                  currentObj[subKeys[lastIndex]] = obj[key];
+                  delete obj[key];
               }
               // recursive process value if value is also a object
-              if (!isMessageAST(currentObj)) {
-                  const target = currentObj[subKeys[lastIndex]];
-                  if (isObject(target)) {
-                      handleFlatJson(target);
-                  }
+              const target = currentObj[subKeys[lastIndex]];
+              if (isObject(target)) {
+                  handleFlatJson(target);
               }
           }
       }
@@ -3826,7 +4020,10 @@ var VueI18n = (function (exports, vue) {
               if ('locale' in custom && 'resource' in custom) {
                   const { locale, resource } = custom;
                   if (locale) {
-                      ret[locale] = ret[locale] || create();
+                      if (isUnsafeLocale(locale)) {
+                          return;
+                      }
+                      ret[locale] = getOwn(ret, locale) || create();
                       deepCopy(resource, ret[locale]);
                   }
                   else {
@@ -3891,8 +4088,19 @@ var VueI18n = (function (exports, vue) {
       }
   }
   function createTextNode(key) {
-      return vue.createVNode(vue.Text, null, key, 0);
+      return Vue.createVNode(Vue.Text, null, key, 0);
   }
+  function getCurrentInstance() {
+      {
+          // NOTE(kazupon): avoid missing-export warnings with Vue <= 3.5
+          const key = 'currentInstance';
+          if (key in Vue__namespace) {
+              return Vue__namespace[key];
+          }
+          return Vue.getCurrentInstance();
+      }
+  }
+  /* eslint-enable @typescript-eslint/no-explicit-any */
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
   // extend VNode interface
@@ -3902,13 +4110,13 @@ var VueI18n = (function (exports, vue) {
   let composerID = 0;
   function defineCoreMissingHandler(missing) {
       return ((ctx, locale, key, type) => {
-          return missing(locale, key, vue.getCurrentInstance() || undefined, type);
+          return missing(locale, key, getCurrentInstance() || undefined, type);
       });
   }
   // for Intlify DevTools
   /* #__NO_SIDE_EFFECTS__ */
   const getMetaInfo = () => {
-      const instance = vue.getCurrentInstance();
+      const instance = getCurrentInstance();
       let meta = null;
       return instance && (meta = getComponentOptions(instance)[DEVTOOLS_META])
           ? { [DEVTOOLS_META]: meta }
@@ -3923,7 +4131,7 @@ var VueI18n = (function (exports, vue) {
       const { __root, __injectWithOption } = options;
       const _isGlobal = __root === undefined;
       const flatJson = options.flatJson;
-      const _ref = inBrowser ? vue.ref : vue.shallowRef;
+      const _ref = inBrowser ? Vue.ref : Vue.shallowRef;
       let _inheritLocale = isBoolean(options.inheritLocale)
           ? options.inheritLocale
           : true;
@@ -4002,7 +4210,6 @@ var VueI18n = (function (exports, vue) {
       // pluralRules
       let _pluralRules = options.pluralRules || (__root && __root.pluralRules);
       // runtime context
-      // eslint-disable-next-line prefer-const
       let _context;
       const getCoreContext = () => {
           _isGlobal && setFallbackContext(null);
@@ -4028,22 +4235,12 @@ var VueI18n = (function (exports, vue) {
           {
               ctxOptions.datetimeFormats = _datetimeFormats.value;
               ctxOptions.numberFormats = _numberFormats.value;
-              ctxOptions.__datetimeFormatters = isPlainObject(_context)
-                  ? _context.__datetimeFormatters
-                  : undefined;
-              ctxOptions.__numberFormatters = isPlainObject(_context)
-                  ? _context.__numberFormatters
-                  : undefined;
-          }
-          {
-              ctxOptions.__v_emitter = isPlainObject(_context)
-                  ? _context.__v_emitter
-                  : undefined;
           }
           const ctx = createCoreContext(ctxOptions);
           _isGlobal && setFallbackContext(ctx);
           return ctx;
       };
+      // eslint-disable-next-line prefer-const
       _context = getCoreContext();
       updateFallbackLocale(_context, _locale.value, _fallbackLocale.value);
       // track reactivity
@@ -4058,28 +4255,49 @@ var VueI18n = (function (exports, vue) {
               ;
       }
       // locale
-      const locale = vue.computed({
+      const locale = Vue.computed({
           get: () => _locale.value,
           set: val => {
               _context.locale = val;
               _locale.value = val;
           }
       });
+      function withRootFallbackContext(fn) {
+          if (!_isGlobal) {
+              _context.fallbackContext = getFallbackContext();
+          }
+          try {
+              return fn();
+          }
+          finally {
+              if (!_isGlobal) {
+                  _context.fallbackContext = undefined;
+              }
+          }
+      }
+      // NOTE: `_context.fallbackContext` points at the root context only while a
+      // translation runs (see `wrapWithDeps`). Point it there while invalidating too,
+      // so that the chain the root cached for this composer's fallbackLocale is dropped.
+      function updateFallbackLocaleWithRoot(fallback) {
+          withRootFallbackContext(() => updateFallbackLocale(_context, _locale.value, fallback));
+      }
       // fallbackLocale
-      const fallbackLocale = vue.computed({
+      const fallbackLocale = Vue.computed({
           get: () => _fallbackLocale.value,
           set: val => {
-              _context.fallbackLocale = val;
               _fallbackLocale.value = val;
-              updateFallbackLocale(_context, _locale.value, val);
+              // keep the same reference as `_fallbackLocale` so that `t()` and `te()`
+              // share one cache entry
+              _context.fallbackLocale = _fallbackLocale.value;
+              updateFallbackLocaleWithRoot(_fallbackLocale.value);
           }
       });
       // messages
-      const messages = vue.computed(() => _messages.value);
+      const messages = Vue.computed(() => _messages.value);
       // datetimeFormats
-      const datetimeFormats = /* #__PURE__*/ vue.computed(() => _datetimeFormats.value);
+      const datetimeFormats = /* #__PURE__*/ Vue.computed(() => _datetimeFormats.value);
       // numberFormats
-      const numberFormats = /* #__PURE__*/ vue.computed(() => _numberFormats.value);
+      const numberFormats = /* #__PURE__*/ Vue.computed(() => _numberFormats.value);
       // getPostTranslationHandler
       function getPostTranslationHandler() {
           return isFunction(_postTranslation) ? _postTranslation : null;
@@ -4112,17 +4330,9 @@ var VueI18n = (function (exports, vue) {
               if (true || false) {
                   setAdditionalMeta(getMetaInfo());
               }
-              if (!_isGlobal) {
-                  _context.fallbackContext = __root
-                      ? getFallbackContext()
-                      : undefined;
-              }
-              ret = fn(_context);
+              ret = withRootFallbackContext(() => fn(_context));
           }
           finally {
-              if (!_isGlobal) {
-                  _context.fallbackContext = undefined;
-              }
           }
           if ((warnType !== 'translate exists' && // for not `te` (e.g `t`)
               isNumber(ret) &&
@@ -4149,7 +4359,7 @@ var VueI18n = (function (exports, vue) {
                               type: warnType,
                               key,
                               to: 'global',
-                              groupId: `${warnType}:${key}`
+                              groupId: toDevtoolsGroupId(warnType, key)
                           });
                       }
                   }
@@ -4225,6 +4435,15 @@ var VueI18n = (function (exports, vue) {
           _pluralRules = rules;
           _context.pluralRules = _pluralRules;
       }
+      // resolve the value of `key` in the locale messages of `locale`,
+      // in the same way as `t()`
+      function resolveLocaleMessageValue(locale, key) {
+          const message = getLocaleMessage(locale);
+          const value = _context.messageResolver(message, key);
+          // if null, resolve with object key path (for flat keys containing dots),
+          // from own properties only
+          return value === null ? getOwn(message, key) : value;
+      }
       // te
       function te(key, locale) {
           return wrapWithDeps(() => {
@@ -4232,21 +4451,27 @@ var VueI18n = (function (exports, vue) {
                   return false;
               }
               const targetLocale = isString(locale) ? locale : _locale.value;
-              const message = getLocaleMessage(targetLocale);
-              const resolved = _context.messageResolver(message, key);
-              return (isMessageAST(resolved) ||
-                  isMessageFunction(resolved) ||
-                  isString(resolved));
+              // When locale is explicitly specified, check only that locale (no fallback chain)
+              // When locale is not specified, check the locale chain, as `t()` does
+              const locales = isString(locale)
+                  ? [targetLocale]
+                  : _context.localeFallbacker(_context, _fallbackLocale.value, targetLocale);
+              for (let i = 0; i < locales.length; i++) {
+                  if (isMessageFormat(resolveLocaleMessageValue(locales[i], key))) {
+                      return true;
+                  }
+              }
+              return false;
           }, () => [key], 'translate exists', root => {
               return Reflect.apply(root.te, root, [key, locale]);
           }, NOOP_RETURN_FALSE, val => isBoolean(val));
       }
       function resolveMessages(key) {
           let messages = null;
-          const locales = fallbackWithLocaleChain(_context, _fallbackLocale.value, _locale.value);
+          // the same locale chain as `t()`
+          const locales = _context.localeFallbacker(_context, _fallbackLocale.value, _locale.value);
           for (let i = 0; i < locales.length; i++) {
-              const targetLocaleMessages = _messages.value[locales[i]] || {};
-              const messageValue = _context.messageResolver(targetLocaleMessages, key);
+              const messageValue = resolveLocaleMessageValue(locales[i], key);
               if (messageValue != null) {
                   messages = messageValue;
                   break;
@@ -4266,84 +4491,94 @@ var VueI18n = (function (exports, vue) {
       }
       // getLocaleMessage
       function getLocaleMessage(locale) {
-          return (_messages.value[locale] || {});
+          return (getOwn(_messages.value, locale) || {});
       }
       // setLocaleMessage
       function setLocaleMessage(locale, message) {
+          if (isUnsafeLocale(locale)) {
+              return;
+          }
           if (flatJson) {
-              const _message = { [locale]: message };
-              for (const key in _message) {
-                  if (hasOwn(_message, key)) {
-                      handleFlatJson(_message[key]);
-                  }
-              }
-              message = _message[locale];
+              handleFlatJson(message);
           }
           _messages.value[locale] = message;
           _context.messages = _messages.value;
       }
       // mergeLocaleMessage
       function mergeLocaleMessage(locale, message) {
-          _messages.value[locale] = _messages.value[locale] || {};
-          const _message = { [locale]: message };
-          if (flatJson) {
-              for (const key in _message) {
-                  if (hasOwn(_message, key)) {
-                      handleFlatJson(_message[key]);
-                  }
-              }
+          if (isUnsafeLocale(locale)) {
+              return;
           }
-          message = _message[locale];
+          _messages.value[locale] = getOwn(_messages.value, locale) || {};
+          if (flatJson) {
+              handleFlatJson(message);
+          }
           deepCopy(message, _messages.value[locale]);
           _context.messages = _messages.value;
       }
       // getDateTimeFormat
       function getDateTimeFormat(locale) {
-          return _datetimeFormats.value[locale] || {};
+          return getOwn(_datetimeFormats.value, locale) || {};
       }
       // setDateTimeFormat
       function setDateTimeFormat(locale, format) {
+          if (isUnsafeLocale(locale)) {
+              return;
+          }
           _datetimeFormats.value[locale] = format;
           _context.datetimeFormats = _datetimeFormats.value;
           clearDateTimeFormat(_context, locale, format);
       }
       // mergeDateTimeFormat
       function mergeDateTimeFormat(locale, format) {
-          _datetimeFormats.value[locale] = assign(_datetimeFormats.value[locale] || {}, format);
+          if (isUnsafeLocale(locale)) {
+              return;
+          }
+          _datetimeFormats.value[locale] = assign(getOwn(_datetimeFormats.value, locale) || {}, format);
           _context.datetimeFormats = _datetimeFormats.value;
           clearDateTimeFormat(_context, locale, format);
       }
       // getNumberFormat
       function getNumberFormat(locale) {
-          return _numberFormats.value[locale] || {};
+          return getOwn(_numberFormats.value, locale) || {};
       }
       // setNumberFormat
       function setNumberFormat(locale, format) {
+          if (isUnsafeLocale(locale)) {
+              return;
+          }
           _numberFormats.value[locale] = format;
           _context.numberFormats = _numberFormats.value;
           clearNumberFormat(_context, locale, format);
       }
       // mergeNumberFormat
       function mergeNumberFormat(locale, format) {
-          _numberFormats.value[locale] = assign(_numberFormats.value[locale] || {}, format);
+          if (isUnsafeLocale(locale)) {
+              return;
+          }
+          _numberFormats.value[locale] = assign(getOwn(_numberFormats.value, locale) || {}, format);
           _context.numberFormats = _numberFormats.value;
           clearNumberFormat(_context, locale, format);
       }
       // for debug
       composerID++;
+      // invalidate the locale chain cache when `fallbackLocale` is mutated in place.
+      // `flush: 'sync'` so that a `t()` called right after the mutation sees the new chain.
+      // NOTE: only effective in the browser, where `_fallbackLocale` is deeply reactive.
+      Vue.watch(_fallbackLocale, () => updateFallbackLocaleWithRoot(_fallbackLocale.value), { deep: true, flush: 'sync' });
       // watch root locale & fallbackLocale
       if (__root && inBrowser) {
-          vue.watch(__root.locale, (val) => {
+          Vue.watch(__root.locale, (val) => {
               if (_inheritLocale) {
                   _locale.value = val;
                   _context.locale = val;
                   updateFallbackLocale(_context, _locale.value, _fallbackLocale.value);
               }
           });
-          vue.watch(__root.fallbackLocale, (val) => {
+          Vue.watch(__root.fallbackLocale, (val) => {
               if (_inheritLocale) {
                   _fallbackLocale.value = val;
-                  _context.fallbackLocale = val;
+                  _context.fallbackLocale = _fallbackLocale.value;
                   updateFallbackLocale(_context, _locale.value, _fallbackLocale.value);
               }
           });
@@ -4359,9 +4594,8 @@ var VueI18n = (function (exports, vue) {
           set inheritLocale(val) {
               _inheritLocale = val;
               if (val && __root) {
-                  _locale.value = __root.locale.value;
-                  _fallbackLocale.value = __root.fallbackLocale.value;
-                  updateFallbackLocale(_context, _locale.value, _fallbackLocale.value);
+                  locale.value = __root.locale.value;
+                  fallbackLocale.value = __root.fallbackLocale.value;
               }
           },
           get availableLocales() {
@@ -4661,18 +4895,16 @@ var VueI18n = (function (exports, vue) {
                       updateComponentTreeTags(componentInstance, treeNode, i18n);
                   });
                   api.on.inspectComponent(({ componentInstance, instanceData }) => {
-                      if (componentInstance.vnode.el &&
-                          componentInstance.vnode.el.__VUE_I18N__ &&
-                          instanceData) {
+                      if (componentInstance.__VUE_I18N__ && instanceData) {
                           if (i18n.mode === 'legacy') {
                               // ignore global scope on legacy mode
-                              if (componentInstance.vnode.el.__VUE_I18N__ !==
+                              if (componentInstance.__VUE_I18N__ !==
                                   i18n.global.__composer) {
-                                  inspectComposer(instanceData, componentInstance.vnode.el.__VUE_I18N__);
+                                  inspectComposer(instanceData, componentInstance.__VUE_I18N__);
                               }
                           }
                           else {
-                              inspectComposer(instanceData, componentInstance.vnode.el.__VUE_I18N__);
+                              inspectComposer(instanceData, componentInstance.__VUE_I18N__);
                           }
                       }
                   });
@@ -4741,9 +4973,9 @@ var VueI18n = (function (exports, vue) {
       const global = i18n.mode === 'composition'
           ? i18n.global
           : i18n.global.__composer;
-      if (instance && instance.vnode.el && instance.vnode.el.__VUE_I18N__) {
+      if (instance && instance.__VUE_I18N__) {
           // add custom tags local scope only
-          if (instance.vnode.el.__VUE_I18N__ !== global) {
+          if (instance.__VUE_I18N__ !== global) {
               const tag = {
                   label: `i18n (${getI18nScopeLable(instance)} Scope)`,
                   textColor: 0x000000,
@@ -5055,7 +5287,10 @@ var VueI18n = (function (exports, vue) {
           const sharedMessages = options.sharedMessages;
           const locales = Object.keys(sharedMessages);
           messages = locales.reduce((messages, locale) => {
-              const message = messages[locale] || (messages[locale] = {});
+              if (isUnsafeLocale(locale)) {
+                  return messages;
+              }
+              const message = getOwn(messages, locale) || (messages[locale] = {});
               assign(message, sharedMessages[locale]);
               return messages;
           }, (messages || {}));
@@ -5286,14 +5521,16 @@ var VueI18n = (function (exports, vue) {
   function defineMixin(vuei18n, composer, i18n) {
       return {
           beforeCreate() {
-              const instance = vue.getCurrentInstance();
+              const instance = getCurrentInstance();
               /* istanbul ignore if */
               if (!instance) {
                   throw createI18nError(I18nErrorCodes.UNEXPECTED_ERROR);
               }
               const options = this.$options;
               if (options.i18n) {
-                  const optionsI18n = options.i18n;
+                  // copy the option, since it belongs to the component definition,
+                  // which every instance and, on the server, every app shares
+                  const optionsI18n = assign({}, options.i18n);
                   if (options.__i18n) {
                       optionsI18n.__i18n = options.__i18n;
                   }
@@ -5352,10 +5589,13 @@ var VueI18n = (function (exports, vue) {
           },
           mounted() {
               /* istanbul ignore if */
-              if (this.$el &&
-                  this.$i18n) {
+              if (this.$i18n) {
+                  const instance = getCurrentInstance();
+                  if (!instance) {
+                      return;
+                  }
                   const _vueI18n = this.$i18n;
-                  this.$el.__VUE_I18N__ = _vueI18n.__composer;
+                  instance.__VUE_I18N__ = _vueI18n.__composer;
                   const emitter = (this.__v_emitter =
                       createEmitter());
                   _vueI18n.__enableEmitter && _vueI18n.__enableEmitter(emitter);
@@ -5363,23 +5603,26 @@ var VueI18n = (function (exports, vue) {
               }
           },
           unmounted() {
-              const instance = vue.getCurrentInstance();
+              const instance = getCurrentInstance();
               /* istanbul ignore if */
               if (!instance) {
                   throw createI18nError(I18nErrorCodes.UNEXPECTED_ERROR);
               }
               const _vueI18n = this.$i18n;
               /* istanbul ignore if */
-              if (this.$el &&
-                  this.$el.__VUE_I18N__) {
+              if (instance.__VUE_I18N__) {
                   if (this.__v_emitter) {
                       this.__v_emitter.off('*', addTimelineEvent);
                       delete this.__v_emitter;
                   }
-                  if (this.$i18n) {
+                  if (_vueI18n) {
                       _vueI18n.__disableEmitter && _vueI18n.__disableEmitter();
-                      delete this.$el.__VUE_I18N__;
+                      delete instance.__VUE_I18N__;
                   }
+              }
+              // setup-only components skip beforeCreate but still run unmounted
+              if (!_vueI18n) {
+                  return;
               }
               delete this.$t;
               delete this.$rt;
@@ -5387,7 +5630,7 @@ var VueI18n = (function (exports, vue) {
               delete this.$d;
               delete this.$n;
               delete this.$tm;
-              if (_vueI18n.__disposer) {
+              if (_vueI18n?.__disposer) {
                   _vueI18n.__disposer();
                   delete _vueI18n.__disposer;
                   delete _vueI18n.__extender;
@@ -5455,7 +5698,7 @@ var VueI18n = (function (exports, vue) {
               return [
                   ...slot,
                   // prettier-ignore
-                  ...(current.type === vue.Fragment ? current.children : [current])
+                  ...(current.type === Vue.Fragment ? current.children : [current])
               ];
           }, []);
       }
@@ -5472,10 +5715,10 @@ var VueI18n = (function (exports, vue) {
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function getFragmentableTag() {
-      return vue.Fragment;
+      return Vue.Fragment;
   }
 
-  const TranslationImpl = /*#__PURE__*/ vue.defineComponent({
+  const TranslationImpl = /*#__PURE__*/ Vue.defineComponent({
       /* eslint-disable */
       name: 'i18n-t',
       props: assign({
@@ -5499,22 +5742,26 @@ var VueI18n = (function (exports, vue) {
                   __useComponent: true
               });
           return () => {
-              const keys = Object.keys(slots).filter(key => key[0] !== '_');
-              const options = create();
-              if (props.locale) {
-                  options.locale = props.locale;
-              }
-              if (props.plural !== undefined) {
-                  options.plural = isString(props.plural) ? +props.plural : props.plural;
-              }
-              const arg = getInterpolateArg(context, keys);
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const children = i18n[TranslateVNodeSymbol](props.keypath, arg, options);
+              const renderChildren = () => {
+                  const keys = Object.keys(slots).filter(key => key[0] !== '_');
+                  const options = create();
+                  if (props.locale) {
+                      options.locale = props.locale;
+                  }
+                  if (props.plural !== undefined) {
+                      options.plural = isString(props.plural) ? +props.plural : props.plural;
+                  }
+                  const arg = getInterpolateArg(context, keys);
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  return i18n[TranslateVNodeSymbol](props.keypath, arg, options);
+              };
               const assignedAttrs = assign(create(), attrs);
               const tag = isString(props.tag) || isObject(props.tag)
                   ? props.tag
                   : getFragmentableTag();
-              return vue.h(tag, assignedAttrs, children);
+              return isObject(tag)
+                  ? Vue.h(tag, assignedAttrs, { default: renderChildren })
+                  : Vue.h(tag, assignedAttrs, renderChildren());
           };
       }
   });
@@ -5580,53 +5827,58 @@ var VueI18n = (function (exports, vue) {
   function renderFormatter(props, context, slotKeys, partFormatter) {
       const { slots, attrs } = context;
       return () => {
-          const options = { part: true };
-          let overrides = create();
-          if (props.locale) {
-              options.locale = props.locale;
-          }
-          if (isString(props.format)) {
-              options.key = props.format;
-          }
-          else if (isObject(props.format)) {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              if (isString(props.format.key)) {
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  options.key = props.format.key;
+          const renderChildren = () => {
+              const options = { part: true };
+              let overrides = create();
+              if (props.locale) {
+                  options.locale = props.locale;
               }
-              // Filter out number format options only
-              overrides = Object.keys(props.format).reduce((options, prop) => {
-                  return slotKeys.includes(prop)
-                      ? assign(create(), options, { [prop]: props.format[prop] }) // eslint-disable-line @typescript-eslint/no-explicit-any
-                      : options;
-              }, create());
-          }
-          const parts = partFormatter(...[props.value, options, overrides]);
-          let children = [options.key];
-          if (isArray(parts)) {
-              children = parts.map((part, index) => {
-                  const slot = slots[part.type];
-                  const node = slot
-                      ? slot({ [part.type]: part.value, index, parts })
-                      : [part.value];
-                  if (isVNode(node)) {
-                      node[0].key = `${part.type}-${index}`;
+              if (isString(props.format)) {
+                  options.key = props.format;
+              }
+              else if (isObject(props.format)) {
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  if (isString(props.format.key)) {
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      options.key = props.format.key;
                   }
-                  return node;
-              });
-          }
-          else if (isString(parts)) {
-              children = [parts];
-          }
+                  // Filter out number format options only
+                  overrides = Object.keys(props.format).reduce((options, prop) => {
+                      return slotKeys.includes(prop)
+                          ? assign(create(), options, { [prop]: props.format[prop] }) // eslint-disable-line @typescript-eslint/no-explicit-any
+                          : options;
+                  }, create());
+              }
+              const parts = partFormatter(...[props.value, options, overrides]);
+              let children = [options.key];
+              if (isArray(parts)) {
+                  children = parts.map((part, index) => {
+                      const slot = slots[part.type];
+                      const node = slot
+                          ? slot({ [part.type]: part.value, index, parts })
+                          : [part.value];
+                      if (isVNode(node)) {
+                          node[0].key = `${part.type}-${index}`;
+                      }
+                      return node;
+                  });
+              }
+              else if (isString(parts)) {
+                  children = [parts];
+              }
+              return children;
+          };
           const assignedAttrs = assign(create(), attrs);
           const tag = isString(props.tag) || isObject(props.tag)
               ? props.tag
               : getFragmentableTag();
-          return vue.h(tag, assignedAttrs, children);
+          return isObject(tag)
+              ? Vue.h(tag, assignedAttrs, { default: renderChildren })
+              : Vue.h(tag, assignedAttrs, renderChildren());
       };
   }
 
-  const NumberFormatImpl = /*#__PURE__*/ vue.defineComponent({
+  const NumberFormatImpl = /*#__PURE__*/ Vue.defineComponent({
       /* eslint-disable */
       name: 'i18n-n',
       props: assign({
@@ -5709,9 +5961,8 @@ var VueI18n = (function (exports, vue) {
       };
       const register = (el, binding) => {
           const [textContent, composer] = _process(binding);
-          if (inBrowser && i18n.global === composer) {
-              // global scope only
-              el.__i18nWatcher = vue.watch(composer.locale, () => {
+          if (inBrowser) {
+              el.__i18nWatcher = Vue.watch(composer.locale, () => {
                   binding.instance && binding.instance.$forceUpdate();
               });
           }
@@ -5914,7 +6165,7 @@ var VueI18n = (function (exports, vue) {
       return i18n;
   }
   function useI18n(options = {}) {
-      const instance = vue.getCurrentInstance();
+      const instance = getCurrentInstance();
       if (instance == null) {
           throw createI18nError(I18nErrorCodes.MUST_BE_CALL_SETUP_TOP);
       }
@@ -5939,6 +6190,54 @@ var VueI18n = (function (exports, vue) {
                   warn(getWarnMessage(I18nWarnCodes.NOT_FOUND_PARENT_SCOPE));
               }
               composer = gl;
+          }
+          return composer;
+      }
+      // Isolated scope - independent composer not tied to component
+      if (scope === 'isolated') {
+          // Composition API mode only
+          if (i18n.mode !== 'composition') {
+              throw createI18nError(I18nErrorCodes.NOT_AVAILABLE_COMPOSITION_IN_LEGACY);
+          }
+          const i18nInternalIso = i18n;
+          const composerOptions = assign({}, options);
+          // Find parent composer via parent chain (or fall back to global)
+          const parentComposer = getComposer(i18n, instance);
+          composerOptions.__root = parentComposer || gl;
+          const composer = createComposer(composerOptions);
+          // ComposerExtend hook
+          if (i18nInternalIso.__composerExtend) {
+              composer[DisposeSymbol] =
+                  i18nInternalIso.__composerExtend(composer);
+          }
+          // Setup devtools emitter (no target.__VUE_I18N__ attachment -
+          // multiple isolated composers per component are allowed)
+          let emitter = null;
+          {
+              emitter = createEmitter();
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const _composer = composer;
+              _composer[EnableEmitter] && _composer[EnableEmitter](emitter);
+              emitter.on('*', addTimelineEvent);
+          }
+          // Lifecycle cleanup via onScopeDispose
+          const currentScope = Vue.getCurrentScope();
+          if (currentScope) {
+              Vue.onScopeDispose(() => {
+                  {
+                      emitter && emitter.off('*', addTimelineEvent);
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      const _composer = composer;
+                      _composer[DisableEmitter] && _composer[DisableEmitter]();
+                  }
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  const dispose = composer[DisposeSymbol];
+                  if (dispose) {
+                      dispose();
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      delete composer[DisposeSymbol];
+                  }
+              });
           }
           return composer;
       }
@@ -5968,7 +6267,7 @@ var VueI18n = (function (exports, vue) {
       return composer;
   }
   function createGlobal(options, legacyMode) {
-      const scope = vue.effectScope();
+      const scope = Vue.effectScope();
       const obj = legacyMode
           ? scope.run(() => createVueI18n(options))
           : scope.run(() => createComposer(options));
@@ -5978,7 +6277,7 @@ var VueI18n = (function (exports, vue) {
       return [scope, obj];
   }
   function getI18nInstance(instance) {
-      const i18n = vue.inject(!instance.isCE
+      const i18n = Vue.inject(!instance.isCE
           ? instance.appContext.app.__VUE_I18N_SYMBOL__
           : I18nInjectionKey);
       /* istanbul ignore if */
@@ -6051,10 +6350,10 @@ var VueI18n = (function (exports, vue) {
   }
   function setupLifeCycle(i18n, target, composer) {
       let emitter = null;
-      vue.onMounted(() => {
+      Vue.onMounted(() => {
           // inject composer instance to DOM for intlify-devtools
-          if (target.vnode.el) {
-              target.vnode.el.__VUE_I18N__ = composer;
+          {
+              target.__VUE_I18N__ = composer;
               emitter = createEmitter();
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               const _composer = composer;
@@ -6062,15 +6361,14 @@ var VueI18n = (function (exports, vue) {
               emitter.on('*', addTimelineEvent);
           }
       }, target);
-      vue.onUnmounted(() => {
+      Vue.onUnmounted(() => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const _composer = composer;
           // remove composer instance from DOM for intlify-devtools
-          if (target.vnode.el &&
-              target.vnode.el.__VUE_I18N__) {
+          {
               emitter && emitter.off('*', addTimelineEvent);
               _composer[DisableEmitter] && _composer[DisableEmitter]();
-              delete target.vnode.el.__VUE_I18N__;
+              delete target.__VUE_I18N__;
           }
           i18n.__deleteInstance(target);
           // dispose extended resources
@@ -6095,7 +6393,7 @@ var VueI18n = (function (exports, vue) {
           if (!desc) {
               throw createI18nError(I18nErrorCodes.UNEXPECTED_ERROR);
           }
-          const wrap = vue.isRef(desc.value) // check computed props
+          const wrap = Vue.isRef(desc.value) // check computed props
               ? {
                   get() {
                       return desc.value.value;
@@ -6131,7 +6429,7 @@ var VueI18n = (function (exports, vue) {
       return dispose;
   }
 
-  const DatetimeFormatImpl = /* #__PURE__*/ vue.defineComponent({
+  const DatetimeFormatImpl = /* #__PURE__*/ Vue.defineComponent({
       /* eslint-disable */
       name: 'i18n-d',
       props: assign({

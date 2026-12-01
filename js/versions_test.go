@@ -12,7 +12,7 @@ import (
 
 // lockedDeps are the packages of one version in all of rvq/js: the
 // workspace's (package.json, overrides), the source of it.
-var lockedDeps = []string{"vue", "vuetify"}
+var lockedDeps = []string{"vue", "vuetify", "vue-i18n"}
 
 type packageJSON struct {
 	Dependencies     map[string]string `json:"dependencies"`
@@ -71,8 +71,8 @@ func packages(t *testing.T) (out []string) {
 	return
 }
 
-// One Vue and one Vuetify in all rvq/js: every package declares the
-// workspace's version (exact), and installs it.
+// One Vue, one vue-i18n and one Vuetify in all rvq/js: every package
+// declares the workspace's version (exact), and installs it.
 func TestVersionsLocked(t *testing.T) {
 	want := locked(t)
 	for _, p := range packages(t) {
@@ -96,13 +96,19 @@ func TestVersionsLocked(t *testing.T) {
 	}
 }
 
-// The page's Vue and Vuetify are of those versions: corejs's window.Vue
-// (from vue's package), js/vuetify's runtime (its first line).
+// The page's Vue, vue-i18n and Vuetify are of those versions: corejs's
+// window.Vue and window.VueI18n (from their packages), js/vuetify's runtime
+// (its first line).
 func TestRuntimesLocked(t *testing.T) {
 	want := locked(t)
-	for _, f := range []string{"corejs/dist/vue.global.prod.js", "corejs/dist/vue.global.dev.js"} {
-		if head := firstBytes(t, f, 200); !strings.Contains(head, "vue v"+want["vue"]+"\n") {
-			t.Errorf("%s: not vue %s: %.80q (make -C corejs vue)", f, want["vue"], head)
+	for f, mark := range map[string]string{
+		"corejs/dist/vue.global.prod.js": "vue v" + want["vue"] + "\n",
+		"corejs/dist/vue.global.dev.js":  "vue v" + want["vue"] + "\n",
+		"corejs/dist/vue-i18n.js":        "vue-i18n v" + want["vue-i18n"] + "\n",
+		"corejs/dist/vue-i18n.dev.js":    "vue-i18n v" + want["vue-i18n"] + "\n",
+	} {
+		if head := firstBytes(t, f, 200); !strings.Contains(head, mark) {
+			t.Errorf("%s: not %q: %.80q (make -C corejs vue)", f, strings.TrimSpace(mark), head)
 		}
 	}
 	if head := firstBytes(t, "vuetify/dist/vuetify/vuetify.js", 200); !strings.HasPrefix(head, "/*! rvq: the page's Vuetify "+want["vuetify"]+" */") {
@@ -110,9 +116,9 @@ func TestRuntimesLocked(t *testing.T) {
 	}
 }
 
-// No bundle of rvq/js carries a Vuetify of its own: they take the page's
-// (vuetify-global.mjs) — a copy would be another theme, another stack of
-// overlays, another version.
+// No bundle of rvq/js carries a Vuetify or a vue-i18n of its own: they take
+// the page's (vuetify-global.mjs; window.VueI18n, external) — a copy would
+// be another theme, another stack of overlays, another version.
 func TestNoBundledVuetify(t *testing.T) {
 	err := filepath.WalkDir(".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -132,6 +138,10 @@ func TestNoBundledVuetify(t *testing.T) {
 		// VOverlay's own: in a bundle, Vuetify's code is in it
 		if strings.Contains(string(b), "v-overlay-container") {
 			t.Errorf("%s carries a Vuetify of its own: take the page's (js/vuetify/vuetify-global.mjs in its build)", p)
+		}
+		// vue-i18n's own error, but in the page's (corejs/dist)
+		if !strings.HasPrefix(filepath.ToSlash(p), "corejs/dist/") && strings.Contains(string(b), "Not compatible legacy VueI18n") {
+			t.Errorf("%s carries a vue-i18n of its own: take the page's (external vue-i18n, global VueI18n)", p)
 		}
 		return nil
 	})
