@@ -11,7 +11,8 @@ endereço dela.
 
 ## Criar um espaço
 
-Em **Meus espaços** (no seu perfil), crie um espaço:
+Em **Meus espaços** (no seu perfil), ou por **Novo espaço…** no botão do
+espaço, na barra do topo, crie um espaço:
 
 - **Nome**: o que aparece no seletor da barra do topo; o endereço do espaço
   sai dele (`Site` → `/admin/@site`).

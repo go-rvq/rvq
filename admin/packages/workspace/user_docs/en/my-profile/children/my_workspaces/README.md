@@ -11,7 +11,8 @@ its address.
 
 ## Making a workspace
 
-In **My workspaces** (in your profile), make one:
+In **My workspaces** (in your profile), or by **New workspace…** in the
+button of the workspace, in the top bar, make one:
 
 - **Name**: what the switcher of the top bar shows; the address of the
   workspace is made of it (`Site` → `/admin/@site`).
