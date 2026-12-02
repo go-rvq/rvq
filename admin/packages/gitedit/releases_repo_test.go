@@ -214,3 +214,69 @@ func TestReleasesPage(t *testing.T) {
 		t.Errorf("rolled back with no !rollback: %s", cur)
 	}
 }
+
+// The worktree of before migrated to releases: the repository cloned bare
+// (no remote), the release of its branch linked at its place, the worktree
+// kept aside; then served by releases (a publishing). Refused: a worktree
+// changed out of git (the files named), one migrated already.
+func TestMigrateToReleases(t *testing.T) {
+	ctx := context.Background()
+	repo, served := site(t)
+	root := filepath.Dir(served)
+	gitDir := filepath.Join(root, "data", "site-files.git")
+	releasesDir := filepath.Join(root, "data", "site-releases")
+	t.Cleanup(func() { _ = removeAll(releasesDir) })
+
+	os.WriteFile(filepath.Join(served, "index.gadx"), []byte("by hand\n"), 0o644)
+	if _, err := MigrateToReleases(ctx, served, gitDir, releasesDir, 3); !errors.Is(err, ErrSiteChangedFiles) || !strings.Contains(err.Error(), "index.gadx") {
+		t.Fatalf("a worktree changed: %v", err)
+	}
+	if _, err := os.Stat(gitDir); !os.IsNotExist(err) {
+		t.Error("the repository made though refused")
+	}
+	os.WriteFile(filepath.Join(served, "index.gadx"), []byte("old\n"), 0o644)
+
+	m, err := MigrateToReleases(ctx, served, gitDir, releasesDir, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _ := repo.Head(ctx)
+	if m.Release != head {
+		t.Errorf("the release %s, the branch %s", m.Release, head)
+	}
+	if st, err := os.Lstat(served); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("no link at the site's place: %v", err)
+	}
+	if got := read(t, filepath.Join(served, "index.gadx")); got != "old\n" {
+		t.Errorf("the site: %q", got)
+	}
+	if got := read(t, filepath.Join(m.Kept, "index.gadx")); got != "old\n" {
+		t.Errorf("the worktree kept: %q", got)
+	}
+	if out, _ := git(ctx, root, "--git-dir="+gitDir, "remote"); strings.TrimSpace(out) != "" {
+		t.Errorf("a remote: %q", out)
+	}
+	if _, err := MigrateToReleases(ctx, served, gitDir+"2", releasesDir, 3); err == nil {
+		t.Error("migrated twice")
+	}
+
+	// served by releases now
+	rr, err := OpenReleases(ctx, gitDir, served, releasesDir, filepath.Join(root, "drafts2"), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := rr.Draft(ctx, "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(d.Dir, "index.gadx"), []byte("after\n"), 0o644)
+	if _, err := d.Commit(ctx, "after", Author{Name: "u", Email: "u@x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Publish(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(served, "index.gadx")); got != "after\n" {
+		t.Errorf("published after the migration: %q", got)
+	}
+}
