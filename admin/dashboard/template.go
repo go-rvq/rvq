@@ -109,6 +109,10 @@ func (g *GroupBuilder) Template(name string, obj Instance, configure func(t *Tem
 	if configure != nil {
 		configure(tb)
 	}
+	// fail closed: who may see each one made is the app's to say
+	if t.allowedFor == nil {
+		panic(fmt.Sprintf("dashboard: the template %q has no AllowedFor (who may see each one made)", id))
+	}
 	return g
 }
 
@@ -195,7 +199,9 @@ func (t *TemplateBuilder) InstanceTitle(f func(ctx context.Context, obj Instance
 
 // AllowedFor says the request's user may see the one made obj — the records
 // its options name still theirs (a task no longer shared with them): else
-// it is not drawn, with no error.
+// it is not drawn, with no error; checked too when one is made or
+// configured, before it is written. Required (a template without it
+// panics: who sees each one made is the app's to say).
 func (t *TemplateBuilder) AllowedFor(f func(r *http.Request, obj Instance) bool) *TemplateBuilder {
 	t.t.allowedFor = f
 	return t
@@ -253,6 +259,10 @@ func (b *Builder) ownInstances(t *Template) {
 			}
 			base := obj.(Instance).Base()
 			base.ID, base.UserID, base.Panel = uuid.Nil, u, pn.id
+			// its options: the template's rule, before it is written
+			if !t.allowedFor(ctx.R, obj.(Instance)) {
+				return perm.PermissionDenied
+			}
 			return in(obj, ctx)
 		}
 	})
@@ -266,6 +276,9 @@ func (b *Builder) ownInstances(t *Template) {
 			var was InstanceBase
 			b.db.Model(mb.NewModel()).Select("user_id, panel").Where("id = ?", base.ID).Take(&was)
 			base.UserID, base.Panel = was.UserID, was.Panel
+			if !t.allowedFor(ctx.R, obj.(Instance)) {
+				return perm.PermissionDenied
+			}
 			return in(obj, id, ctx)
 		}
 	})
@@ -386,7 +399,7 @@ func (t *Template) instance(obj Instance) *Widget {
 		if allowed != nil && !allowed(r) {
 			return false
 		}
-		return t.allowedFor == nil || t.allowedFor(r, obj)
+		return t.allowedFor != nil && t.allowedFor(r, obj)
 	}
 	if load := t.widget.Load; load != nil {
 		w.Load = func(ctx *web.EventContext, p Period) ([]Block, error) { return load(withOptions(ctx, obj), p) }

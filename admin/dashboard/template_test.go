@@ -74,7 +74,9 @@ func TestTemplates(t *testing.T) {
 	d.Group("notes").Title(titled("Notas")).Template("note", &tplNote{}, func(tb *TemplateBuilder) {
 		tb.Title(titled("Nota")).
 			InstanceTitle(func(_ context.Context, obj Instance) string { return "Nota: " + obj.(*tplNote).Text }).
-			AllowedFor(func(_ *http.Request, obj Instance) bool { return obj.(*tplNote).Text != "hidden" }).
+			AllowedFor(func(_ *http.Request, obj Instance) bool {
+				return obj.(*tplNote).Text != "hidden" && obj.(*tplNote).Text != "forbidden"
+			}).
 			Load(func(ctx *web.EventContext, _ Period) ([]Block, error) {
 				return []Block{&Note{Text: "says " + OptionsOf[*tplNote](ctx).Text}}, nil
 			})
@@ -102,18 +104,20 @@ func TestTemplates(t *testing.T) {
 		do(u, mb.BuildEventFuncRequest())
 	}
 	make(ana, PanelHome, "comprar pão")
-	make(ana, PanelHome, "hidden")
+	make(ana, PanelHome, "later") // its access lost after (hidden)
 	make(ana, "only", "not here") // a panel of no such template: refused
 	make(ana, "nowhere", "nowhere")
+	make(ana, PanelHome, "forbidden") // its options refused by AllowedFor: not written
 	var all []tplNote
 	db.Find(&all)
 	if len(all) != 2 || all[0].UserID != ana || all[0].Panel != PanelHome {
 		t.Fatalf("made: %+v", all)
 	}
 	note := all[0]
-	if note.Text == "hidden" {
+	if note.Text == "later" {
 		note = all[1]
 	}
+	db.Model(&tplNote{}).Where("text = ?", "later").Update("text", "hidden")
 
 	// ana's panel: her note (the hidden one not drawn), loaded with its
 	// options; bob's: none
@@ -175,4 +179,16 @@ func TestTemplates(t *testing.T) {
 	if !strings.HasPrefix(id, "notes/note~") {
 		t.Errorf("the id %s", id)
 	}
+}
+
+// A template without AllowedFor: refused when registered (fail closed).
+func TestTemplateNeedsAllowedFor(t *testing.T) {
+	p := presets.New(i18n.New()).URIPrefix("/admin")
+	d := New(p, nil)
+	defer func() {
+		if recover() == nil {
+			t.Error("a template with no AllowedFor taken")
+		}
+	}()
+	d.Group("g").Template("t", &tplNote{}, func(tb *TemplateBuilder) {})
 }
