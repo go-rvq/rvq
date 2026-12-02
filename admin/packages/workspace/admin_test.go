@@ -76,6 +76,10 @@ func TestMyWorkspaces(t *testing.T) {
 		t.Fatalf("workspaces: %+v\n%.500s", all, w.Body.String())
 	}
 	site := all[0]
+	// the switcher of the page updated: the new one in it
+	if body := w.Body.String(); !strings.Contains(body, switcherPortal) || !strings.Contains(body, "data-workspace-new") {
+		t.Errorf("the switcher not updated: %.500s", body)
+	}
 	if site.OwnerID != model.UUID(ana) || site.Slug != "site" || site.Menu != "hidden" || site.Icon != "mdi-web" ||
 		strings.Join(site.ItemKeys(), ",") != presets.MenuModelKey("users") {
 		t.Errorf("the workspace: %+v", site)
@@ -187,7 +191,9 @@ func TestGroupWorkspaces(t *testing.T) {
 
 	// deleted: its groups and defaults with it
 	mb := multipartestutils.NewMultipartBuilder().PageURL(href).EventFunc(actions.DoDelete).Query("id", review.ID.String())
-	do(ana, mb.BuildEventFuncRequest())
+	if body := do(ana, mb.BuildEventFuncRequest()).Body.String(); !strings.Contains(body, switcherPortal) {
+		t.Errorf("the switcher not updated on the delete: %.500s", body)
+	}
 	var n int64
 	s.DB.Model(&WorkspaceGroup{}).Count(&n)
 	var d int64

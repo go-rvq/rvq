@@ -23,6 +23,11 @@ func (b *ListingBuilder) WrapDeleteFunc(w func(in DeleteFunc) DeleteFunc) (r *Li
 }
 
 func (b *ListingBuilder) doDelete(ctx *web.EventContext) (r web.EventResponse, err error) {
+	// the response, to what the deleting adds to it (ctx.Resp)
+	prev := ctx.Resp
+	ctx.Resp = &r
+	defer func() { ctx.Resp = prev }()
+
 	pk := ctx.R.FormValue(ParamID)
 
 	if pk == "" {

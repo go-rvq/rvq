@@ -38,6 +38,7 @@ const (
 	SaveDefaultsEvent = "workspace_SaveDefaults"
 
 	defaultsPortal = "workspaceDefaultsPortal"
+	switcherPortal = "workspaceSwitcherPortal"
 )
 
 // Builder is the workspaces in the admin: the user's own (My workspaces,
@@ -335,11 +336,14 @@ func (b *Builder) configure(mb *presets.ModelBuilder, ofGroups bool) {
 		}
 		return
 	}
-	done := func(w *Workspace, ctx *web.EventContext) error {
-		if !ofGroups {
-			return nil
+	done := func(w *Workspace, ctx *web.EventContext) (err error) {
+		if ofGroups {
+			err = b.Store.setGroups(w, parseIDs(ctx.FormSliceValues("Groups")), ctx.FormSliceValues("DefaultFor"))
 		}
-		return b.Store.setGroups(w, parseIDs(ctx.FormSliceValues("Groups")), ctx.FormSliceValues("DefaultFor"))
+		if err == nil {
+			b.refresh(ctx)
+		}
+		return
 	}
 	ed.WrapCreateFunc(func(in presets.CreateFunc) presets.CreateFunc {
 		return func(obj any, ctx *web.EventContext) (err error) {
@@ -376,7 +380,10 @@ func (b *Builder) configure(mb *presets.ModelBuilder, ofGroups bool) {
 			if err != nil {
 				return err
 			}
-			return b.Store.forget(wid)
+			if err = b.Store.forget(wid); err == nil {
+				b.refresh(ctx)
+			}
+			return err
 		}
 	})
 }

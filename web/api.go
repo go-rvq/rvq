@@ -326,8 +326,11 @@ type RequestContext interface {
 }
 
 type EventContext struct {
-	R         *http.Request
-	W         ResponseWriter
+	R *http.Request
+	W ResponseWriter
+	// Resp is the response of the event being run, where the code it calls
+	// adds to it (a portal updated, a script): presets sets it in its
+	// actions, its creating, saving and deleting; nil out of them.
 	Resp      *EventResponse
 	Injector  *PageInjector
 	Flash     interface{} // pass value from actions to index

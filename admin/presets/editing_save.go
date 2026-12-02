@@ -14,6 +14,12 @@ func (b *EditingBuilder) doUpdate(
 	// will not close drawer/dialog
 	silent bool,
 ) (err error) {
+	// the response, to what the saving adds to it (ctx.Resp: a portal of the
+	// page the record changes, say)
+	prev := ctx.Resp
+	ctx.Resp = r
+	defer func() { ctx.Resp = prev }()
+
 	var mid ID
 	if mid, err = b.mb.ParseRecordID(ctx.Queries().Get(ParamID)); err != nil {
 		return

@@ -72,6 +72,12 @@ func (b *EditingBuilder) doCreate(
 		return
 	}
 
+	// the response, to what the saving adds to it (ctx.Resp: a portal of the
+	// page the record changes, say)
+	prev := ctx.Resp
+	ctx.Resp = r
+	defer func() { ctx.Resp = prev }()
+
 	// go on to its edit (SaveContinueBtn), where it may be edited
 	continueEditing := !silent && ctx.R.FormValue(ParamContinue) != "" && b.mb.Editing().CanContinueEditing(ctx)
 

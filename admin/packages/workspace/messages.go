@@ -56,11 +56,12 @@ type Messages struct {
 	MenuRail      string `i18n:"hint='Choice of how the menu opens: its icons alone.'"`
 	HomeFirst     string `i18n:"hint='Choice of the home of a workspace: the panel (none chosen).'"`
 
-	Admin      string `i18n:"hint='The admin whole, as a workspace in the switcher.'"`
-	SetDefault string `i18n:"hint='Item of the switcher: opens the dialog of the defaults.'"`
-	EditThis   string `i18n:"hint='Item of the switcher: edits the workspace open.'"`
-	Manage     string `i18n:"hint='Item of the switcher: the list of the workspaces of the user.'"`
-	Switch     string `i18n:"hint='Title of the switcher of the workspaces (the button of the top bar).'"`
+	Admin        string `i18n:"hint='The admin whole, as a workspace in the switcher.'"`
+	SetDefault   string `i18n:"hint='Item of the switcher: opens the dialog of the defaults.'"`
+	EditThis     string `i18n:"hint='Item of the switcher: edits the workspace open.'"`
+	NewWorkspace string `i18n:"hint='Item of the switcher: a new workspace of the user.'"`
+	Manage       string `i18n:"hint='Item of the switcher: the list of the workspaces of the user.'"`
+	Switch       string `i18n:"hint='Title of the switcher of the workspaces (the button of the top bar).'"`
 
 	DefaultsTitle  string `i18n:"hint='Title of the dialog of the defaults: {name} the workspace.'"`
 	DefaultsHint   string `i18n:"hint='Text of the dialog of the defaults.'"`
@@ -111,11 +112,12 @@ var Messages_en_US = &Messages{
 	MenuRail:      "Icons only",
 	HomeFirst:     "The panel",
 
-	Admin:      "Administration",
-	SetDefault: "Set as default…",
-	EditThis:   "Edit this workspace",
-	Manage:     "Manage workspaces",
-	Switch:     "Workspace",
+	Admin:        "Administration",
+	SetDefault:   "Set as default…",
+	EditThis:     "Edit this workspace",
+	NewWorkspace: "New workspace…",
+	Manage:       "Manage workspaces",
+	Switch:       "Workspace",
 
 	DefaultsTitle:  "Where {name} opens",
 	DefaultsHint:   "Opening the admin (its home), on:",
@@ -166,11 +168,12 @@ var Messages_pt_BR = &Messages{
 	MenuRail:      "Só ícones",
 	HomeFirst:     "O painel",
 
-	Admin:      "Administração",
-	SetDefault: "Definir como padrão…",
-	EditThis:   "Editar este espaço",
-	Manage:     "Gerenciar espaços",
-	Switch:     "Espaço de trabalho",
+	Admin:        "Administração",
+	SetDefault:   "Definir como padrão…",
+	EditThis:     "Editar este espaço",
+	NewWorkspace: "Novo espaço…",
+	Manage:       "Gerenciar espaços",
+	Switch:       "Espaço de trabalho",
 
 	DefaultsTitle:  "Onde {name} abre",
 	DefaultsHint:   "Ao abrir o admin (o início dele), em:",

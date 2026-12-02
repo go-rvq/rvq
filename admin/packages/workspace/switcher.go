@@ -20,10 +20,33 @@ const defaultIcon = "mdi-view-dashboard-variant-outline"
 // anyDevice is DeviceAny in a form (a value "" is not sent).
 const anyDevice = "any"
 
-// switcher is the button of the top bar: the workspace of the page, the
-// others the user sees (each by its home) and the admin whole, where this
-// one begins (the defaults), its edition, the list of the user's.
+// switcher is the button of the top bar, in its portal (refresh): the
+// workspace of the page, the others the user sees (each by its home) and the
+// admin whole, where this one begins (the defaults), its edition, a new one,
+// the list of the user's.
 func (b *Builder) switcher(ctx *web.EventContext) h.HTMLComponent {
+	body := b.switcherBody(ctx)
+	if body == nil {
+		return nil
+	}
+	return h.Div(
+		web.Portal(body).Name(switcherPortal),
+		web.Portal().Name(defaultsPortal),
+	).Class("d-flex align-center")
+}
+
+// refresh updates the switcher of the page of the event of ctx — a
+// workspace made, saved or deleted —, when it has a response (ctx.Resp).
+func (b *Builder) refresh(ctx *web.EventContext) {
+	if ctx.Resp == nil {
+		return
+	}
+	if body := b.switcherBody(ctx); body != nil {
+		ctx.Resp.UpdatePortals = append(ctx.Resp.UpdatePortals, &web.PortalUpdate{Name: switcherPortal, Body: body})
+	}
+}
+
+func (b *Builder) switcherBody(ctx *web.EventContext) h.HTMLComponent {
 	u, ok := currentUserID(ctx.R)
 	if !ok {
 		return nil
@@ -90,6 +113,8 @@ func (b *Builder) switcher(ctx *web.EventContext) h.HTMLComponent {
 	if cur != nil && !cur.OfGroups() {
 		items = append(items, item("mdi-pencil-outline", m.EditThis, "", url(b.my.Info().DetailingHref(cur.ID.String())), false))
 	}
+	items = append(items, item("mdi-plus", m.NewWorkspace, "", url(b.my.Info().ListingHref()+"/new"), false).
+		Attr("data-workspace-new", true))
 	items = append(items, item("mdi-format-list-bulleted", m.Manage, "", url(b.my.Info().ListingHref()), false))
 	list := v.VList(items...).Density(v.DensityCompact)
 
@@ -97,17 +122,14 @@ func (b *Builder) switcher(ctx *web.EventContext) h.HTMLComponent {
 	if cur != nil {
 		title, icon = cur.Name, iconOf(cur)
 	}
-	return h.Div(
-		v.VMenu(
-			web.Slot(
-				v.VBtn("").Variant(v.VariantText).Attr("v-bind", "props").
-					Attr("title", m.Switch).Attr("data-workspace-switcher", true).
-					Children(v.VIcon(icon).Class("me-sm-1"), h.Span(title).Class("d-none d-sm-inline")),
-			).Name("activator").Scope("{ props }"),
-			list,
-		),
-		web.Portal().Name(defaultsPortal),
-	).Class("d-flex align-center")
+	return v.VMenu(
+		web.Slot(
+			v.VBtn("").Variant(v.VariantText).Attr("v-bind", "props").
+				Attr("title", m.Switch).Attr("data-workspace-switcher", true).
+				Children(v.VIcon(icon).Class("me-sm-1"), h.Span(title).Class("d-none d-sm-inline")),
+		).Name("activator").Scope("{ props }"),
+		list,
+	)
 }
 
 // devicesOf are the kinds of device of the form (anyDevice: DeviceAny).
