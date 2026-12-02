@@ -14,6 +14,7 @@ import (
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/web/multipartestutils"
 	"github.com/go-rvq/rvq/x/i18n"
+	"github.com/go-rvq/rvq/x/perm"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -185,8 +186,90 @@ func TestRecursive(t *testing.T) {
 		t.Errorf("Gamma under another folder: %d", code)
 	}
 
+	// a node named under one it is not a child of — its path, its event —:
+	// refused, the permissions of that one not borrowed
+	if code, _ = get("/admin/folders/1/nodes/1/nodes/3"); code != http.StatusNotFound {
+		t.Errorf("Gamma under Alpha (it is Beta's): %d", code)
+	}
+	if code, _ = get("/admin/folders/1/nodes/1/nodes/3/edit"); code != http.StatusNotFound {
+		t.Errorf("Gamma's edit under Alpha: %d", code)
+	}
+	mb = multipartestutils.NewMultipartBuilder().PageURL("/admin/folders/1/nodes/1/nodes").
+		EventFunc(actions.Update).Query(presets.ParamID, "3").AddField("Title", "stolen")
+	w = httptest.NewRecorder()
+	req = mb.BuildEventFuncRequest()
+	b.ServeHTTP(w, req.WithContext(web.WithSkipFormSign(req.Context())))
+	db.First(&g, 3)
+	if g.Title == "stolen" {
+		t.Error("Gamma saved under Alpha")
+	}
+	if code, _ = get("/admin/folders/1/nodes/1/nodes?selected_ids=2,3"); code != http.StatusNotFound {
+		t.Errorf("Gamma selected under Alpha: %d", code)
+	}
+
 	// the folders: as they were
 	if code, body = get("/admin/folders"); code != 200 || !strings.Contains(body, "/admin/folders/1") {
 		t.Errorf("the folders: %d", code)
+	}
+}
+
+// A rule refusing a record of a recursive model refuses what is under it,
+// at any depth: under Alpha's child (Beta) as under Alpha.
+func TestRecursiveAncestorDenied(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.AutoMigrate(&recFolder{}, &recNode{})
+	u := func(i uint) *uint { return &i }
+	db.Create(&recFolder{ID: 1, Name: "F"})
+	for _, n := range []recNode{
+		{ID: 1, FolderID: 1, Title: "Alpha"},
+		{ID: 2, FolderID: 1, ParentID: u(1), Title: "Beta"},
+		{ID: 3, FolderID: 1, ParentID: u(2), Title: "Gamma"},
+	} {
+		db.Create(&n)
+	}
+	b := presets.New(i18n.New()).URIPrefix("/admin").DataOperator(gorm2op.DataOperator(db))
+	folders := b.Model(&recFolder{}).URIName("folders")
+	nodes := presets.NewModelBuilder(b, &recNode{}, presets.ModelConfig().SetId("nodes")).URIName("nodes")
+	folders.AddChild(nodes)
+	nodes.Listing("Title")
+	nodes.Editing("Title")
+	nodes.Detailing("Title")
+	nodes.Recursive(func(r *http.Request, parents model.IDSlice, id model.ID) (out []model.ID, err error) {
+		var n recNode
+		if err = db.First(&n, id.String()).Error; err != nil {
+			return
+		}
+		for n.ParentID != nil {
+			var up recNode
+			if err = db.First(&up, *n.ParentID).Error; err != nil {
+				return
+			}
+			n = up
+			out = append([]model.ID{nodes.MustParseRecordID(fmt.Sprint(n.ID))}, out...)
+		}
+		return
+	})
+	b.Permission(perm.New().AllowAll())
+	b.Build()
+	f, alpha := folders.MustParseRecordID("1"), nodes.MustParseRecordID("1")
+	res := nodes.Permissioner().Reader(httptest.NewRequest("GET", "/", nil), alpha, f).Resource()
+	b.Permission(perm.New().Policies(
+		perm.PolicyFor("u").WhoAre(perm.Allowed).ToDo(perm.Anything).On("*"),
+		perm.PolicyFor("u").WhoAre(perm.Denied).ToDo(perm.Anything).On(res+"*"),
+	).SubjectsFunc(func(*http.Request) []string { return []string{"u"} }))
+
+	get := func(uri string) int {
+		w := httptest.NewRecorder()
+		b.ServeHTTP(w, httptest.NewRequest("GET", uri, nil))
+		return w.Code
+	}
+	if code := get("/admin/folders/1/nodes/2/nodes/3"); code == http.StatusOK {
+		t.Errorf("Gamma, under Alpha refused: %d (%s)", code, res)
+	}
+	if code := get("/admin/folders/1/nodes/2/nodes"); code == http.StatusOK {
+		t.Errorf("the children of Beta, under Alpha refused: %d", code)
 	}
 }

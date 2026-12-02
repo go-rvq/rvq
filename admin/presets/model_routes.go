@@ -181,8 +181,10 @@ func (mb *ModelBuilder) SetupRoutes(mux *http.ServeMux) {
 // a record's detail and edit — at routePath, its level under a record of
 // itself (Recursive).
 func (mb *ModelBuilder) setupSelfRoutes(mux *http.ServeMux, routePath string) {
+	// the record of each request — of the path, of its event — a child of
+	// the record above: what its permissions are decided by
 	handle := func(pattern string, hd http.Handler) {
-		mux.Handle(pattern, hd)
+		mux.Handle(pattern, mb.guardSelf(hd))
 		if routesDebug {
 			log.Printf("mounted url: %s\n", pattern)
 		}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
@@ -114,6 +115,74 @@ func (mb *ModelBuilder) parseSelfParent(r *http.Request, ids IDSlice) (IDSlice, 
 		return nil, err
 	}
 	return append(ids, id), nil
+}
+
+// guardSelf refuses (not found) a request of the level under a record of
+// itself whose records — of its path ({id}), of its event (ParamID,
+// ParamSelectedIds) — are not children of that record: the permissions of
+// the level are that record's (ModelPermissioner), so a record named under
+// another it is not of would borrow them. The ancestors of that record are
+// each read by the user (a rule refusing one refuses what is under it).
+func (mb *ModelBuilder) guardSelf(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := mb.checkUnderSelf(r); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// checkUnderSelf is ErrNotUnder unless each record r names (checkUnderSelf)
+// is a child of the record above of its path.
+func (mb *ModelBuilder) checkUnderSelf(r *http.Request) error {
+	parents, err := mb.ParseParentsID(r)
+	if err != nil {
+		return err
+	}
+	d := mb.Depth()
+	if len(parents) <= d {
+		return nil
+	}
+	above := parents[len(parents)-1].String()
+	// the records above it — its ancestors — each read by the user: a rule
+	// that refuses one of them refuses what is under it, at any depth
+	chain, err := mb.recursion.ancestors(r, parents[:d], parents[len(parents)-1])
+	if err != nil {
+		return ErrNotUnder
+	}
+	for _, a := range chain {
+		if mb.permissioner.Reader(r, a, parents[:d]...).Denied() {
+			return ErrNotUnder
+		}
+	}
+	var ids []string
+	if s := r.PathValue("id"); s != "" {
+		ids = append(ids, s)
+	}
+	q := r.URL.Query()
+	if s := q.Get(ParamID); s != "" {
+		ids = append(ids, s)
+	}
+	for _, s := range strings.Split(q.Get(ParamSelectedIds), ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			ids = append(ids, s)
+		}
+	}
+	for _, s := range ids {
+		id, err := mb.ParseRecordID(s)
+		if err != nil {
+			return ErrNotUnder
+		}
+		ancestors, err := mb.recursion.ancestors(r, parents[:d], id)
+		if err != nil {
+			return ErrNotUnder
+		}
+		if len(ancestors) == 0 || ancestors[len(ancestors)-1].String() != above {
+			return ErrNotUnder
+		}
+	}
+	return nil
 }
 
 // breadcrumbParents are the models and the ids of the breadcrumb of a
