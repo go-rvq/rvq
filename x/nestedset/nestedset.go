@@ -34,6 +34,9 @@ var ErrNotInTree = errors.New("nestedset: not of the tree")
 // ErrCycle says a node was put under itself or one of its descendants.
 var ErrCycle = errors.New("nestedset: a node under itself")
 
+// ErrDuplicate says a node was placed twice (Arrange).
+var ErrDuplicate = errors.New("nestedset: a node placed twice")
+
 func (t Tree) col(c, def string) string {
 	if c == "" {
 		return def
@@ -208,6 +211,9 @@ func (t Tree) Arrange(tx *gorm.DB, scope any, places []Place) error {
 			if _, ok := parentOf[p.ID]; !ok {
 				return ErrNotInTree
 			}
+			if _, twice := newParent[p.ID]; twice {
+				return ErrDuplicate
+			}
 			if p.Parent != "" {
 				if _, ok := parentOf[p.Parent]; !ok {
 					return ErrNotInTree
@@ -374,19 +380,29 @@ func (t Tree) write(tx *gorm.DB, scope any, ns []Node, kids map[string][]string,
 	}
 	next := 1
 	now := map[string]Node{}
-	var walk func(id string, depth int)
-	walk = func(id string, depth int) {
+	// a node met twice: a shape that is no tree — refused, not walked forever
+	var walk func(id string, depth int) error
+	walk = func(id string, depth int) error {
+		if _, seen := now[id]; seen {
+			return ErrCycle
+		}
+		now[id] = Node{}
 		n := Node{ID: id, Parent: parentOf[id], Left: next, Depth: depth}
 		next++
 		for _, c := range kids[id] {
-			walk(c, depth+1)
+			if err := walk(c, depth+1); err != nil {
+				return err
+			}
 		}
 		n.Right = next
 		next++
 		now[id] = n
+		return nil
 	}
 	for _, r := range kids[""] {
-		walk(r, 0)
+		if err := walk(r, 0); err != nil {
+			return err
+		}
 	}
 	ids := make([]string, 0, len(now))
 	for id := range now {

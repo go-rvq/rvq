@@ -152,6 +152,9 @@ func TestTree(t *testing.T) {
 	if err := tree.Arrange(db, "s", []Place{{ID: "e", Parent: "c"}, {ID: "c", Parent: "e"}}); !errors.Is(err, ErrCycle) {
 		t.Errorf("a cycle arranged: %v", err)
 	}
+	if err := tree.Arrange(db, "s", []Place{{ID: "a"}, {ID: "a", Parent: "e"}}); !errors.Is(err, ErrDuplicate) {
+		t.Errorf("a node placed twice: %v", err)
+	}
 	if err := tree.Arrange(db, "s", []Place{{ID: "x"}}); !errors.Is(err, ErrNotInTree) {
 		t.Errorf("another tree's arranged: %v", err)
 	}
