@@ -264,8 +264,22 @@ func TestReleasesRefused(t *testing.T) {
 		t.Errorf("its half kept: %v", err)
 	}
 
-	// a link inside: kept
+	// a chain of links, each local on its own, leading out: refused
 	os.Remove(filepath.Join(work, "leak"))
+	os.MkdirAll(filepath.Join(work, "d"), 0o755)
+	os.Symlink("d/..", filepath.Join(work, "x"))
+	os.Symlink("../x/..", filepath.Join(work, "d", "y"))
+	chain := commit(nil)
+	if _, err := s.Publish(ctx, chain); err == nil {
+		t.Fatal("a chain of links out of the release published")
+	}
+	if cur, _ := s.Current(); cur != good {
+		t.Errorf("current after the chain: %s", cur)
+	}
+	os.Remove(filepath.Join(work, "x"))
+	os.RemoveAll(filepath.Join(work, "d"))
+
+	// a link inside: kept
 	os.Symlink("index.gadx", filepath.Join(work, "home.gadx"))
 	inside := commit(nil)
 	if _, err := s.Publish(ctx, inside); err != nil {

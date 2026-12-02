@@ -290,13 +290,22 @@ func (s *Releases) extract(ctx context.Context, id, dir string) error {
 }
 
 // untar writes the archive r into dir: directories, files (their mode's
-// execute bit kept) and links inside it; anything else refused.
+// execute bit kept) and links; anything else refused. Every write goes by an
+// os.Root of dir — a path through a link that leads out of it refused —, and
+// each link, once all are there, must lead inside dir (a chain of links each
+// local on its own, a -> b/.. and b -> c/.., may not).
 func untar(r io.Reader, dir string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	var links []string
 	tr := tar.NewReader(r)
 	for {
 		hd, err := tr.Next()
 		if err == io.EOF {
-			return nil
+			break
 		}
 		if err != nil {
 			return err
@@ -308,21 +317,21 @@ func untar(r io.Reader, dir string) error {
 		if !filepath.IsLocal(name) {
 			return fmt.Errorf("gitedit: a path out of the release: %q", hd.Name)
 		}
-		p := filepath.Join(dir, name)
+		parent := filepath.Dir(name)
 		switch hd.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(p, 0o755); err != nil {
+			if err := root.MkdirAll(name, 0o755); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			if err := root.MkdirAll(parent, 0o755); err != nil {
 				return err
 			}
 			mode := fs.FileMode(0o644)
 			if hd.Mode&0o111 != 0 {
 				mode = 0o755
 			}
-			f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+			f, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 			if err != nil {
 				return err
 			}
@@ -335,19 +344,40 @@ func untar(r io.Reader, dir string) error {
 			}
 		case tar.TypeSymlink:
 			target := filepath.FromSlash(hd.Linkname)
-			if filepath.IsAbs(target) || !filepath.IsLocal(filepath.Join(filepath.Dir(name), target)) {
+			if filepath.IsAbs(target) || !filepath.IsLocal(filepath.Join(parent, target)) {
 				return fmt.Errorf("gitedit: a link out of the release: %q -> %q", hd.Name, hd.Linkname)
 			}
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			if err := root.MkdirAll(parent, 0o755); err != nil {
 				return err
 			}
-			if err := os.Symlink(target, p); err != nil {
+			if err := root.Symlink(target, name); err != nil {
 				return err
 			}
+			links = append(links, name)
 		default:
 			return fmt.Errorf("gitedit: %q: an entry of type %q", hd.Name, hd.Typeflag)
 		}
 	}
+	return linksInside(dir, links)
+}
+
+// linksInside refuses a link of dir that leads out of it, resolved as the
+// site would; one leading nowhere stays (it serves nothing).
+func linksInside(dir string, links []string) error {
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	for _, name := range links {
+		to, err := filepath.EvalSymlinks(filepath.Join(real, name))
+		if err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(real, to); err != nil || !filepath.IsLocal(rel) && rel != "." {
+			return fmt.Errorf("gitedit: a link out of the release: %q", filepath.ToSlash(name))
+		}
+	}
+	return nil
 }
 
 // readOnly takes the write permission of what is under dir, dir too: the
