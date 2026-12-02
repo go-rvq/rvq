@@ -92,7 +92,15 @@ func originOf(r *http.Request) Origin {
 	if ip == "" {
 		ip = r.RemoteAddr
 	}
-	return Origin{IP: ip, UserAgent: r.UserAgent()}
+	scheme := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	site := ""
+	if r.Host != "" {
+		site = scheme + "://" + r.Host
+	}
+	return Origin{IP: ip, UserAgent: r.UserAgent(), Site: site}
 }
 
 // currentUser is the id of the user of the request ("" none).

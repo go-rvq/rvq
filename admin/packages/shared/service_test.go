@@ -472,3 +472,26 @@ func TestParentRead(t *testing.T) {
 		t.Errorf("NoParentRead, the document: %v", ids)
 	}
 }
+
+// The link of the owner's confirmation by ConfirmLink: of the address the
+// sharing was asked from (Origin.Site), before ConfirmURL.
+func TestConfirmLinkOfTheOrigin(t *testing.T) {
+	f := newFixture(t)
+	s, err := shared.New(shared.Options{DB: f.db, Users: f.users, Sender: f.mail.Sender(), ConfirmURL: sharedtest.ConfirmURL,
+		ConfirmLink: func(o shared.Origin, token string) string { return o.Site + "/admin/confirm?t=" + token },
+		Now:         func() time.Time { return f.now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Register(shared.Resource{Name: "pastas", Table: "sharedtest_pastas", OwnerColumn: "owner_id"})
+	p := sharedtest.NewPasta(f.db, "Contratos", "ana")
+	o := origin
+	o.Site = "https://site.test"
+	if _, err := s.Share(f.ctx, "pastas", p.ID, shared.UserSubject("bia"), f.role("pastas", "Viewer"), "ana", o); err != nil {
+		t.Fatal(err)
+	}
+	body := f.last().Body()
+	if !strings.Contains(body, "https://site.test/admin/confirm?t=") || strings.Contains(body, "app.test") {
+		t.Errorf("the link: %q", body)
+	}
+}

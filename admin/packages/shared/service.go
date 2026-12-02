@@ -67,6 +67,10 @@ type Options struct {
 	// ConfirmURL is the link of the page where the owner confirms a request
 	// of token.
 	ConfirmURL func(token string) string
+	// ConfirmLink, when set, is the link of the confirmation of token
+	// asked from o (its Site: the address the user is on) — before
+	// ConfirmURL.
+	ConfirmLink func(o Origin, token string) string
 	// TTL is how long the owner has to confirm (48h).
 	TTL time.Duration
 	// Now is the clock (time.Now).
@@ -592,7 +596,12 @@ func (s *Service) Pending(ctx context.Context, resource, id string) (reqs []Requ
 // --- the flows ---
 
 // Origin is where an action came from (the history's IP and browser).
-type Origin struct{ IP, UserAgent string }
+type Origin struct {
+	IP, UserAgent string
+	// Site is the scheme and the host the request came to
+	// ("https://example.com"; "" none): the links of the mails.
+	Site string
+}
 
 func (s *Service) event(tx *gorm.DB, e Event, o Origin) error {
 	s.mu.Lock()
@@ -817,7 +826,10 @@ func (s *Service) request(ctx context.Context, kind, resource, id, subject strin
 		return nil, err
 	}
 	data := s.mailData(ctx, req, role)
-	if s.o.ConfirmURL != nil {
+	switch {
+	case s.o.ConfirmLink != nil:
+		data["ConfirmURL"] = gad.Str(s.o.ConfirmLink(o, token))
+	case s.o.ConfirmURL != nil:
 		data["ConfirmURL"] = gad.Str(s.o.ConfirmURL(token))
 	}
 	if err := s.mail(ctx, "shared/confirm", owner, email, data); err != nil {
