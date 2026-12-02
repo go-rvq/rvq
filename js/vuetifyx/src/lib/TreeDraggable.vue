@@ -25,29 +25,29 @@
           </span>
           <v-btn
             :icon="isOpen(element) ? 'mdi-chevron-down' : 'mdi-chevron-right'"
-            :style="{visibility: childrenOf(element).length ? 'visible' : 'hidden'}"
+            :style="{visibility: !isLeaf(element) && childrenOf(element).length ? 'visible' : 'hidden'}"
             density="compact"
             variant="text"
             size="small"
             @click="toggle(element)"
           />
-          <v-icon
-            class="me-1"
-            size="small"
-            :icon="childrenOf(element).length ? (isOpen(element) ? 'mdi-folder-open-outline' : 'mdi-folder-outline') : 'mdi-file-outline'"
-          />
+          <v-icon class="me-1" size="small" :icon="iconOf(element)" />
           <div class="vx-tree-draggable__content">
             <slot name="item" :item="element" :depth="depth">{{ element[titleKey] }}</slot>
           </div>
         </div>
         <!-- always there — empty, it takes a node dropped as a child —, hidden
-        when closed and not dragging -->
+        when closed and not dragging; a leaf (leafKey) has none: nothing is
+        dropped into it -->
         <vx-tree-draggable
+          v-if="!isLeaf(element)"
           v-show="isOpen(element) || dragging"
           :items="childrenOf(element)"
           :item-key="itemKey"
           :title-key="titleKey"
           :children-key="childrenKey"
+          :leaf-key="leafKey"
+          :icon-key="iconKey"
           :group="group"
           :indent="indent"
           :disabled="disabled"
@@ -78,6 +78,11 @@ const props = withDefaults(
     itemKey?: string
     titleKey?: string
     childrenKey?: string
+    // leafKey: a node whose value at it is true holds no children — nothing
+    // is dropped into it (an item among folders)
+    leafKey?: string
+    // iconKey: a node's icon at it, else a folder's or a file's
+    iconKey?: string
     group?: string
     indent?: number
     disabled?: boolean
@@ -89,6 +94,8 @@ const props = withDefaults(
     itemKey: 'id',
     titleKey: 'title',
     childrenKey: 'children',
+    leafKey: '',
+    iconKey: '',
     group: 'vx-tree-draggable',
     indent: 24,
     disabled: false,
@@ -122,6 +129,18 @@ const childrenOf = (node: any) => {
 }
 
 const keyOf = (node: any) => String(node[props.itemKey])
+
+const isLeaf = (node: any) => !!props.leafKey && !!node[props.leafKey]
+
+const iconOf = (node: any) => {
+  if (props.iconKey && node[props.iconKey]) {
+    return node[props.iconKey]
+  }
+  if (isLeaf(node)) {
+    return 'mdi-file-outline'
+  }
+  return childrenOf(node).length ? (isOpen(node) ? 'mdi-folder-open-outline' : 'mdi-folder-outline') : 'mdi-file-outline'
+}
 
 const isOpen = (node: any) => {
   const k = keyOf(node)

@@ -45,6 +45,24 @@ func (b *VXTreeDraggableBuilder) ChildrenKey(v string) *VXTreeDraggableBuilder {
 	return b.Attr("children-key", v)
 }
 
+// LeafKey is the key that marks a node a leaf (its value true): it holds
+// no children, nothing is dropped into it — an item among folders.
+func (b *VXTreeDraggableBuilder) LeafKey(v string) *VXTreeDraggableBuilder {
+	return b.Attr("leaf-key", v)
+}
+
+// IconKey is the key of a node's icon; a node of none, a folder's or a
+// file's.
+func (b *VXTreeDraggableBuilder) IconKey(v string) *VXTreeDraggableBuilder {
+	return b.Attr("icon-key", v)
+}
+
+// Open says the nodes open at first: true all of them (the default), or
+// their keys.
+func (b *VXTreeDraggableBuilder) Open(v interface{}) *VXTreeDraggableBuilder {
+	return b.Attr(":open", h.JSONString(v))
+}
+
 // Group is the group of the drag: trees of the same group exchange nodes.
 func (b *VXTreeDraggableBuilder) Group(v string) *VXTreeDraggableBuilder {
 	return b.Attr("group", v)
