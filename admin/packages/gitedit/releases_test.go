@@ -279,6 +279,13 @@ func TestReleasesRefused(t *testing.T) {
 	os.Remove(filepath.Join(work, "x"))
 	os.RemoveAll(filepath.Join(work, "d"))
 
+	// a link to nothing: refused
+	os.Symlink("missing.gadx", filepath.Join(work, "dangling"))
+	if _, err := s.Publish(ctx, commit(nil)); err == nil {
+		t.Fatal("a link to nothing published")
+	}
+	os.Remove(filepath.Join(work, "dangling"))
+
 	// a link inside: kept
 	os.Symlink("index.gadx", filepath.Join(work, "home.gadx"))
 	inside := commit(nil)

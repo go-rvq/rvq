@@ -292,8 +292,9 @@ func (s *Releases) extract(ctx context.Context, id, dir string) error {
 // untar writes the archive r into dir: directories, files (their mode's
 // execute bit kept) and links; anything else refused. Every write goes by an
 // os.Root of dir — a path through a link that leads out of it refused —, and
-// each link, once all are there, must lead inside dir (a chain of links each
-// local on its own, a -> b/.. and b -> c/.., may not).
+// each link, once all are there, must lead to something inside dir (a chain
+// of links each local on its own, a -> b/.. and b -> c/.., may not; nor one
+// to nothing).
 func untar(r io.Reader, dir string) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -362,7 +363,8 @@ func untar(r io.Reader, dir string) error {
 }
 
 // linksInside refuses a link of dir that leads out of it, resolved as the
-// site would; one leading nowhere stays (it serves nothing).
+// site would, and one that leads nowhere: what it would name is not known
+// (a file made later, out of the release).
 func linksInside(dir string, links []string) error {
 	real, err := filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -371,7 +373,7 @@ func linksInside(dir string, links []string) error {
 	for _, name := range links {
 		to, err := filepath.EvalSymlinks(filepath.Join(real, name))
 		if err != nil {
-			continue
+			return fmt.Errorf("gitedit: a link to nothing: %q: %w", filepath.ToSlash(name), err)
 		}
 		if rel, err := filepath.Rel(real, to); err != nil || !filepath.IsLocal(rel) && rel != "." {
 			return fmt.Errorf("gitedit: a link out of the release: %q", filepath.ToSlash(name))
