@@ -72,3 +72,9 @@ func (b *VXTreeDraggableBuilder) Group(v string) *VXTreeDraggableBuilder {
 func (b *VXTreeDraggableBuilder) Disabled(v bool) *VXTreeDraggableBuilder {
 	return b.Attr(":disabled", h.JSONString(v))
 }
+
+// DisabledExpr is the expression that turns the drag off (a mode of the
+// page: the handles shown while it drags).
+func (b *VXTreeDraggableBuilder) DisabledExpr(v string) *VXTreeDraggableBuilder {
+	return b.Attr(":disabled", v)
+}

@@ -18,6 +18,7 @@ import TreeDataTable from '@/lib/TreeDataTable.vue'
 import PermissionInput from '@/lib/PermissionInput.vue'
 import TreeRows from '@/lib/TreeRows.vue'
 import TreeDraggable from '@/lib/TreeDraggable.vue'
+import Swipe from '@/lib/Swipe.vue'
 import SortableList from '@/lib/SortableList.vue'
 import EditorJS from '@/lib/EditorJS/EditorJS.vue'
 
@@ -78,6 +79,8 @@ const vuetifyx = {
     // a tree of nodes dragged and dropped, among their siblings or into
     // another node (a child): the folders of a file system
     app.component('vx-tree-draggable', TreeDraggable)
+    // a content swiped to a side: the action of that side (archive, delete)
+    app.component('vx-swipe', Swipe)
     app.component('vx-sortable-list', SortableList)
     app.component('vx-editorjs', EditorJS)
     // the webcam: a camera chosen, a photo taken (photo-taken: its Picture, data the blob)

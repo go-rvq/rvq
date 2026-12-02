@@ -78,6 +78,7 @@ declare module 'vue' {
     SortableList: typeof import('./src/lib/SortableList.vue')['default']
     SourceCodeActionButton: typeof import('./src/lib/TipTap/components/SourceCodeActionButton.vue')['default']
     StringItem: typeof import('./src/lib/Filter/components/StringItem.vue')['default']
+    Swipe: typeof import('./src/lib/Swipe.vue')['default']
     TableAction: typeof import('./src/lib/TipTap/components/TableAction.vue')['default']
     TabsAction: typeof import('./src/lib/TipTap/components/TabsAction.vue')['default']
     TextDatepicker: typeof import('./src/lib/TextDatepicker.vue')['default']
