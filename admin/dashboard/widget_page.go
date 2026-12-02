@@ -91,7 +91,7 @@ func (b *Builder) installWidgetPage() {
 			if !ok {
 				return b.p.DefaultNotFoundPageFunc(ctx)
 			}
-			return pn.widgetPage(ctx)
+			return pn.forUser(ctx.R).widgetPage(ctx)
 		}).
 		Build()
 }

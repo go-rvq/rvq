@@ -144,6 +144,7 @@ func (b *Panel) addDialog(ctx *web.EventContext, msgs *Messages, prefs *Prefs, l
 				h.Span("{{ locals.addTitle }}").Class("font-weight-bold").Attr("v-if", "locals.addTarget"),
 			),
 			v.VCardText(
+				b.templatesToAdd(ctx, msgs),
 				h.Div(groups...),
 				h.If(!anyRemoved, h.Div(h.Text(msgs.NoRemoved)).Class("text-medium-emphasis py-4").
 					Attr("v-if", "!locals.addTarget").Attr("data-dashboard-none", true)),
@@ -312,4 +313,29 @@ func dashScript() string {
 		},
 	};
 }`
+}
+
+// templatesToAdd are the templates the panel takes, each the button that
+// opens the form of a new one (its drawer: the page's hosts).
+func (b *Panel) templatesToAdd(ctx *web.EventContext, msgs *Messages) h.HTMLComponent {
+	var btns h.HTMLComponents
+	for _, t := range b.templates() {
+		hs := b.hosts[t.ID]
+		if hs == nil {
+			continue
+		}
+		title := t.Name
+		if t.widget.Title != nil {
+			title = t.widget.Title(ctx.Context())
+		}
+		btns = append(btns, v.VBtn(title).PrependIcon("mdi-plus").Variant(v.VariantTonal).Size(v.SizeSmall).
+			Attr("@click", "locals.addOpen = false; "+hs.create.ShowExpr()).Attr("data-dashboard-template", t.ID))
+	}
+	if len(btns) == 0 {
+		return nil
+	}
+	return h.Div(
+		h.Div(h.Text(msgs.NewFromTemplate)).Class("text-subtitle-2 font-weight-bold mb-2"),
+		h.Div(btns...).Class("d-flex flex-wrap ga-2"),
+	).Class("mb-4").Attr("data-dashboard-templates", true)
 }

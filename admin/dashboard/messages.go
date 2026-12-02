@@ -77,6 +77,10 @@ type Messages struct {
 	SectionIcon          string `i18n:"hint='Field of the icon of a section (chosen in a dialog of the icons).'"`
 	Untitled             string `i18n:"hint='Shown in the place of the title of a section with none, while customizing.'"`
 	AddWidgets           string `i18n:"hint='Button and dialog title that adds back the widgets removed.'"`
+	NewFromTemplate      string `i18n:"hint='Section of the dialog of adding widgets: a new widget made of a template, its options filled in a form.'"`
+	Configure            string `i18n:"hint='Item of the menu of a widget made of a template: its options, in its form.'"`
+	DeleteWidget         string `i18n:"hint='Item of the menu of a widget made of a template: deletes it.'"`
+	DeleteWidgetConfirm  string `i18n:"hint='Asks whether to delete a widget made of a template.'"`
 	AddToDashboard       string `i18n:"hint='Item of the menu of a widget on a page of its own (the dashboard of a record) that puts it on the dashboard of the user.'"`
 	OnDashboard          string `i18n:"hint='Item (disabled) of the menu of a widget on a page of its own that is already on the dashboard of the user.'"`
 	AddSelected          string `i18n:"hint='Button that adds the widgets chosen back to their sections.'"`
@@ -158,6 +162,10 @@ var Messages_en_US = &Messages{
 	SectionIcon:          "Icon",
 	Untitled:             "No title",
 	AddWidgets:           "Add widgets",
+	NewFromTemplate:      "New from a template",
+	Configure:            "Configure",
+	DeleteWidget:         "Delete",
+	DeleteWidgetConfirm:  "Delete this widget? Its options are lost.",
 	AddToDashboard:       "Add to my dashboard",
 	OnDashboard:          "On my dashboard",
 	AddSelected:          "Add",
@@ -239,6 +247,10 @@ var Messages_pt_BR = &Messages{
 	SectionIcon:          "Ícone",
 	Untitled:             "Sem título",
 	AddWidgets:           "Adicionar widgets",
+	NewFromTemplate:      "Novo a partir de um modelo",
+	Configure:            "Configurar",
+	DeleteWidget:         "Excluir",
+	DeleteWidgetConfirm:  "Excluir este widget? As suas opções são perdidas.",
 	AddToDashboard:       "Adicionar ao meu painel",
 	OnDashboard:          "No meu painel",
 	AddSelected:          "Adicionar",

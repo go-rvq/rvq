@@ -51,6 +51,8 @@ func (b *Builder) Install() error {
 	wb.RegisterEventFunc(EventPref, b.onPanel((*Panel).onPref))
 	b.installWidgetPage()
 	b.p.AfterBuild(b.check)
+	// any user logged in makes widgets of the templates (theirs only)
+	b.p.AfterBuild(b.allowTemplateModels)
 	// the code of the charts (vx-chart): served, loaded the first time one is
 	// shown
 	InstallCharts(b.p)
@@ -78,6 +80,7 @@ func (b *Builder) onPanel(f func(pn *Panel, ctx *web.EventContext) (web.EventRes
 			http.NotFound(ctx.W, ctx.R)
 			return r, nil
 		}
+		pn = pn.forUser(ctx.R)
 		if pn.record != nil && ctx.R.FormValue(paramAt) == "1" {
 			// of a page that is not the record's (the catalog's preview): its
 			// next events to this one, the record's (just read)
@@ -127,6 +130,12 @@ func (b *Panel) Page(ctx *web.EventContext) (r web.PageResponse, err error) {
 	if !ok {
 		return b.p.DefaultNotFoundPageFunc(ctx)
 	}
+	b = b.forUser(ctx.R)
+	// the drawers of the forms of its templates (a copy of the panel: this
+	// page's)
+	c := *b
+	b = &c
+	b.hosts = b.formHosts(ctx)
 	msgs := MessagesOf(ctx.Context())
 	prefs := b.LoadPrefs(userID(ctx.R))
 	def := cmp.Or(prefs.Period, PeriodDefault)
@@ -153,6 +162,9 @@ func (b *Panel) Page(ctx *web.EventContext) (r web.PageResponse, err error) {
 	if customize {
 		// the dialogs' locals (customizeTools)
 		r.Body = web.Scope(body).Slot("{ locals }").LocalsInit(customizeLocals)
+	}
+	if hs := hostsOf(b.hosts); len(hs) > 0 {
+		r.Body = presets.FormHosts(h.HTMLComponents{r.Body}, hs...)
 	}
 	return
 }
@@ -494,6 +506,16 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 				items = append(items, v.VListItem(v.VListItemTitle(h.Text(msgs.Help))).PrependIcon("mdi-help-circle-outline").Href(href).Attr("target", "_blank"))
 			}
 		}
+		// made of a template: its options (its form), its deletion (asked)
+		if hs := b.hosts[templateID(w)]; hs != nil && w.instance != nil {
+			items = append(items,
+				v.VListItem(v.VListItemTitle(h.Text(msgs.Configure))).PrependIcon("mdi-cog-outline").
+					Attr("@click", hs.configure.OpenExpr(map[string]string{"id": strconv.Quote(w.instance.Base().ID.String())})).
+					Attr("data-dashboard-configure", w.ID),
+				v.VListItem(v.VListItemTitle(h.Text(msgs.DeleteWidget))).PrependIcon("mdi-delete-outline").
+					Attr("@click", "locals.delOpen = true").Attr("data-dashboard-delete", w.ID),
+			)
+		}
 		items = append(items, v.VListItem(v.VListItemTitle(h.Text(msgs.Remove))).PrependIcon("mdi-close").Attr("@click", b.prefEvent("remove", w.ID)))
 		tools = append(tools, v.VMenu(
 			web.Slot(iconBtn("mdi-dots-vertical", title, "").Attr("v-bind", "props")).Name("activator").Scope("{ props }"),
@@ -526,6 +548,22 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 		// disabled: in its place, only while customizing, in the color that
 		// says so
 		card.Class("dashboard-disabled").Attr("data-dashboard-disabled", w.ID)
+	}
+	if w.instance != nil && b.hosts[templateID(w)] != nil {
+		// its deletion, asked
+		del := v.VDialog(
+			v.VCard(
+				v.VCardText(h.Text(msgs.DeleteWidgetConfirm)).Class("pt-4"),
+				v.VCardActions(
+					v.VSpacer(),
+					v.VBtn(msgs.Cancel).Variant(v.VariantText).Attr("@click", "locals.delOpen = false"),
+					v.VBtn(msgs.DeleteWidget).Color("error").Variant(v.VariantFlat).
+						Attr("@click", "locals.delOpen = false; "+b.prefEvent("instance-delete", w.ID)).
+						Attr("data-dashboard-delete-confirm", w.ID),
+				),
+			),
+		).Attr("v-model", "locals.delOpen").MaxWidth("420")
+		return web.Scope(h.Div(card, del).Class("h-100")).Slot("{ locals }").LocalsInit(`{delOpen: false}`)
 	}
 	return card
 }
@@ -734,6 +772,13 @@ func (b *Panel) onPref(ctx *web.EventContext) (r web.EventResponse, err error) {
 			return r, presets.ErrRecordNotFound
 		}
 		prefs.Period = arg
+	case "instance-delete":
+		// a widget made of a template: deleted (theirs only)
+		if !b.deleteInstance(ctx.R, arg) {
+			return r, presets.ErrRecordNotFound
+		}
+		r.RunScript = "window.location.reload()"
+		return
 	case "reset":
 		if err = b.ResetPrefs(uid); err != nil {
 			return

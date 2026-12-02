@@ -43,6 +43,13 @@ type Panel struct {
 	// (the catalog's preview, atRecord): its events go there, where the
 	// record is the path's
 	at string
+	// extra are the widgets the user of the request made on it (forUser)
+	extra []*Widget
+	// recordID: of a panel of a record drawn in another page (RecordBody),
+	// its record, else the path's
+	recordID string
+	// hosts are the drawers of the forms of its templates on the page drawn
+	hosts map[string]*tplHosts
 }
 
 // Panel makes the panel id, its owner's: made twice is an error.
@@ -216,7 +223,7 @@ func (pn *Panel) all() []*Widget {
 			}
 		}
 	}
-	return out
+	return append(out, pn.extra...)
 }
 
 // Widgets are the widgets of the panel (the dynamic too).
@@ -297,7 +304,7 @@ func WithScope(r *http.Request, s Scope) *http.Request {
 func (pn *Panel) scoped(ctx *web.EventContext) (_ *web.EventContext, ok bool) {
 	s := Scope{Panel: pn.id}
 	if pn.record != nil {
-		s.Record = ctx.R.PathValue(presets.ParamID)
+		s.Record = cmp.Or(pn.recordID, ctx.R.PathValue(presets.ParamID))
 		if s.Record == "" || !pn.readable(ctx, s.Record) {
 			return ctx, false
 		}

@@ -136,7 +136,18 @@ type Widget struct {
 	// browser), and it reloads while the page is shown. Its blocks are kept
 	// (TTL) at most the shortest.
 	Live []time.Duration
+	// template and instance: of a widget made of a template, the template and
+	// the one made (its options)
+	template *Template
+	instance Instance
 }
+
+// Template is the template the widget was made of, nil none.
+func (w *Widget) Template() *Template { return w.template }
+
+// Instance is the one made — its options — of a widget made of a template,
+// nil none.
+func (w *Widget) Instance() Instance { return w.instance }
 
 // ListAllowed is Allowed by the permission to list the model mb.
 func ListAllowed(mb *presets.ModelBuilder) func(r *http.Request) bool {
@@ -176,6 +187,9 @@ type Builder struct {
 	panels []*Panel
 	cache  sync.Map // cacheKey → cached
 	docs   func(ctx *web.EventContext, widgetID string) string
+	// templateModels are the models of the templates (their records each
+	// user's own)
+	templateModels []*presets.ModelBuilder
 	// Now is the clock (tests set it).
 	Now func() time.Time
 }
@@ -240,8 +254,10 @@ type GroupBuilder struct {
 	made    bool
 	widgets []*WidgetBuilder
 	dynamic func() []*WidgetBuilder
-	global  bool
-	records []*presets.ModelBuilder
+	// templates are the templates of its widgets the users make
+	templates []*TemplateBuilder
+	global    bool
+	records   []*presets.ModelBuilder
 }
 
 // ID is the group's id.
