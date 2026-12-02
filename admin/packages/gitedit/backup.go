@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -43,6 +45,9 @@ func (r *Repo) BackupSource() backup.SourceFunc {
 		if err := st.FS.AddTreeFrom(gitAt, gitDir, "*.lock", "gc.log"); err != nil {
 			return err
 		}
+		if r.Releases != nil {
+			return r.backupReleases(ctx, st, gitAt, wtRel)
+		}
 		out, err := r.site(ctx, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules")
 		if err != nil {
 			return err
@@ -72,6 +77,54 @@ func (r *Repo) BackupSource() backup.SourceFunc {
 		}
 		return nil
 	}
+}
+
+// backupReleases completes the source of a repository served by releases:
+// bare, nothing out of git — the client checks out the link's place
+// (worktree) of the index of the branch, made here (the releases are made
+// again of the repository, not copied).
+func (r *Repo) backupReleases(ctx context.Context, st *backup.State, gitAt, wtRel string) error {
+	head, err := r.Head(ctx)
+	if err != nil {
+		return err
+	}
+	if head != "" {
+		tmp, err := os.CreateTemp("", "gitedit-index-*")
+		if err != nil {
+			return err
+		}
+		index := tmp.Name()
+		tmp.Close()
+		os.Remove(index) // git makes it
+		defer os.Remove(index)
+		gitDir, err := filepath.Abs(r.GitDir)
+		if err != nil {
+			return err
+		}
+		cmd := exec.CommandContext(ctx, "git", "--git-dir="+gitDir, "read-tree", head)
+		cmd.Dir = filepath.Dir(gitDir)
+		cmd.Env = append(gitEnv(), "GIT_INDEX_FILE="+index, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("gitedit: the index of %s: %w: %s", head, err, strings.TrimSpace(string(out)))
+		}
+		if err := st.FS.AddGenerated(path.Join(gitAt, "index"), 0o644, func(w io.Writer) error {
+			f, err := os.Open(index)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			_, err = io.Copy(w, f)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	for k, v := range map[string]string{"git": gitAt, "worktree": wtRel, "branch": r.branch()} {
+		if err := st.FS.Meta(k, v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // statusPaths are the paths of git status --porcelain=v1 -z: "XY path\0",

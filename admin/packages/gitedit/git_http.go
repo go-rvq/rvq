@@ -176,7 +176,10 @@ func (b *Builder) validatePush(ctx context.Context, rc *fs_tools.GitReceive) err
 		}
 		defer os.RemoveAll(tmp)
 		files := filepath.Join(tmp, "files") + string(filepath.Separator)
-		env := append(append([]string{}, rc.Env...), "GIT_INDEX_FILE="+filepath.Join(tmp, "index"))
+		// an index and a worktree of their own — the repository may be bare
+		// (by releases): checkout-index asks for one (the files go to the
+		// prefix, absolute)
+		env := append(append([]string{}, rc.Env...), "GIT_INDEX_FILE="+filepath.Join(tmp, "index"), "GIT_WORK_TREE="+tmp)
 		for _, args := range [][]string{{"read-tree", u.New}, {"checkout-index", "-a", "-f", "--prefix=" + files}} {
 			cmd := exec.CommandContext(ctx, "git", args...)
 			cmd.Dir, cmd.Env = rc.GitDir, env
@@ -208,8 +211,14 @@ func (b *Builder) GitRepo(name string) *fs_tools.GitRepo {
 			if err != nil {
 				return false
 			}
-			work, err := filepath.Abs(b.Repo.WorkTree)
-			return err == nil && b.gitAllowed(r, a, dir, work, b.Repo.branch(), ActionPublish)
+			work := ""
+			if b.Repo.Releases == nil {
+				var err error
+				if work, err = filepath.Abs(b.Repo.WorkTree); err != nil {
+					return false
+				}
+			}
+			return b.gitAllowed(r, a, dir, work, b.Repo.branch(), ActionPublish)
 		},
 		Middleware: []func(http.Handler) http.Handler{func(next http.Handler) http.Handler {
 			// a push, the whole of it: no publishing meanwhile
@@ -222,8 +231,9 @@ func (b *Builder) GitRepo(name string) *fs_tools.GitRepo {
 			})
 		}},
 		// its worktree the site's (over a core.worktree of another machine),
-		// moved by PostReceive: git leaves it as it is
-		Env:    []string{"GIT_WORK_TREE=" + absPath(b.Repo.WorkTree)},
+		// moved by PostReceive: git leaves it as it is; by releases, none
+		// (bare: PostReceive makes the release)
+		Env:    b.receiveEnv(),
 		Config: []string{"receive.denyCurrentBranch=ignore", "receive.denyNonFastForwards=true", "receive.denyDeletes=true"},
 		PreReceive: func(ctx context.Context, rc *fs_tools.GitReceive) error {
 			if err := b.checkPush(ctx, rc, b.Repo.branch()); err != nil {
@@ -245,6 +255,15 @@ func (b *Builder) GitRepo(name string) *fs_tools.GitRepo {
 			}
 		},
 	}
+}
+
+// receiveEnv is the environment of a push to the repository the site
+// serves: its worktree; none by releases (bare).
+func (b *Builder) receiveEnv() []string {
+	if b.Repo.Releases != nil {
+		return nil
+	}
+	return []string{"GIT_WORK_TREE=" + absPath(b.Repo.WorkTree)}
 }
 
 // DraftGitRepo is the draft of the user of the request, by git at

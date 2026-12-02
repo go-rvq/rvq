@@ -31,13 +31,20 @@ import (
 )
 
 // Repo is the repository edited: GitDir its git directory, WorkTree the
-// files the site serves (checked out from Branch).
+// files the site serves (checked out from Branch) — or, by releases
+// (Releases set: OpenReleases), the link to the release of the branch's
+// commit, GitDir bare.
 type Repo struct {
 	GitDir   string
 	WorkTree string
 	Branch   string
 	// DraftsDir holds the drafts, one directory each.
 	DraftsDir string
+	// Releases, when set, are the site's files by releases
+	// (go-rvq/hermon-cms#2): GitDir is bare, WorkTree its link; the branch
+	// moved, its commit's release made and the link swapped to it — no
+	// worktree, nothing changed out of git.
+	Releases *Releases
 
 	// mu is held while the branch the site serves moves: a publishing, a push
 	// to it (Lock).
@@ -90,6 +97,41 @@ func OpenRepo(ctx context.Context, workTree, draftsDir string) (*Repo, error) {
 		return nil, err
 	}
 	return &Repo{GitDir: gitDir, WorkTree: workTree, Branch: strings.TrimSpace(branch), DraftsDir: draftsDir}, nil
+}
+
+// OpenReleases is the repository gitDir (bare) served by releases: the
+// releases in releasesDir, the link the site serves at link (WorkTree),
+// keep of them kept (DefaultKeep when 0), the branch its HEAD's, the drafts
+// in draftsDir. With commits and no link yet, the release of the branch is
+// made and linked.
+func OpenReleases(ctx context.Context, gitDir, link, releasesDir, draftsDir string, keep int) (*Repo, error) {
+	absGit, err := filepath.Abs(gitDir)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := os.Stat(absGit); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("gitedit: %s is no repository: %v", gitDir, err)
+	}
+	branch, err := git(ctx, filepath.Dir(absGit), "--git-dir="+absGit, "symbolic-ref", "--short", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	r := &Repo{GitDir: gitDir, WorkTree: link, Branch: strings.TrimSpace(branch), DraftsDir: draftsDir,
+		Releases: &Releases{GitDir: gitDir, Dir: releasesDir, Link: link, Keep: keep}}
+	if cur, err := r.Releases.Current(); err != nil {
+		return nil, err
+	} else if cur == "" {
+		head, err := r.Head(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if head != "" {
+			if _, err := r.Releases.Publish(ctx, head); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return r, nil
 }
 
 // Author is who commits.
@@ -548,6 +590,10 @@ func (r *Repo) site(ctx context.Context, args ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if r.Releases != nil {
+		// bare: no worktree
+		return git(ctx, filepath.Dir(gitDir), append([]string{"--git-dir=" + gitDir}, args...)...)
+	}
 	workTree, err := filepath.Abs(r.WorkTree)
 	if err != nil {
 		return "", err
@@ -579,6 +625,10 @@ func (r *Repo) Empty(ctx context.Context) (bool, error) {
 // SiteClean refuses (ErrSiteChanged) when the site's files are not the ones
 // committed: changed out of the editor, they would be overwritten.
 func (r *Repo) SiteClean(ctx context.Context) error {
+	if r.Releases != nil {
+		// the releases are read only, made of the commits
+		return nil
+	}
 	if _, err := r.site(ctx, "update-index", "-q", "--ignore-submodules", "--refresh"); err != nil {
 		return err
 	}
@@ -601,7 +651,13 @@ func (r *Repo) SiteClean(ctx context.Context) error {
 // Advance makes the site's files those of next, from those of head (""
 // or the zero id: no commit, the first files): a fast-forward of the
 // worktree (the branch moved by whoever called it).
+//
+// By releases: the release of next made and linked (head not needed).
 func (r *Repo) Advance(ctx context.Context, head, next string) error {
+	if r.Releases != nil {
+		_, err := r.Releases.Publish(ctx, next)
+		return err
+	}
 	if head == "" || strings.Trim(head, "0") == "" {
 		head = emptyTree
 	}
