@@ -165,12 +165,16 @@ func (mb *ModelBuilder) checkUnderSelf(r *http.Request) error {
 	if err := r.ParseMultipartForm(32 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		return ErrNotUnder
 	}
-	for _, name := range []string{ParamID, ParamSelectedIds} {
-		for _, v := range r.Form[name] {
-			for _, s := range strings.Split(v, ",") {
-				if s = strings.TrimSpace(s); s != "" {
-					ids = append(ids, s)
-				}
+	// an id whole, as the handlers parse it; the selected ones by ","
+	for _, v := range r.Form[ParamID] {
+		if v != "" {
+			ids = append(ids, v)
+		}
+	}
+	for _, v := range r.Form[ParamSelectedIds] {
+		for _, s := range strings.Split(v, ",") {
+			if s = strings.TrimSpace(s); s != "" {
+				ids = append(ids, s)
 			}
 		}
 	}
