@@ -218,7 +218,7 @@ func ReferenceDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, han
 	if isJSONArray(oldRaw) || isJSONArray(newRaw) {
 		return manyReferenceDiff(oldRaw, newRaw)
 	}
-	changed := fieldValue(in.OldSnap, in.Field) != fieldValue(in.NewSnap, in.Field)
+	changed := !sameFieldValue(in.OldSnap, in.NewSnap, in.Field)
 	oldC = referenceSide(in, in.OldObj, in.OldSnap, changed, false)
 	newC = referenceSide(in, in.NewObj, in.NewSnap, changed, true)
 	return oldC, newC, nil, true

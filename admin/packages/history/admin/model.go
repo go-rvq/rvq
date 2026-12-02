@@ -404,7 +404,7 @@ func (h *ModelHistory) Backfill() error {
 				changed = append(changed, h.resolved...)
 			} else {
 				for _, f := range h.resolved {
-					if fieldValue(snap, f) != fieldValue(prev, f) {
+					if !sameFieldValue(snap, prev, f) {
 						changed = append(changed, f)
 					}
 				}
@@ -441,7 +441,7 @@ func (h *ModelHistory) changedFields(recordKey string, parent histmodels.Hash, s
 	}
 	var out []string
 	for _, f := range h.resolved {
-		if fieldValue(snap, f) != fieldValue(pm, f) {
+		if !sameFieldValue(snap, pm, f) {
 			out = append(out, f)
 		}
 	}

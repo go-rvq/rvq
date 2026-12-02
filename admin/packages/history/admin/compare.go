@@ -160,7 +160,7 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 	var panels h.HTMLComponents
 	var open []string
 	for _, f := range fields {
-		if fieldValue(am, f) == fieldValue(bm, f) {
+		if sameFieldValue(am, bm, f) {
 			continue // unchanged — omit (fieldValue follows nested paths)
 		}
 		panels = append(panels, mh.fieldPanel(f, oldObj, newObj, am, bm, recordKey, aHash, withCurrent, ctx, msgr))

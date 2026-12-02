@@ -3,6 +3,7 @@ package admin
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -127,6 +128,23 @@ func fieldValue(m map[string]json.RawMessage, field string) string {
 		return s
 	}
 	return string(raw)
+}
+
+// sameFieldValue says the field has the same value in a and b: their JSON
+// compared by what it says, not by how it is written — a snapshot made now
+// against one read back from the database (jsonb writes its objects again,
+// spaced, its keys in its order).
+func sameFieldValue(a, b map[string]json.RawMessage, field string) bool {
+	ra, oka := navigateRaw(a, field)
+	rb, okb := navigateRaw(b, field)
+	if !oka || !okb {
+		return fieldValue(a, field) == fieldValue(b, field)
+	}
+	var va, vb any
+	if json.Unmarshal(ra, &va) != nil || json.Unmarshal(rb, &vb) != nil {
+		return string(ra) == string(rb)
+	}
+	return reflect.DeepEqual(va, vb)
 }
 
 // ChangedFieldsLabel formats a revision's changed fields as a nested label:

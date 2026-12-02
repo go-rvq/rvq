@@ -81,3 +81,18 @@ func TestFieldMapEmptyRevision(t *testing.T) {
 		t.Fatalf("empty revision fieldMap len = %d, want 0", len(m))
 	}
 }
+
+// A field's value the same however its JSON is written: a snapshot of now
+// against one read back from jsonb (spaced, its keys reordered) — not a
+// change; a value that differs, one.
+func TestSameFieldValue(t *testing.T) {
+	now := map[string]json.RawMessage{"Cover": json.RawMessage(`{"ID":"","Url":"","FileName":""}`), "Title": json.RawMessage(`"a"`)}
+	back := map[string]json.RawMessage{"Cover": json.RawMessage(`{"Url": "", "FileName": "", "ID": ""}`), "Title": json.RawMessage(`"a"`)}
+	if !sameFieldValue(now, back, "Cover") || !sameFieldValue(now, back, "Title") {
+		t.Error("the same values, written apart, taken for a change")
+	}
+	back["Cover"] = json.RawMessage(`{"Url": "x", "FileName": "", "ID": ""}`)
+	if sameFieldValue(now, back, "Cover") {
+		t.Error("a change not seen")
+	}
+}
