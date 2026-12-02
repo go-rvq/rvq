@@ -114,6 +114,25 @@ func (mh *ModelHistory) recordKey(ctx *web.EventContext) string {
 	return ""
 }
 
+// errRecordNotOfPath says a request named a record (its "record") other
+// than the one of its path.
+var errRecordNotOfPath = errors.New("history: the record is not the path's")
+
+// requestRecordKey is the record of a request of the revisions: its path's
+// (recordKey); a "record" the request names, only that one — what the
+// application decided of the path (its permissions, its guards) holds for
+// the record read, compared or reverted.
+func (mh *ModelHistory) requestRecordKey(ctx *web.EventContext) (string, error) {
+	key := mh.recordKey(ctx)
+	if f := ctx.R.FormValue("record"); f != "" && f != key {
+		return "", errRecordNotOfPath
+	}
+	if key == "" {
+		return "", errRecordNotOfPath
+	}
+	return key, nil
+}
+
 func decodeHash(s string) (histmodels.Hash, error) {
 	b, err := hex.DecodeString(s)
 	return histmodels.Hash(b), err

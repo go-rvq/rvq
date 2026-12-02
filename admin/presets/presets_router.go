@@ -129,13 +129,17 @@ func (b *Builder) AddWrapHandler(key string, f func(in http.Handler) (out http.H
 }
 
 func (b *Builder) WrapModel(m *ModelBuilder, pf web.PageFunc) http.Handler {
-	return b.Wrap(pf, func(p *web.PageBuilder) {
+	hd := b.Wrap(pf, func(p *web.PageBuilder) {
 		if m == nil {
 			return
 		}
 		m.registerDefaultEventFuncs()
 		p.MergeHub(m.EventsHub.Wrap(WrapEventHandler))
 	})
+	if m == nil {
+		return hd
+	}
+	return m.guarded(hd)
 }
 
 func (b *Builder) Wrap(pf web.PageFunc, doPage ...DoPageBuilder) http.Handler {

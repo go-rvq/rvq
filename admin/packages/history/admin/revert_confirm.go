@@ -65,9 +65,9 @@ func (mh *ModelHistory) revertButtonClick(recordKey, targetHash, field, fields, 
 // field), then navigates to the parent detail. Each revert records a new
 // revision (git-revert).
 func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
-	recordKey := ctx.R.FormValue("record")
-	if recordKey == "" {
-		recordKey = parentRecordKey(ctx)
+	recordKey, err := mh.requestRecordKey(ctx)
+	if err != nil {
+		return
 	}
 	hash, err := decodeHash(ctx.R.FormValue("hash"))
 	if err != nil {
@@ -140,9 +140,8 @@ type changeRow struct {
 // revertChanges computes, per affected field, the change rows between the current
 // value and the value after the revert. Only fields that actually change appear.
 func (mh *ModelHistory) revertChanges(ctx *web.EventContext) (recordKey string, byField [][2]any, err error) {
-	recordKey = ctx.R.FormValue("record")
-	if recordKey == "" {
-		recordKey = parentRecordKey(ctx)
+	if recordKey, err = mh.requestRecordKey(ctx); err != nil {
+		return
 	}
 	hash, err := decodeHash(ctx.R.FormValue("hash"))
 	if err != nil {

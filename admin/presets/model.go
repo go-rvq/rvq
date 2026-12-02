@@ -53,7 +53,9 @@ type ModelBuilder struct {
 	parent *ModelBuilder
 	// recursion makes it the child of itself too (Recursive)
 	recursion *recursion
-	model     interface{}
+	// guards check each request of its pages (Guard)
+	guards []func(r *http.Request) error
+	model  interface{}
 
 	ModelBuilderConfigAttributes
 

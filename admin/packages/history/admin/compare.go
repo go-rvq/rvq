@@ -59,7 +59,10 @@ func (mh *ModelHistory) compareEventName() string { return "history_compare_" + 
 // compareEvent re-renders the comparison into its portal with the a/b the button
 // passed (swapped, to invert).
 func (mh *ModelHistory) compareEvent(ctx *web.EventContext) (r web.EventResponse, err error) {
-	recordKey := ctx.R.FormValue("record")
+	recordKey, err := mh.requestRecordKey(ctx)
+	if err != nil {
+		return
+	}
 	a, err := decodeHash(ctx.R.FormValue("a"))
 	if err != nil {
 		return
