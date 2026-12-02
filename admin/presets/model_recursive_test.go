@@ -2,6 +2,7 @@ package presets_test
 
 import (
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -45,6 +46,7 @@ func TestRecursive(t *testing.T) {
 	}
 	u := func(i uint) *uint { return &i }
 	db.Create(&recFolder{ID: 1, Name: "F"})
+	db.Create(&recFolder{ID: 2, Name: "Other"})
 	for _, n := range []recNode{
 		{ID: 1, FolderID: 1, Title: "Alpha"},
 		{ID: 2, FolderID: 1, ParentID: u(1), Title: "Beta"},
@@ -75,10 +77,14 @@ func TestRecursive(t *testing.T) {
 			return in(m, params, ctx)
 		}
 	})
-	nodes.Recursive(func(ctx *web.EventContext, id model.ID) (out []model.ID, err error) {
+	nodes.Recursive(func(r *http.Request, parents model.IDSlice, id model.ID) (out []model.ID, err error) {
 		var n recNode
 		if err = db.First(&n, id.String()).Error; err != nil {
 			return
+		}
+		// of the folder the path names
+		if len(parents) == 0 || fmt.Sprint(n.FolderID) != parents[0].String() {
+			return nil, presets.ErrNotUnder
 		}
 		for n.ParentID != nil {
 			var up recNode
@@ -168,6 +174,15 @@ func TestRecursive(t *testing.T) {
 		body := w.Body.String()
 		i := strings.Index(body, "error")
 		t.Errorf("saved under Beta: %q %s", g.Title, body[max(0, i-200):min(len(body), i+400)])
+	}
+
+	// a node under a folder it is not of (a path made by hand): refused,
+	// nothing of it shown
+	if code, body = get("/admin/folders/2/nodes/2/nodes"); code == 200 && strings.Contains(body, "Gamma") {
+		t.Errorf("Beta's children under another folder: %d", code)
+	}
+	if code, body = get("/admin/folders/2/nodes/2/nodes/3"); code == 200 && strings.Contains(body, "Gamma") {
+		t.Errorf("Gamma under another folder: %d", code)
 	}
 
 	// the folders: as they were

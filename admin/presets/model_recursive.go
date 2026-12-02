@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -11,8 +12,15 @@ import (
 
 // AncestorsFunc are the ids of the ancestors of the record id of a recursive
 // model, the outermost first (none of one at the top): a tree's
-// (x/nestedset's Ancestors).
-type AncestorsFunc func(ctx *web.EventContext, id ID) ([]ID, error)
+// (x/nestedset's Ancestors) — the record under parents (the ids of the
+// model's parents, as the request carries them: the task of an item), else
+// ErrNotUnder: a request whose path puts a record under parents it is not of
+// is refused.
+type AncestorsFunc func(r *http.Request, parents IDSlice, id ID) ([]ID, error)
+
+// ErrNotUnder says a record of a recursive model is not under the parents the
+// request names (AncestorsFunc).
+var ErrNotUnder = errors.New("presets: the record is not under its parents")
 
 // recursion is what makes a model the child of itself (Recursive).
 type recursion struct {
@@ -100,6 +108,11 @@ func (mb *ModelBuilder) parseSelfParent(r *http.Request, ids IDSlice) (IDSlice, 
 	if err != nil {
 		return nil, err
 	}
+	// the record above really under the parents the path names — what the
+	// permissions and the breadcrumb are decided by
+	if _, err := mb.recursion.ancestors(r, ids, id); err != nil {
+		return nil, err
+	}
 	return append(ids, id), nil
 }
 
@@ -113,7 +126,7 @@ func (mb *ModelBuilder) breadcrumbParents(ctx *web.EventContext, parentsID IDSli
 	}
 	d := mb.Depth()
 	above := parentsID[len(parentsID)-1]
-	ancestors, err := mb.recursion.ancestors(ctx, above)
+	ancestors, err := mb.recursion.ancestors(ctx.R, parentsID[:d], above)
 	if err != nil {
 		return nil, nil, err
 	}
