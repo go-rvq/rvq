@@ -195,6 +195,15 @@ type Messages struct {
 	EmptyPushWhat                     string `i18n:"hint='What pushing the first files does.'"`
 	EmptyPushNew                      string `i18n:"hint='Label of the commands that make a repository of a folder of files.'"`
 	EmptyPushCommand                  string `i18n:"hint='Label of the command that pushes the first files.'"`
+	ReleasesTab                       string `i18n:"hint='Tab of the releases of the site: the directories of the commits published, the link of the site to one of them.'"`
+	ReleasesHint                      string `i18n:"hint='Explains the releases: each publishing makes the release of its commit and swaps the site to it at once; going back is swapping to a release kept.', fields=(;'%d'='how many are kept')"`
+	ReleaseCurrent                    string `i18n:"hint='Chip of the release the site serves now.'"`
+	ReleaseAt                         string `i18n:"hint='When a release was made the one the site serves.', fields=(;'%s'='the date and time')"`
+	ReleaseBehind                     string `i18n:"hint='Said when the branch is ahead of the release served (after going back): the next publishing makes the release of its commit.', fields=(;'%s'='the short id of the commit of the branch')"`
+	NoReleases                        string `i18n:"hint='Said when there is no release yet.'"`
+	RollbackAction                    string `i18n:"label='Go back to a release', hint='Action that makes the site serve a release kept (going back to it).'"`
+	RollbackAction_Desc               string `i18n:"hint='Description of the permission of going back to a release.'"`
+	RolledBack                        string `i18n:"hint='Shown once the site serves the release chosen.', fields=(;'%s'='the short id of its commit')"`
 }
 
 var Messages_en_US = &Messages{
@@ -366,6 +375,15 @@ var Messages_en_US = &Messages{
 	EmptyPushWhat:                     "A push of the branch publishes at once, checked as Publish does (the templates compile).",
 	EmptyPushNew:                      "In the folder of the files",
 	EmptyPushCommand:                  "Push",
+	ReleasesTab:                       "Releases",
+	ReleasesHint:                      "Each publishing makes the release of its commit and swaps the site to it at once; the last %d are kept, and the site goes back to one of them at once.",
+	ReleaseCurrent:                    "current",
+	ReleaseAt:                         "served since %s",
+	ReleaseBehind:                     "The branch is at %s, ahead of the release served: the next publishing makes the release of its commit.",
+	NoReleases:                        "No release yet: the first publishing makes one.",
+	RollbackAction:                    "Go back to this one",
+	RollbackAction_Desc:               "Makes the site serve a release kept, at once (the branch does not move).",
+	RolledBack:                        "The site serves the release of %s.",
 }
 
 var Messages_pt_BR = &Messages{
@@ -537,4 +555,13 @@ var Messages_pt_BR = &Messages{
 	EmptyPushWhat:                     "Um push do branch publica na hora, conferido como em Publicar (os templates compilam).",
 	EmptyPushNew:                      "Na pasta dos arquivos",
 	EmptyPushCommand:                  "Enviar",
+	ReleasesTab:                       "Releases",
+	ReleasesHint:                      "Cada publicação faz a release do seu commit e troca o site para ela de uma vez; as %d últimas são guardadas, e o site volta a uma delas na hora.",
+	ReleaseCurrent:                    "atual",
+	ReleaseAt:                         "servida desde %s",
+	ReleaseBehind:                     "O ramo está em %s, à frente da release servida: a próxima publicação faz a release do commit dele.",
+	NoReleases:                        "Nenhuma release ainda: a primeira publicação faz uma.",
+	RollbackAction:                    "Voltar a esta",
+	RollbackAction_Desc:               "Faz o site servir uma release guardada, na hora (o ramo não se move).",
+	RolledBack:                        "O site serve a release de %s.",
 }

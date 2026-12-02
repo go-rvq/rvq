@@ -13,6 +13,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/x/i18n"
 	"github.com/go-rvq/rvq/x/packages/backup"
+	"github.com/go-rvq/rvq/x/perm"
 )
 
 // releasesRepo is a repository served by releases, opened: a bare
@@ -161,5 +162,55 @@ func TestReleasesRepoPush(t *testing.T) {
 	}
 	if h, _ := repo.Head(ctx); h != head {
 		t.Error("a push refused moved the branch")
+	}
+}
+
+// The page of a repository by releases: the tab of the releases, the
+// current marked; going back to the one before — the link swapped, the
+// branch as it was, said —; refused with no !rollback.
+func TestReleasesPage(t *testing.T) {
+	ctx := context.Background()
+	repo, _ := releasesRepo(t)
+	first, _ := repo.Head(ctx)
+	var invalid error
+	h, _ := appOn(t, repo, &invalid, allowAll(), nil)
+	doAction(h, ActionCommit, nil, nil) // the draft made
+	draft := filepath.Join(repo.DraftsDir, "u1")
+	os.WriteFile(filepath.Join(draft, "index.gadx"), []byte("second\n"), 0o644)
+	doAction(h, ActionCommit, nil, [][2]string{{"Message", "second"}})
+	doAction(h, ActionPublish, nil, nil)
+	second, _ := repo.Head(ctx)
+	if second == first {
+		t.Fatal("not published")
+	}
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/admin/site-files", nil))
+	body := w.Body.String()
+	for _, want := range []string{"data-releases-tab", "data-release-current", "data-rollback=&#39;" + first} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s in the page", want)
+		}
+	}
+
+	w = doAction(h, ActionRollback, [][2]string{{"commit", first}}, nil)
+	if cur, _ := repo.Releases.Current(); cur != first {
+		t.Fatalf("not rolled back: %s %.300s", cur, w.Body.String())
+	}
+	if h, _ := repo.Head(ctx); h != second {
+		t.Error("the branch moved")
+	}
+	if got := read(t, filepath.Join(repo.WorkTree, "index.gadx")); got != "old\n" {
+		t.Errorf("the site after going back: %q", got)
+	}
+	if !strings.Contains(w.Body.String(), "data-release-behind") {
+		t.Error("the branch ahead not said")
+	}
+
+	// no !rollback: refused
+	h2, _ := appOn(t, repo, &invalid, allowAll(policyOn(perm.Denied, "admin:/site-files:!rollback")), nil)
+	doAction(h2, ActionRollback, [][2]string{{"commit", second}}, nil)
+	if cur, _ := repo.Releases.Current(); cur != first {
+		t.Errorf("rolled back with no !rollback: %s", cur)
 	}
 }

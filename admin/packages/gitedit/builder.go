@@ -322,6 +322,8 @@ func (b *Builder) Install(p *presets.Builder) error {
 		ActionPublish: func(m *Messages) (string, string) { return m.PublishAction, m.PublishAction_Desc },
 		ActionDiscard: func(m *Messages) (string, string) { return m.DiscardAction, m.DiscardAction_Desc },
 		ActionReset:   func(m *Messages) (string, string) { return m.ResetAction, m.ResetAction_Desc },
+		// a repository by releases: going back to one
+		ActionRollback: func(m *Messages) (string, string) { return m.RollbackAction, m.RollbackAction_Desc },
 	} {
 		b.page.Page().PermActionInfo(presets.ActionPerm(action),
 			func(ctx context.Context) string { t, _ := words(b.msgs(ctx)); return t },
@@ -616,6 +618,8 @@ func (b *Builder) setupActions(p *presets.Builder, pg *presets.PageBuilder) {
 		})
 	}
 
+	b.setupRollback(pg)
+
 	commit := action(ActionCommit, ActionCommit).Icon("mdi-source-commit").
 		SetI18nLabel(label(func(m *Messages) string { return m.CommitAction }))
 	form := presets.NewModelBuilder(p, &CommitForm{}, presets.ModelConfig().SetModuleKey(MessagesKey))
@@ -830,6 +834,12 @@ func (b *Builder) pageFunc(ctx *web.EventContext) (r web.PageResponse, err error
 	if b.hasGit(ctx) {
 		tabItems = append(tabItems, v.VTab(h.Text(m.GitTab)).Value("git").PrependIcon("mdi-git"))
 		windows = append(windows, v.VTabsWindowItem(b.gitView(ctx, m)).Value("git"))
+	}
+	// the releases of the site (a repository by releases)
+	if b.Repo.Releases != nil {
+		tabItems = append(tabItems, v.VTab(h.Text(m.ReleasesTab)).Value("releases").PrependIcon("mdi-package-variant-closed").
+			Attr("data-releases-tab", true))
+		windows = append(windows, v.VTabsWindowItem(web.Portal(b.releasesView(ctx, m)).Name(releasesPortal)).Value("releases"))
 	}
 	tabItems = append(tabItems, v.VTab(h.Text(m.OpenIDE)).Value("open").PrependIcon("mdi-open-in-new").
 		Attr("href", b.EditorURL(ctx.R)).Attr("target", "_blank").Attr("data-open-ide", true))

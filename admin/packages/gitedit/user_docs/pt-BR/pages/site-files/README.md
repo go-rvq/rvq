@@ -78,4 +78,5 @@ de acesso no lugar da senha (veja **Pelo git**).
 
 Cada ação é uma permissão da página: vê-la (`@get`), mudar os arquivos do
 rascunho (`!edit`), `!commit`, `!update`, `!publish`, `!discard`, `!reset` e
-`!preview` — publicar pode ser dado a menos gente que editar.
+`!preview`; por releases, `!rollback` (voltar a uma release) — publicar pode
+ser dado a menos gente que editar.

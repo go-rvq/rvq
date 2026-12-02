@@ -79,5 +79,5 @@ in place of the password (see **By git**).
 
 Each action is a permission of the page: seeing it (`@get`), changing the
 files of the draft (`!edit`), `!commit`, `!update`, `!publish`, `!discard`,
-`!reset` and `!preview` — publishing can be given to fewer people than
-editing.
+`!reset` and `!preview`; by releases, `!rollback` (going back to a release) —
+publishing can be given to fewer people than editing.
