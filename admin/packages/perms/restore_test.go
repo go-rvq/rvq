@@ -131,6 +131,29 @@ func TestRestoreRecords(t *testing.T) {
 	}
 }
 
+// The application's rule (MayRestore): a record it refuses, though of
+// @restore, is not restored — nor any of the others asked with it.
+func TestRestoreMayRestore(t *testing.T) {
+	db, mb := restoreApp(t)
+	SetupTrash(mb, db, TrashOptions{MayRestore: func(_ *web.EventContext, obj any) bool {
+		return obj.(*restoreThing).Name != "two"
+	}})
+	all := ctxOf("admin:things:{@trash, <*>:@restore}")
+	err := restoreRecords(all, mb, db, false, []string{"1", "2"})
+	if err == nil || !strings.Contains(err.Error(), "two") {
+		t.Errorf("two refused: %v", err)
+	}
+	if got := deletedIDs(db); !slices.Equal(got, []uint{1, 2, 3}) {
+		t.Errorf("restored though refused: deleted %v", got)
+	}
+	if err := restoreRecords(all, mb, db, false, []string{"1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := deletedIDs(db); !slices.Equal(got, []uint{2, 3}) {
+		t.Errorf("deleted %v, want [2 3]", got)
+	}
+}
+
 type trashParent struct {
 	ID        uint
 	Name      string

@@ -29,6 +29,11 @@ type TrashOptions struct {
 	// OnRestore, when set, is called with the restored ids after a successful
 	// restore (e.g. to write an audit record).
 	OnRestore func(ctx *web.EventContext, ids []string) error
+	// MayRestore, when set, says whether the user of ctx may restore the
+	// deleted record obj — the application's rule of the record (its owner,
+	// its parent's access), beside the permission of the model: checked of
+	// each record before any is restored; one refused, none restored.
+	MayRestore func(ctx *web.EventContext, obj any) bool
 }
 
 // SetupTrash turns a soft-delete listing into a trash-enabled one, gated by the
@@ -41,13 +46,16 @@ type TrashOptions struct {
 // FilterTabsFunc, set before or after, keeps it.
 //
 // Once per model: a second call (the model's own, after AutoTrash's, say)
-// only completes the options of the first — its OnRestore, a TableName the
-// first lacked —, no second tab nor action.
+// only completes the options of the first — its OnRestore, its MayRestore, a
+// TableName the first lacked —, no second tab nor action.
 func SetupTrash(mb *presets.ModelBuilder, db *gorm.DB, opts TrashOptions) {
 	trashSetupsMu.Lock()
 	if prev := trashSetups[mb]; prev != nil {
 		if opts.OnRestore != nil {
 			prev.OnRestore = opts.OnRestore
+		}
+		if opts.MayRestore != nil {
+			prev.MayRestore = opts.MayRestore
 		}
 		if prev.TableName == "" {
 			prev.TableName = opts.TableName
@@ -180,8 +188,9 @@ const (
 )
 
 // restoreRecords brings back the deleted records of the ids of mb: who may
-// browse its trash (@trash), each of them of its permission (@restore) —
-// one not, none restored (the error names them). Then TrashOptions.OnRestore.
+// browse its trash (@trash), each of them of its permission (@restore) and
+// of the application's rule (TrashOptions.MayRestore) — one not, none
+// restored (the error names them). Then TrashOptions.OnRestore.
 func restoreRecords(ctx *web.EventContext, mb *presets.ModelBuilder, db *gorm.DB, deletion bool, ids []string) error {
 	if mb.Permissioner().ReqListDo(ctx.R, PermTrash).Denied() {
 		return perm.PermissionDenied
@@ -199,7 +208,8 @@ func restoreRecords(ctx *web.EventContext, mb *presets.ModelBuilder, db *gorm.DB
 		if err = db.Session(&gorm.Session{NewDB: true}).Unscoped().Table(opts.TableName).Where(obj).First(obj).Error; err != nil {
 			return err
 		}
-		if mb.Permissioner().ReqObjectActioner(ctx.R, obj, PermRestore).Denied() {
+		if mb.Permissioner().ReqObjectActioner(ctx.R, obj, PermRestore).Denied() ||
+			(opts.MayRestore != nil && !opts.MayRestore(ctx, obj)) {
 			refused = append(refused, mb.RecordTitle(obj, ctx))
 		}
 	}
