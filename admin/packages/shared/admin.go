@@ -62,6 +62,13 @@ type ModelOptions struct {
 	ReadScope bool
 	// Bypass says who sees every record (the administrator).
 	Bypass func(r *http.Request) bool
+	// May, when set, decides — beside the permissions of the model — whether
+	// the user of ctx may do action on the record id (its id in the model):
+	// ActionShare (and changing or revoking an access), ActionAccesses and
+	// ActionHistory (seeing them), ActionTransferOwner. The application's
+	// rule of the record (a role on it, its owner); nil, the permissions
+	// alone.
+	May func(ctx *web.EventContext, id, action string) bool
 }
 
 // The actions of the detail of a model shared.
@@ -226,6 +233,13 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 	verifier := func(ctx *web.EventContext) *perm.Verifier {
 		return mb.Permissioner().ReqListDo(ctx.R, PermShare)
 	}
+	// may is the application's rule of the record (ModelOptions.May)
+	may := func(ctx *web.EventContext, id, action string) error {
+		if o.May != nil && !o.May(ctx, id, action) {
+			return perm.PermissionDenied
+		}
+		return nil
+	}
 	dt := mb.Detailing()
 
 	// share: a user or a group, a role — asked to the owner by e-mail
@@ -233,6 +247,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 		SetI18nLabel(func(ctx context.Context) string { return msgs(ctx).ShareTitle }).
 		SetVerifier(verifier).
 		ComponentFunc(func(id string, ctx *web.EventContext) (h.HTMLComponent, error) {
+			if err := may(ctx, id, ActionShare); err != nil {
+				return nil, err
+			}
 			m := msgs(ctx.Context())
 			body := h.Div(
 				v.VAutocomplete().Label(m.Subject).Items(s.choices(ctx.R.Context(), m)).ItemTitle("title").ItemValue("value").
@@ -248,6 +265,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 			return body, nil
 		}).
 		UpdateFunc(func(id string, ctx *web.EventContext) error {
+			if err := may(ctx, id, ActionShare); err != nil {
+				return err
+			}
 			roleID, err := uuid.Parse(ctx.R.FormValue(fieldRole))
 			if err != nil {
 				return ErrRole
@@ -275,12 +295,18 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 	dt.Action(ActionAccesses).Icon("mdi-account-key-outline").
 		SetI18nLabel(func(ctx context.Context) string { return msgs(ctx).AccessesTitle }).
 		ComponentFunc(func(id string, ctx *web.EventContext) (h.HTMLComponent, error) {
+			if err := may(ctx, id, ActionAccesses); err != nil {
+				return nil, err
+			}
 			return s.accessesBody(ctx, mb, res.Name, id, recordOf(id))
 		})
 
 	mb.RegisterEventFunc(evShareRole, func(ctx *web.EventContext) (r web.EventResponse, err error) {
 		if ver := verifier(ctx); ver != nil && ver.Denied() {
 			return r, perm.PermissionDenied
+		}
+		if err := may(ctx, ctx.R.FormValue(paramRecord), ActionShare); err != nil {
+			return r, err
 		}
 		roleID, err := uuid.Parse(ctx.R.FormValue(paramRole))
 		if err != nil {
@@ -303,6 +329,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 		if ver := verifier(ctx); ver != nil && ver.Denied() {
 			return r, perm.PermissionDenied
 		}
+		if err := may(ctx, ctx.R.FormValue(paramRecord), ActionShare); err != nil {
+			return r, err
+		}
 		if err := s.Revoke(ctx.R.Context(), res.Name, recordOf(ctx.R.FormValue(paramRecord)), ctx.R.FormValue(paramSubject),
 			currentUser(ctx.R), originOf(ctx.R)); err != nil {
 			presets.ShowMessage(&r, err.Error(), "error")
@@ -317,6 +346,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 	dt.Action(ActionHistory).Icon("mdi-history").
 		SetI18nLabel(func(ctx context.Context) string { return msgs(ctx).HistoryTitle }).
 		ComponentFunc(func(id string, ctx *web.EventContext) (h.HTMLComponent, error) {
+			if err := may(ctx, id, ActionHistory); err != nil {
+				return nil, err
+			}
 			return s.historyBody(ctx, res.Name, recordOf(id))
 		})
 
@@ -326,6 +358,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 			SetI18nLabel(func(ctx context.Context) string { return msgs(ctx).TransferOwner }).
 			SetVerifier(verifier).
 			ComponentFunc(func(id string, ctx *web.EventContext) (h.HTMLComponent, error) {
+				if err := may(ctx, id, ActionTransferOwner); err != nil {
+					return nil, err
+				}
 				m := msgs(ctx.Context())
 				var users []map[string]string
 				for _, c := range s.listUsers(ctx.R.Context()) {
@@ -339,6 +374,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 				), nil
 			}).
 			UpdateFunc(func(id string, ctx *web.EventContext) error {
+				if err := may(ctx, id, ActionTransferOwner); err != nil {
+					return err
+				}
 				keep, _ := uuid.Parse(ctx.R.FormValue(fieldKeep))
 				if _, err := s.TransferOwner(ctx.R.Context(), res.Name, recordOf(id), ctx.R.FormValue(fieldNewOwner), keep,
 					currentUser(ctx.R), originOf(ctx.R)); err != nil {
