@@ -57,10 +57,12 @@ type Node struct {
 	Left, Right, Depth int
 }
 
-// rows is the query of the rows of the scope of the tree.
+// rows is the query of the rows of the scope of the tree; a nil scope:
+// the scope of the node of the reads by a node (Ancestors, Subtree: its
+// interval is of its own tree), every row else.
 func (t Tree) rows(tx *gorm.DB, scope any) *gorm.DB {
 	q := tx.Table(t.Table)
-	if t.Scope != "" {
+	if t.Scope != "" && scope != nil {
 		q = q.Where(t.Scope+" = ?", scope)
 	}
 	if t.Where != "" {
@@ -121,7 +123,7 @@ func (t Tree) Ancestors(tx *gorm.DB, scope any, id string) ([]Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	return t.selectNodes(t.rows(tx, scope).
+	return t.selectNodes(t.sameTree(tx, scope, id).
 		Where(t.left()+" < ? AND "+t.right()+" > ?", n.Left, n.Right).Order(t.left()))
 }
 
@@ -131,8 +133,18 @@ func (t Tree) Subtree(tx *gorm.DB, scope any, id string) ([]Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	return t.selectNodes(t.rows(tx, scope).
+	return t.selectNodes(t.sameTree(tx, scope, id).
 		Where(t.left()+" >= ? AND "+t.right()+" <= ?", n.Left, n.Right).Order(t.left()))
+}
+
+// sameTree is the rows of the tree of the node id: of scope, or — nil — of
+// the scope of the node itself.
+func (t Tree) sameTree(tx *gorm.DB, scope any, id string) *gorm.DB {
+	q := t.rows(tx, scope)
+	if t.Scope != "" && scope == nil {
+		q = q.Where(t.Scope+" = (?)", tx.Table(t.Table).Select(t.Scope).Where(t.id()+" = ?", id))
+	}
+	return q
 }
 
 func (t Tree) node(tx *gorm.DB, scope any, id string) (Node, error) {

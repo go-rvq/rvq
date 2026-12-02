@@ -113,6 +113,9 @@ func TestTree(t *testing.T) {
 	if anc, _ := tree.Ancestors(db, "s", "d"); ids(anc) != "a,c" {
 		t.Errorf("ancestors of d: %s", ids(anc))
 	}
+	if anc, _ := tree.Ancestors(db, nil, "d"); ids(anc) != "a,c" {
+		t.Errorf("ancestors of d, of its own tree: %s", ids(anc))
+	}
 	if sub, _ := tree.Subtree(db, "s", "a"); ids(sub) != "a,b,c,d" {
 		t.Errorf("subtree of a: %s", ids(sub))
 	}
