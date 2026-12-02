@@ -170,4 +170,32 @@ func (mb *ModelBuilder) SetupRoutes(mux *http.ServeMux) {
 	for _, f := range mb.itemRouteSetuper {
 		f(mux, itemRoutePath)
 	}
+
+	// the level under a record of itself (Recursive): the same pages
+	if mb.recursion != nil && !mb.singleton {
+		mb.setupSelfRoutes(mux, mb.selfPath(routePath, mb.selfPlaceholder()))
+	}
+}
+
+// setupSelfRoutes mounts the pages of the model — its listing, its new form,
+// a record's detail and edit — at routePath, its level under a record of
+// itself (Recursive).
+func (mb *ModelBuilder) setupSelfRoutes(mux *http.ServeMux, routePath string) {
+	handle := func(pattern string, hd http.Handler) {
+		mux.Handle(pattern, hd)
+		if routesDebug {
+			log.Printf("mounted url: %s\n", pattern)
+		}
+	}
+	handle(routePath, mb.p.WrapModel(mb, mb.p.layoutFunc(mb.BindPageFunc(mb.listing.GetPageFunc()), mb.layoutConfig)))
+	if !mb.creatingDisabled {
+		handle(routePath+"/new", mb.p.WrapModel(mb, mb.p.detailLayoutFunc(mb.BindPageFunc(mb.editing.GetCreatingPageFunc()), mb.layoutConfig)))
+	}
+	item := routePath + "/{id}"
+	if mb.hasDetailing {
+		handle(item, mb.p.WrapModel(mb, mb.p.detailLayoutFunc(mb.BindPageFunc(mb.detailing.GetPageFunc()), mb.layoutConfig)))
+	}
+	if !mb.editingDisabled {
+		handle(item+"/edit", mb.p.WrapModel(mb, mb.p.detailLayoutFunc(mb.BindPageFunc(mb.editing.GetPageFunc()), mb.layoutConfig)))
+	}
 }

@@ -1,0 +1,125 @@
+package presets
+
+import (
+	"fmt"
+	"net/http"
+
+	h "github.com/go-rvq/htmlgo"
+	"github.com/go-rvq/rvq/web"
+	. "github.com/go-rvq/rvq/x/ui/vuetify"
+)
+
+// AncestorsFunc are the ids of the ancestors of the record id of a recursive
+// model, the outermost first (none of one at the top): a tree's
+// (x/nestedset's Ancestors).
+type AncestorsFunc func(ctx *web.EventContext, id ID) ([]ID, error)
+
+// recursion is what makes a model the child of itself (Recursive).
+type recursion struct {
+	ancestors AncestorsFunc
+}
+
+// Recursive makes the model — a child of another (AddChild) — the child of
+// itself too, at any depth (go-rvq/rvq#23): the records under a record of
+// it. Its addresses are two, whatever the depth:
+//
+//	<parent>/{parent_N_id}/<model>[/{id}…]                   under its parent (the top)
+//	<parent>/{parent_N_id}/<model>/{parent_M_id}/<model>[…]  under a record of itself
+//
+// — a record's the same at every depth. The breadcrumb goes through the
+// ancestors of the record above (ancestors: a tree's, kept by the
+// application — x/nestedset), each its title and its link; a row has the
+// item of its children. What a level lists — the records at the top, the
+// ones under a record — is the application's, by the ids of the parents
+// (ParentsModelID: the last, the record above). Its other children hang from
+// its top level.
+func (mb *ModelBuilder) Recursive(ancestors AncestorsFunc) *ModelBuilder {
+	if mb.parent == nil {
+		panic(fmt.Sprintf("presets: %q is recursive with no parent: AddChild it first", mb.id))
+	}
+	mb.recursion = &recursion{ancestors: ancestors}
+	label := mb.pluralLabel
+	mb.AddRowMenuItem(label, func(ctx *RecordMenuItemContext) h.HTMLComponent {
+		parents := ParentsModelID(ctx.Ctx.R)
+		if d := mb.Depth(); len(parents) > d {
+			parents = parents[:d]
+		}
+		ids := append(parents, mb.MustParseRecordID(ctx.ID))
+		if mb.permissioner.Lister(ctx.Ctx.R, ids...).Denied() {
+			return nil
+		}
+		return VListItem(
+			web.Slot(VIcon(mb.menuIconOrDefault())).Name(VSlotPrepend),
+			VListItemTitle(h.Text(mb.TTitlePlural(ctx.Ctx.Context()))),
+		).Href(mb.Info().ListingHref(ids...)).Attr("data-recursive-children", mb.id)
+	})
+	return mb
+}
+
+// IsRecursive says the model is the child of itself (Recursive).
+func (mb *ModelBuilder) IsRecursive() bool { return mb.recursion != nil }
+
+func (mb *ModelBuilder) menuIconOrDefault() string {
+	if mb.menuIcon != "" {
+		return mb.menuIcon
+	}
+	return "mdi-file-tree-outline"
+}
+
+// underSelf says parentID — of a request of the model — is of its level
+// under a record of itself: one id more than its parents (the last, that
+// record's).
+func (mb *ModelBuilder) underSelf(parentID []ID) bool {
+	return mb.recursion != nil && len(parentID) > mb.Depth()
+}
+
+// selfPath is the path of the level under a record of itself: of base (the
+// path of the level of its parents' ids), the record's id (or its
+// placeholder) and its name.
+func (mb *ModelBuilder) selfPath(base, record string) string {
+	return base + "/" + record + "/" + mb.uriName
+}
+
+// selfPlaceholder is the placeholder of the record above, in the routes of
+// the level under a record of itself.
+func (mb *ModelBuilder) selfPlaceholder() string {
+	return fmt.Sprintf("{parent_%d_id}", mb.Depth())
+}
+
+// parseSelfParent adds to ids the record above of a request of the level
+// under a record of itself.
+func (mb *ModelBuilder) parseSelfParent(r *http.Request, ids IDSlice) (IDSlice, error) {
+	if mb.recursion == nil {
+		return ids, nil
+	}
+	s := r.PathValue(fmt.Sprintf("parent_%d_id", mb.Depth()))
+	if s == "" {
+		return ids, nil
+	}
+	id, err := mb.ParseRecordID(s)
+	if err != nil {
+		return nil, err
+	}
+	return append(ids, id), nil
+}
+
+// breadcrumbParents are the models and the ids of the breadcrumb of a
+// request of the model: of its level under a record of itself, the ancestors
+// of that record between its parents and it.
+func (mb *ModelBuilder) breadcrumbParents(ctx *web.EventContext, parentsID IDSlice) ([]*ModelBuilder, IDSlice, error) {
+	parents := mb.Parents()
+	if !mb.underSelf(parentsID) {
+		return parents, parentsID, nil
+	}
+	d := mb.Depth()
+	above := parentsID[len(parentsID)-1]
+	ancestors, err := mb.recursion.ancestors(ctx, above)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := append(append(append(IDSlice{}, parentsID[:d]...), ancestors...), above)
+	for range append(ancestors, above) {
+		parents = append(parents, mb)
+	}
+	return parents, ids, nil
+}

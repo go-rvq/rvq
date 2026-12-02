@@ -83,7 +83,8 @@ func (mb *ModelBuilder) ParseParentsID(r *http.Request) (ids IDSlice, err error)
 			}
 		}
 	}
-	return
+	// under a record of itself (Recursive): that record
+	return mb.parseSelfParent(r, ids)
 }
 
 type ParentsModelIDResolver func(r *http.Request) (ids IDSlice, err error)

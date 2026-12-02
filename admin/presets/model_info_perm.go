@@ -25,6 +25,11 @@ func (i *ModelInfo) Permissioner() *ModelPermissioner {
 
 func (p *ModelPermissioner) Verifier(id ID, parentID ...ID) (v *perm.Verifier) {
 	switch {
+	case p.parent == nil && p.mb.underSelf(parentID):
+		// under a record of itself (Recursive): that record's
+		n := len(parentID)
+		v = p.Verifier(parentID[n-1], parentID[:p.mb.Depth()]...)
+		v.SnakeOn(p.mb.id)
 	case p.parent != nil:
 		v = p.parent.Verifier(id, parentID...)
 		v.SnakeOn(p.mb.id)
@@ -61,6 +66,13 @@ func (p *ModelPermissioner) rootVerifier() *perm.Verifier {
 }
 
 func (p *ModelPermissioner) ListVerifier(parentID ...ID) (v *perm.Verifier) {
+	if p.mb.underSelf(parentID) {
+		// under a record of itself (Recursive): that record's
+		n := len(parentID)
+		v = p.Verifier(parentID[n-1], parentID[:p.mb.Depth()]...)
+		v.SnakeOn(p.mb.id)
+		return
+	}
 	if p.mb.parent != nil {
 		var pid ID
 		pid, parentID = p.parentOf(parentID)

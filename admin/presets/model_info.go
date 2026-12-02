@@ -88,6 +88,11 @@ func (i *ModelInfo) Schema() model.Schema {
 }
 
 func (i ModelInfo) ListingHref(parentID ...ID) string {
+	if i.mb.underSelf(parentID) {
+		// under a record of itself: of its parents' level, that record
+		d := i.mb.Depth()
+		return i.mb.selfPath(i.ListingHref(parentID[:d]...), parentID[len(parentID)-1].String())
+	}
 	s := i.mb.p.prefix + "/" + i.mb.URI()
 	for i, id := range parentID {
 		s = strings.Replace(s, "{parent_"+strconv.Itoa(i)+"_id}", id.String(), 1)
@@ -104,6 +109,10 @@ func (i ModelInfo) ListingHrefCtx(ctx *web.EventContext) string {
 }
 
 func (i ModelInfo) UpdateHref(parentID ...ID) string {
+	if i.mb.underSelf(parentID) && i.mb.editing.mb == i.mb && i.mb.saveURI == "" {
+		d := i.mb.Depth()
+		return i.mb.selfPath(i.UpdateHref(parentID[:d]...), parentID[len(parentID)-1].String())
+	}
 	s := i.mb.p.prefix + "/" + i.mb.SaveURI()
 	for i, id := range parentID {
 		s = strings.Replace(s, "{parent_"+strconv.Itoa(i)+"_id}", id.String(), 1)

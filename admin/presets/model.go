@@ -51,7 +51,9 @@ type ModelBuilderOption interface {
 
 type ModelBuilder struct {
 	parent *ModelBuilder
-	model  interface{}
+	// recursion makes it the child of itself too (Recursive)
+	recursion *recursion
+	model     interface{}
 
 	ModelBuilderConfigAttributes
 
@@ -809,8 +811,13 @@ func (mb *ModelBuilder) LoadBreadCrumbs(ctx *web.EventContext) (records []any, e
 	if len(parentsID) == 0 {
 		appendRootGroups(ctx, bc, mb.Root().MenuGroup())
 	} else {
-		parents := mb.Parents()
-		if records, err = AddModelsTreeToBreadcrumb(true, ctx, parents, parentsID, bc); err != nil {
+		// of the level under a record of itself (Recursive), the ancestors
+		// of that record too
+		parents, ids, perr := mb.breadcrumbParents(ctx, parentsID)
+		if perr != nil {
+			return nil, perr
+		}
+		if records, err = AddModelsTreeToBreadcrumb(true, ctx, parents, ids, bc); err != nil {
 			return
 		}
 		// its own menu groups, the ones its parent has not
