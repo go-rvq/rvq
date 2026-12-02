@@ -1,7 +1,9 @@
 package admin
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-rvq/rvq/admin/model"
@@ -95,6 +97,36 @@ func TestUpdateChainsRevision(t *testing.T) {
 	revs, _ = mh.Chain(key)
 	if len(revs) != 2 {
 		t.Fatalf("unchanged re-save added a revision: %d, want 2", len(revs))
+	}
+}
+
+// TestBackToOlderState: a record back to what an older revision was (A, B,
+// A) has a revision of it — the current one, its parent B's —; saved again
+// unchanged, none more; B again, one more.
+func TestBackToOlderState(t *testing.T) {
+	_, mb, mh := setupHistory(t)
+	obj := &histDoc{Title: "A", Body: "<p>one</p>"}
+	save(t, mb, obj, model.ID{})
+	key := mb.MustRecordID(obj).String()
+	for _, title := range []string{"B", "A", "A", "B"} {
+		obj.Title = title
+		save(t, mb, obj, mb.MustRecordID(obj))
+	}
+	revs, err := mh.Chain(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titles []string
+	for i, r := range revs {
+		var title string
+		json.Unmarshal(r.Fields.Data["Title"], &title)
+		titles = append(titles, title)
+		if i > 0 && string(r.Parent) != string(revs[i-1].Hash) {
+			t.Errorf("revision %d: parent %x, want %x", i, r.Parent, revs[i-1].Hash)
+		}
+	}
+	if got := strings.Join(titles, ","); got != "A,B,A,B" {
+		t.Errorf("the revisions: %s, want A,B,A,B", got)
 	}
 }
 

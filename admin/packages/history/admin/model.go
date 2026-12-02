@@ -586,7 +586,25 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 	sum := sha256.Sum256(append([]byte(prefix), data...))
 	hash := histmodels.Hash(sum[:])
 
+	parent, err := h.latestHash(recordKey)
+	if err != nil {
+		return nil, false, err
+	}
+
 	if event == "" {
+		// a save that changed nothing of the current revision: none
+		if parent != nil {
+			same, err := h.changedFields(recordKey, parent, snap)
+			if err != nil {
+				return nil, false, err
+			}
+			if len(same) == 0 {
+				return parent, false, nil
+			}
+		}
+		// back to what an older revision was (A, B, A again): a revision of
+		// its own — the current one —, its hash folding its parent (the hash
+		// is the key)
 		var exists int64
 		if err = h.db.Table(h.table).
 			Where("hash = ? AND record_key = ?", hash, recordKey).
@@ -594,13 +612,9 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 			return nil, false, err
 		}
 		if exists > 0 {
-			return hash, false, nil
+			sum = sha256.Sum256(append([]byte(prefix+parent.String()+"\x00"), data...))
+			hash = histmodels.Hash(sum[:])
 		}
-	}
-
-	parent, err := h.latestHash(recordKey)
-	if err != nil {
-		return nil, false, err
 	}
 
 	// The fields whose value changed from the parent (all of them on the first
