@@ -203,6 +203,16 @@ func TestRecursive(t *testing.T) {
 	if g.Title == "stolen" {
 		t.Error("Gamma saved under Alpha")
 	}
+	// its id in the body, another in the query: each checked
+	mb = multipartestutils.NewMultipartBuilder().PageURL("/admin/folders/1/nodes/1/nodes").
+		EventFunc(actions.Update).Query(presets.ParamID, "2").AddField(presets.ParamID, "3").AddField("Title", "stolen")
+	w = httptest.NewRecorder()
+	req = mb.BuildEventFuncRequest()
+	b.ServeHTTP(w, req.WithContext(web.WithSkipFormSign(req.Context())))
+	db.First(&g, 3)
+	if g.Title == "stolen" {
+		t.Error("Gamma saved under Alpha by its id in the body")
+	}
 	if code, _ = get("/admin/folders/1/nodes/1/nodes?selected_ids=2,3"); code != http.StatusNotFound {
 		t.Errorf("Gamma selected under Alpha: %d", code)
 	}

@@ -160,13 +160,18 @@ func (mb *ModelBuilder) checkUnderSelf(r *http.Request) error {
 	if s := r.PathValue("id"); s != "" {
 		ids = append(ids, s)
 	}
-	q := r.URL.Query()
-	if s := q.Get(ParamID); s != "" {
-		ids = append(ids, s)
+	// every value, of the query and of the body — what the handlers read
+	// (FormValue) among them
+	if err := r.ParseMultipartForm(32 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return ErrNotUnder
 	}
-	for _, s := range strings.Split(q.Get(ParamSelectedIds), ",") {
-		if s = strings.TrimSpace(s); s != "" {
-			ids = append(ids, s)
+	for _, name := range []string{ParamID, ParamSelectedIds} {
+		for _, v := range r.Form[name] {
+			for _, s := range strings.Split(v, ",") {
+				if s = strings.TrimSpace(s); s != "" {
+					ids = append(ids, s)
+				}
+			}
 		}
 	}
 	for _, s := range ids {
