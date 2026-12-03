@@ -7,6 +7,8 @@ export {}
 
 declare module 'vue' {
   export interface GlobalComponents {
+    ActionBar: typeof import('./src/lib/ActionBar.vue')['default']
+    ActionBarItem: typeof import('./src/lib/ActionBarItem.vue')['default']
     AddressField: typeof import('./src/lib/AddressField.vue')['default']
     AdvancedSelect: typeof import('./src/lib/AdvancedSelect.vue')['default']
     Autocomplete: typeof import('./src/lib/Autocomplete.vue')['default']

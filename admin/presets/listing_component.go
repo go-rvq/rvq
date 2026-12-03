@@ -158,7 +158,10 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 		// click carries the selected_ids. Selection changes go through
 		// updateListingDialog, which re-renders this portal so those buttons pick
 		// up the current selection (otherwise they keep the initial, empty one).
-		actionsComponent = web.Portal(actionsComponent).Name(lcb.portals.Actions())
+		// a bar of its own in the portal (vx-action-bar), the room the head of
+		// the dialog leaves it (Grow)
+		actionsComponent = vx.VXActionBarItem(web.Portal(vx.VXActionBar(actionsComponent).MoreLabel(msgr.MoreActions)).
+			Name(lcb.portals.Actions())).Grow(true)
 	}
 
 	var filterBar h.HTMLComponent

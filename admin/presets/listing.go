@@ -1530,7 +1530,8 @@ func (b *ListingBuilder) updateListingDialog(ctx *web.EventContext) (r web.Event
 		// current selected_ids (their click carries the selection).
 		UpdatePortal(
 			lcb.portals.Actions(),
-			lcb.actionsComponent(MustGetMessages(ctx.Context()), ctx, true),
+			vx.VXActionBar(lcb.actionsComponent(MustGetMessages(ctx.Context()), ctx, true)).
+				MoreLabel(MustGetMessages(ctx.Context()).MoreActions),
 		)
 	if IsListingSelectMany(ctx) {
 		// the done at the bottom, with the current selected_ids

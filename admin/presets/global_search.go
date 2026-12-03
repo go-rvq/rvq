@@ -217,11 +217,6 @@ func (b *Builder) globalSearchBar(ctx *web.EventContext, m *Messages) h.HTMLComp
 			h.Span(m.SearchAdmin).Class("text-medium-emphasis flex-grow-1 text-left"),
 			h.Tag("kbd").Children(h.Text("Ctrl K")).Class("rvq-global-search__kbd ml-4"),
 		)
-	icon := VBtn("").Icon("mdi-magnify").Variant(VariantText).
-		Class("d-md-none").
-		Attr("title", m.SearchAdmin).Attr("aria-label", m.SearchAdmin).
-		Attr("@click", "vars.gs.show()")
-
 	results := VList(
 		h.Template(
 			VListSubheader(h.Text("{{ it.header }}")).Attr("v-if", "it.header"),
@@ -272,7 +267,17 @@ func (b *Builder) globalSearchBar(ctx *web.EventContext, m *Messages) h.HTMLComp
 	return h.Tag("user-component").
 		Attr(":assign", "[[vars, {gs: vars.gs || {open: false, q: '', groups: [], sel: 0, loading: false, seq: 0}}]]").
 		Attr(":setup", "[("+globalSearchScript(menu, m.SearchMenu, url)+")]").
-		Children(field, icon, palette)
+		Children(field, palette)
+}
+
+// globalSearchIcon is the search of the admin on a narrow screen: its icon,
+// in the bar of the top (in its menu, when it does not fit), that opens the
+// palette.
+func globalSearchIcon(m *Messages) h.HTMLComponent {
+	return VBtn("").Icon("mdi-magnify").Variant(VariantText).
+		Class("d-md-none").
+		Attr("title", m.SearchAdmin).Attr("aria-label", m.SearchAdmin).
+		Attr("@click", "vars.gs.show()")
 }
 
 // globalSearchScript runs once a page: the acts of the search (vars.gs) and

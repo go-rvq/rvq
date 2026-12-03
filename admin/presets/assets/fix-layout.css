@@ -215,10 +215,39 @@
 }
 
 /* the search of the top bar (global_search.go): a field that opens the
-   palette */
-.rvq-app-bar__search {
-    flex: 0 1 420px;
+   palette — in the middle of the room between the start (the menu, the
+   brand) and the end (its items, the user: a vx-action-bar, its content's
+   width and the room left); on a narrow screen no field (its icon in the bar
+   at the end) */
+.rvq-app-bar__start {
+    flex: 0 1 auto;
     min-width: 0;
+}
+.rvq-app-bar__search {
+    flex: 4 1 0;
+    min-width: 0;
+}
+.rvq-app-bar .vx-action-bar.rvq-app-bar__user {
+    flex: 1 1 auto;
+}
+@media (max-width: 959px) {
+    .rvq-app-bar__search {
+        display: none !important;
+    }
+}
+
+/* the bar of the page: its title its own width, up to more than a half, the
+   actions the rest (vx-action-bar: what does not fit in its menu) */
+.rvq-page-header__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 60%;
+    overflow: hidden;
+}
+.rvq-page-header__title .v-toolbar-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .rvq-global-search__field {
     width: 100%;

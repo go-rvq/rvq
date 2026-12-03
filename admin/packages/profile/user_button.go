@@ -101,7 +101,7 @@ func (c *Builder) UserButton(b *presets.Builder) func(ctx *web.EventContext) h.H
 					h.Div(
 						h.Div(h.Text(displayName(u))).Class("text-body-2 font-weight-medium text-truncate").Style("max-width: 160px"),
 						h.Div(h.Text(u.GetRoles().FirstName())).Class("text-caption text-medium-emphasis text-truncate").Style("max-width: 160px"),
-					).Class("d-none d-sm-flex flex-column align-start ml-2").Style("line-height: 1.15"),
+					).Class("d-none d-sm-flex flex-column align-start ml-2 vx-action-bar__wide").Style("line-height: 1.15"),
 					VIcon("mdi-chevron-down").Size(SizeSmall).Class("ml-1 d-none d-sm-flex"),
 				).Class("d-flex align-center"),
 			)

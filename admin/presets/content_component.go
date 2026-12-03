@@ -147,16 +147,14 @@ func (b *ContentComponentBuilder) BuildOverlay() h.HTMLComponent {
 		tag.SetTitle(b.Title)
 	}
 
-	if b.PrimaryAction != nil {
-		headerRight = append(headerRight, b.PrimaryAction)
-	}
-
 	if len(headerLeft) > 0 {
 		tag.SetSlotPrependToolbar(headerLeft...)
 	}
 
-	if len(headerRight) > 0 {
-		tag.SetSlotAppendToolbar(headerRight...)
+	// the actions at the right, what does not fit in a menu (the primary one
+	// always there)
+	if bar := b.actionBar(headerRight, true); bar.Len() > 0 {
+		tag.SetSlotAppendToolbar(bar)
 	}
 
 	if len(b.PrependHeader) > 0 {
@@ -242,10 +240,11 @@ func (b *ContentComponentBuilder) BuildOverlay() h.HTMLComponent {
 }
 
 func (b *ContentComponentBuilder) BuildPage() (comp h.HTMLComponent) {
-	topActions := append(b.TopLeftActions, b.TopRightActions...)
+	topActions := append(append(h.HTMLComponents{}, b.TopLeftActions...), b.TopRightActions...)
 
+	// the primary one never in the menu of the bar of the page
 	if b.PrimaryAction != nil {
-		topActions = append(topActions, b.PrimaryAction)
+		topActions = append(topActions, vx.VXActionBarItem(b.PrimaryAction).Pinned(true))
 	}
 
 	// in a portal of the page (Content): no header of the layout to put the
@@ -305,9 +304,22 @@ func (b *ContentComponentBuilder) BuildPage() (comp h.HTMLComponent) {
 func (b *ContentComponentBuilder) contentHeader(topActions h.HTMLComponents) h.HTMLComponent {
 	return VToolbar(
 		h.If(b.Title != "", VToolbarTitle(b.Title)),
-		VSpacer(),
-		topActions,
+		b.actionBar(topActions, false),
 	).Density(DensityCompact).Flat(true).Color("transparent").Class("border-b rvq-content-header")
+}
+
+// actionBar is the row of actions: what does not fit in its width goes to a
+// menu at its end (vx-action-bar); with the primary action (primary), that
+// one never.
+func (b *ContentComponentBuilder) actionBar(actions h.HTMLComponents, primary bool) *vx.VXActionBarBuilder {
+	bar := vx.VXActionBar(actions...)
+	if primary && b.PrimaryAction != nil {
+		bar.Add(vx.VXActionBarItem(b.PrimaryAction).Pinned(true))
+	}
+	if b.Context != nil {
+		bar.MoreLabel(MustGetMessages(b.Context.Context()).MoreActions)
+	}
+	return bar
 }
 
 func (b *ContentComponentBuilder) Notice(v any) *ContentComponentBuilder {

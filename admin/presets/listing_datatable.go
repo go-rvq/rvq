@@ -694,7 +694,8 @@ func (lcb *ListingComponentBuilder) actionsComponent(
 	if !b.mb.creatingDisabled && b.CanCreate(ctx) {
 		if b.newBtnFunc != nil {
 			if btn := b.newBtnFunc(ctx); btn != nil {
-				actionBtns = append(actionBtns, b.newBtnFunc(ctx))
+				// never in the bar's menu, as the default one
+				actionBtns = append(actionBtns, vx.VXActionBarItem(btn).Pinned(true))
 			}
 		} else if b.mb.permissioner.ReqCreator(ctx.R).Allowed() {
 			// The create form is hosted by the listing (see FormHost there): this
@@ -705,11 +706,11 @@ func (lcb *ListingComponentBuilder) actionsComponent(
 			if openNew == "" {
 				openNew = ListingNewScope + ".show = true"
 			}
-			// the new record: the action in evidence of the bar, its icon alone
-			// (its title the tooltip)
-			actionBtns = append(actionBtns, PageBarIconButton("mdi-plus", MustGetMessages(ctx.Context()).New, true).
+			// the new record: the action in evidence of the bar, its icon
+			// alone (its title the tooltip), never in the bar's menu
+			actionBtns = append(actionBtns, vx.VXActionBarItem(PageBarIconButton("mdi-plus", MustGetMessages(ctx.Context()).New, true).
 				Attr("data-event", "new").
-				Attr("@click", openNew))
+				Attr("@click", openNew)).Pinned(true))
 
 		}
 	}

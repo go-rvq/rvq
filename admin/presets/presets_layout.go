@@ -101,23 +101,33 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 			profile = b.profileFunc(ctx)
 		}
 
+		// the items of the top bar and the user: what does not fit in a menu at
+		// the end (vx-action-bar), the user never
+		topBarEnd := vx.VXActionBar(globalSearchIcon(m), b.topBarItemsOf(ctx)).
+			MoreLabel(m.MoreActions).
+			Class("rvq-app-bar__user")
+		if profile != nil {
+			topBarEnd.Add(vx.VXActionBarItem(profile).Pinned(true))
+		}
+
 		// the top bar: opens and closes the menu, the brand, the user (their
 		// button, their notifications: the ProfileFunc); the progress of the
 		// requests at its foot
 		topBar := VAppBar(
 			h.Div(
-				VBtn("").
-					Icon("mdi-menu").
-					Variant(VariantText).
-					Attr("title", m.MenuToggle).
-					Attr("aria-label", m.MenuToggle).
-					Attr("@click.stop", "vars.navDrawer = !vars.navDrawer"),
-				h.Div(b.RunBrandFunc(ctx)).Class("rvq-app-bar__brand"),
-				VSpacer(),
-				// the search of the admin (Ctrl K), in the middle
+				h.Div(
+					VBtn("").
+						Icon("mdi-menu").
+						Variant(VariantText).
+						Attr("title", m.MenuToggle).
+						Attr("aria-label", m.MenuToggle).
+						Attr("@click.stop", "vars.navDrawer = !vars.navDrawer"),
+					h.Div(b.RunBrandFunc(ctx)).Class("rvq-app-bar__brand"),
+				).Class("rvq-app-bar__start d-flex align-center ga-2"),
+				// the search of the admin (Ctrl K), in the middle; on a narrow
+				// screen its icon, in the bar at the end
 				h.Div(b.globalSearchBar(ctx, m)).Class("rvq-app-bar__search d-flex justify-center"),
-				VSpacer(),
-				h.Div(b.topBarItemsOf(ctx), profile).Class("rvq-app-bar__user d-flex align-center ga-1"),
+				topBarEnd,
 				// the theme kept in the browser, taken again as the page opens
 				// (the toggle of the menu of the user mounts only with it open)
 				h.Div(h.Tag("vx-theme-toggle").Attr("storage-key", UserMenuThemeStorageKey)).Style("display: none"),
@@ -243,7 +253,10 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 				web.Slot(
 					VTooltip(
 						web.Slot(
+							// its name read aloud (and in the menu of the bar, when
+							// out of it); its tooltip the title
 							PageBarIconButton("mdi-printer", "", false).
+								Attr("aria-label", m.PrinterOptions.Title).
 								Class("noprint").
 								Attr("v-bind", "Vue.mergeProps(menu, tooltip)"),
 						).
@@ -333,12 +346,12 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 						VAppBar(
 							h.Div(
 								// the title; the actions at the end, with it or without
-								// (a page not found has none)
+								// (a page not found has none) — what does not fit in
+								// a menu at the end (vx-action-bar)
 								h.Div(h.If(!titleDisabled && innerPr.PageTitle != "",
 									VToolbarTitle(innerPr.PageTitle),
-								)).Class("mr-auto"),
-								actions,
-								menuCloser,
+								)).Class("rvq-page-header__title"),
+								vx.VXActionBar(actions, menuCloser).MoreLabel(m.MoreActions).Class("rvq-page-header__actions"),
 							).Class("d-flex align-center mx-2 border-b w-100 rvq-page-header").Style("height: 48px"),
 						).Elevation(0).Class("rvq-page__toolbar"),
 					),
