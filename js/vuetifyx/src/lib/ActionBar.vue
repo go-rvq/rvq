@@ -76,6 +76,7 @@ const layout = () => {
   }
   pending = true
   frame = requestAnimationFrame(async () => {
+    unlabel()
     for (const it of items) {
       it.out.value = false
     }
@@ -137,10 +138,37 @@ const place = () => {
   pos.value = { top: `${r.bottom + 4}px`, right: `${Math.max(window.innerWidth - r.right, 8)}px` }
 }
 
-const toggle = () => {
+// labels names, in the menu, the actions of an icon alone — by their label
+// or their title (their tooltip's text) —, a span of their own; none in the
+// bar
+const LABEL = 'vx-action-bar__label'
+const unlabel = () => {
+  for (const el of [bar.value, panel.value]) {
+    el?.querySelectorAll('.' + LABEL).forEach((x) => x.remove())
+  }
+}
+const labels = () => {
+  panel.value?.querySelectorAll(':scope > .vx-action-bar__item').forEach((it) => {
+    const btn = it.querySelector('.v-btn, button, a') as HTMLElement | null
+    if (!btn || btn.querySelector('.' + LABEL) || (btn.innerText ?? btn.textContent ?? '').trim() !== '') {
+      return
+    }
+    const name = btn.getAttribute('aria-label') || btn.getAttribute('title') || ''
+    if (name) {
+      const span = document.createElement('span')
+      span.className = LABEL
+      span.textContent = name
+      ;(btn.querySelector('.v-btn__content') || btn).after(span)
+    }
+  })
+}
+
+const toggle = async () => {
   open.value = !open.value
   if (open.value) {
     place()
+    await nextTick()
+    labels()
   }
 }
 
@@ -265,7 +293,8 @@ defineExpose({ items, open, tight, layout })
   min-width: 200px;
   max-width: calc(100vw - 16px);
   max-height: 70vh;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 4px 0;
 }
 /* an action in the menu: a line of it — its icon, its title (an icon's
@@ -291,9 +320,14 @@ defineExpose({ items, open, tight, layout })
 .vx-action-bar__overflow > .vx-action-bar__item .v-btn .v-btn__prepend {
   margin-inline: 0 12px;
 }
-.vx-action-bar__overflow > .vx-action-bar__item .v-btn--icon[aria-label]::after {
-  content: attr(aria-label);
+/* the name of an action of an icon alone (its label, its title): beside it
+   (labels(), a span of its own — Vuetify's ::after is its overlay) */
+.vx-action-bar__overflow > .vx-action-bar__item .v-btn .vx-action-bar__label {
   margin-inline-start: 12px;
   font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

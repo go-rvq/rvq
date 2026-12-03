@@ -129,6 +129,7 @@ type Messages struct {
 	Theme                                      string                 `i18n:"hint='Item of the menu of the user that turns the theme light or dark.'"`
 	MenuToggle                                 string                 `i18n:"hint='Title of the button of the top bar that opens and closes the side menu.'"`
 	MoreActions                                string                 `i18n:"hint='Title of the button of the bar of the page that opens its menu of more actions.'"`
+	NotificationsTitle                         string                 `i18n:"hint='Title of the bell of the top bar (the notifications): its name read aloud, its label in a menu.'"`
 	CollapseMenu                               string                 `i18n:"hint='Button at the foot of the main menu that shows its icons alone.'"`
 	Reload                                     string                 `i18n:"hint='Button beside the search of a listing that loads it again.'"`
 	SearchAdmin                                string                 `i18n:"hint='The search of the top bar of the admin (the field, its placeholder).'"`
@@ -358,6 +359,7 @@ var Messages_en_US = &Messages{
 	Theme:                                      "Theme",
 	MenuToggle:                                 "Open or close the menu",
 	MoreActions:                                "More actions",
+	NotificationsTitle:                         "Notifications",
 	CollapseMenu:                               "Collapse menu",
 	Reload:                                     "Reload",
 	SearchAdmin:                                "Search the admin",
@@ -525,6 +527,7 @@ var Messages_pt_BR = &Messages{
 	Theme:                                      "Tema",
 	MenuToggle:                                 "Abrir ou fechar o menu",
 	MoreActions:                                "Mais ações",
+	NotificationsTitle:                         "Notificações",
 	CollapseMenu:                               "Recolher menu",
 	Reload:                                     "Recarregar",
 	SearchAdmin:                                "Pesquisar no admin",

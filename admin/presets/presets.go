@@ -1445,6 +1445,8 @@ func (b *Builder) notificationCenter(ctx *web.EventContext) (er web.EventRespons
 					).Content(total).Floating(true).Color("red"),
 				).Else(icon),
 			).Attr("v-bind", "props").
+				// its name read aloud, its label in the menu of the bar
+				Attr("aria-label", MustGetMessages(ctx.Context()).NotificationsTitle).
 				Density(DensityCompact).
 				Variant(VariantText),
 			// .Class("ml-1")

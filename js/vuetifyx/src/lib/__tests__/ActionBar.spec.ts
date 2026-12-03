@@ -135,6 +135,12 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
   expect(inBar()).toEqual(['a', 'c'])
   expect(inMenu()).toEqual(['b'])
   expect(panel().querySelector('[data-id=b]')!.textContent).toBe('b:1')
+
+  // opened: an action of an icon alone named by its label; one with a text,
+  // not again
+  ;(bar().querySelector('.vx-action-bar__more') as HTMLElement).click()
+  await flushPromises()
+  expect(panel().querySelector('[data-id=b]')!.parentElement!.querySelector('.vx-action-bar__label')).toBeNull()
   expect(bar().classList.contains('vx-action-bar--tight')).toBe(true)
 
   barWidth = 400
@@ -154,5 +160,36 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
   vm.layout()
   await flushPromises()
   expect(inBar()).toEqual(['a', 'b', 'c'])
+  w.unmount()
+})
+
+// an action of an icon alone, in the menu: its label (or its title) beside
+// it, a span of its own; back in the bar, none
+it('vx-action-bar: the name of an icon in its menu', async () => {
+  const vuetify = createVuetify({ components, directives })
+  widths.x = 300
+  widths.y = 300
+  barWidth = 350
+  const w = mount(
+    defineComponent({
+      setup: () => () =>
+        h(ActionBar, null, () => [
+          h(ActionBarItem, null, () => h('button', { 'data-id': 'x' }, 'X')),
+          h(ActionBarItem, null, () => h('button', { 'data-id': 'y', title: 'Ajuda' }, h('i', { class: 'mdi-help' })))
+        ])
+    }),
+    { attachTo: document.body, global: { plugins: [vuetify] } }
+  )
+  await flushPromises()
+  const panel = () => document.querySelector('.vx-action-bar__overflow')!
+  expect(panel().querySelector('[data-id=y]')).not.toBeNull()
+  ;(document.querySelector('.vx-action-bar__more') as HTMLElement).click()
+  await flushPromises()
+  expect(panel().querySelector('[data-id=y] + .vx-action-bar__label, [data-id=y] .vx-action-bar__label, .vx-action-bar__label')!.textContent).toBe('Ajuda')
+
+  barWidth = 700
+  ;(w.findComponent(ActionBar).vm as any).layout()
+  await flushPromises()
+  expect(document.querySelector('.vx-action-bar__label')).toBeNull()
   w.unmount()
 })

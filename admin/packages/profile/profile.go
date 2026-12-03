@@ -299,6 +299,8 @@ func NotificationBell(b *presets.Builder, ctx *web.EventContext) h.HTMLComponent
 					VBadge(icon).Content(total).Dot(true).Color("error"),
 				).Else(icon),
 			).Attr("v-bind", "props").Attr("data-notification-bell", true).
+				// its name read aloud, its label in the menu of the bar
+				Attr("aria-label", presets.MustGetMessages(ctx.Context()).NotificationsTitle).
 				// the size of the other icons of the top bar
 				Variant(VariantText),
 		),
