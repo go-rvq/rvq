@@ -43,6 +43,16 @@ func WithLocales(locales ...string) Option {
 	}
 }
 
+// WithLocalesFunc makes the locales a SEO is made of — when missing: the
+// global one at the start, a model's when registered — those f reads of
+// db then (the site's locales of its table), not the ones of WithLocales
+// fixed before it is read: a locale none has is never made.
+func WithLocalesFunc(f func(db *gorm.DB) ([]string, error)) Option {
+	return func(b *Builder) {
+		b.localesFunc = f
+	}
+}
+
 func WithGlobalSEOName(name string) Option {
 	return func(b *Builder) {
 		name = strings.TrimSpace(name)
@@ -102,11 +112,13 @@ type Builder struct {
 	// key == val.Name
 	registeredSEO map[interface{}]*SEO
 
-	locales   []string
-	db        *gorm.DB
-	seoRoot   *SEO
-	inherited bool
-	afterSave func(ctx context.Context, settingName string, locale string) error // hook called after saving
+	locales []string
+	// localesFunc, when set, reads the locales of the SEOs made (WithLocalesFunc)
+	localesFunc func(db *gorm.DB) ([]string, error)
+	db          *gorm.DB
+	seoRoot     *SEO
+	inherited   bool
+	afterSave   func(ctx context.Context, settingName string, locale string) error // hook called after saving
 
 	// helpSections holds the context-specific help body (Global/Page/Post + the
 	// merge) mounted inside the common help frame, keyed by help context (see
@@ -188,7 +200,7 @@ func (b *Builder) RegisterSEO(name string, model ...interface{}) *SEO {
 		b.registeredSEO[modelType] = seo
 	}
 
-	if err := insertIfNotExists(b.db, seoName, b.locales); err != nil {
+	if err := b.insertIfNotExists(b.db, seoName); err != nil {
 		panic(err)
 	}
 	return seo
@@ -593,6 +605,22 @@ func isAbsoluteURL(str string) bool {
 	return false
 }
 
+// insertIfNotExists inserts the seo of each locale (localesFunc's, read of
+// db now, else WithLocales'), the ones missing; of no locale read, none.
+func (b *Builder) insertIfNotExists(db *gorm.DB, seoName string) error {
+	if b.localesFunc == nil || db == nil {
+		return insertIfNotExists(db, seoName, b.locales)
+	}
+	locales, err := b.localesFunc(db)
+	if err != nil {
+		return err
+	}
+	if len(locales) == 0 {
+		return nil
+	}
+	return insertIfNotExists(db, seoName, locales)
+}
+
 // insertIfNotExists inserts the specified seo with the specified locales into the database.
 // if the seo already exists, it will not be inserted into the database.
 func insertIfNotExists(db *gorm.DB, seoName string, locales []string) error {
@@ -622,5 +650,5 @@ const GlobalKey lifecycle.Key = "rvq/seo/global"
 
 // seedGlobal makes the global SEO of each locale, when missing.
 func (b *Builder) seedGlobal(db *gorm.DB) error {
-	return insertIfNotExists(db, b.seoRoot.name, b.locales)
+	return b.insertIfNotExists(db, b.seoRoot.name)
 }
