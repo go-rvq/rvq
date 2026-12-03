@@ -3,6 +3,7 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/go-rvq/rvq/web"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -117,6 +118,14 @@ func TestGlobalSearch(t *testing.T) {
 	if groups := search("kiwi"); len(groups) != 1 || len(groups[0].Items) != 1 ||
 		!strings.HasPrefix(groups[0].Items[0].Href, "/admin/gs-notes/2/lines/1") {
 		t.Errorf("a child with its parents: its record under them, got %+v", groups)
+	}
+
+	// its link the model's (GlobalSearchHref): a page of the app
+	lines.GlobalSearchHref(func(_ *web.EventContext, obj any) string {
+		return fmt.Sprintf("/admin/board?line=%d", obj.(*GSLine).ID)
+	})
+	if groups := search("kiwi"); len(groups) != 1 || !strings.HasPrefix(groups[0].Items[0].Href, "/admin/board?line=1") {
+		t.Errorf("the link of the model: %+v", groups)
 	}
 
 	// the page: the bar of the search, Ctrl K, the menu's items for it

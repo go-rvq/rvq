@@ -55,6 +55,15 @@ func (mb *ModelBuilder) GlobalSearchParents(parents func(obj any) IDSlice) *Mode
 	return mb
 }
 
+// GlobalSearchHref makes the link of a record the search of the top bar
+// found f's — a path of the admin, its prefix too as the model's links (a
+// page of the app that shows it: a list with the record open) — in place
+// of its form's or its detail's.
+func (mb *ModelBuilder) GlobalSearchHref(f func(ctx *web.EventContext, obj any) string) *ModelBuilder {
+	mb.globalSearchHref = f
+	return mb
+}
+
 // globalSearch is GlobalSearchEvent.
 func (b *Builder) globalSearch(ctx *web.EventContext) (r web.EventResponse, err error) {
 	q := strings.TrimSpace(ctx.R.FormValue("q"))
@@ -153,6 +162,11 @@ func (b *Builder) globalSearchModel(ctx *web.EventContext, mb *ModelBuilder, q s
 		href := mb.Info().EditingHref(id, parents...)
 		if mb.hasDetailing {
 			href = mb.Info().DetailingHref(id, parents...)
+		}
+		if mb.globalSearchHref != nil {
+			if h := mb.globalSearchHref(ctx, obj); h != "" {
+				href = h
+			}
 		}
 		g.Items = append(g.Items, globalSearchItem{
 			Title: mb.RecordTitle(obj, ctx),

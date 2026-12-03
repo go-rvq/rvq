@@ -71,6 +71,8 @@ type ModelBuilder struct {
 	// globalSearchParents: the ids of the parents of a record of a child the
 	// search of the top bar looks in (GlobalSearchParents)
 	globalSearchParents func(obj any) IDSlice
+	// globalSearchHref, when set, is the link of a record found (GlobalSearchHref)
+	globalSearchHref func(ctx *web.EventContext, obj any) string
 	// noRecordStateStamp turns off the state-hash fallback of the optimistic
 	// lock for a model with no UpdatedAt (see SetRecordStateStamp).
 	noRecordStateStamp bool
