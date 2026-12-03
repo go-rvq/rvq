@@ -110,8 +110,12 @@ func NewListingBuilder(mb *ModelBuilder, fieldsBuilder FieldsBuilder) *ListingBu
 
 	strType := reflect.TypeOf("")
 	for _, field := range fieldsBuilder.fields {
+		// the text columns (by their gorm column; none of a field gorm
+		// leaves out)
 		if field.structField != nil && field.structField.Type == strType {
-			lb.searchColumns = append(lb.searchColumns, field.ColumnName())
+			if c := field.ColumnName(); c != "" {
+				lb.searchColumns = append(lb.searchColumns, c)
+			}
 		}
 	}
 	lb.CreatingRestriction = NewRestriction(lb, func(r *Restriction[*ListingBuilder]) {

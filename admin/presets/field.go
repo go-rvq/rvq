@@ -276,7 +276,21 @@ func (b *FieldBuilder) String() string {
 	return b.name
 }
 
+// ColumnName is the column of the field: the column of its gorm tag
+// (`gorm:"column:usage_key"`), else its name in snake case; none ("") of a
+// field gorm leaves out (`gorm:"-"`).
 func (b *FieldBuilder) ColumnName() string {
+	if b.structField != nil {
+		for _, part := range strings.Split(b.structField.Tag.Get("gorm"), ";") {
+			part = strings.TrimSpace(part)
+			if part == "-" || strings.HasPrefix(part, "-:") {
+				return ""
+			}
+			if c, ok := strings.CutPrefix(part, "column:"); ok && c != "" {
+				return c
+			}
+		}
+	}
 	return strcase.ToSnake(b.NameLabel.name)
 }
 

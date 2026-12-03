@@ -210,6 +210,9 @@ func (b *DataOperatorBuilder) Prepare(mode Mode, obj interface{}, id model.ID, p
 	return db
 }
 
+// bareColumnReg is a column named alone (no table, no expression).
+var bareColumnReg = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+
 func (b *DataOperatorBuilder) Search(obj interface{}, params *presets.SearchParams, ctx *web.EventContext) (r interface{}, totalCount int, err error) {
 	if len(params.KeywordColumns) > 0 && len(params.Keyword) > 0 {
 		var (
@@ -217,7 +220,14 @@ func (b *DataOperatorBuilder) Search(obj interface{}, params *presets.SearchPara
 			args []interface{}
 		)
 
+		// a column of the model's of no table (a listing's default: its
+		// fields') of its table — a join of a table of a column of the same
+		// name (the listing of a relation) made it ambiguous
+		sch, _ := schema.Parse(obj, &sync.Map{}, b.db.NamingStrategy)
 		for _, c := range params.KeywordColumns {
+			if sch != nil && bareColumnReg.MatchString(c) && sch.FieldsByDBName[c] != nil {
+				c = `"#TABLE#"."` + c + `"`
+			}
 			segs = append(segs, fmt.Sprintf("%s ILIKE ?", c))
 			kw := wildcardReg.ReplaceAllString(params.Keyword, `\$0`)
 			args = append(args, fmt.Sprintf("%%%s%%", kw))
