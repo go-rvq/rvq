@@ -92,7 +92,10 @@ func (b *Builder) switcherBody(ctx *web.EventContext) h.HTMLComponent {
 	}
 	for _, w := range all {
 		sub := ""
-		if w.OfGroups() {
+		switch {
+		case w.System:
+			sub = m.OfSystem
+		case w.OfGroups():
 			sub = m.OfGroup
 		}
 		items = append(items, item(iconOf(w), w.Name, sub, url(b.homeOf(w)), cur != nil && cur.ID == w.ID).

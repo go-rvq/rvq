@@ -75,6 +75,7 @@ type Messages struct {
 	DefaultsSaved  string `i18n:"hint='Said once the defaults were saved.'"`
 	DefaultMark    string `i18n:"hint='Shown beside a workspace that is a default somewhere.'"`
 	OfGroup        string `i18n:"hint='Shown beside a workspace of groups in the switcher.'"`
+	OfSystem       string `i18n:"hint='Shown beside a workspace of the application (of every user) in the switcher.'"`
 }
 
 var Messages_en_US = &Messages{
@@ -131,6 +132,7 @@ var Messages_en_US = &Messages{
 	DefaultsSaved:  "Defaults saved",
 	DefaultMark:    "default",
 	OfGroup:        "group",
+	OfSystem:       "system",
 }
 
 var Messages_pt_BR = &Messages{
@@ -187,4 +189,5 @@ var Messages_pt_BR = &Messages{
 	DefaultsSaved:  "Padrões salvos",
 	DefaultMark:    "padrão",
 	OfGroup:        "grupo",
+	OfSystem:       "sistema",
 }
