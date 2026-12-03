@@ -181,9 +181,11 @@ func (b *NestedSliceBuilder) Build() *NestedSliceBuilder {
 				return do.(*gorm2op.DataOperatorBuilder).
 					WrapPrepare(func(old gorm2op.Preparer) gorm2op.Preparer {
 						return func(db *gorm.DB, mode gorm2op.Mode, obj interface{}, id model.ID, params *presets.SearchParams, ctx *web.EventContext) *gorm.DB {
-							if !mode.Is(gorm2op.Fetch, gorm2op.FetchTitle) {
-								parentID := presets.ParentsModelID(ctx.R).Last()
-								params.Where(filterQuery, gormutils.ParentFilterArgs(parentID, ownerFilter)...)
+							// under the parent of the request; with none (the
+							// search of the top bar: GlobalSearchParents),
+							// all — each under its own
+							if ids := presets.ParentsModelID(ctx.R); len(ids) > 0 && !mode.Is(gorm2op.Fetch, gorm2op.FetchTitle) {
+								params.Where(filterQuery, gormutils.ParentFilterArgs(ids.Last(), ownerFilter)...)
 							}
 							return old(db, mode, obj, id, params, ctx)
 						}
@@ -194,9 +196,11 @@ func (b *NestedSliceBuilder) Build() *NestedSliceBuilder {
 				return do.(*gorm2op.DataOperatorBuilder).
 					WrapPrepare(func(old gorm2op.Preparer) gorm2op.Preparer {
 						return func(db *gorm.DB, mode gorm2op.Mode, obj interface{}, id model.ID, params *presets.SearchParams, ctx *web.EventContext) *gorm.DB {
-							if !mode.Is(gorm2op.Fetch, gorm2op.FetchTitle) {
-								parentID := presets.ParentsModelID(ctx.R).Last()
-								params.Where(filterQuery, gormutils.ParentFilterArgs(parentID, ownerFilter)...)
+							// under the parent of the request; with none (the
+							// search of the top bar: GlobalSearchParents),
+							// all — each under its own
+							if ids := presets.ParentsModelID(ctx.R); len(ids) > 0 && !mode.Is(gorm2op.Fetch, gorm2op.FetchTitle) {
+								params.Where(filterQuery, gormutils.ParentFilterArgs(ids.Last(), ownerFilter)...)
 							}
 							return old(db, mode, obj, id, params, ctx)
 						}
