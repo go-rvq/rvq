@@ -223,3 +223,29 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// A workspace of the application (System): every user sees it — after
+// theirs —, by its name too; its id of its slug, the same at every start;
+// none of a user named as it (its slug taken).
+func TestSystem(t *testing.T) {
+	s := testStore(t)
+	w := s.System(Workspace{Name: "Tarefas", Menu: "hidden", Home: "/admin/tasks"})
+	if w.Slug != "tarefas" || !w.System || w.ID != uuid.NewSHA1(systemNS, []byte("tarefas")) {
+		t.Fatalf("registered: %+v", w)
+	}
+	ana, bob := uuid.New(), uuid.New()
+	for _, u := range []uuid.UUID{ana, bob} {
+		got, err := s.ByName(u, "tarefas")
+		if err != nil || got == nil || got.ID != w.ID || got.Home != "/admin/tasks" {
+			t.Errorf("seen by %s: %+v %v", u, got, err)
+		}
+	}
+	own := s.mustCreate(t, &Workspace{Name: "Tarefas", OwnerID: model.UUID(ana)})
+	if own.Slug == "tarefas" {
+		t.Error("a user's took the slug of the application's")
+	}
+	all, _ := s.Visible(ana)
+	if len(all) != 2 || all[0].ID != own.ID || all[1].ID != w.ID {
+		t.Errorf("ana's, then the application's: %+v", all)
+	}
+}

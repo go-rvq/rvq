@@ -65,6 +65,9 @@ type Workspace struct {
 	// (WorkspaceDefault) — what its form edits.
 	Groups     []string `gorm:"-"`
 	DefaultFor []string `gorm:"-"`
+	// System: registered by the application (Store.System), every user's;
+	// kept in no table, changed by none
+	System bool `gorm:"-"`
 }
 
 // BeforeCreate gives it its id.

@@ -55,6 +55,10 @@ type Builder struct {
 	groups *presets.ModelBuilder
 }
 
+// System registers w, a workspace of the application, every user's
+// (Store.System).
+func (b *Builder) System(w Workspace) *Workspace { return b.Store.System(w) }
+
 // New is the workspaces of db.
 func New(db *gorm.DB) *Builder {
 	return &Builder{Store: &Store{DB: db}}

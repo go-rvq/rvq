@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"github.com/go-rvq/rvq/admin/model"
 	"net/http"
 	"sort"
 	"strconv"
@@ -20,6 +21,28 @@ const BrowserCookie = "rvq_ws"
 // Store is the workspaces of db.
 type Store struct {
 	DB *gorm.DB
+	// system are the workspaces of the application (System)
+	system []*Workspace
+}
+
+// systemNS is the namespace of the ids of the workspaces of the
+// application: an id of its slug, the same at every start (a default of a
+// user names it).
+var systemNS = uuid.MustParse("6f0c8f0e-6f7a-4d43-9a8e-1c2b5e7d9a10")
+
+// System registers w, a workspace of the application: every user sees it
+// (after theirs and their groups'), none changes it — its menu narrowed
+// as any (Items, Menu, Home); the permissions as ever. Its slug, of its name
+// when none; its id, of its slug.
+func (s *Store) System(w Workspace) *Workspace {
+	if w.Slug == "" {
+		w.Slug = SlugOf(w.Name)
+	}
+	w.ID = uuid.NewSHA1(systemNS, []byte(w.Slug))
+	w.OwnerID = model.UUID{}
+	w.System = true
+	s.system = append(s.system, &w)
+	return &w
 }
 
 // groupsOf are the ids of the groups of the user, in the user's order.
@@ -35,7 +58,8 @@ func (s *Store) groupsOf(u uuid.UUID) (ids []uuid.UUID, err error) {
 }
 
 // Visible are the workspaces the user u sees: theirs, then the ones of their
-// groups — each by its position, then its name.
+// groups — each by its position, then its name —, then the application's
+// (System).
 func (s *Store) Visible(u uuid.UUID) (out []*Workspace, err error) {
 	var own []*Workspace
 	if err = s.DB.Where("owner_id = ?", u).Order("position, name").Find(&own).Error; err != nil {
@@ -43,14 +67,23 @@ func (s *Store) Visible(u uuid.UUID) (out []*Workspace, err error) {
 	}
 	out = append(out, own...)
 	groups, err := s.groupsOf(u)
-	if err != nil || len(groups) == 0 {
+	if err != nil {
 		return out, err
 	}
-	var shared []*Workspace
-	err = s.DB.Where("owner_id IS NULL AND id IN (?)",
-		s.DB.Model(&WorkspaceGroup{}).Select("workspace_id").Where("group_id IN ?", groups)).
-		Order("position, name").Find(&shared).Error
-	return append(out, shared...), err
+	if len(groups) > 0 {
+		var shared []*Workspace
+		if err = s.DB.Where("owner_id IS NULL AND id IN (?)",
+			s.DB.Model(&WorkspaceGroup{}).Select("workspace_id").Where("group_id IN ?", groups)).
+			Order("position, name").Find(&shared).Error; err != nil {
+			return out, err
+		}
+		out = append(out, shared...)
+	}
+	for _, w := range s.system {
+		c := *w
+		out = append(out, &c)
+	}
+	return out, nil
 }
 
 // ByName is the workspace named name (its slug) the user u sees — theirs
@@ -217,6 +250,10 @@ func (s *Store) UniqueSlug(w *Workspace) (string, error) {
 	used := make(map[string]bool, len(taken))
 	for _, t := range taken {
 		used[t] = true
+	}
+	// the application's are every user's: their slugs taken for all
+	for _, sw := range s.system {
+		used[sw.Slug] = true
 	}
 	slug := base
 	for i := 2; used[slug]; i++ {
