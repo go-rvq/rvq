@@ -940,9 +940,11 @@ func (b *Builder) menuNodesOf(ctx *web.EventContext, view *MenuView) (nodes []*M
 			if len(node.Children) == 0 {
 				// else when it is opened (MenuChildrenEvent)
 				node.lazy = true
-				node.Props["loadChildren"] = map[string]string{
+				// the first level (node ""): a tree loads one level a time
+				node.Props["loadChildren"] = map[string]any{
 					"url":   m.Info().ListingHref(ParentsModelID(ctx.R)...),
 					"event": MenuChildrenEvent,
+					"query": map[string]string{TreePageNodeParam: ""},
 				}
 			}
 		}

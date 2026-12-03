@@ -33,12 +33,48 @@ type TreePageNode struct {
 	// Image is the address of a picture drawn as its icon, instead of Icon.
 	Image    string
 	Children []*TreePageNode
+	// HasChildren: it has children not given (Children nil): loaded when it
+	// is opened in the menu (TreePageSource.Children)
+	HasChildren bool
+}
+
+// TreePageSource is a tree of nodes by level: its roots, the children of a
+// node, the way to a node — each asked alone (a menu opened a level a time,
+// the breadcrumbs of a node), so a large tree is never sent whole. Their
+// nodes say HasChildren, their Children none.
+type TreePageSource interface {
+	Roots(ctx *web.EventContext) []*TreePageNode
+	Children(ctx *web.EventContext, id string) []*TreePageNode
+	// Path are the nodes from a root to the node id, it the last; none when
+	// it is not there
+	Path(ctx *web.EventContext, id string) []*TreePageNode
+}
+
+// TreePageNodeParam is the query of the event of the children of a node of
+// the menu (MenuChildrenEvent): the node; "" the roots (a name of its own:
+// a query of the page is none of it).
+const TreePageNodeParam = "menu_node"
+
+// wholeTree is a tree given whole (TreePage) as a source.
+type wholeTree func(ctx *web.EventContext) []*TreePageNode
+
+func (t wholeTree) Roots(ctx *web.EventContext) []*TreePageNode { return t(ctx) }
+
+func (t wholeTree) Children(ctx *web.EventContext, id string) []*TreePageNode {
+	if n := TreePageFind(t(ctx), id); n != nil {
+		return n.Children
+	}
+	return nil
+}
+
+func (t wholeTree) Path(ctx *web.EventContext, id string) []*TreePageNode {
+	return treePagePath(t(ctx), id)
 }
 
 // TreePageBuilder is the tree page of a model (ModelBuilder.TreePage).
 type TreePageBuilder struct {
-	mb   *ModelBuilder
-	tree func(ctx *web.EventContext) []*TreePageNode
+	mb  *ModelBuilder
+	src TreePageSource
 }
 
 // treePageParam is the wildcard of the node in the address of a node.
@@ -47,13 +83,20 @@ const treePageParam = "node"
 type treePageNodeKey struct{}
 
 // TreePage makes the page of the model the tree of nodes of tree (TreePage),
-// the request's: the nodes it may see, in its language.
+// the request's: the nodes it may see, in its language — given whole.
 func (mb *ModelBuilder) TreePage(tree func(ctx *web.EventContext) []*TreePageNode) *TreePageBuilder {
-	b := &TreePageBuilder{mb: mb, tree: tree}
+	return mb.TreePageOf(wholeTree(tree))
+}
+
+// TreePageOf makes the page of the model the tree of src, by level: the
+// menu of the page the roots and the levels of the way to the node shown,
+// each other level loaded when it is opened (MenuChildrenEvent, its node).
+func (mb *ModelBuilder) TreePageOf(src TreePageSource) *TreePageBuilder {
+	b := &TreePageBuilder{mb: mb, src: src}
 	mb.MenuChildren(b.menuChildren)
 	d := mb.Detailing()
 	d.Breadcrumbs(func(_ any, ctx *web.EventContext, bc *BreadcrumbsBuilder) {
-		path := treePagePath(b.tree(ctx), b.Shown(ctx))
+		path := b.src.Path(ctx, b.Shown(ctx))
 		if len(path) == 0 {
 			return
 		}
@@ -63,8 +106,8 @@ func (mb *ModelBuilder) TreePage(tree func(ctx *web.EventContext) []*TreePageNod
 		}
 	})
 	d.PageTitleFunc(func(_ any, ctx *web.EventContext) string {
-		if n := TreePageFind(b.tree(ctx), b.Shown(ctx)); n != nil {
-			return n.Title
+		if p := b.src.Path(ctx, b.Shown(ctx)); len(p) > 0 {
+			return p[len(p)-1].Title
 		}
 		return ""
 	})
@@ -86,34 +129,62 @@ func (b *TreePageBuilder) Shown(ctx *web.EventContext) string {
 	if id := TreePageNodeOf(ctx.R); id != "" {
 		return id
 	}
-	if tree := b.tree(ctx); len(tree) > 0 {
-		return tree[0].ID
+	if roots := b.src.Roots(ctx); len(roots) > 0 {
+		return roots[0].ID
 	}
 	return ""
 }
 
-// Tree is the tree of the request.
-func (b *TreePageBuilder) Tree(ctx *web.EventContext) []*TreePageNode { return b.tree(ctx) }
+// Source is the source of the tree.
+func (b *TreePageBuilder) Source() TreePageSource { return b.src }
 
 // menuChildren are the nodes as the children of the model's item, each its
-// address; the one shown active.
+// address, the one shown active: of the event of a level (its node), that
+// level; of the page, the roots and the levels of the way to the node shown
+// open — a node of children not given, loaded when it is opened.
 func (b *TreePageBuilder) menuChildren(ctx *web.EventContext) ([]*MenuNode, string) {
-	var nodes func(tree []*TreePageNode) []*MenuNode
-	nodes = func(tree []*TreePageNode) (r []*MenuNode) {
-		for _, n := range tree {
-			href := b.Href(n.ID)
-			props := map[string]any{"href": href}
-			if n.Icon != "" {
-				props["prependIcon"] = n.Icon
-			}
-			if n.Image != "" {
-				props["prependImage"] = n.Image
-			}
-			r = append(r, &MenuNode{Title: n.Title, Value: href, Props: props, Children: nodes(n.Children)})
+	active := b.Href(b.Shown(ctx))
+	if _, asked := ctx.R.URL.Query()[TreePageNodeParam]; asked {
+		node := ctx.R.URL.Query().Get(TreePageNodeParam)
+		level := b.src.Roots(ctx)
+		if node != "" {
+			level = b.src.Children(ctx, node)
 		}
-		return
+		return b.menuNodes(ctx, level, nil), active
 	}
-	return nodes(b.tree(ctx)), b.Href(b.Shown(ctx))
+	// the way to the node shown: each of its levels given
+	open := map[string]bool{}
+	path := b.src.Path(ctx, b.Shown(ctx))
+	for _, n := range path[:max(0, len(path)-1)] {
+		open[n.ID] = true
+	}
+	return b.menuNodes(ctx, b.src.Roots(ctx), open), active
+}
+
+// menuNodes are the nodes of a level as the menu's: the ones open (the way
+// to the node shown) with their children, the others' loaded when opened.
+func (b *TreePageBuilder) menuNodes(ctx *web.EventContext, level []*TreePageNode, open map[string]bool) (r []*MenuNode) {
+	for _, n := range level {
+		href := b.Href(n.ID)
+		props := map[string]any{"href": href}
+		if n.Icon != "" {
+			props["prependIcon"] = n.Icon
+		}
+		if n.Image != "" {
+			props["prependImage"] = n.Image
+		}
+		m := &MenuNode{Title: n.Title, Value: href, Props: props}
+		switch {
+		case n.Children != nil:
+			m.Children = b.menuNodes(ctx, n.Children, open)
+		case open[n.ID]:
+			m.Children = b.menuNodes(ctx, b.src.Children(ctx, n.ID), open)
+		case n.HasChildren:
+			m.LazyChildren(b.Base(), MenuChildrenEvent, map[string]string{TreePageNodeParam: n.ID})
+		}
+		r = append(r, m)
+	}
+	return
 }
 
 // TreePageHref is the address of the node id of the tree page at base: its

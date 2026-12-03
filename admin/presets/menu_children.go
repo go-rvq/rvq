@@ -53,6 +53,18 @@ type MenuChipAction struct {
 	Query string `json:"query,omitempty"`
 }
 
+// LazyChildren makes the children of the node come when it is opened: the
+// event at url, with query (the node of the level: TreePage's "node").
+func (n *MenuNode) LazyChildren(url, event string, query map[string]string) *MenuNode {
+	n.lazy = true
+	n.Children = nil
+	if n.Props == nil {
+		n.Props = map[string]any{}
+	}
+	n.Props["loadChildren"] = map[string]any{"url": url, "event": event, "query": query}
+	return n
+}
+
 // SetChip gives the node the chip c (in its Props: the menu draws it).
 func (n *MenuNode) SetChip(c *MenuChip) *MenuNode {
 	if n.Props == nil {
@@ -124,7 +136,9 @@ const menuLoadChildrenScript = `(item) => {
 	const n = item && item.raw ? item.raw : item;
 	const l = n && n.props && n.props.loadChildren;
 	if (!l) return Promise.resolve();
-	return plaid().vars(vars).eventFunc(l.event).url(l.url).go().then((r) => {
+	let p = plaid().vars(vars).eventFunc(l.event).url(l.url);
+	if (l.query) for (const k in l.query) p = p.query(k, l.query[k]);
+	return p.go().then((r) => {
 		n.children.splice(0, n.children.length, ...((r && r.data) || []));
 	});
 }`

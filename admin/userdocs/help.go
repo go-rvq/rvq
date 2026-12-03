@@ -194,7 +194,7 @@ func nodePath(tree []*Node, id string) []*Node {
 // helpEvent answers the help of ?uri=: the document of its node
 // (NodeOfURI), the first when none.
 func (b *Builder) helpEvent(ctx *web.EventContext) (r web.EventResponse, err error) {
-	tree := b.Tree(ctx)
+	tree := b.requestTree(ctx)
 	node := b.NodeOfURI(tree, ctx.R.FormValue("uri"))
 	if node == "" && len(tree) > 0 {
 		node = tree[0].ID

@@ -112,3 +112,83 @@ func TestTreePageHref(t *testing.T) {
 		t.Error("TreePageFind")
 	}
 }
+
+// levels is a tree by level (TreePageSource): "a" > "a/b" > "a/b/c", "d";
+// asked counts each level asked.
+type levels struct{ asked map[string]int }
+
+func (l *levels) node(id string) *TreePageNode {
+	has := map[string]bool{"a": true, "a/b": true}[id]
+	return &TreePageNode{ID: id, Title: "N " + id, HasChildren: has}
+}
+
+func (l *levels) Roots(*web.EventContext) []*TreePageNode {
+	l.asked[""]++
+	return []*TreePageNode{l.node("a"), l.node("d")}
+}
+
+func (l *levels) Children(_ *web.EventContext, id string) []*TreePageNode {
+	l.asked[id]++
+	switch id {
+	case "a":
+		return []*TreePageNode{l.node("a/b")}
+	case "a/b":
+		return []*TreePageNode{l.node("a/b/c")}
+	}
+	return nil
+}
+
+func (l *levels) Path(_ *web.EventContext, id string) (out []*TreePageNode) {
+	parts := strings.Split(id, "/")
+	for i := range parts {
+		out = append(out, l.node(strings.Join(parts[:i+1], "/")))
+	}
+	return
+}
+
+// A tree by level: the event of a node, its children only — each with
+// children loaded when opened (its node) —; the page, the roots and the
+// levels of the way to the node shown, open; no level else asked.
+func TestTreePageLevels(t *testing.T) {
+	b := New(i18n.New().SupportLanguages(language.English)).URIPrefix("/admin")
+	mb := b.Model(&treePageDoc{}).URIName("docs").Singleton(true).Label("Docs")
+	mb.Detailing().FetchFunc(func(any, ID, *web.EventContext) error { return nil })
+	src := &levels{asked: map[string]int{}}
+	mb.TreePageOf(src)
+	mb.Detailing("Body").Field("Body").ComponentFunc(func(_ *FieldContext, ctx *web.EventContext) h.HTMLComponent {
+		return h.Div(h.Text("body"))
+	})
+	mux := http.NewServeMux()
+	b.Build(mux)
+
+	event := func(node string) string {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("POST", "/admin/docs?__execute_event__="+MenuChildrenEvent+"&"+TreePageNodeParam+"="+node, nil))
+		return w.Body.String()
+	}
+	// the roots: a (its children to load, its node), d; nothing below
+	body := event("")
+	if !strings.Contains(body, `"/admin/docs/a"`) || !strings.Contains(body, `"/admin/docs/d"`) ||
+		strings.Contains(body, `"/admin/docs/a/b"`) || !strings.Contains(body, `"menu_node":"a"`) || src.asked["a"] != 0 {
+		t.Errorf("the roots: %.500s", body)
+	}
+	// a's: a/b only (its own to load)
+	body = event("a")
+	if !strings.Contains(body, `"/admin/docs/a/b"`) || strings.Contains(body, `"/admin/docs/a/b/c"`) ||
+		strings.Contains(body, `"/admin/docs/d"`) || !strings.Contains(body, `"menu_node":"a/b"`) {
+		t.Errorf("a's level: %.500s", body)
+	}
+
+	// the page of a/b/c: the way to it open (a, a/b given), c active
+	src.asked = map[string]int{}
+	page := treePageGet(mux, "/admin/docs/a/b/c")
+	if !strings.Contains(page, `"value":"/admin/docs/a/b/c"`) || !strings.Contains(page, `"value":"/admin/docs/d"`) {
+		t.Errorf("the page's menu: the way to the node, the roots")
+	}
+	if src.asked["a"] == 0 || src.asked["a/b"] == 0 || src.asked["d"] != 0 {
+		t.Errorf("the levels asked: %v", src.asked)
+	}
+	if !regexp.MustCompile(`activated: \["/admin/docs/a/b/c"\]`).MatchString(page) {
+		t.Error("the node not active")
+	}
+}

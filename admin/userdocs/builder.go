@@ -244,10 +244,9 @@ func (b *Builder) Configure(mb, pkg *presets.ModelBuilder) {
 		return b.page(ctx)
 	})
 	// a tree of documents, each at its address: the menu, the breadcrumbs,
-	// the title of the page following the one shown (presets.TreePage)
-	mb.TreePage(func(ctx *web.EventContext) []*presets.TreePageNode {
-		return treePageNodes(b.Tree(ctx))
-	})
+	// the title of the page following the one shown — by level: the menu
+	// opens a level a time (presets.TreePageOf; go-rvq/rvq#25)
+	mb.TreePageOf(docsTree{b})
 
 	// the help of an address, for the help bar (HelpBar)
 	mb.RegisterEventFunc(HelpEvent, b.helpEvent)
@@ -259,7 +258,7 @@ func (b *Builder) Configure(mb, pkg *presets.ModelBuilder) {
 
 // page is the document of the node chosen — the first when none is.
 func (b *Builder) page(ctx *web.EventContext) h.HTMLComponent {
-	tree := b.Tree(ctx)
+	tree := b.requestTree(ctx)
 	return h.Div(
 		// with the component — a page reached without a reload has no head
 		// of its own —; a <style> Vue would drop, a <component is="style">
@@ -269,12 +268,53 @@ func (b *Builder) page(ctx *web.EventContext) h.HTMLComponent {
 	).Class("user-docs").Attr("@click", b.openScript())
 }
 
-// treePageNodes are the nodes of the documentation as the tree page's.
-func treePageNodes(tree []*Node) (out []*presets.TreePageNode) {
-	for _, n := range tree {
-		out = append(out, &presets.TreePageNode{ID: n.ID, Title: n.Title, Icon: n.Icon, Image: n.Image, Children: treePageNodes(n.Children)})
+// treeKey keeps the tree of a request (requestTree).
+type treeKey struct{}
+
+// requestTree is the tree of the request (Tree), made once for it: its
+// page, its menu, its breadcrumbs, its title read the same.
+func (b *Builder) requestTree(ctx *web.EventContext) []*Node {
+	if t, ok := ctx.R.Context().Value(treeKey{}).([]*Node); ok {
+		return t
+	}
+	t := b.Tree(ctx)
+	ctx.WithContextValue(treeKey{}, t)
+	return t
+}
+
+// docsTree is the documentation as a tree by level (presets.TreePageSource):
+// of the tree of the request, each level alone — the menu asks one a time.
+type docsTree struct{ b *Builder }
+
+func (t docsTree) Roots(ctx *web.EventContext) []*presets.TreePageNode {
+	return treeLevel(t.b.requestTree(ctx))
+}
+
+func (t docsTree) Children(ctx *web.EventContext, id string) []*presets.TreePageNode {
+	if n := findNode(t.b.requestTree(ctx), id); n != nil {
+		return treeLevel(n.Children)
+	}
+	return nil
+}
+
+func (t docsTree) Path(ctx *web.EventContext, id string) (out []*presets.TreePageNode) {
+	for _, n := range nodePath(t.b.requestTree(ctx), id) {
+		out = append(out, treePageNode(n))
 	}
 	return
+}
+
+// treeLevel are the nodes of a level as the tree page's: their children
+// said, not given.
+func treeLevel(nodes []*Node) (out []*presets.TreePageNode) {
+	for _, n := range nodes {
+		out = append(out, treePageNode(n))
+	}
+	return
+}
+
+func treePageNode(n *Node) *presets.TreePageNode {
+	return &presets.TreePageNode{ID: n.ID, Title: n.Title, Icon: n.Icon, Image: n.Image, HasChildren: len(n.Children) > 0}
 }
 
 // shown is the node the request shows: of its address, else the first.
