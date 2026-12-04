@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"net/http"
 	"reflect"
 	"sort"
 	"strings"
@@ -64,12 +65,26 @@ func (mb *ModelBuilder) GlobalSearchHref(f func(ctx *web.EventContext, obj any) 
 	return mb
 }
 
+// GlobalSearchAllowed sets who is offered the search of the top bar: a
+// request f says no to has no field nor icon of it, and its event answers
+// nothing (a user of one page — its menu one item —, no records to find).
+// By default, everyone.
+func (b *Builder) GlobalSearchAllowed(f func(r *http.Request) bool) *Builder {
+	b.globalSearchAllowed = f
+	return b
+}
+
+// globalSearchOn says the search of the top bar is offered to r.
+func (b *Builder) globalSearchOn(r *http.Request) bool {
+	return b.globalSearchAllowed == nil || b.globalSearchAllowed(r)
+}
+
 // globalSearch is GlobalSearchEvent.
 func (b *Builder) globalSearch(ctx *web.EventContext) (r web.EventResponse, err error) {
 	q := strings.TrimSpace(ctx.R.FormValue("q"))
 	groups := []*globalSearchGroup{}
 	r.Data = groups
-	if len([]rune(q)) < 2 {
+	if len([]rune(q)) < 2 || !b.globalSearchOn(ctx.R) {
 		return
 	}
 	n := account.IndexOf(ctx.R)

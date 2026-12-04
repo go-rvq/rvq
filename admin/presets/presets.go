@@ -31,6 +31,9 @@ import (
 )
 
 type Builder struct {
+	// globalSearchAllowed says the search of the top bar is offered to a
+	// request (GlobalSearchAllowed); nil, to everyone
+	globalSearchAllowed                   func(r *http.Request) bool
 	prefix                                string
 	models                                []*ModelBuilder
 	handler                               http.Handler

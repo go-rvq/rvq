@@ -103,7 +103,12 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 
 		// the items of the top bar and the user: what does not fit in a menu at
 		// the end (vx-action-bar), the user never
-		topBarEnd := vx.VXActionBar(globalSearchIcon(m), b.topBarItemsOf(ctx)).
+		// the search of the admin, to whom it is offered (GlobalSearchAllowed)
+		var searchBar, searchIcon h.HTMLComponent
+		if b.globalSearchOn(ctx.R) {
+			searchBar, searchIcon = b.globalSearchBar(ctx, m), globalSearchIcon(m)
+		}
+		topBarEnd := vx.VXActionBar(searchIcon, b.topBarItemsOf(ctx)).
 			MoreLabel(m.MoreActions).
 			Class("rvq-app-bar__user")
 		if profile != nil {
@@ -126,7 +131,7 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 				).Class("rvq-app-bar__start d-flex align-center ga-2"),
 				// the search of the admin (Ctrl K), in the middle; on a narrow
 				// screen its icon, in the bar at the end
-				h.Div(b.globalSearchBar(ctx, m)).Class("rvq-app-bar__search d-flex justify-center"),
+				h.Div(searchBar).Class("rvq-app-bar__search d-flex justify-center"),
 				topBarEnd,
 				// the theme kept in the browser, taken again as the page opens
 				// (the toggle of the menu of the user mounts only with it open)

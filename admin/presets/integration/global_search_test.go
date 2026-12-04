@@ -137,4 +137,18 @@ func TestGlobalSearch(t *testing.T) {
 			t.Errorf("the page has no %q", want)
 		}
 	}
+
+	// offered to none (GlobalSearchAllowed): no field nor icon in the page,
+	// the event finds nothing
+	p.GlobalSearchAllowed(func(*http.Request) bool { return false })
+	if groups := search("zebra"); len(groups) != 0 {
+		t.Errorf("not offered: nothing, got %+v", groups)
+	}
+	w = httptest.NewRecorder()
+	p.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/admin/gs-notes", nil))
+	for _, no := range []string{"rvq-global-search__field", "vars.gs.show()"} {
+		if strings.Contains(w.Body.String(), no) {
+			t.Errorf("not offered: the page has %q", no)
+		}
+	}
 }
