@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/model"
@@ -151,6 +152,26 @@ func (pn *Panel) Intro(f func(ctx *web.EventContext) h.HTMLComponent) *Panel {
 // Home makes the panel the admin's home page.
 func (pn *Panel) Home() *Panel {
 	pn.p.HomePageFunc(pn.Page)
+	return pn
+}
+
+// HomeInMenu puts the home (Home) first in the side menu: the panel's
+// title, in the language of the request (the dashboard's: "Painel"), linking
+// the home of the account of the page; active there.
+func (pn *Panel) HomeInMenu() *Panel {
+	pn.p.AddMenuRootFunc(func(ctx *web.EventContext) ([]*presets.MenuNode, []string, string) {
+		href := pn.p.URIPrefixCtx(ctx.R.Context())
+		if href == "" {
+			href = "/"
+		}
+		node := &presets.MenuNode{Title: pn.TTitle(ctx.Context()), Value: href,
+			Props: map[string]any{"href": href, "prependIcon": "mdi-view-dashboard-outline"}}
+		active := ""
+		if strings.TrimSuffix(ctx.R.URL.Path, "/") == strings.TrimSuffix(href, "/") {
+			active = href
+		}
+		return []*presets.MenuNode{node}, nil, active
+	})
 	return pn
 }
 

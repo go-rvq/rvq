@@ -284,3 +284,18 @@ func TestUntitled(t *testing.T) {
 		t.Error("the heading of an untitled group")
 	}
 }
+
+// HomeInMenu: the home in the side menu (first: a root node of the
+// request), by the panel's title, linking the home of the admin.
+func TestHomeInMenu(t *testing.T) {
+	p := presets.New(i18n.New()).URIPrefix("/admin")
+	b := New(p, nil)
+	b.Panel(PanelHome).AllGroups().Home().HomeInMenu()
+	ctx := &web.EventContext{R: httptest.NewRequest("GET", "/admin", nil), W: web.WrapResponseWriter(httptest.NewRecorder())}
+	body := h.MustString(p.CreateMenus(ctx), ctx.R.Context())
+	for _, want := range []string{`"title":"Dashboard","value":"/admin"`, `"href":"/admin"`, "mdi-view-dashboard-outline"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the menu has no %s: %s", want, body)
+		}
+	}
+}
