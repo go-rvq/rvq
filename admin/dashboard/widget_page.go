@@ -139,9 +139,10 @@ func (b *Panel) widgetPage(ctx *web.EventContext) (r web.PageResponse, err error
 			v.VSpacer(),
 			h.Div(tools...).Class("d-flex align-center ga-2 flex-shrink-0"),
 		).Class("d-flex flex-wrap align-center ga-2 mb-3"),
-		v.VCard(
+		widgetCard(
 			v.VCardText(web.Portal().Name(PortalName(w.ID)).Loader(b.fullLoadEvent(ctx.R, w, period))),
-		).Variant(v.VariantOutlined).Attr("data-dashboard-widget", w.ID).Attr("data-dashboard-full", true),
+		).Attr("data-dashboard-widget", w.ID).Attr("data-dashboard-full", true),
+		cardStyle,
 	).Class("dashboard pa-4").Attr("data-dashboard-widget-page", w.ID)
 	return
 }

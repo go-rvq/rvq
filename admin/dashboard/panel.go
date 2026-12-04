@@ -26,7 +26,7 @@ func (b *Panel) cards(ctx *web.EventContext, ids ...string) h.HTMLComponent {
 		onDashboard := sectionOf(layout, w.ID) != nil
 		cols = append(cols, v.VCol(b.panelCard(ctx, msgs, w, period, onDashboard)).Cols(12).Md(int(w.Size)))
 	}
-	return h.Div(v.VRow(cols...).Dense(true)).Class("dashboard").Attr("data-dashboard-panel", true)
+	return h.Div(cardStyle, v.VRow(cols...).Dense(true)).Class("dashboard").Attr("data-dashboard-panel", true)
 }
 
 func (b *Panel) panelCard(ctx *web.EventContext, msgs *Messages, w *Widget, period Period, onDashboard bool) h.HTMLComponent {
@@ -49,14 +49,14 @@ func (b *Panel) panelCard(ctx *web.EventContext, msgs *Messages, w *Widget, peri
 			v.VList(items...).Density(v.DensityCompact),
 		),
 	)
-	return v.VCard(
+	return widgetCard(
 		h.Div(
 			h.Div(h.Text(title)).Class("text-subtitle-2 text-truncate").Title(title),
 			v.VSpacer(),
 			h.Div(tools...).Class("d-flex align-center flex-shrink-0"),
 		).Class("d-flex align-center px-4 pt-3"),
 		v.VCardText(web.Portal().Name(PortalName(w.ID)).Loader(b.loadEvent(ctx.R, w, period))).Class("pt-2"),
-	).Variant(v.VariantOutlined).Class("h-100").Attr("data-dashboard-widget", w.ID)
+	).Attr("data-dashboard-widget", w.ID)
 }
 
 // GroupPage draws the widgets of the group group of the panel — those
@@ -84,6 +84,7 @@ func (b *Panel) GroupPage(ctx *web.EventContext, group string) h.HTMLComponent {
 		ids[i] = w.ID
 	}
 	return h.Div(
+		cardStyle,
 		b.headerWith(ctx, msgs, &prefs, period, false, false),
 		h.Div(b.cards(ctx, ids...)).Class("mt-3"),
 	).Class("dashboard pa-4").Attr("data-dashboard-group-panel", group)

@@ -170,7 +170,7 @@ const dashStyle = `
 .dashboard .dashboard-col { position: relative; }
 .dashboard .dashboard-resize { position: absolute; top: 8px; bottom: 8px; right: 0; width: 8px; cursor: ew-resize; border-radius: 4px; touch-action: none; }
 .dashboard .dashboard-resize:hover, .dashboard .dashboard-resizing .dashboard-resize { background: rgba(var(--v-theme-primary), .35); }
-.dashboard .dashboard-disabled { border-color: rgb(var(--v-theme-warning)) !important; border-style: dashed !important;
+.dashboard .dashboard-card.dashboard-disabled, .dashboard .dashboard-disabled { border-color: rgb(var(--v-theme-warning)) !important; border-style: dashed !important;
   background: repeating-linear-gradient(-45deg, rgba(var(--v-theme-warning), .07) 0 10px, transparent 10px 20px) !important; }
 `
 

@@ -143,7 +143,7 @@ func (b *Panel) Page(ctx *web.EventContext) (r web.PageResponse, err error) {
 	customize := ctx.R.FormValue("customize") == "1"
 
 	r.PageTitle = b.TTitle(ctx.Context())
-	body := h.Div().Class("dashboard pa-4").Attr("data-dashboard", b.id)
+	body := h.Div(cardStyle).Class("dashboard pa-4").Attr("data-dashboard", b.id)
 	body.AppendChildren(b.header(ctx, msgs, &prefs, period, customize))
 	if b.intro != nil {
 		body.AppendChildren(b.intro(ctx))
@@ -535,7 +535,7 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 		// empty, the widget's body when its event answers
 		body = web.Portal().Name(PortalName(w.ID)).Loader(b.loadEvent(ctx.R, w, period))
 	}
-	card := v.VCard(
+	card := widgetCard(
 		h.Div(
 			h.Div(h.Text(title)).Class("text-subtitle-2 text-truncate").Title(title),
 			h.If(w.Periodic, v.VIcon("mdi-calendar-range").Size(v.SizeXSmall).Class("ms-1 text-medium-emphasis").Attr("title", msgs.FollowsPeriod)),
@@ -543,7 +543,7 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 			h.Div(tools...).Class("d-flex align-center flex-shrink-0"),
 		).Class("d-flex align-center px-4 pt-3"),
 		v.VCardText(body).Class("pt-2"),
-	).Variant(v.VariantOutlined).Class("h-100").Attr("data-dashboard-widget", w.ID)
+	).Attr("data-dashboard-widget", w.ID)
 	if disabled {
 		// disabled: in its place, only while customizing, in the color that
 		// says so
