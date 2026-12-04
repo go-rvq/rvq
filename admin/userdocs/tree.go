@@ -56,7 +56,7 @@ func (b *Builder) groupNodes(g *presets.MenuGroupBuilder, ctx *web.EventContext)
 			page := sub.GetPage()
 			if page != nil && page.Owner() == nil {
 				for _, p := range b.p.PagesRegistrator().HttpPages() {
-					if p.Parent() != page || !p.IsInMenu() {
+					if p.Parent() != page || !p.IsInMenu() || !canSee(p, ctx) {
 						continue
 					}
 					id := "pages/" + strings.Trim(p.Path(), "/")
@@ -81,7 +81,7 @@ func (b *Builder) groupNodes(g *presets.MenuGroupBuilder, ctx *web.EventContext)
 			page, _ := it.Value.(*presets.HttpPageBuilder)
 			// a page out of the menu (an editor's frame, a preview) is
 			// documented where its page is, not on its own
-			if page == nil || !page.IsInMenu() {
+			if page == nil || !page.IsInMenu() || !canSee(page, ctx) {
 				continue
 			}
 			id := "pages/" + strings.Trim(page.Path(), "/")
@@ -90,6 +90,15 @@ func (b *Builder) groupNodes(g *presets.MenuGroupBuilder, ctx *web.EventContext)
 		}
 	}
 	return
+}
+
+// canSee says the request may open page: a page of no permission of its
+// own (no verifier), everyone.
+func canSee(page *presets.HttpPageBuilder, ctx *web.EventContext) bool {
+	if page.GetBaseVerifier() == nil || page.GetVerifier() == nil {
+		return true
+	}
+	return !page.Verifier(ctx.R).Denied()
 }
 
 // canList says the request may see the listing of mb.

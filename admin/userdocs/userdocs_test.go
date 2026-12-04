@@ -2,6 +2,7 @@ package userdocs
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
+	"github.com/go-rvq/rvq/x/perm"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -423,5 +425,24 @@ func TestTreePagesInMenu(t *testing.T) {
 	}
 	if findNode(nodes, "pages/site-preview/{rest...}") != nil {
 		t.Error("a page out of the menu is a node")
+	}
+}
+
+// A page the request may not open is no node of the tree, as it is not of
+// the menu; its group, left with nothing, none either.
+func TestTreePageDenied(t *testing.T) {
+	p := presets.New(i18n.New())
+	pb := perm.New().SubjectsFunc(func(*http.Request) []string { return []string{"someone"} })
+	g := p.MenuGroup("tools").Title("Tools")
+	denied := presets.HttpPage("/db-tools").TitleFunc(func(context.Context) string { return "Database" }).
+		AutoPerm().BaseVerifier(presets.RequestPermVerifierFunc(func(*http.Request) *perm.Verifier {
+		return perm.NewVerifier("admin", pb)
+	}))
+	p.PagesRegistrator().AddHttpPage(denied)
+	denied.SetMenuGroup(g)
+	b := &Builder{p: p}
+	nodes := b.groupNodes(p.MenuTree(), &web.EventContext{R: httptest.NewRequest("GET", "/", nil)})
+	if findNode(nodes, "pages/db-tools") != nil || findNode(nodes, "groups/tools") != nil {
+		t.Errorf("a page denied, its group: in the tree %+v", nodes)
 	}
 }
