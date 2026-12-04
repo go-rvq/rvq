@@ -1998,6 +1998,11 @@ func (b *Builder) doFormChangePassword(w http.ResponseWriter, r *http.Request) {
 	redirectURL := b.changePasswordPageURL
 
 	err := b.ChangePassword(CurrentUserFromRequest(r).(UserPasser), true, r, oldPassword, password, confirmPassword, otp)
+	// a request of an access key: refused, no form to come back to
+	if errors.Is(err, ErrPasswordByKey) {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
 	if err != nil {
 		if ne, ok := err.(*NoticeError); ok {
 			setNoticeFlash(w, ne)
