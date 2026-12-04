@@ -58,7 +58,8 @@ the resource's: the prefix is only the `deny ` at the start of the line.
 
 ![A key and its permissions](images/detail.png)
 
-A key never makes nor changes keys — not even yours.
+A key never makes nor changes keys — not even yours —, nor changes a
+password: a user's, or yours.
 
 ## Using it
 

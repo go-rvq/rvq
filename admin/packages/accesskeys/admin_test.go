@@ -246,6 +246,11 @@ func TestKeyStackOfARequest(t *testing.T) {
 		{"all", MyKeysModelID + ":@list", []string{"*"}, false},
 		{"all", "users:" + UserKeysModelID + ":@list", []string{"admin:*"}, false},
 		{"all", UsesModelID + ":@list", []string{"*"}, false},
+		// never a password: a user's, one's own
+		{"all", "users:1:!change_password", []string{"*"}, false},
+		{"all", "users:1:!change_password", []string{"admin:users:*"}, false},
+		{"all", "my_profile:1:!change_password", []string{"admin:*"}, false},
+		{"all", "users:1:!unlock", []string{"admin:users:*"}, true},
 	} {
 		if got := allowed(c.user, c.resource, c.lines...); got != c.want {
 			t.Errorf("%s, %s by %q: %v, want %v", c.user, c.resource, c.lines, got, c.want)

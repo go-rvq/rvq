@@ -58,7 +58,8 @@ recurso: o prefixo é só o `deny ` do começo da linha.
 
 ![Uma chave e as permissões dela](images/detail.png)
 
-Uma chave nunca cria nem altera chaves — nem as suas.
+Uma chave nunca cria nem altera chaves (nem as suas) e nunca troca
+senha, nem a de um usuário nem a sua.
 
 ## Usar
 

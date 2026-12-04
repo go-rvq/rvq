@@ -38,6 +38,10 @@ var (
 	ErrTOTPCodeHasBeenUsed = errors.New("totp code has been used")
 	ErrEmptyPassword       = errors.New("empty password")
 	ErrPasswordNotMatch    = errors.New("password not match")
+	// ErrPasswordByKey: a request of an access key does not change a
+	// password (the keys' protected lines deny the actions; this, the
+	// login's own pages and events)
+	ErrPasswordByKey = errors.New("an access key does not change a password")
 )
 
 type (
@@ -1906,6 +1910,9 @@ func (b *Builder) ChangePassword(
 	confirmPassword string,
 	otp string,
 ) (err error) {
+	if r != nil && IsKeyAuthenticated(r.Context()) {
+		return ErrPasswordByKey
+	}
 	if checkOldPassword {
 		if !(user.GetAccountName() == b.initialUserAccount && oldPassword == b.initialPassword) && !user.IsPasswordCorrect(oldPassword) {
 			return ErrWrongPassword

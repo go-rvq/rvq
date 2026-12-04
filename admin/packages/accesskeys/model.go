@@ -163,12 +163,18 @@ func (k *AccessKey) Matches(code string) bool {
 }
 
 // ProtectedLines are what no key may reach, whatever its permissions: the
-// keys, theirs and their uses.
+// keys, theirs and their uses; the passwords of the users — a user's (the
+// users'), one's own (the profile's): a key stolen never takes the account.
 var ProtectedLines = []string{
 	perm.PrefixDeny + "admin:*" + UserKeysModelID + "*",
 	perm.PrefixDeny + "admin:*" + MyKeysModelID + "*",
 	perm.PrefixDeny + "admin:*" + UsesModelID + "*",
+	perm.PrefixDeny + "admin:*:" + ChangePasswordAction,
 }
+
+// ChangePasswordAction is the permission of the actions that change a
+// user's password (presets.ActionPerm("change_password")).
+const ChangePasswordAction = "!change_password"
 
 // Stack is the stack a request by k is restricted to (perm.WithRestriction
 // of its subject): its lines, then ProtectedLines. Nothing else: what its
