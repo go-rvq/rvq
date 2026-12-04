@@ -310,8 +310,13 @@ func (g *GroupBuilder) Order(v int) *GroupBuilder {
 }
 
 // Widget registers the widget name of the group (its ID "<group>/<name>"),
-// made by configure; a name registered twice is an error.
+// made by configure; the name is required, and registered twice an error.
 func (g *GroupBuilder) Widget(name string, configure func(w *WidgetBuilder)) *GroupBuilder {
+	// the name is required: the id of the widget, the path of its page in
+	// the catalog (none: the group's own page, twice)
+	if name == "" {
+		panic(fmt.Sprintf("dashboard: a widget of no name in the group %q", g.g.ID))
+	}
 	if g.GetWidget(name) != nil {
 		panic(fmt.Sprintf("dashboard: the widget %q of the group %q registered twice", name, g.g.ID))
 	}

@@ -299,3 +299,12 @@ func TestHomeInMenu(t *testing.T) {
 		}
 	}
 }
+
+// The name of a widget is required: none panics as it is registered (its
+// page in the catalog would be the group's own).
+func TestWidgetNameRequired(t *testing.T) {
+	b := New(nil, nil)
+	if !panics(func() { b.Group("g").Widget("", nil) }) {
+		t.Error("a widget of no name registered")
+	}
+}
