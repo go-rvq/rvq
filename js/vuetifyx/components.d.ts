@@ -18,6 +18,7 @@ declare module 'vue' {
     CameraControls: typeof import('./src/lib/ImageTools/webcam/CameraControls.vue')['default']
     Card: typeof import('./src/lib/Card.vue')['default']
     CellPlaceAction: typeof import('./src/lib/TipTap/components/CellPlaceAction.vue')['default']
+    CitationAction: typeof import('./src/lib/TipTap/components/CitationAction.vue')['default']
     CodeView: typeof import('./src/lib/CodeView.vue')['default']
     DateItem: typeof import('./src/lib/Filter/components/DateItem.vue')['default']
     Datepicker: typeof import('./src/lib/Datepicker.vue')['default']

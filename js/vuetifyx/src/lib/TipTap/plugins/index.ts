@@ -3,7 +3,8 @@
 // extensions — with their buttons on the bar — and what it makes of the HTML
 // the field keeps (output). Registered here: footnotes, tables (rvq mdkit's
 // builders), cards (its link cards), math (formulas), diagrams (Mermaid),
-// details (sections that fold), buttons, tabs (their dialogs); an application registers its own (registerTiptapPlugin).
+// details (sections that fold), buttons, tabs (their dialogs), citations
+// (Pandoc's, of the editor's references); an application registers its own (registerTiptapPlugin).
 import type {AnyExtension} from '@tiptap/core'
 
 export interface TiptapPluginContext {
@@ -11,6 +12,8 @@ export interface TiptapPluginContext {
   t: (key: string) => string
   /** plugins are the names of the editor's plugins (the tabs' editor: the same) */
   plugins?: readonly string[]
+  /** citations are the references the text cites (the plugin citations): their key, their title */
+  citations?: {key: string, title: string}[]
 }
 
 export interface TiptapPlugin {
@@ -41,6 +44,7 @@ import diagrams from './diagrams'
 import details from './details'
 import buttons from './buttons'
 import tabs from './tabs'
+import citations from './citations'
 
 registerTiptapPlugin('footnotes', footnotes)
 registerTiptapPlugin('tables', tablesPlugin)
@@ -50,3 +54,4 @@ registerTiptapPlugin('diagrams', diagrams)
 registerTiptapPlugin('details', details)
 registerTiptapPlugin('buttons', buttons)
 registerTiptapPlugin('tabs', tabs)
+registerTiptapPlugin('citations', citations)

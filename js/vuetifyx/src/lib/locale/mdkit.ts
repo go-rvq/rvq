@@ -182,6 +182,13 @@ export const mdkitKeys: Record<string, Record<string, string>> = {
   blocks: {
     formula: 'mdkitBlocksFormula',
     formulaTitle: 'mdkitBlocksFormulaTitle',
+    citation: 'mdkitBlocksCitation',
+    citationTitle: 'mdkitBlocksCitationTitle',
+    citationKey: 'mdkitBlocksCitationKey',
+    citationLocator: 'mdkitBlocksCitationLocator',
+    citationPrefix: 'mdkitBlocksCitationPrefix',
+    citationSuffix: 'mdkitBlocksCitationSuffix',
+    citationNone: 'mdkitBlocksCitationNone',
     latex: 'mdkitBlocksLatex',
     inline: 'mdkitBlocksInline',
     block: 'mdkitBlocksBlock',

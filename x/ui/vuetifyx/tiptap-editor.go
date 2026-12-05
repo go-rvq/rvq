@@ -96,6 +96,24 @@ func (b *VXTipTapEditorBuilder) Plugins(names ...string) *VXTipTapEditorBuilder 
 	return b.Attr(":plugins", names)
 }
 
+// Citation is a reference a text may cite (the plugin citations): its key,
+// its title (what the dialog shows).
+type Citation struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+}
+
+// Citations are the references the text may cite, the choices of the
+// dialog of the plugin citations (Pandoc's [@key, locator]); the HTML kept a
+// span[data-type=citation] each, its data-key, data-locator, data-prefix and
+// data-suffix.
+func (b *VXTipTapEditorBuilder) Citations(items ...Citation) *VXTipTapEditorBuilder {
+	if items == nil {
+		items = []Citation{}
+	}
+	return b.Attr(":citations", items)
+}
+
 func (b *VXTipTapEditorBuilder) Template(v bool) *VXTipTapEditorBuilder {
 	return b.Attr("template", v)
 }

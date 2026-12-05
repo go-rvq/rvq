@@ -117,6 +117,9 @@ export const makeProps = propsFactory({
   // plugins are the names of the plugins of the editor (plugins/index.ts:
   // footnotes, tables, an application's)
   plugins: { type: Array as PropType<string[]>, default: () => [] },
+  // citations are the references the text may cite (the plugin citations):
+  // their key and title
+  citations: { type: Array as PropType<{ key: string, title: string }[]>, default: () => [] },
   ...makeComponentProps(),
   ...makeDensityProps(),
   ...makeThemeProps(),
@@ -153,6 +156,7 @@ export interface PI extends DensityProps {
   headings?: TiptapHeadingLevel[]
   viewerProps?: Object
   plugins?: string[]
+  citations?: { key: string, title: string }[]
   'onUpdate:modelValue'?: (value: ModelType) => void
 }
 
@@ -298,7 +302,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           items: [CopyAndPasteContentItem()]
         }),
         // the plugins' (their buttons after the editor's own)
-        ...plugins.flatMap((p) => p.extensions?.({ t, plugins: props.plugins as string[] }) ?? [])
+        ...plugins.flatMap((p) => p.extensions?.({ t, plugins: props.plugins as string[], citations: props.citations as any }) ?? [])
       ],
       messages = computed(() => {
         if (props.errorMessages?.length) {

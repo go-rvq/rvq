@@ -357,6 +357,13 @@ type Messages struct {
 	MdkitLinkPosts              string `json:"mdkitLinkPosts" i18n:"hint='Editors of a text (mdkit), link: posts.'"`
 	MdkitBlocksFormula          string `json:"mdkitBlocksFormula" i18n:"hint='Editors of a text (mdkit), blocks: formula.'"`
 	MdkitBlocksFormulaTitle     string `json:"mdkitBlocksFormulaTitle" i18n:"hint='Editors of a text (mdkit), blocks: formulaTitle.'"`
+	MdkitBlocksCitation         string `json:"mdkitBlocksCitation" i18n:"hint='Editors of a text (mdkit), blocks: citation.'"`
+	MdkitBlocksCitationTitle    string `json:"mdkitBlocksCitationTitle" i18n:"hint='Editors of a text (mdkit), blocks: citationTitle.'"`
+	MdkitBlocksCitationKey      string `json:"mdkitBlocksCitationKey" i18n:"hint='Editors of a text (mdkit), blocks: citationKey.'"`
+	MdkitBlocksCitationLocator  string `json:"mdkitBlocksCitationLocator" i18n:"hint='Editors of a text (mdkit), blocks: citationLocator.'"`
+	MdkitBlocksCitationPrefix   string `json:"mdkitBlocksCitationPrefix" i18n:"hint='Editors of a text (mdkit), blocks: citationPrefix.'"`
+	MdkitBlocksCitationSuffix   string `json:"mdkitBlocksCitationSuffix" i18n:"hint='Editors of a text (mdkit), blocks: citationSuffix.'"`
+	MdkitBlocksCitationNone     string `json:"mdkitBlocksCitationNone" i18n:"hint='Editors of a text (mdkit), blocks: citationNone.'"`
 	MdkitBlocksLatex            string `json:"mdkitBlocksLatex" i18n:"hint='Editors of a text (mdkit), blocks: latex.'"`
 	MdkitBlocksInline           string `json:"mdkitBlocksInline" i18n:"hint='Editors of a text (mdkit), blocks: inline.'"`
 	MdkitBlocksBlock            string `json:"mdkitBlocksBlock" i18n:"hint='Editors of a text (mdkit), blocks: block.'"`
@@ -745,6 +752,13 @@ var Messages_en_US = &Messages{
 	MdkitLinkPosts:              "Posts of the site",
 	MdkitBlocksFormula:          "Formula",
 	MdkitBlocksFormulaTitle:     "Formula (LaTeX)",
+	MdkitBlocksCitation:         "Citation",
+	MdkitBlocksCitationTitle:    "Cite a reference",
+	MdkitBlocksCitationKey:      "Reference",
+	MdkitBlocksCitationLocator:  "Locator (p. 23, cap. 2)",
+	MdkitBlocksCitationPrefix:   "Before (see)",
+	MdkitBlocksCitationSuffix:   "After (emphasis added)",
+	MdkitBlocksCitationNone:     "No reference to cite: register them first.",
 	MdkitBlocksLatex:            "LaTeX",
 	MdkitBlocksInline:           "In the line",
 	MdkitBlocksBlock:            "On a line of its own",
@@ -1133,6 +1147,13 @@ var Messages_pt_BR = &Messages{
 	MdkitLinkPosts:              "Posts do site",
 	MdkitBlocksFormula:          "Fórmula",
 	MdkitBlocksFormulaTitle:     "Fórmula (LaTeX)",
+	MdkitBlocksCitation:         "Citação",
+	MdkitBlocksCitationTitle:    "Citar uma referência",
+	MdkitBlocksCitationKey:      "Referência",
+	MdkitBlocksCitationLocator:  "Localizador (p. 23, cap. 2)",
+	MdkitBlocksCitationPrefix:   "Antes (ver)",
+	MdkitBlocksCitationSuffix:   "Depois (grifo nosso)",
+	MdkitBlocksCitationNone:     "Nenhuma referência para citar: cadastre-as antes.",
 	MdkitBlocksLatex:            "LaTeX",
 	MdkitBlocksInline:           "Na linha",
 	MdkitBlocksBlock:            "Em linha própria",

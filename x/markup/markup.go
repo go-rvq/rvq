@@ -50,6 +50,12 @@ var policy = func() *bluemonday.Policy {
 	// a formula (math.go): its kind, its LaTeX
 	p.AllowAttrs("data-type").Matching(mathTypeRe).OnElements("span", "div")
 	p.AllowAttrs("data-latex").Matching(regexp.MustCompile(`^[^\x00]*$`)).OnElements("span", "div")
+	// a citation of a reference (the rich text editor's plugin citations:
+	// Pandoc's [prefix @key, locator suffix]): its key, locator, prefix,
+	// suffix — its text the citation as written
+	p.AllowAttrs("data-type").Matching(regexp.MustCompile(`^citation$`)).OnElements("span")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^citation$`)).OnElements("span")
+	p.AllowAttrs("data-key", "data-locator", "data-prefix", "data-suffix").Matching(regexp.MustCompile(`^[^\x00]*$`)).OnElements("span")
 	// the buttons and the tabs (widgets.go)
 	allowWidgets(p)
 	// the icon of a link (an icon of Material Design: linkIcons)

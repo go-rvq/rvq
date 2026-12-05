@@ -659,6 +659,20 @@ export interface VxMessages {
   mdkitBlocksFormula: string
   /** Editors of a text (mdkit), blocks: formulaTitle. */
   mdkitBlocksFormulaTitle: string
+  /** Editors of a text (mdkit), blocks: citation. */
+  mdkitBlocksCitation: string
+  /** Editors of a text (mdkit), blocks: citationTitle. */
+  mdkitBlocksCitationTitle: string
+  /** Editors of a text (mdkit), blocks: citationKey. */
+  mdkitBlocksCitationKey: string
+  /** Editors of a text (mdkit), blocks: citationLocator. */
+  mdkitBlocksCitationLocator: string
+  /** Editors of a text (mdkit), blocks: citationPrefix. */
+  mdkitBlocksCitationPrefix: string
+  /** Editors of a text (mdkit), blocks: citationSuffix. */
+  mdkitBlocksCitationSuffix: string
+  /** Editors of a text (mdkit), blocks: citationNone. */
+  mdkitBlocksCitationNone: string
   /** Editors of a text (mdkit), blocks: latex. */
   mdkitBlocksLatex: string
   /** Editors of a text (mdkit), blocks: inline. */
