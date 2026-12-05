@@ -48,25 +48,25 @@ func (s *Service) InstallReport(pb *presets.Builder) *presets.ModelBuilder {
 		}
 	}
 	l.Field("At").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
-		return h.Text(presets.InTimeLocation(ctx, e.At).Format("2006-01-02 15:04"))
+		return plainText(presets.InTimeLocation(ctx, e.At).Format("2006-01-02 15:04"))
 	}))
 	l.Field("Event").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
-		return h.Text(msgs(ctx.Context()).EventName(e.Event))
+		return plainText(msgs(ctx.Context()).EventName(e.Event))
 	}))
 	l.Field("Resource").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
-		return h.Text(s.resourceTitle(ctx.Context(), e.Resource))
+		return plainText(s.resourceTitle(ctx.Context(), e.Resource))
 	}))
 	l.Field("RecordID").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
 		return s.recordLink(ctx, e)
 	}))
 	l.Field("Subject").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
-		return h.Text(s.subjectText(ctx.Context(), e.Subject))
+		return plainText(s.subjectText(ctx.Context(), e.Subject))
 	}))
 	l.Field("Role").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
-		return h.Text(s.roleChange(ctx.Context(), e))
+		return plainText(s.roleChange(ctx.Context(), e))
 	}))
 	l.Field("By").ComponentFunc(td(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
-		return h.Text(s.byText(ctx.Context(), e.By))
+		return plainText(s.byText(ctx.Context(), e.By))
 	}))
 
 	// the tab of the user: what they did, what was given to them or to their
@@ -130,7 +130,7 @@ func (s *Service) InstallReport(pb *presets.Builder) *presets.ModelBuilder {
 	text := func(f func(e *Event, ctx *web.EventContext) string) presets.FieldComponentFunc {
 		return ro(func(e *Event, ctx *web.EventContext) h.HTMLComponent {
 			if v := f(e, ctx); v != "" {
-				return h.Text(v)
+				return plainText(v)
 			}
 			return nil
 		})
@@ -210,15 +210,15 @@ func (s *Service) recordLink(ctx *web.EventContext, e *Event) h.HTMLComponent {
 		l := res.Label(ctx.R.Context(), s.o.DB.WithContext(ctx.R.Context()).Session(&gorm.Session{NewDB: true}), e.RecordID)
 		if l == "" {
 			// no more: its id, said removed (its events kept)
-			return h.Span("").Children(h.Text(e.RecordID+" "), h.I(msgs(ctx.Context()).SharingEventGone)).Class("text-medium-emphasis")
+			return h.Span("").Children(plainText(e.RecordID+" "), h.I(msgs(ctx.Context()).SharingEventGone)).Class("text-medium-emphasis")
 		}
 		label = l
 	}
 	mb := s.installedByResource(e.Resource)
 	if mb == nil || len(mb.Parents()) > 0 || !mb.Info().HasDetailing() {
-		return h.Text(label)
+		return plainText(label)
 	}
-	return h.A(h.Text(label)).Href(mb.Info().DetailingHref(e.RecordID))
+	return h.A(plainText(label)).Href(mb.Info().DetailingHref(e.RecordID))
 }
 
 // subjectText is the name of the subject (a user, a group), "" of none.
@@ -257,4 +257,11 @@ func (s *Service) roleChange(ctx context.Context, e *Event) string {
 		}
 	}
 	return after
+}
+
+// plainText is a text of the report — a record's name, a user's, a note,
+// a user agent: of others, any of them — drawn as text, never a Vue
+// template (v-pre).
+func plainText(s string) h.HTMLComponent {
+	return h.Span(s).Attr("v-pre", true)
 }
