@@ -77,11 +77,13 @@ func (b *VXReadonlyFieldBuilder) Write(ctx *h.Context) (err error) {
 				i.Color(b.color)
 			}
 		} else if b.value != nil {
+			// a value is text, never a Vue template (v-pre): a "{{ … }}" a
+			// user wrote stays as written
+			span := h.Span(fmt.Sprint(b.value)).Attr("v-pre", true)
 			if b.color != "" {
-				vComp = h.Span(fmt.Sprint(b.value)).Class("text-" + b.color)
-			} else {
-				vComp = h.Text(fmt.Sprint(b.value))
+				span.Class("text-" + b.color)
 			}
+			vComp = span
 		}
 	}
 

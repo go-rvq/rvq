@@ -76,7 +76,8 @@ func (b *BreadcrumbsBuilder) Component(youAreHere string) h.HTMLComponent {
 	var children h.HTMLComponents
 	last := len(b.items) - 1
 	for i, item := range b.items {
-		var comp h.HTMLComponent = h.Text(item.Label)
+		// the label is text, never a Vue template (v-pre): a record's title
+		var comp h.HTMLComponent = h.Span(item.Label).Attr("v-pre", true)
 		if i == 0 && item.URI != "" && last > 0 {
 			// the home: its icon, its name in its title
 			comp = VIcon("mdi-home-outline").Size(SizeSmall)
