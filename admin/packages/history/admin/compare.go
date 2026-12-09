@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -499,6 +500,43 @@ func (mh *ModelHistory) pathLabels(p string, ctx *web.EventContext) []string {
 // filter shows it by, a search finds it by too.
 type FieldPath struct {
 	Path, Label string
+	// Unknown marks a path the revisions recorded that the record no longer
+	// has (a field taken out of its class): the filter shows it warned
+	Unknown bool
+}
+
+// unknownPaths are the paths the revisions of the record of ctx recorded as
+// changed that offered has not — fields taken out of the form, still in its
+// history —, by their paths: Unknown, labelled only while a translation of
+// their last segment still exists (labels from the top, LabelSep).
+func (mh *ModelHistory) unknownPaths(ctx *web.EventContext, offered map[string]bool) []FieldPath {
+	key := mh.recordKey(ctx)
+	if key == "" {
+		return nil
+	}
+	revs, err := mh.Chain(key)
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []FieldPath
+	for i := range revs {
+		for _, c := range revs[i].ChangedFields.Data {
+			if offered[c] || seen[c] {
+				continue
+			}
+			seen[c] = true
+			p := FieldPath{Path: c, Unknown: true}
+			labels := mh.pathLabels(c, ctx)
+			last := c[strings.LastIndex(c, ".")+1:]
+			if n := len(labels); n > 0 && labels[n-1] != last {
+				p.Label = strings.Join(labels, LabelSep)
+			}
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
 }
 
 // FieldSubPaths gives the paths inside the field (a map: the settings of a

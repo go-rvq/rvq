@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 class Item {
   text: string = ''
   value: string = ''
+  unknown?: boolean
 }
 
 class Model {
@@ -36,15 +37,21 @@ if (!model.value.modifier) {
 }
 
 // The text of an option is its labels, from the top, joined by LABEL_SEP —
-// "Configurações › Página › Margens › Superior" —: a node shows them as a
-// breadcrumb, and a chip with its real path (its value); a node of no option
-// of its own (a level only the paths make) shows its segment.
+// "Configurações › Página › Margens › Superior" —: the tree is the trail, so a
+// node shows its own label (the last) and a chip of its own key (the last
+// segment of its path: "top"), not repeated when it is its label; an unknown
+// option (Item.unknown: a field recorded, no longer of the form) shows its key
+// in a chip of the warning's color, its label beside it while a translation
+// still has one. The
+// search finds a node by any of its labels or its whole path.
 const LABEL_SEP = ' › '
 
 interface TreeNode {
   title: string
   value: string
+  key: string
   labels: string[]
+  unknown: boolean
   children?: TreeNode[]
 }
 
@@ -86,8 +93,10 @@ const tree = computed<TreeNode[]>(() => {
   const roots: TreeNode[] = []
   const byPath = new Map<string, TreeNode>()
   const textOf = new Map<string, string[]>()
+  const unknownOf = new Set<string>()
   for (const opt of model.value!.options) {
     textOf.set(opt.value, labelsOf(opt))
+    if (opt.unknown) unknownOf.add(opt.value)
   }
   for (const opt of model.value!.options) {
     const segs = segments(opt.value)
@@ -96,7 +105,7 @@ const tree = computed<TreeNode[]>(() => {
       let node = byPath.get(s.full)
       if (!node) {
         const labels = textOf.get(s.full) || []
-        node = { title: labels.length ? labels[labels.length - 1] : s.title, value: s.full, labels }
+        node = { title: labels.length ? labels[labels.length - 1] : s.title, value: s.full, key: s.title, labels, unknown: unknownOf.has(s.full) }
         byPath.set(s.full, node)
         parent.push(node)
       }
@@ -154,16 +163,21 @@ const selected = computed<string[]>({
     >
       <template #title="{ item }">
         <div class="d-flex align-center flex-wrap ga-1">
-          <v-breadcrumbs
-            v-if="item.labels && item.labels.length"
-            :items="item.labels"
-            density="compact"
-            class="pa-0"
-          >
-            <template #divider><v-icon icon="mdi-chevron-right" size="x-small" /></template>
-          </v-breadcrumbs>
-          <span v-else>{{ item.title }}</span>
-          <v-chip size="x-small" variant="tonal" label class="font-monospace">{{ item.value }}</v-chip>
+          <!-- an unknown field — recorded, no longer of the form —: its key in a
+               chip of the warning's color, its label beside it while a
+               translation still has it -->
+          <template v-if="item.unknown">
+            <span v-if="item.labels && item.labels.length">{{ item.title }}</span>
+            <v-chip size="x-small" variant="flat" color="warning" label class="font-monospace">
+              {{ item.key }}
+            </v-chip>
+          </template>
+          <template v-else>
+            <span>{{ item.title }}</span>
+            <v-chip v-if="item.title !== item.key" size="x-small" variant="tonal" label class="font-monospace">
+              {{ item.key }}
+            </v-chip>
+          </template>
         </div>
       </template>
     </v-treeview>

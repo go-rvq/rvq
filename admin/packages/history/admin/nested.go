@@ -279,6 +279,12 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 	// the read callback via FieldHistory; this only provides the picker).
 	l.FilterDataFunc(func(ctx *web.EventContext) vx.FilterData {
 		paths := mh.fieldPaths(mh.fetchedRecord(ctx), ctx)
+		// and the ones its revisions recorded that the form no longer has
+		offered := map[string]bool{}
+		for _, f := range paths {
+			offered[f.Path] = true
+		}
+		paths = append(paths, mh.unknownPaths(ctx, offered)...)
 		opts := make([]*vx.SelectItem, len(paths))
 		for i, f := range paths {
 			// its labels from the top, joined by LabelSep — the tree draws
@@ -287,7 +293,7 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 			if text == "" {
 				text = f.Path
 			}
-			opts[i] = &vx.SelectItem{Text: text, Value: f.Path}
+			opts[i] = &vx.SelectItem{Text: text, Value: f.Path, Unknown: f.Unknown}
 		}
 		return vx.FilterData{
 			{

@@ -200,8 +200,12 @@ type FilterItemInTheLastUnit string
 type FilterData []*FilterItem
 
 type SelectItem struct {
-	Text             string                                                          `json:"text,omitempty"`
-	Value            string                                                          `json:"value,omitempty"`
+	Text  string `json:"text,omitempty"`
+	Value string `json:"value,omitempty"`
+	// Unknown marks an option of nothing the form has any more — a field a
+	// record still holds, taken out of its class —: a tree filter shows it
+	// warned (ItemTypeTreeSelect).
+	Unknown          bool                                                            `json:"unknown,omitempty"`
 	SQLCondition     string                                                          `gorm:"-" json:"-"`
 	SQLConditionFunc func(val, mod string) (rawQuery bool, query string, args []any) `gorm:"-" json:"-"`
 }

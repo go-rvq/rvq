@@ -8,7 +8,9 @@ const props = defineProps<{
   compTranslations: any
 }>()
 const emit = defineEmits(['clear'])
-const showValueComputed = computed(() => {
+// fullValueComputed is what the filter applied holds, whole; showValueComputed
+// it cut to the chip (the whole on hover).
+const fullValueComputed = computed(() => {
   let showValue = ''
   if (props.op.selected) {
     switch (props.op.itemType) {
@@ -161,8 +163,12 @@ const showValueComputed = computed(() => {
     }
   }
 
-  const showValueCopy = showValue
-  showValue = ''
+  return showValue
+})
+
+const showValueComputed = computed(() => {
+  const showValueCopy = fullValueComputed.value
+  let showValue = ''
   let showLen = 0
   for (let i = 0; i < showValueCopy.length; i++) {
     showValue += showValueCopy.charAt(i)
@@ -195,6 +201,15 @@ const clear = (e: any) => {
     <span v-if="op.selected">
       | <span class="text-primary">{{ showValueComputed }}</span>
     </span>
+    <!-- the chip is cut to its width: the whole of it on hover -->
+    <v-tooltip
+      v-if="op.selected && fullValueComputed !== showValueComputed"
+      activator="parent"
+      location="bottom"
+      max-width="640"
+    >
+      {{ op.label }} | {{ fullValueComputed }}
+    </v-tooltip>
   </span>
 </template>
 

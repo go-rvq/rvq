@@ -64,3 +64,27 @@ func TestFieldPathsLabels(t *testing.T) {
 		t.Errorf("the fields' labels: %v", got)
 	}
 }
+
+// The paths the revisions recorded that the form no longer has: offered as
+// unknown, labelled only while a translation of them still exists.
+func TestUnknownPaths(t *testing.T) {
+	_, mb, mh := setupHistory(t)
+	obj := &histDoc{Title: "A", Body: "<p>one</p>"}
+	save(t, mb, obj, model.ID{})
+	id := mb.MustRecordID(obj)
+	revs, err := mh.Chain(id.String())
+	if err != nil || len(revs) == 0 {
+		t.Fatal(err)
+	}
+	// a revision that recorded a field taken out since
+	if err := mh.db.Table(mh.table).Where("hash = ?", revs[0].Hash).
+		Update("changed_fields", `["Title", "Gone", "Body.old.key"]`).Error; err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/admin/docs/"+id.String()+"/revisions", nil)
+	r = r.WithContext(context.WithValue(r.Context(), presets.ParentsModelIDKey, model.IDSlice{id}))
+	got := mh.unknownPaths(&web.EventContext{R: r}, map[string]bool{"Title": true, "Body": true})
+	if len(got) != 2 || got[0].Path != "Body.old.key" || got[1].Path != "Gone" || !got[0].Unknown || got[1].Label != "" {
+		t.Errorf("unknown paths: %+v", got)
+	}
+}
