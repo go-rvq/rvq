@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/go-rvq/rvq/admin/presets"
@@ -37,6 +38,16 @@ func ModelFilterItem(mb *presets.ModelBuilder, ctx *web.EventContext, key, label
 		mb.Listing().SetRecordEncoderFactory(enc.Name, enc.REF)
 		cfg.Query = map[string]string{presets.ParamListingEncoder: enc.Name}
 		cfg.ItemText = enc.TextKey
+	}
+
+	// the choice by the listing (its tabs: the ones chosen, to choose), as a
+	// select of a form
+	parents := presets.ParentsModelID(ctx.R)
+	if n := len(mb.Parents()); len(parents) > n {
+		parents = parents[:n]
+	}
+	if sel, err := json.Marshal(NewRecordSelection(mb, parents, many, false)); err == nil {
+		cfg.Selection = sel
 	}
 
 	it := &vx.FilterItem{

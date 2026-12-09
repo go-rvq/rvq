@@ -2,9 +2,12 @@
 // RecordPickerItem filters by records of a model chosen in the dialog of the
 // AdvancedSelect: the search is the records event of the model's listing
 // (config.url). The value goes as a list (key.in=a,b), one record or many;
-// the options are the records chosen, their labels.
+// the options are the records chosen, their labels. With config.selection
+// the choice is by the listing of the model (its tabs: to choose, the ones
+// chosen), as the select of a form.
 import AdvancedSelect from '@/lib/AdvancedSelect.vue'
-import {computed} from 'vue'
+import {openRecordSelection, OpenSelection, RecordSelection} from '@/lib/record-selection'
+import {computed, inject} from 'vue'
 
 interface Option {
   text: string
@@ -29,6 +32,8 @@ interface Config {
   itemText?: string
   many?: boolean
   texts?: Texts
+  // the choice by the listing of the model (rvq helper RecordSelection)
+  selection?: RecordSelection
 }
 
 const props = defineProps<{
@@ -68,6 +73,13 @@ const selected = (records: any[]) => {
     .map((r: any) => ({ value: String(r[itemValue]), text: String(r[itemText] ?? r[itemValue]) }))
 }
 
+// the builder of the page (go-plaid): the listing opened by it
+const plaid = inject<(() => any) | null>('plaid', null)
+const openSelection =
+  config.selection && plaid
+    ? (o: OpenSelection) => openRecordSelection(plaid(), config.selection!, o)
+    : undefined
+
 const searchPage = (keyword: string, page: number) => {
   const u = new URL(config.url, window.location.href)
   u.searchParams.set('__execute_event__', config.event || 'presets_ListData')
@@ -95,6 +107,7 @@ const searchPage = (keyword: string, page: number) => {
       :item-text="itemText"
       :many="!!config.many"
       :search-page-func="searchPage"
+      :open-selection-func="openSelection"
       dialog
       chips
       :dialog-title="model.label"

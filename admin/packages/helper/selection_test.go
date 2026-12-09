@@ -29,7 +29,7 @@ func TestRecordsChosen(t *testing.T) {
 	mb.Listing("ID", "Name")
 
 	fn := selectionFunc(mb, nil, true, true)
-	for _, want := range []string{`"/admin/types"`, `"` + actions.OpenListingDialogForSelection + `"`, `"` + EventRecordsChosen + `"`,
+	for _, want := range []string{"window.vxOpenRecordSelection(plaid(), ", `"/admin/types"`, `"` + actions.OpenListingDialogForSelection + `"`, `"` + EventRecordsChosen + `"`,
 		presets.ParamSelectOrderable, presets.ParamSelectedDisabledIds} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("the function that opens the listing: no %s", want)

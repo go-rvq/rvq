@@ -3,6 +3,7 @@ package vuetifyx
 import (
 	"bytes"
 	"encoding/gob"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"sort"
@@ -172,6 +173,10 @@ type RecordPickerConfig struct {
 	// Many: more than one record may be chosen.
 	Many  bool              `json:"many,omitempty"`
 	Texts RecordPickerTexts `json:"texts,omitempty"`
+	// Selection, when given, is the choice by the listing of the model (rvq
+	// helper RecordSelection, its JSON) in place of the dialog of the
+	// search: its views, its filters, the tab of the ones chosen.
+	Selection json.RawMessage `json:"selection,omitempty"`
 }
 
 // RecordPickerTexts are the texts of the dialog of a record picker.

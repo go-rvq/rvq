@@ -1,3 +1,4 @@
+import {openRecordSelection} from '@/lib/record-selection'
 import {App} from 'vue'
 
 import Datepicker from '@/lib/Datepicker.vue'
@@ -148,3 +149,6 @@ window.__goplaidVueComponentRegisters.push((app: App, vueOptions: any): any => {
 // an application registers the plugins of its vx-tiptap-editor so (its name,
 // its extensions, its output)
 window.vxRegisterTiptapPlugin = registerTiptapPlugin
+// the choice of records by the listing of their model (rvq helper
+// RecordSelection): the selects of the admin open it so
+window.vxOpenRecordSelection = openRecordSelection

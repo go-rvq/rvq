@@ -100,40 +100,66 @@ func parseParents(mb *presets.ModelBuilder, ids []string) (out []model.ID, ok bo
 	return out, true
 }
 
-// selectionFunc is the open-selection-func of a select of the records of mb
-// under the parents: the listing opened to choose — several (many: marked,
-// its tab of the marked put in order when orderable), or one (its item
-// replaced: the others fixed) —, the ones chosen marked (of one, the one
-// replaced); what it gives back goes to the select (EventRecordsChosen).
-func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) string {
+// RecordSelection is the choice of records of a model by its listing, as
+// data: the listing opened to choose (actions.OpenListingDialogForSelection)
+// under the parents, what it gives back (EventRecordsChosen) and the names of
+// its parameters. vuetifyx's vxOpenRecordSelection opens it — the select of a
+// form (selectionFunc) and a filter (vx.RecordPickerConfig, its Selection)
+// the same.
+type RecordSelection struct {
+	URL         string                `json:"url"`
+	Event       string                `json:"event"`
+	ChosenEvent string                `json:"chosenEvent"`
+	Config      chosenConfig          `json:"config"`
+	Many        bool                  `json:"many,omitempty"`
+	Orderable   bool                  `json:"orderable,omitempty"`
+	Params      recordSelectionParams `json:"params"`
+}
+
+// recordSelectionParams are the names of the parameters of the listing
+// opened to choose.
+type recordSelectionParams struct {
+	Event     string `json:"event"`
+	Config    string `json:"config"`
+	Many      string `json:"many"`
+	Orderable string `json:"orderable"`
+	Selected  string `json:"selected"`
+	Disabled  string `json:"disabled"`
+	Replacing string `json:"replacing"`
+}
+
+// NewRecordSelection is the choice of records of mb under the parents:
+// several (many: its tab of the marked put in order when orderable) or one.
+func NewRecordSelection(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) *RecordSelection {
 	ensureEvents(mb.Builder())
 	var ps []string
 	for _, p := range parents {
 		ps = append(ps, p.String())
 	}
-	base := chosenConfig{Model: mb.MenuID(), Parents: ps}
-	cfg, _ := json.Marshal(base)
-	listing := mb.Info().ListingHref(parents...)
-	return fmt.Sprintf(`function(o){
-	const cfg = Object.assign(%s, {u: o.uid, r: o.replace});
-	const one = o.replace >= 0 || !%t;
-	const others = o.replace >= 0 ? o.selected.filter((_, i) => i !== o.replace) : [];
-	return plaid().url(%s).eventFunc(%s)
-		.query(%s, %s)
-		.query(%s, JSON.stringify(cfg))
-		.query(%s, one ? '' : '1')
-		.query(%s, %t && !one ? '1' : '')
-		.query(%s, o.replace >= 0 ? (o.selected[o.replace] || '') : o.selected.join(','))
-		.query(%s, others.join(','))
-		.query(%s, o.replace >= 0 ? (o.selected[o.replace] || '') : '')
-		.go()
-}`, cfg, many,
-		h.JSONString(listing), h.JSONString(actions.OpenListingDialogForSelection),
-		h.JSONString(presets.SelectedEventParamName), h.JSONString(EventRecordsChosen),
-		h.JSONString(presets.SelectedEventConfigParamName),
-		h.JSONString(presets.ParamSelectMany),
-		h.JSONString(presets.ParamSelectOrderable), orderable,
-		h.JSONString(presets.ParamSelectedIds),
-		h.JSONString(presets.ParamSelectedDisabledIds),
-		h.JSONString(presets.ParamSelectReplacing))
+	return &RecordSelection{
+		URL:         mb.Info().ListingHref(parents...),
+		Event:       actions.OpenListingDialogForSelection,
+		ChosenEvent: EventRecordsChosen,
+		Config:      chosenConfig{Model: mb.MenuID(), Parents: ps},
+		Many:        many,
+		Orderable:   orderable,
+		Params: recordSelectionParams{
+			Event:     presets.SelectedEventParamName,
+			Config:    presets.SelectedEventConfigParamName,
+			Many:      presets.ParamSelectMany,
+			Orderable: presets.ParamSelectOrderable,
+			Selected:  presets.ParamSelectedIds,
+			Disabled:  presets.ParamSelectedDisabledIds,
+			Replacing: presets.ParamSelectReplacing,
+		},
+	}
+}
+
+// selectionFunc is the open-selection-func of a select of the records of mb
+// under the parents (NewRecordSelection): the listing opened to choose, the
+// ones chosen marked (of one, the one replaced: the others fixed); what it
+// gives back goes to the select (EventRecordsChosen).
+func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) string {
+	return fmt.Sprintf("function(o){ return window.vxOpenRecordSelection(plaid(), %s, o) }",
+		h.JSONString(NewRecordSelection(mb, parents, many, orderable)))
 }
