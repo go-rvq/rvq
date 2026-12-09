@@ -306,19 +306,34 @@ func topField(path string) string {
 }
 
 // revisionChanged reports whether a revision recorded a change to the given
-// (possibly nested) field, from its ChangedFields list (matched on the
-// top-level field). A revision with no list (legacy) is treated as changed so it
-// is never hidden.
+// (possibly nested) field, from its ChangedFields list: the field itself, or
+// a path below it ("Settings" of "Settings.page.margins.top"); a path below a
+// field whose list names the field alone — a revision recorded before the
+// paths below were, or past maxChangedPaths — is treated as changed, never
+// hidden. A revision with no list (legacy) is treated as changed too.
 func revisionChanged(rev *histmodels.Revision, field string) bool {
 	cf := rev.ChangedFields.Data
 	if cf == nil {
 		return true
 	}
 	top := topField(field)
+	topOnly := false
 	for _, c := range cf {
-		if c == top {
+		if c == field || strings.HasPrefix(c, field+".") {
 			return true
 		}
+		if c == top {
+			topOnly = true
+		}
+	}
+	if topOnly && field != top {
+		// the field changed: by its paths below, when they were recorded
+		for _, c := range cf {
+			if strings.HasPrefix(c, top+".") {
+				return false
+			}
+		}
+		return true
 	}
 	return false
 }

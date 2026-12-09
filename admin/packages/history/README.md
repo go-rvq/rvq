@@ -25,7 +25,7 @@ mapeada para cada tabela por `db.Table(name)`.
 | `RecordKey` | string (index) | PK do registro serializada (ex. `12_pt-BR`). |
 | `Parent` | `models.Hash` | hash da revisão anterior do registro (cadeia/DAG); NULL na 1ª. |
 | `Fields` | JSONB | snapshot `{campo: valor}` **completo** dos campos versionados. |
-| `ChangedFields` | JSONB `[]string` | fields que mudaram vs o pai (todos na 1ª). Torna o histórico consultável por campo. |
+| `ChangedFields` | JSONB `[]string` | fields que mudaram vs o pai (todos na 1ª) e, de um field objeto (um map, um struct), os caminhos dentro dele que mudaram (`Settings.page.margins.top`; até 200). Torna o histórico consultável por campo e por caminho interno. |
 | `CreatedAt` | time | quando. |
 | `CreatorID` / `Creator` | uuid / string | autor (nunca nil: usuário logado ou AnonymousID). |
 | `Origin` | `models.Origin` (colunas `origin_*`) | de onde o autor fez a revisão: IP, navegador e — quando a aplicação localiza endereços (`SetOriginFunc`) — país, região, cidade e coordenadas aproximadas. Vazio no seed. |
@@ -82,6 +82,7 @@ o boot), então rodam a cada boot sem efeito depois de aplicados.
 | `WholeFields("Cover")` | só revert inteiro (nunca por trechos) — para FK/estruturados. |
 | `ReferenceFields("Author")` | força tratamento de referência (ver Diff); relações são autodetectadas do schema gorm. |
 | `FieldDiffHandler(field, fn)` | handler de diff próprio para um campo (ver Diff). |
+| `FieldSubPaths(field, fn)` | os caminhos dentro de um field map que o filtro "Field" oferece, com as suas palavras (`page.margins.top — Página › Margens › Superior`), do registro corrente: a busca do filtro acha um caminho interno ("top") e lista as revisões que o mudaram. |
 | `FieldContentHandler(field, lang, codec)` | codec de texto para um campo estruturado (ver Revert parcial de campo estruturado): faz um map JSON participar do revert parcial, editado como texto (ex. YAML). Registrar um codec habilita `AcceptsPartial` no campo. |
 | `Fetcher(fn)` | como recarregar o registro antes do snapshot (default: o fetcher de Editing do model, que aplica os preloads). |
 | `Build()` | aplica tudo. |

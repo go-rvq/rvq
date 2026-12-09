@@ -256,10 +256,14 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 	// filtering — keeping only revisions where that field changed — is done in
 	// the read callback via FieldHistory; this only provides the picker).
 	l.FilterDataFunc(func(ctx *web.EventContext) vx.FilterData {
-		paths := mh.fieldPaths()
+		paths := mh.fieldPaths(mh.fetchedRecord(ctx))
 		opts := make([]*vx.SelectItem, len(paths))
 		for i, f := range paths {
-			opts[i] = &vx.SelectItem{Text: f, Value: f}
+			text := f.Path
+			if f.Label != "" {
+				text += " — " + f.Label
+			}
+			opts[i] = &vx.SelectItem{Text: text, Value: f.Path}
 		}
 		return vx.FilterData{
 			{
@@ -345,6 +349,29 @@ func (mh *ModelHistory) configChildDetailing(child *presets.ModelBuilder) {
 		}
 		return comp
 	})
+}
+
+// fetchedRecord is the record of the revisions listed (its path's), as the
+// model's fetcher loads it (its associations: a page's PageOptions); nil when
+// there is none, or no field gives sub-paths (FieldSubPaths: by it).
+func (mh *ModelHistory) fetchedRecord(ctx *web.EventContext) any {
+	key := mh.recordKey(ctx)
+	if key == "" || len(mh.subPaths) == 0 {
+		return nil
+	}
+	id, err := mh.mb.ParseRecordID(key)
+	if err != nil {
+		return nil
+	}
+	fetch := mh.fetcher
+	if fetch == nil {
+		fetch = mh.mb.Editing().Fetcher
+	}
+	obj := mh.mb.NewModel()
+	if fetch == nil || fetch(obj, id, ctx) != nil {
+		return nil
+	}
+	return obj
 }
 
 // currentRecord loads the live parent record for recordKey.

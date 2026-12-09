@@ -411,9 +411,10 @@ func fieldsParam(ctx *web.EventContext) []string {
 
 // fieldPaths lists the versioned fields plus, for struct fields, their nested
 // sub-paths (e.g. "PageOptions", "PageOptions.Layout"). Slices, maps and the
-// media/time value types are left whole. It is the option list for the field
-// filter.
-func (mh *ModelHistory) fieldPaths() []string {
+// media/time value types are left whole — but a field whose sub-paths are
+// given (FieldSubPaths), by them, of the record obj (nil: none). It is the
+// option list for the field filter.
+func (mh *ModelHistory) fieldPaths(obj any) []FieldPath {
 	var paths []string
 	model := mh.mb.NewModel()
 	var walk func(prefix string, t reflect.Type, depth int)
@@ -438,14 +439,45 @@ func (mh *ModelHistory) fieldPaths() []string {
 			walk(prefix+"."+f.Name, f.Type, depth-1)
 		}
 	}
+	var out []FieldPath
 	for _, f := range mh.resolved {
+		paths = paths[:0]
+		if fn := mh.subPaths[f]; fn != nil {
+			out = append(out, FieldPath{Path: f})
+			if obj != nil {
+				for _, p := range fn(obj) {
+					out = append(out, FieldPath{Path: f + "." + p.Path, Label: p.Label})
+				}
+			}
+			continue
+		}
 		if ft, ok := structFieldType(model, f); ok {
 			walk(f, ft, 2)
 		} else {
 			paths = append(paths, f)
 		}
+		for _, p := range paths {
+			out = append(out, FieldPath{Path: p})
+		}
 	}
-	return paths
+	return out
+}
+
+// FieldPath is a path of a field the history of a record is filtered by:
+// "Settings.page.margins.top", and its words ("Página › Margens › Superior"),
+// what a search of the filter finds it by too.
+type FieldPath struct {
+	Path, Label string
+}
+
+// FieldSubPaths gives the paths inside the field (a map: the settings of a
+// form) the field filter offers — paths relative to it ("page.margins.top"),
+// of the record obj, each with its words —, and so a search of the filter
+// finds an inner one ("top"): the revisions that changed it are the ones
+// listed (ChangedFields records the paths below a field that changed).
+func (mh *ModelHistory) FieldSubPaths(field string, fn func(obj any) []FieldPath) *ModelHistory {
+	mh.subPaths[field] = fn
+	return mh
 }
 
 // isWholeValueType reports whether a struct type is one that should be compared

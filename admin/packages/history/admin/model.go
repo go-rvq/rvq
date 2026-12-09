@@ -3,12 +3,14 @@ package admin
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"github.com/go-rvq/rvq/x/migrate"
 	"log"
 	"net/http"
 	"reflect"
+	"sort"
 	"strconv"
 	"time"
+
+	"github.com/go-rvq/rvq/x/migrate"
 
 	"github.com/go-rvq/rvq/admin/activity"
 	histmodels "github.com/go-rvq/rvq/admin/packages/history/models"
@@ -44,6 +46,7 @@ type ModelHistory struct {
 	htmlFields   map[string]bool
 	refFields    map[string]bool
 	fieldDiffers map[string]FieldDiffFunc
+	subPaths     map[string]func(obj any) []FieldPath
 	fieldCodecs  map[string]FieldContentCodec
 	fieldLangs   map[string]string
 	fetcher      presets.FetchFunc
@@ -71,6 +74,7 @@ func New(db *gorm.DB) *ModelHistory {
 		htmlFields:   map[string]bool{},
 		refFields:    map[string]bool{},
 		fieldDiffers: map[string]FieldDiffFunc{},
+		subPaths:     map[string]func(obj any) []FieldPath{},
 		fieldCodecs:  map[string]FieldContentCodec{},
 		fieldLangs:   map[string]string{},
 	}
@@ -443,9 +447,71 @@ func (h *ModelHistory) changedFields(recordKey string, parent histmodels.Hash, s
 	for _, f := range h.resolved {
 		if !sameFieldValue(snap, pm, f) {
 			out = append(out, f)
+			// an object (a map, a struct): the paths in it that changed too —
+			// the history of one of them found (FieldHistory, the field filter)
+			out = append(out, changedPaths(f, snap, pm)...)
 		}
 	}
 	return out, nil
+}
+
+// maxChangedPaths bounds the paths of an object recorded as changed in a
+// revision (changedPaths): a value of thousands of keys is recorded by its
+// field alone past them.
+const maxChangedPaths = 200
+
+// changedPaths are the paths below the field f whose values differ between
+// the snapshots a and b — an object's keys, an object in it by its own, the
+// same way —: "Settings.page", "Settings.page.margins.top"; none when f is no
+// object on both sides (a list, a text: whole), or past maxChangedPaths.
+func changedPaths(f string, a, b map[string]json.RawMessage) []string {
+	ra, oka := navigateRaw(a, f)
+	rb, okb := navigateRaw(b, f)
+	if !oka || !okb {
+		return nil
+	}
+	var va, vb map[string]any
+	if json.Unmarshal(ra, &va) != nil || json.Unmarshal(rb, &vb) != nil || va == nil || vb == nil {
+		return nil
+	}
+	var out []string
+	var walk func(prefix string, x, y map[string]any)
+	walk = func(prefix string, x, y map[string]any) {
+		keys := map[string]bool{}
+		for k := range x {
+			keys[k] = true
+		}
+		for k := range y {
+			keys[k] = true
+		}
+		sorted := make([]string, 0, len(keys))
+		for k := range keys {
+			sorted = append(sorted, k)
+		}
+		sort.Strings(sorted)
+		for _, k := range sorted {
+			xv, xok := x[k]
+			yv, yok := y[k]
+			if xok && yok && reflect.DeepEqual(xv, yv) {
+				continue
+			}
+			if len(out) >= maxChangedPaths {
+				return
+			}
+			p := prefix + "." + k
+			out = append(out, p)
+			xm, xIsObj := xv.(map[string]any)
+			ym, yIsObj := yv.(map[string]any)
+			if xIsObj && yIsObj {
+				walk(p, xm, ym)
+			}
+		}
+	}
+	walk(f, va, vb)
+	if len(out) >= maxChangedPaths {
+		return nil // too many: the field alone
+	}
+	return out
 }
 
 // capture writes a revision of obj if the versioned fields changed. The hash is
