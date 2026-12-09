@@ -81,11 +81,11 @@ func OrderComponentFunc(options OrderOptionsFunc) ComponentFunc {
 
 		comps := []h.HTMLComponent{}
 		if l := c.Label(); l != "" {
-			comps = append(comps, h.Div(h.Text(l)).Class("text-subtitle-2 mb-1"))
+			comps = append(comps, h.Div(safeText(l)).Class("text-subtitle-2 mb-1"))
 		}
 		comps = append(comps, h.Div(line).Class("border rounded px-2"))
 		if hint := c.Hint(); hint != "" {
-			comps = append(comps, h.Div(h.Text(hint)).Class("text-caption text-medium-emphasis mt-1"))
+			comps = append(comps, h.Div(safeText(hint)).Class("text-caption text-medium-emphasis mt-1"))
 		}
 		return h.Div(comps...).Class("mb-4")
 	}

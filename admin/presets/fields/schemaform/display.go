@@ -219,10 +219,10 @@ func (b *Builder) showChoice(schema *Schema, c *Context) h.HTMLComponent {
 		}
 		fc := b.fieldContext(c, f, data)
 		if c.Compact {
-			return h.Tag("span").Children(h.Text(displayLabel(fc)))
+			return h.Tag("span").Children(safeText(displayLabel(fc)))
 		}
 		return h.Div(
-			h.Div(h.Text(displayLabel(fc))).Class("text-body-2 mb-2"),
+			h.Div(safeText(displayLabel(fc))).Class("text-body-2 mb-2"),
 			h.Div(b.showRecord(f.Schema, fc, data)).Class(nestedRecordClass),
 		)
 	}
@@ -256,7 +256,7 @@ func (b *Builder) showRecord(schema *Schema, c *Context, data any) h.HTMLCompone
 		fc := b.fieldContext(c, f, recordValue(data, f.Name))
 		return h.Div(
 			// a label as the detail's (presets): .v-label
-			h.Div(h.Text(displayLabel(fc))).Class("v-label theme--light text-caption"),
+			h.Div(safeText(displayLabel(fc))).Class("v-label theme--light text-caption"),
 			h.Div(b.showField(fc)).Class("pt-1"),
 			warningsComponent(fieldWarnings(data, f.Name)),
 		).Class("mb-3")
@@ -574,7 +574,7 @@ func TextDisplayFunc(c *Context) h.HTMLComponent {
 	if isEmpty(c.Data) {
 		return emptyDisplay(c)
 	}
-	return h.Text(c.Prefix() + displayText(c.Data) + c.Suffix())
+	return safeText(c.Prefix() + displayText(c.Data) + c.Suffix())
 }
 
 // NumberDisplayFunc shows a number — "int", "uint", "float", "decimal" —
@@ -585,7 +585,7 @@ func NumberDisplayFunc(c *Context) h.HTMLComponent {
 	if isEmpty(c.Data) {
 		return emptyDisplay(c)
 	}
-	return h.Text(displayTextOf(eventContext(c.Event), c.Field, c.Data, c.record))
+	return safeText(displayTextOf(eventContext(c.Event), c.Field, c.Data, c.record))
 }
 
 // eventContext is the context of the request of ev; Background without one.
@@ -698,7 +698,7 @@ func DateTimeDisplayFunc(c *Context) h.HTMLComponent {
 	if isEmpty(c.Data) {
 		return emptyDisplay(c)
 	}
-	return h.Text(DisplayText(eventContext(c.Event), c.Field, c.Data))
+	return safeText(DisplayText(eventContext(c.Event), c.Field, c.Data))
 }
 
 // dateTimeLayouts are the forms a date, a time, or both are kept in, and
@@ -790,7 +790,7 @@ func LongTextDisplayFunc(c *Context) h.HTMLComponent {
 	if isEmpty(c.Data) || c.Compact {
 		return TextDisplayFunc(c)
 	}
-	return h.Div(h.Text(displayText(c.Data))).Style("white-space:pre-wrap")
+	return h.Div(safeText(displayText(c.Data))).Style("white-space:pre-wrap")
 }
 
 var (
@@ -806,7 +806,7 @@ func HTMLDisplayFunc(c *Context) h.HTMLComponent {
 	}
 	s := displayText(c.Data)
 	if c.Compact {
-		return h.Text(strings.Join(strings.Fields(htmlTags.ReplaceAllString(s, " ")), " "))
+		return safeText(strings.Join(strings.Fields(htmlTags.ReplaceAllString(s, " ")), " "))
 	}
 	return h.RawHTML(htmlDisplayPolicy.Sanitize(s))
 }
@@ -833,7 +833,7 @@ func FileDisplayFunc(c *Context) h.HTMLComponent {
 	}
 	m, _ := c.Data.(map[string]any)
 	if m == nil {
-		return h.Text(displayText(c.Data))
+		return safeText(displayText(c.Data))
 	}
 	name := displayText(m["name"])
 	if size, ok := m["size"].(float64); ok && size > 0 {
@@ -865,7 +865,7 @@ func ColorDisplayFunc(c *Context) h.HTMLComponent {
 	return h.Tag("span").Children(
 		h.Span("").Class("d-inline-block rounded me-1").
 			Style(fmt.Sprintf("width:1em;height:1em;vertical-align:middle;border:1px solid rgba(0,0,0,.2);background:%s", cssColor(s))),
-		h.Text(s),
+		safeText(s),
 	)
 }
 
@@ -891,11 +891,11 @@ func EnumDisplayFunc(c *Context) h.HTMLComponent {
 	if items, err := c.EnumItems(); err == nil {
 		for _, it := range items {
 			if it.Name == name {
-				return h.Text(it.Label)
+				return safeText(it.Label)
 			}
 		}
 	}
-	return h.Text(name)
+	return safeText(name)
 }
 
 func defaultDisplays() map[string]ComponentFunc {
@@ -920,4 +920,14 @@ func defaultDisplays() map[string]ComponentFunc {
 		ImageType:   FileDisplayFunc,
 		AddressType: AddressDisplayFunc,
 	}
+}
+
+// safeText is s, a label or a value of a record — of who wrote them —, as a
+// text Vue never compiles (a v-pre span): `{{ … }}` in it is text, not an
+// expression run in the admin of whoever reads it.
+func safeText(s string) h.HTMLComponent {
+	if s == "" {
+		return h.Text("")
+	}
+	return h.Span(s).Attr("v-pre", true)
 }

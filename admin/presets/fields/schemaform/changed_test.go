@@ -114,3 +114,30 @@ func TestUnknownFieldNotATemplate(t *testing.T) {
 		t.Errorf("the value as text:\n%s", got)
 	}
 }
+
+// A label, a hint, a value of a record — of who wrote them — are text in the
+// form and in the detail, never a template Vue compiles: each `{{ … }}` in a
+// v-pre span.
+func TestTextsNotATemplate(t *testing.T) {
+	const src = `class In { [label="{{ g }}"] x? str }
+export class default {
+	[label="{{ lab }}", hint="{{ hint }}", help="{{ help }}"] name str
+	[label="{{ grp }}"] in? In
+}`
+	for _, got := range []string{
+		show(t, New(), src, "name: \"{{ val }}\"\nin:\n  x: \"{{ inner }}\"", false),
+		render(t, New(), src),
+	} {
+		for _, tag := range strings.Split(got, ">")[1:] {
+			text := strings.SplitN(tag, "<", 2)[0]
+			if strings.Contains(text, "{{") {
+				// the text before the next tag: its element must be v-pre
+				i := strings.Index(got, text)
+				open := got[strings.LastIndex(got[:i], "<"):i]
+				if !strings.Contains(open, "v-pre") {
+					t.Errorf("%q compiled (in %q)", text, open)
+				}
+			}
+		}
+	}
+}

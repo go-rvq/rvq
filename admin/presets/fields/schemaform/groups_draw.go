@@ -65,7 +65,7 @@ func drawTabs(row []*Field, g *Group, draw func(f *Field) h.HTMLComponent, start
 		if steps {
 			title = strconv.Itoa(i+1) + ". " + title
 		}
-		tab := v.VTab(h.Text(title)).Value(i).Attr("data-schemaform-tab", f.Name)
+		tab := v.VTab(safeText(title)).Value(i).Attr("data-schemaform-tab", f.Name)
 		if icon := f.Meta.String("icon"); strings.HasPrefix(icon, "mdi-") {
 			tab.PrependIcon(icon)
 		}

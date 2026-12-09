@@ -85,10 +85,11 @@ func TestDisplayValues(t *testing.T) {
 	stored := "- Woburn, MA\n- Newton, MA\n"
 
 	got := show(t, New(), "export type default []str", stored, false)
-	mustContain(t, got, "<li>Woburn, MA</li>", "<li>Newton, MA</li>")
+	// each value a text Vue never compiles (safeText: v-pre)
+	mustContain(t, got, "<li><span v-pre>Woburn, MA</span></li>", "<li><span v-pre>Newton, MA</span></li>")
 
 	got = show(t, New(), "export type default []str", stored, true)
-	mustContain(t, got, "Woburn, MA, Newton, MA")
+	mustContain(t, got, "Woburn, MA</span>, <span v-pre>Newton, MA")
 	mustNotContain(t, got, "<li>")
 }
 

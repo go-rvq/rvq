@@ -65,7 +65,7 @@ func AddressDisplayFunc(c *Context) h.HTMLComponent {
 	}
 	m, _ := c.Data.(map[string]any)
 	if m == nil {
-		return h.Text(displayText(c.Data))
+		return safeText(displayText(c.Data))
 	}
 	text := displayText(m["formatted"])
 	lat, okLat := coordinate(m["lat"])
@@ -79,7 +79,7 @@ func AddressDisplayFunc(c *Context) h.HTMLComponent {
 		href += "&query_place_id=" + url.QueryEscape(id)
 	}
 	return h.Span("").Children(
-		h.Text(text+" "),
+		safeText(text+" "),
 		h.A(h.I("").Class("mdi mdi-map-marker-outline")).Href(href).Target("_blank").Attr("rel", "noopener").
 			Attr("title", c.Messages().AddressOnMap).Attr("@click.stop", ""),
 	)

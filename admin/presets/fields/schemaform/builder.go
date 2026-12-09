@@ -158,7 +158,7 @@ func (c *Context) Info() FieldInfo {
 				i.Placeholder = p
 			}
 			if help, ok := c.Field.Meta[MetaHelp].(string); ok && i.Help == nil && help != "" {
-				i.Help = h.Div(h.Text(help)).Style("white-space:pre-wrap")
+				i.Help = h.Div(safeText(help)).Style("white-space:pre-wrap")
 			}
 		}
 		c.info = &i
@@ -617,10 +617,10 @@ func showsValues(field *presets.FieldContext) bool {
 func (b *Builder) readOnlyField(c *Context, warnings []string) h.HTMLComponent {
 	var hint h.HTMLComponent
 	if t := c.Hint(); t != "" {
-		hint = h.Div(h.Text(t)).Class("text-caption text-medium-emphasis mt-1")
+		hint = h.Div(safeText(t)).Class("text-caption text-medium-emphasis mt-1")
 	}
 	return h.Div(
-		h.Div(h.Text(displayLabel(c))).Class("v-label theme--light text-caption"),
+		h.Div(safeText(displayLabel(c))).Class("v-label theme--light text-caption"),
 		h.Div(b.showField(c)).Class("pt-1"),
 		warningsComponent(warnings),
 		hint,
@@ -678,7 +678,7 @@ func (b *Builder) formComponentFunc(c *Context) h.HTMLComponent {
 	// — a list carries its label in the sorter already, a choice in its select.
 	if label := c.Label(); !c.Field.Schema.Slice && !c.Field.Schema.Choice && label != "" {
 		return h.Div(
-			h.Div(h.Text(label)).Class("text-subtitle-2 mb-2"),
+			h.Div(safeText(label)).Class("text-subtitle-2 mb-2"),
 			h.Div(body).Class(nestedRecordClass),
 		).Class("mb-3")
 	}
@@ -1488,7 +1488,7 @@ func RangeComponentFunc(c *Context) h.HTMLComponent {
 		rangeErr = h.Div().Class("text-error text-caption").Attr("v-if", errs).
 			Attr("v-text", errs+".join(' ')").Attr("data-range-error", c.Path)
 	}
-	out := h.Div(h.Div(h.Text(c.Label())).Class("v-label theme--light text-caption mb-1"), inputs, rangeErr).
+	out := h.Div(h.Div(safeText(c.Label())).Class("v-label theme--light text-caption mb-1"), inputs, rangeErr).
 		Attr("data-range", c.Path)
 	// the value an object, to bind its bounds: made one as it mounts — on the
 	// object it is a key of (`<parent>.<key>`) —, the inputs drawn then
@@ -1571,5 +1571,5 @@ func ColorComponentFunc(c *Context) h.HTMLComponent {
 }
 
 func errorComponent(msg string) h.HTMLComponent {
-	return v.VAlert(h.Text(msg)).Type("error").Variant("tonal").Density(v.DensityCompact)
+	return v.VAlert(safeText(msg)).Type("error").Variant("tonal").Density(v.DensityCompact)
 }
