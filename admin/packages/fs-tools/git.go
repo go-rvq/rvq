@@ -171,18 +171,18 @@ func (b *Builder) gitHandler() http.Handler {
 			}
 			return h
 		}
-		if base, ok := strings.CutSuffix(repo.Name, "/"+GitKeyPattern); ok {
-			// a repository of each key: <admin>/<base>/<key>.git/…
+		if base, many, ok := keyBase(repo.Name); ok {
+			// a repository of each key: <admin>/<base>/<key>.git/… — of a
+			// path of keys (GitKeyPathPattern), <admin>/<base>/<a>/<b>.git/…
 			prefix := strings.TrimSuffix(b.p.GetURIPrefix(), "/") + "/" + base + "/"
 			mux.Handle(prefix, wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				seg, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, prefix), "/")
-				key, ok := strings.CutSuffix(seg, ".git")
-				if !ok || !validGitKey(key) {
+				key, root, ok := repoKeyOf(strings.TrimPrefix(r.URL.Path, prefix), many)
+				if !ok {
 					http.NotFound(w, r)
 					return
 				}
 				r = r.WithContext(context.WithValue(r.Context(), gitKeyCtx{}, key))
-				b.git.repoHandler(repo, prefix+seg).ServeHTTP(w, r)
+				b.git.repoHandler(repo, prefix+root).ServeHTTP(w, r)
 			})))
 			continue
 		}
@@ -199,7 +199,7 @@ func (b *Builder) GitMountPaths() (paths []string) {
 		return nil
 	}
 	for _, repo := range b.git.repos {
-		if base, ok := strings.CutSuffix(repo.Name, "/"+GitKeyPattern); ok {
+		if base, _, ok := keyBase(repo.Name); ok {
 			paths = append(paths, strings.TrimSuffix(b.p.GetURIPrefix(), "/")+"/"+base+"/")
 			continue
 		}
@@ -210,6 +210,59 @@ func (b *Builder) GitMountPaths() (paths []string) {
 
 // GitKeyPattern ends the Name of a repository of each key (GitRepo).
 const GitKeyPattern = "{key}"
+
+// GitKeyPathPattern ends the Name of a repository of each key of more than
+// one segment: "templates/{key...}" is <admin>/templates/<owner>/<name>.git
+// (and <admin>/templates/<id>.git), the key "owner/name" — each segment
+// letters, digits, "-", "_", ".", "@" and "+", none first a dot, the last
+// one ended by .git; up to MaxGitKeySegments of them.
+const GitKeyPathPattern = "{key...}"
+
+// MaxGitKeySegments are the most segments of a key of GitKeyPathPattern.
+const MaxGitKeySegments = 4
+
+// keyBase is the folder of the repositories of each key of name, and
+// whether a key is a path (GitKeyPathPattern); ok false for a repository of
+// its own.
+func keyBase(name string) (base string, many, ok bool) {
+	if base, ok = strings.CutSuffix(name, "/"+GitKeyPathPattern); ok {
+		return base, true, true
+	}
+	base, ok = strings.CutSuffix(name, "/"+GitKeyPattern)
+	return base, false, ok
+}
+
+// repoKeyOf is the key of the repository of rest — the path of a request
+// under the folder of the repositories: "<key>.git/…" — and its root
+// ("<key>.git"): of a path of keys (many), up to the first segment ended by
+// .git.
+func repoKeyOf(rest string, many bool) (key, root string, ok bool) {
+	segs := strings.Split(rest, "/")
+	if !many {
+		k, ok := strings.CutSuffix(segs[0], ".git")
+		if !ok || !validGitKey(k) {
+			return "", "", false
+		}
+		return k, segs[0], true
+	}
+	for i, seg := range segs {
+		if i >= MaxGitKeySegments {
+			break
+		}
+		last, isLast := strings.CutSuffix(seg, ".git")
+		if isLast {
+			seg = last
+		}
+		if !ValidGitKeySegment(seg) {
+			return "", "", false
+		}
+		if isLast {
+			keys := append(append([]string{}, segs[:i]...), seg)
+			return strings.Join(keys, "/"), strings.Join(segs[:i+1], "/"), true
+		}
+	}
+	return "", "", false
+}
 
 type gitKeyCtx struct{}
 
@@ -222,8 +275,12 @@ func GitRepoKey(r *http.Request) string {
 }
 
 // GitKeyPath is the path of the repository of key of name ("drafts/{key}"):
-// <admin>/drafts/<key>.git.
+// <admin>/drafts/<key>.git; of a path of keys ("templates/{key...}", key
+// "owner/name"), <admin>/templates/owner/name.git.
 func (b *Builder) GitKeyPath(name, key string) string {
+	if base, ok := strings.CutSuffix(name, GitKeyPathPattern); ok {
+		return b.GitPath(base + key)
+	}
 	return b.GitPath(strings.Replace(name, GitKeyPattern, key, 1))
 }
 
@@ -235,6 +292,21 @@ func validGitKey(key string) bool {
 	}
 	for _, c := range key {
 		if !(c == '-' || c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidGitKeySegment says whether seg is a segment of a key of a path
+// (GitKeyPathPattern): letters, digits, "-", "_", ".", "@" and "+", not
+// first a dot (no "..", no hidden name).
+func ValidGitKeySegment(seg string) bool {
+	if seg == "" || len(seg) > 128 || seg[0] == '.' {
+		return false
+	}
+	for _, c := range seg {
+		if !(strings.ContainsRune("-_.@+", c) || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
 			return false
 		}
 	}

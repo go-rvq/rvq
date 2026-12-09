@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -276,6 +277,99 @@ func TestGitReposByKey(t *testing.T) {
 		if w.Code == http.StatusOK {
 			t.Errorf("%s: %d", path, w.Code)
 		}
+	}
+}
+
+// The key of a repository of a path of keys (GitKeyPathPattern): one
+// segment or more, up to the first ended by .git; each of letters, digits,
+// "-_.@+", none first a dot; at most MaxGitKeySegments. A key of one
+// segment (GitKeyPattern) still the strict one.
+func TestRepoKeyOf(t *testing.T) {
+	for _, c := range []struct {
+		rest, key, root string
+		many, ok        bool
+	}{
+		{"8a34.git/info/refs", "8a34", "8a34.git", true, true},
+		{"mps@ufv.br/meu-livro.git/info/refs", "mps@ufv.br/meu-livro", "mps@ufv.br/meu-livro.git", true, true},
+		{"a+b/c_d.git", "a+b/c_d", "a+b/c_d.git", true, true},
+		{"a/b/c/d.git/x", "a/b/c/d", "a/b/c/d.git", true, true},
+		{"a/b/c/d/e.git/x", "", "", true, false},
+		{"../x.git/info/refs", "", "", true, false},
+		{"a/..git/info/refs", "", "", true, false},
+		{".hidden/x.git", "", "", true, false},
+		{"a/b/info/refs", "", "", true, false},
+		{"a b/c.git", "", "", true, false},
+		{"bia.git/info/refs", "bia", "bia.git", false, true},
+		{"b.ia.git/info/refs", "", "", false, false},
+		{"a/b.git/info/refs", "", "", false, false},
+	} {
+		key, root, ok := repoKeyOf(c.rest, c.many)
+		if key != c.key || root != c.root || ok != c.ok {
+			t.Errorf("%q (many %v): %q %q %v", c.rest, c.many, key, root, ok)
+		}
+	}
+}
+
+// A repository of a path of keys ("templates/{key...}"): cloned and pushed
+// at <admin>/templates/<owner>/<name>.git and at <admin>/templates/<id>.git,
+// the key told to Dir (GitRepoKey "owner/name").
+func TestGitReposByKeyPath(t *testing.T) {
+	serverDir := t.TempDir()
+	os.WriteFile(filepath.Join(serverDir, "server.marker"), []byte("x"), 0o644)
+	t.Chdir(serverDir)
+	t.Setenv("RVQ_TEST_SERVER_MARKER", "server.marker")
+	root := t.TempDir()
+	dir := filepath.Join(root, "book")
+	gitRun(t, root, "init", "-q", dir)
+	os.WriteFile(filepath.Join(dir, "who.txt"), []byte("book\n"), 0o644)
+	gitRun(t, dir, "add", "-A")
+	gitRun(t, dir, "commit", "-q", "-m", "book")
+	p := presets.New(i18n.New()).URIPrefix("/admin")
+	b, err := New(p, p.I18n(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	b.AddGitRepo(&GitRepo{
+		Name: "templates/" + GitKeyPathPattern,
+		Dir: func(r *http.Request) (string, error) {
+			keys = append(keys, GitRepoKey(r))
+			switch GitRepoKey(r) {
+			case "ana@x.org/meu-livro", "1234":
+				return dir, nil
+			}
+			return "", errors.New("no such repository")
+		},
+		Allowed: func(r *http.Request, _ GitAccess) bool { return GitRepoKey(r) != "" },
+		Config:  []string{"receive.denyCurrentBranch=updateInstead"},
+	})
+	srv := httptest.NewServer(b.gitHandler())
+	defer srv.Close()
+	if got := b.GitKeyPath("templates/"+GitKeyPathPattern, "ana@x.org/meu-livro"); got != "/admin/templates/ana@x.org/meu-livro.git" {
+		t.Errorf("GitKeyPath: %q", got)
+	}
+	if got := b.GitMountPaths(); len(got) != 1 || got[0] != "/admin/templates/" {
+		t.Errorf("GitMountPaths: %q", got)
+	}
+	clone := filepath.Join(root, "clone")
+	gitRun(t, root, "clone", "-q", srv.URL+"/admin/templates/ana@x.org/meu-livro.git", clone)
+	os.WriteFile(filepath.Join(clone, "who.txt"), []byte("book2\n"), 0o644)
+	gitRun(t, clone, "commit", "-q", "-am", "book2")
+	gitRun(t, clone, "push", "-q", "origin", "HEAD")
+	if got, _ := os.ReadFile(filepath.Join(dir, "who.txt")); string(got) != "book2\n" {
+		t.Errorf("the push did not reach it: %q", got)
+	}
+	gitRun(t, root, "clone", "-q", srv.URL+"/admin/templates/1234.git", filepath.Join(root, "byid"))
+	if got, _ := os.ReadFile(filepath.Join(root, "byid", "who.txt")); string(got) != "book2\n" {
+		t.Errorf("the clone by its id: %q", got)
+	}
+	if !slices.Contains(keys, "ana@x.org/meu-livro") || !slices.Contains(keys, "1234") {
+		t.Errorf("the keys told: %v", keys)
+	}
+	w := httptest.NewRecorder()
+	b.gitHandler().ServeHTTP(w, httptest.NewRequest("GET", "/admin/templates/ana@x.org/outro.git/info/refs?service=git-upload-pack", nil))
+	if w.Code == http.StatusOK {
+		t.Errorf("an unknown key: %d", w.Code)
 	}
 }
 

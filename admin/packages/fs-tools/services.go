@@ -47,10 +47,10 @@ func (b *Builder) registerServices(p *presets.Builder) {
 
 // gitMountPath is the path of the repository name in git's protocol:
 // <prefix>/<name>.git/ (one of each key: <prefix>/<base>/, its keys'
-// <key>.git under it).
+// <key>.git — or a path of them, <a>/<b>.git — under it).
 func (b *Builder) gitMountPath(name string) string {
 	base := strings.TrimSuffix(b.p.GetURIPrefix(), "/")
-	if dir, ok := strings.CutSuffix(name, "/"+GitKeyPattern); ok {
+	if dir, _, ok := keyBase(name); ok {
 		return base + "/" + dir + "/"
 	}
 	return base + "/" + name + ".git/"
