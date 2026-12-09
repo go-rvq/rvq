@@ -88,8 +88,11 @@ type IDE struct {
 	repo *Repo
 	// Name is the workspace's name the IDE shows.
 	Name string
-	// DraftKey is the draft of the request (its user's).
+	// DraftKey is the draft of the request (its user's): the key of its IDE.
 	DraftKey func(r *http.Request) string
+	// DraftOf, when set, is the draft of the request (of an editor by key,
+	// of the repository of its key); repo's of DraftKey otherwise.
+	DraftOf func(r *http.Request) (*Draft, error)
 	// Allowed says whether the request may do op on the file at path ("static/a.css";
 	// "" the files as a whole).
 	Allowed func(r *http.Request, op IdeOp, path string) bool
@@ -115,7 +118,7 @@ func (h *IDE) server(r *http.Request) (*ide.Server, error) {
 	if s := h.servers[key]; s != nil {
 		return s, nil
 	}
-	d, err := h.repo.Draft(r.Context(), key)
+	d, err := h.draft(r)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +132,14 @@ func (h *IDE) server(r *http.Request) (*ide.Server, error) {
 	}
 	h.servers[key] = s
 	return s, nil
+}
+
+// draft is the draft of r: DraftOf's, or repo's of DraftKey.
+func (h *IDE) draft(r *http.Request) (*Draft, error) {
+	if h.DraftOf != nil {
+		return h.DraftOf(r)
+	}
+	return h.repo.Draft(r.Context(), h.DraftKey(r))
 }
 
 // Forget drops the IDE of a draft (reset): made again when asked.

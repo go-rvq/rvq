@@ -79,7 +79,8 @@ type GitRepo struct {
 	// it; nil allows all (to whoever logged in).
 	Allowed func(r *http.Request, a GitAccess) bool
 	// Middleware wraps the repository's handler, after the login and before
-	// the permission: making the user's repository the first time, say.
+	// the permission — of a repository of each key, its key known
+	// (GitRepoKey) —: making the user's repository the first time, say.
 	Middleware []func(http.Handler) http.Handler
 	// Config is the configuration of git for it, "key=value"
 	// ("receive.denyCurrentBranch=updateInstead").
@@ -88,6 +89,9 @@ type GitRepo struct {
 	// core.worktree that names another machine's path); the hooks' commands
 	// (GitReceive.Git) have its GIT_WORK_TREE too.
 	Env []string
+	// EnvOf, when set, is more of git's environment of the request (the
+	// worktree of the repository of its key, say), after Env.
+	EnvOf func(r *http.Request) []string
 	// PreReceive is asked before a push is accepted: an error refuses it —
 	// nothing written —, its message shown to whoever pushed.
 	PreReceive func(ctx context.Context, rc *GitReceive) error
@@ -175,15 +179,16 @@ func (b *Builder) gitHandler() http.Handler {
 			// a repository of each key: <admin>/<base>/<key>.git/… — of a
 			// path of keys (GitKeyPathPattern), <admin>/<base>/<a>/<b>.git/…
 			prefix := strings.TrimSuffix(b.p.GetURIPrefix(), "/") + "/" + base + "/"
-			mux.Handle(prefix, wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// the key first: the middleware sees it (GitRepoKey)
+			mux.Handle(prefix, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				key, root, ok := repoKeyOf(strings.TrimPrefix(r.URL.Path, prefix), many)
 				if !ok {
 					http.NotFound(w, r)
 					return
 				}
 				r = r.WithContext(context.WithValue(r.Context(), gitKeyCtx{}, key))
-				b.git.repoHandler(repo, prefix+root).ServeHTTP(w, r)
-			})))
+				wrap(b.git.repoHandler(repo, prefix+root)).ServeHTTP(w, r)
+			}))
 			continue
 		}
 		mux.Handle(b.GitPath(repo.Name)+"/", wrap(b.git.repoHandler(repo, b.GitPath(repo.Name))))
@@ -353,6 +358,9 @@ func (s *gitServer) repoHandler(repo *GitRepo, root string) http.Handler {
 
 		config := append([]string{"safe.directory=*", "http.receivepack=true", "http.uploadpack=true"}, repo.Config...)
 		env := append([]string{"GIT_PROJECT_ROOT=" + dir, "GIT_HTTP_EXPORT_ALL=1", "REMOTE_USER=" + remoteUser(r)}, repo.Env...)
+		if repo.EnvOf != nil {
+			env = append(env, repo.EnvOf(r)...)
+		}
 		if access == GitWrite && r.Method == http.MethodPost && (repo.PreReceive != nil || repo.PostReceive != nil) {
 			url, hooks, err := s.hooks()
 			if err != nil {

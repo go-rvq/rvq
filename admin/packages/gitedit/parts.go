@@ -68,7 +68,7 @@ type partFunc func(ctx *web.EventContext, m *Messages, owner string, own bool) (
 func (b *Builder) partLayout(f partFunc) web.PageFunc {
 	return func(ctx *web.EventContext) (r web.PageResponse, err error) {
 		m := b.msgs(ctx.Context())
-		if ver := b.page.Page().ActionVerifier(ctx.R, presets.PermGet); ver != nil && ver.Denied() {
+		if b.deniedGet(ctx.R) {
 			return r, perm.PermissionDenied
 		}
 		owner, own := b.ownerKey(ctx.R)
@@ -129,7 +129,7 @@ func (b *Builder) draftsPart(ctx *web.EventContext, m *Messages, _ string, _ boo
 // partsNav are the links to the pages of another's draft — the draft, its
 // files, its sharings —: out of the menu, which has the user's own.
 func (b *Builder) partsNav(ctx *web.EventContext, m *Messages, owner string) h.HTMLComponent {
-	base := b.UserURL(owner)
+	base := b.userURL(ctx.R, owner)
 	link := func(text, href, icon string) h.HTMLComponent {
 		return v.VBtn(text).PrependIcon(icon).Variant(v.VariantText).Size(v.SizeSmall).
 			Attr("@click", web.Plaid().PushStateURL(href).Go()).Attr("data-part-link", href)

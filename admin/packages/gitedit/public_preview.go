@@ -77,9 +77,9 @@ func (b *Builder) EnablePublicPreview(ctx context.Context, owner, by string, exp
 	if err != nil {
 		return nil, err
 	}
-	p := &PublicPreview{ID: uuid.New(), Repo: b.Name, Owner: owner, Token: token, CreatedBy: by, ExpiresAt: expires}
+	p := &PublicPreview{ID: uuid.New(), Repo: b.nameOf(ctx), Owner: owner, Token: token, CreatedBy: by, ExpiresAt: expires}
 	err = b.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := endPublicPreview(tx, b.Name, owner, by); err != nil {
+		if err := endPublicPreview(tx, b.nameOf(ctx), owner, by); err != nil {
 			return err
 		}
 		return tx.Create(p).Error
@@ -92,7 +92,7 @@ func (b *Builder) DisablePublicPreview(ctx context.Context, owner, by string) er
 	if b.DB == nil {
 		return errors.New("gitedit: no database for the public previews")
 	}
-	return endPublicPreview(b.DB.WithContext(ctx), b.Name, owner, by)
+	return endPublicPreview(b.DB.WithContext(ctx), b.nameOf(ctx), owner, by)
 }
 
 func endPublicPreview(db *gorm.DB, repo, owner, by string) error {
@@ -108,7 +108,7 @@ func (b *Builder) PublicPreviewOf(ctx context.Context, owner string) *PublicPrev
 		return nil
 	}
 	var p PublicPreview
-	if active(b.DB.WithContext(ctx), time.Now()).Where("repo = ? AND owner_key = ?", b.Name, owner).
+	if active(b.DB.WithContext(ctx), time.Now()).Where("repo = ? AND owner_key = ?", b.nameOf(ctx), owner).
 		Order("created_at DESC").First(&p).Error != nil {
 		return nil
 	}
@@ -121,7 +121,9 @@ func (b *Builder) publicPreview(ctx context.Context, token string) *PublicPrevie
 		return nil
 	}
 	var p PublicPreview
-	if active(b.DB.WithContext(ctx), time.Now()).Where("repo = ? AND token = ?", b.Name, token).First(&p).Error != nil {
+	// the token's: of the editor's own repository, or of one of its keys
+	if active(b.DB.WithContext(ctx), time.Now()).Where("token = ?", token).First(&p).Error != nil ||
+		(p.Repo != b.Name && !strings.HasPrefix(p.Repo, b.Name+"/")) {
 		return nil
 	}
 	return &p
@@ -142,11 +144,22 @@ func (b *Builder) PublicPreviewHandler() http.Handler {
 		rest, ok := strings.CutPrefix(r.URL.Path, base+"/")
 		token, path, _ := strings.Cut(rest, "/")
 		p := b.publicPreview(r.Context(), token)
-		if !ok || p == nil || b.Preview == nil || b.Repo == nil {
+		if !ok || p == nil || b.Preview == nil {
 			http.NotFound(w, r)
 			return
 		}
-		d, err := b.Repo.Draft(r.Context(), p.Owner)
+		// of an editor by key, the repository of its record's key
+		key := b.keyOfRepoName(p.Repo)
+		r = withRepoKey(r, key)
+		repo, err := b.repo(r)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		d, err := repo.Draft(r.Context(), p.Owner)
+		if d != nil {
+			d.RepoKey = key
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -205,7 +218,7 @@ func (b *Builder) setupPublicPreviewActions(p *presets.Builder, pg *presets.Page
 			}
 			expires = &end
 		}
-		if _, err := b.EnablePublicPreview(r.Context(), owner, owner, expires); err != nil {
+		if _, err := b.EnablePublicPreview(b.repoCtx(r), owner, owner, expires); err != nil {
 			return err
 		}
 		c.Context.Flash = m.PublicPreviewOpened
@@ -215,7 +228,7 @@ func (b *Builder) setupPublicPreviewActions(p *presets.Builder, pg *presets.Page
 	// ending: the owner's (!public_preview), any (!drafts)
 	pg.Action(ActionPublicPreviewOff).Icon("mdi-earth-off").
 		SetVerifier(func(ctx *web.EventContext) *perm.Verifier {
-			return b.page.Page().ActionVerifier(ctx.R, presets.PermGet)
+			return b.verifier(ctx.R, ActionRead, b.page.Page().ActionVerifier(ctx.R, presets.PermGet))
 		}).
 		SetI18nLabel(label(func(m *Messages) string { return m.PublicPreviewOffAction })).
 		UpdateFunc(func(_ string, ctx *web.EventContext) error {
@@ -225,7 +238,7 @@ func (b *Builder) setupPublicPreviewActions(p *presets.Builder, pg *presets.Page
 				return perm.PermissionDenied
 			}
 			actor, _ := b.Identity(r)
-			if err := b.DisablePublicPreview(r.Context(), owner, actor); err != nil {
+			if err := b.DisablePublicPreview(b.repoCtx(r), owner, actor); err != nil {
 				return err
 			}
 			ctx.Flash = b.msgs(r.Context()).PublicPreviewEnded
@@ -242,7 +255,7 @@ func (b *Builder) publicPreviewView(ctx *web.EventContext, m *Messages, portal, 
 	r := ctx.R
 	canOpen := own && b.allowedAction(r, ActionPublicPreview) && b.allowedAction(r, ActionPreview)
 	canEnd := (own && b.allowedAction(r, ActionPublicPreview)) || b.allowedAction(r, ActionDrafts)
-	p := b.PublicPreviewOf(r.Context(), owner)
+	p := b.PublicPreviewOf(b.repoCtx(r), owner)
 	if p == nil {
 		if !canOpen {
 			return nil

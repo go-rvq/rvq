@@ -64,7 +64,10 @@ var ErrNoAccess = perm.PermissionDenied
 func (b *Builder) ownerKey(r *http.Request) (key string, own bool) {
 	actor, _ := b.Identity(r)
 	k := r.PathValue(userParam)
-	if k == "" {
+	if k == "" && b.Keyed() {
+		// of an editor by key, a draft by git: <key>/<user>.git (keyedGit)
+		k, _ = r.Context().Value(draftUserCtx{}).(string)
+	} else if k == "" {
 		k = fs_tools.GitRepoKey(r)
 	}
 	if k == "" || k == actor {
@@ -107,7 +110,7 @@ func (b *Builder) mayReach(r *http.Request, owner string) bool {
 	if b.allowedAction(r, ActionDrafts) {
 		return true
 	}
-	return b.sharedWith(r.Context(), owner, actor)
+	return b.sharedWithIn(r.Context(), b.repoName(r), owner, actor)
 }
 
 // isOwnerOrAdmin says whether r is the owner of the draft it reaches, or may
@@ -143,9 +146,15 @@ func (b *Builder) host(r *http.Request) string {
 // owner's (…/u/<key>).
 func (b *Builder) scopeURL(r *http.Request) string {
 	if key, own := b.ownerKey(r); !own {
-		return b.UserURL(key)
+		return b.userURL(r, key)
 	}
-	return b.page.Page().FullPath()
+	return b.pageURL(r, b.page.Page().FullPath())
+}
+
+// userURL is the page of the draft of the user of key, in the repository of
+// r.
+func (b *Builder) userURL(r *http.Request, key string) string {
+	return b.pageURL(r, b.UserURL(key))
 }
 
 // UserURL is the page of the draft of the user of key.
@@ -158,8 +167,12 @@ func (b *Builder) previewURL(r *http.Request) string {
 	if b.PreviewURL == "" {
 		return ""
 	}
-	if key, own := b.ownerKey(r); !own && b.previewPrefix != "" {
-		return b.previewPrefix + "/u/" + key
+	base := b.PreviewURL
+	if k := b.repoKey(r); k != "" && b.previewPrefix != "" {
+		base = b.previewPrefix + "/" + k
 	}
-	return b.PreviewURL
+	if key, own := b.ownerKey(r); !own && b.previewPrefix != "" {
+		return base + "/u/" + key
+	}
+	return base
 }

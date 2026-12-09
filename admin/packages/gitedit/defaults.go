@@ -235,7 +235,10 @@ func (b *Builder) emptyView(ctx *web.EventContext, m *Messages) h.HTMLComponent 
 	var push h.HTMLComponent
 	if b.hasGit(ctx) {
 		url := b.GitURL(ctx.R, "")
-		branch := b.Repo.branch()
+		branch := "main"
+		if repo, err := b.repo(ctx.R); err == nil {
+			branch = repo.branch()
+		}
 		cmd := func(label, value, attr string) h.HTMLComponent {
 			return v.VTextField().Label(label).ModelValue(value).Readonly(true).
 				Variant(v.FieldVariantOutlined).Density(v.DensityCompact).HideDetails(true).Class("mb-3").

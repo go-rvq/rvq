@@ -25,7 +25,7 @@ func (b *Builder) whoseDraft(ctx *web.EventContext, m *Messages, owner string, o
 	r := ctx.R
 	actor, _ := b.Identity(r)
 	how := m.ViaDrafts
-	if shares, _ := b.SharedWith(r.Context(), actor); len(shares) > 0 {
+	if shares, _ := b.SharedWith(b.repoCtx(r), actor); len(shares) > 0 {
 		for _, s := range shares {
 			if s.Owner == owner {
 				how = m.ViaShare
@@ -64,7 +64,7 @@ func (b *Builder) shareState(ctx *web.EventContext, m *Messages, s *DraftShare, 
 // and revoking (its owner, or !drafts).
 func (b *Builder) sharesView(ctx *web.EventContext, m *Messages, portal, owner string, own bool) h.HTMLComponent {
 	r := ctx.R
-	shares, _ := b.SharesOf(r.Context(), owner)
+	shares, _ := b.SharesOf(b.repoCtx(r), owner)
 	canShare := own && b.allowedAction(r, ActionShare)
 	canRevoke := canShare || b.allowedAction(r, ActionDrafts)
 	now := time.Now()
@@ -125,13 +125,12 @@ func (b *Builder) sharesView(ctx *web.EventContext, m *Messages, portal, owner s
 // git.
 func (b *Builder) draftsView(ctx *web.EventContext, m *Messages, all bool) h.HTMLComponent {
 	r := ctx.R
-	c := r.Context()
 	actor, _ := b.Identity(r)
 	link := func(text, href, icon string) *v.VBtnBuilder {
 		return v.VBtn(text).PrependIcon(icon).Variant(v.VariantText).Size(v.SizeSmall).Href(href)
 	}
 	links := func(key string) h.HTMLComponent {
-		page := b.UserURL(key)
+		page := b.userURL(r, key)
 		if key == actor {
 			page = b.page.Page().FullPath()
 		}
@@ -140,16 +139,23 @@ func (b *Builder) draftsView(ctx *web.EventContext, m *Messages, all bool) h.HTM
 			link(m.OpenIDE, page+"/editor", "mdi-open-in-new").Attr("target", "_blank"),
 		}
 		if b.previewPrefix != "" {
-			p := b.previewPrefix + "/u/" + key
+			base := b.previewPrefix
+			if k := b.repoKey(r); k != "" {
+				base += "/" + k
+			}
+			p := base + "/u/" + key
 			if key == actor {
-				p = b.PreviewURL
+				p = base
+				if b.repoKey(r) == "" {
+					p = b.PreviewURL
+				}
 			}
 			items = append(items, link(m.Preview, p, "mdi-eye-outline").Attr("target", "_blank"))
 		}
 		return h.Div(items...).Class("d-flex flex-wrap")
 	}
 
-	shared, _ := b.SharedWith(c, actor)
+	shared, _ := b.SharedWith(b.repoCtx(ctx.R), actor)
 	var mine []h.HTMLComponent
 	for _, s := range shared {
 		until := m.ShareForever
@@ -181,10 +187,14 @@ func (b *Builder) draftsView(ctx *web.EventContext, m *Messages, all bool) h.HTM
 // it is shared with (active), and its links.
 func (b *Builder) allDrafts(ctx *web.EventContext, m *Messages, links func(key string) h.HTMLComponent) h.HTMLComponent {
 	c := ctx.Context()
-	entries, _ := os.ReadDir(b.Repo.DraftsDir)
+	repo, err := b.repo(ctx.R)
+	if err != nil {
+		return nil
+	}
+	entries, _ := os.ReadDir(repo.DraftsDir)
 	var keys []string
 	for _, e := range entries {
-		if _, err := os.Stat(filepath.Join(b.Repo.DraftsDir, e.Name(), ".git")); e.IsDir() && err == nil {
+		if _, err := os.Stat(filepath.Join(repo.DraftsDir, e.Name(), ".git")); e.IsDir() && err == nil {
 			keys = append(keys, e.Name())
 		}
 	}
@@ -192,7 +202,7 @@ func (b *Builder) allDrafts(ctx *web.EventContext, m *Messages, links func(key s
 	now := time.Now()
 	var rows []h.HTMLComponent
 	for _, key := range keys {
-		d, err := b.Repo.Draft(c, key)
+		d, err := repo.Draft(c, key)
 		if err != nil {
 			continue
 		}
@@ -216,7 +226,7 @@ func (b *Builder) allDrafts(ctx *web.EventContext, m *Messages, links func(key s
 			last = log[0].Subject + " · " + log[0].Author + " · " + log[0].Date.Format(dateFormat)
 		}
 		var with []string
-		shares, _ := b.SharesOf(c, key)
+		shares, _ := b.SharesOf(b.repoCtx(ctx.R), key)
 		for _, s := range shares {
 			if s.Active(now) {
 				with = append(with, b.user(ctx.R, s.User).Label())

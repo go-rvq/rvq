@@ -275,7 +275,12 @@ func (b *Verifier) Denied() bool {
 }
 
 func (b *Verifier) IsAllowed() error {
-	if b.builder == nil || b.mode >= VerifierModeMustAllow {
+	// forced: denied whatever the policies say (MustDeny), allowed
+	// (MustAllow), or no policies to ask
+	if b.mode == VerifierModeMustDeny {
+		return PermissionDenied
+	}
+	if b.builder == nil || b.mode == VerifierModeMustAllow {
 		return nil
 	}
 

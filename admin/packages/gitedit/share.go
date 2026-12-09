@@ -48,12 +48,18 @@ func active(db *gorm.DB, now time.Time) *gorm.DB {
 
 // sharedWith says whether the draft of owner is shared with user, now.
 func (b *Builder) sharedWith(ctx context.Context, owner, user string) bool {
+	return b.sharedWithIn(ctx, b.nameOf(ctx), owner, user)
+}
+
+// sharedWithIn says whether the draft of owner, in the repository repo (the
+// editor's Name; of a key, "<Name>/<key>"), is shared with user (active).
+func (b *Builder) sharedWithIn(ctx context.Context, repo, owner, user string) bool {
 	if b.DB == nil {
 		return false
 	}
 	var n int64
 	active(b.DB.WithContext(ctx).Model(&DraftShare{}), time.Now()).
-		Where("repo = ? AND owner_key = ? AND user_key = ?", b.Name, owner, user).Count(&n)
+		Where("repo = ? AND owner_key = ? AND user_key = ?", repo, owner, user).Count(&n)
 	return n > 0
 }
 
@@ -66,10 +72,10 @@ func (b *Builder) Share(ctx context.Context, owner, user, by string, expires *ti
 	if b.DB == nil {
 		return nil, errors.New("gitedit: no database for the sharings")
 	}
-	s := &DraftShare{ID: uuid.New(), Repo: b.Name, Owner: owner, User: user, CreatedBy: by, ExpiresAt: expires}
+	s := &DraftShare{ID: uuid.New(), Repo: b.nameOf(ctx), Owner: owner, User: user, CreatedBy: by, ExpiresAt: expires}
 	err := b.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
-		if err := active(tx.Model(&DraftShare{}), now).Where("repo = ? AND owner_key = ? AND user_key = ?", b.Name, owner, user).
+		if err := active(tx.Model(&DraftShare{}), now).Where("repo = ? AND owner_key = ? AND user_key = ?", b.nameOf(ctx), owner, user).
 			Updates(map[string]any{"revoked_at": now, "revoked_by": by}).Error; err != nil {
 			return err
 		}
@@ -84,7 +90,7 @@ func (b *Builder) Revoke(ctx context.Context, id uuid.UUID, by string) error {
 		return errors.New("gitedit: no database for the sharings")
 	}
 	now := time.Now()
-	return b.DB.WithContext(ctx).Model(&DraftShare{}).Where("repo = ? AND id = ? AND revoked_at IS NULL", b.Name, id).
+	return b.DB.WithContext(ctx).Model(&DraftShare{}).Where("repo = ? AND id = ? AND revoked_at IS NULL", b.nameOf(ctx), id).
 		Updates(map[string]any{"revoked_at": now, "revoked_by": by}).Error
 }
 
@@ -94,7 +100,7 @@ func (b *Builder) SharesOf(ctx context.Context, owner string) (shares []*DraftSh
 	if b.DB == nil {
 		return nil, nil
 	}
-	err = b.DB.WithContext(ctx).Where("repo = ? AND owner_key = ?", b.Name, owner).Order("created_at DESC").Find(&shares).Error
+	err = b.DB.WithContext(ctx).Where("repo = ? AND owner_key = ?", b.nameOf(ctx), owner).Order("created_at DESC").Find(&shares).Error
 	return
 }
 
@@ -103,7 +109,7 @@ func (b *Builder) SharedWith(ctx context.Context, user string) (shares []*DraftS
 	if b.DB == nil {
 		return nil, nil
 	}
-	err = active(b.DB.WithContext(ctx), time.Now()).Where("repo = ? AND user_key = ?", b.Name, user).Order("created_at DESC").
+	err = active(b.DB.WithContext(ctx), time.Now()).Where("repo = ? AND user_key = ?", b.nameOf(ctx), user).Order("created_at DESC").
 		Find(&shares).Error
 	return
 }
@@ -118,5 +124,5 @@ func (b *Builder) share(ctx context.Context, id string) (*DraftShare, error) {
 		return nil, err
 	}
 	s := &DraftShare{}
-	return s, b.DB.WithContext(ctx).First(s, "repo = ? AND id = ?", b.Name, uid).Error
+	return s, b.DB.WithContext(ctx).First(s, "repo = ? AND id = ?", b.nameOf(ctx), uid).Error
 }

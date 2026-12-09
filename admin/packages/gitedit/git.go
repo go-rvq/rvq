@@ -217,8 +217,11 @@ func (r *Repo) Draft(ctx context.Context, key string) (*Draft, error) {
 type Draft struct {
 	Dir string
 	// Key is its owner's (the user whose draft it is).
-	Key  string
-	repo *Repo
+	Key string
+	// RepoKey is the key of its repository, of an editor by key (""
+	// none).
+	RepoKey string
+	repo    *Repo
 }
 
 // editorsFile holds the keys of the users who changed the files of the draft

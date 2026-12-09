@@ -70,6 +70,21 @@ type Builder struct {
 	// of the site): an editor of other files gives its own.
 	Messages func(ctx context.Context) *Messages
 	Repo     *Repo
+	// RepoOf, when set, makes the editor one by key (keyed.go): the
+	// repository of the key of the request (its pages' {repo}, its git's by
+	// KeyOf) — made, not asked whether the user reaches it (ActionsOf
+	// says); Repo is not used.
+	RepoOf func(r *http.Request, key string) (*Repo, error)
+	// ActionsOf, of an editor by key, are the actions the user of r may do on
+	// the repository of key (ActionRead, ActionCreate…, ActionGit,
+	// ActionCommit, ActionPublish, ActionShare, ActionDrafts, ActionPreview…)
+	// — their role on its record — in place of the page's permissions; none,
+	// nothing (not even its page).
+	ActionsOf func(r *http.Request, key string) []string
+	// KeyOf, of an editor by key, is the key of the repository of a key of
+	// git (another name of it: "owner/slug" of an id); the key itself when
+	// not set.
+	KeyOf func(r *http.Request, gitKey string) (string, bool)
 	// Path is the page's ("/site-files").
 	Path string
 	// Identity is the draft and the author of the request (its user).
@@ -187,6 +202,9 @@ var opPerms = map[IdeOp]string{
 //   - no policy of the page: an allow of the path allows (a role that may
 //     edit only under static/: "…:<static/*>:!edit", nothing of the page).
 func (b *Builder) AllowedOp(r *http.Request, op IdeOp, p string) bool {
+	if ok, decided := b.actionsAllowed(r, opActions[op]); decided {
+		return ok
+	}
 	perm := opPerms[op]
 	ver := b.page.Page().ActionVerifier(r, perm)
 	if ver == nil {
@@ -265,7 +283,14 @@ func (b *Builder) Draft(r *http.Request) (*Draft, Author, error) {
 		return nil, Author{}, ErrNoAccess
 	}
 	_, author := b.Identity(r)
-	d, err := b.Repo.Draft(r.Context(), owner)
+	repo, err := b.repo(r)
+	if err != nil {
+		return nil, author, err
+	}
+	d, err := repo.Draft(r.Context(), owner)
+	if d != nil {
+		d.RepoKey = b.repoKey(r)
+	}
 	return d, author, err
 }
 
@@ -273,13 +298,15 @@ func (b *Builder) Draft(r *http.Request) (*Draft, Author, error) {
 // it is not cloned here, as Draft does).
 func (b *Builder) OwnDraft(r *http.Request) *Draft {
 	actor, _ := b.Identity(r)
-	if b.Repo == nil || !b.Repo.HasDraft(actor) {
+	repo, err := b.repo(r)
+	if err != nil || !repo.HasDraft(actor) {
 		return nil
 	}
-	d, err := b.Repo.Draft(r.Context(), actor)
+	d, err := repo.Draft(r.Context(), actor)
 	if err != nil {
 		return nil
 	}
+	d.RepoKey = b.repoKey(r)
 	return d
 }
 
@@ -300,10 +327,13 @@ func (b *Builder) Install(p *presets.Builder) error {
 	if icon == "" {
 		icon = "mdi-file-code-outline"
 	}
-	b.page = p.PagesRegistrator().New(
-		presets.HttpPage(b.Path).
-			MenuIcon(icon).
-			TitleFunc(b.title)).
+	pagePath := presets.HttpPage(b.Path).MenuIcon(icon).TitleFunc(b.title)
+	if b.Keyed() {
+		// a page of each repository, linked by the application from its
+		// record (PageURL): none in the menu
+		pagePath = presets.HttpPage(b.Path + "/{" + repoParam + "}").MenuIcon(icon).TitleFunc(b.title).InMenu(false)
+	}
+	b.page = p.PagesRegistrator().New(pagePath).
 		Private().
 		Layout(b.pageFunc)
 	defer b.page.Build()
@@ -377,7 +407,8 @@ func (b *Builder) Install(p *presets.Builder) error {
 	b.userPage.EventFunc(eventDefaultsDiff, b.defaultsDiffEvent)
 
 	b.ide = NewIDE(b.Repo)
-	b.ide.DraftKey = func(r *http.Request) string { key, _ := b.ownerKey(r); return key }
+	b.ide.DraftKey = func(r *http.Request) string { key, _ := b.ownerKey(r); return b.repoName(r) + "/" + key }
+	b.ide.DraftOf = func(r *http.Request) (*Draft, error) { d, _, err := b.Draft(r); return d, err }
 	b.ide.Allowed = b.AllowedOp
 	// a write of the IDE: its user a co-author of the next commit
 	b.ide.OnWrite = b.noteEditor
@@ -409,14 +440,20 @@ func (b *Builder) Install(p *presets.Builder) error {
 			// no "/" at the end: the admin sends such a URL to the one without
 			b.PreviewURL = prefix
 		}
-		own := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { b.servePreview(w, r, prefix) })
+		// of an editor by key: under the key (<PreviewPath>/{repo}/…)
+		keyPath, keyPrefix := b.PreviewPath, func(*http.Request) string { return prefix }
+		if b.Keyed() {
+			keyPath += "/{" + repoParam + "}"
+			keyPrefix = func(r *http.Request) string { return prefix + "/" + r.PathValue(repoParam) }
+		}
+		own := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { b.servePreview(w, r, keyPrefix(r)) })
 		// another's draft: under its key
 		another := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			b.servePreview(w, r, prefix+"/u/"+r.PathValue(userParam))
+			b.servePreview(w, r, keyPrefix(r)+"/u/"+r.PathValue(userParam))
 		})
 		for path, h := range map[string]http.Handler{
-			b.PreviewPath: own, b.PreviewPath + "/{rest...}": own,
-			b.PreviewPath + "/u/{" + userParam + "}": another, b.PreviewPath + "/u/{" + userParam + "}/{rest...}": another,
+			keyPath: own, keyPath + "/{rest...}": own,
+			keyPath + "/u/{" + userParam + "}": another, keyPath + "/u/{" + userParam + "}/{rest...}": another,
 		} {
 			p.PagesRegistrator().AddHttpPage(presets.HttpPage(path).InMenu(false).Handler(h))
 		}
@@ -435,7 +472,7 @@ func (b *Builder) noteEditor(r *http.Request) {
 
 // servePreview serves the site as the draft of the request makes it.
 func (b *Builder) servePreview(w http.ResponseWriter, r *http.Request, prefix string) {
-	if ver := b.page.Page().ActionVerifier(r, presets.ActionPerm(ActionPreview)); ver != nil && ver.Denied() {
+	if ver := b.verifier(r, ActionPreview, b.page.Page().ActionVerifier(r, presets.ActionPerm(ActionPreview))); ver != nil && ver.Denied() {
 		http.Error(w, "permission denied", http.StatusForbidden)
 		return
 	}
@@ -452,7 +489,7 @@ func (b *Builder) servePreview(w http.ResponseWriter, r *http.Request, prefix st
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	r2 := r.Clone(r.Context())
+	r2 := withRepoKey(r.Clone(r.Context()), d.RepoKey)
 	r2.URL.Path = "/" + strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, prefix), "/")
 	r2.URL.RawPath = ""
 	b.Preview(w, r2, d, prefix)
@@ -511,7 +548,7 @@ func (b *Builder) ideTag(r *http.Request) *h.HTMLTagBuilder {
 // title, the user, the way back to the admin, signing out, the theme — and
 // the IDE under it, the rest of the window.
 func (b *Builder) editorFunc(ctx *web.EventContext) (r web.PageResponse, err error) {
-	if ver := b.page.Page().ActionVerifier(ctx.R, presets.PermGet); ver != nil && ver.Denied() {
+	if b.deniedGet(ctx.R) {
 		return r, perm.PermissionDenied
 	}
 	// another's: shared with the user, or every draft (!drafts)
@@ -567,7 +604,7 @@ func (b *Builder) do(ctx *web.EventContext, f func(d *Draft, author Author, m *M
 	if err != nil {
 		return err
 	}
-	unlock := b.lockDraft(d.Key)
+	unlock := b.lockDraft(b.repoName(ctx.R) + "/" + d.Key)
 	msg, err := f(d, author, m)
 	unlock()
 	switch {
@@ -589,7 +626,7 @@ func (b *Builder) validate(ctx context.Context, d *Draft, m *Messages) error {
 	if b.Validate == nil {
 		return nil
 	}
-	if err := b.Validate(ctx, d.Dir); err != nil {
+	if err := b.Validate(context.WithValue(ctx, repoKeyCtx{}, d.RepoKey), d.Dir); err != nil {
 		return web.NewValidationErrors().GlobalError(fmt.Sprintf(m.ErrInvalid, err.Error()))
 	}
 	return nil
@@ -614,7 +651,7 @@ func (b *Builder) setupActions(p *presets.Builder, pg *presets.PageBuilder) {
 	}
 	action := func(name, asks string) *presets.ActionBuilder {
 		return pg.Action(name).SetVerifier(func(ctx *web.EventContext) *perm.Verifier {
-			return b.page.Page().ActionVerifier(ctx.R, presets.ActionPerm(asks))
+			return b.verifier(ctx.R, asks, b.page.Page().ActionVerifier(ctx.R, presets.ActionPerm(asks)))
 		})
 	}
 
@@ -677,7 +714,7 @@ func (b *Builder) setupActions(p *presets.Builder, pg *presets.PageBuilder) {
 				return perm.PermissionDenied
 			}
 			return b.do(ctx, func(d *Draft, _ Author, m *Messages) (string, error) {
-				b.ide.Forget(d.Key)
+				b.ide.Forget(b.repoName(ctx.R) + "/" + d.Key)
 				return m.Reset, d.Reset()
 			})
 		})
@@ -718,7 +755,7 @@ func (b *Builder) setupActions(p *presets.Builder, pg *presets.PageBuilder) {
 			}
 			expires = &end
 		}
-		if _, err := b.Share(r.Context(), owner, c.Form.User, owner, expires); errors.Is(err, ErrShareSelf) {
+		if _, err := b.Share(b.repoCtx(r), owner, c.Form.User, owner, expires); errors.Is(err, ErrShareSelf) {
 			return web.NewValidationErrors().FieldError("User", m.ErrShareSelf)
 		} else if err != nil {
 			return err
@@ -735,12 +772,12 @@ func (b *Builder) setupActions(p *presets.Builder, pg *presets.PageBuilder) {
 	// revoking: the owner's (!share), any (!drafts)
 	pg.Action(ActionRevoke).Icon("mdi-account-cancel-outline").
 		SetVerifier(func(ctx *web.EventContext) *perm.Verifier {
-			return b.page.Page().ActionVerifier(ctx.R, presets.PermGet)
+			return b.verifier(ctx.R, ActionRead, b.page.Page().ActionVerifier(ctx.R, presets.PermGet))
 		}).
 		SetI18nLabel(label(func(m *Messages) string { return m.RevokeAction })).
 		UpdateFunc(func(_ string, ctx *web.EventContext) error {
 			r := ctx.R
-			s, err := b.share(r.Context(), r.FormValue("id"))
+			s, err := b.share(b.repoCtx(r), r.FormValue("id"))
 			if err != nil {
 				return err
 			}
@@ -748,7 +785,7 @@ func (b *Builder) setupActions(p *presets.Builder, pg *presets.PageBuilder) {
 			if !(s.Owner == actor && b.allowedAction(r, ActionShare)) && !b.allowedAction(r, ActionDrafts) {
 				return perm.PermissionDenied
 			}
-			if err := b.Revoke(r.Context(), s.ID, actor); err != nil {
+			if err := b.Revoke(b.repoCtx(r), s.ID, actor); err != nil {
 				return err
 			}
 			ctx.Flash = fmt.Sprintf(b.msgs(r.Context()).Revoked, b.user(r, s.User).Label())
@@ -792,7 +829,7 @@ func (b *Builder) pageFunc(ctx *web.EventContext) (r web.PageResponse, err error
 	m := b.msgs(ctx.Context())
 	// another's draft: the page's permission (it has none of its own) and
 	// the draft's (mayReach)
-	if ver := b.page.Page().ActionVerifier(ctx.R, presets.PermGet); ver != nil && ver.Denied() {
+	if b.deniedGet(ctx.R) {
 		return r, perm.PermissionDenied
 	}
 	d, _, err := b.Draft(ctx.R)
@@ -836,7 +873,7 @@ func (b *Builder) pageFunc(ctx *web.EventContext) (r web.PageResponse, err error
 		windows = append(windows, v.VTabsWindowItem(b.gitView(ctx, m)).Value("git"))
 	}
 	// the releases of the site (a repository by releases)
-	if b.Repo.Releases != nil {
+	if !b.Keyed() && b.Repo.Releases != nil {
 		tabItems = append(tabItems, v.VTab(h.Text(m.ReleasesTab)).Value("releases").PrependIcon("mdi-package-variant-closed").
 			Attr("data-releases-tab", true))
 		windows = append(windows, v.VTabsWindowItem(web.Portal(b.releasesView(ctx, m)).Name(releasesPortal)).Value("releases"))
@@ -870,7 +907,7 @@ const eventDraft = "gitEditDraftReload"
 
 // draftEvent is eventDraft's handler: the card of the request's draft.
 func (b *Builder) draftEvent(ctx *web.EventContext) (r web.EventResponse, err error) {
-	if ver := b.page.Page().ActionVerifier(ctx.R, presets.PermGet); ver != nil && ver.Denied() {
+	if b.deniedGet(ctx.R) {
 		return r, perm.PermissionDenied
 	}
 	d, _, err := b.Draft(ctx.R)
@@ -900,7 +937,7 @@ const eventDiff = "gitEditDiff"
 // query names (path) — one of its changes now, or none —, set on the tab's
 // content (vuetifyx.DiffContentScript).
 func (b *Builder) diffEvent(ctx *web.EventContext) (r web.EventResponse, err error) {
-	if ver := b.page.Page().ActionVerifier(ctx.R, presets.PermGet); ver != nil && ver.Denied() {
+	if b.deniedGet(ctx.R) {
 		return r, perm.PermissionDenied
 	}
 	d, _, err := b.Draft(ctx.R)
@@ -932,7 +969,7 @@ const eventSave = "gitEditSave"
 // writes it — by the permission of the path, its user a co-author of the
 // next commit —; the save's state told (vuetifyx.DiffSavedScript).
 func (b *Builder) saveEvent(ctx *web.EventContext) (r web.EventResponse, err error) {
-	if ver := b.page.Page().ActionVerifier(ctx.R, presets.PermGet); ver != nil && ver.Denied() {
+	if b.deniedGet(ctx.R) {
 		return r, perm.PermissionDenied
 	}
 	d, _, err := b.Draft(ctx.R)
@@ -974,10 +1011,7 @@ func (b *Builder) draftView(ctx *web.EventContext, d *Draft, m *Messages, owner 
 		return nil, err
 	}
 	const portal = "gitEditAction"
-	allowed := func(action string) bool {
-		ver := b.page.Page().ActionVerifier(ctx.R, presets.ActionPerm(action))
-		return ver == nil || ver.Allowed()
-	}
+	allowed := func(action string) bool { return b.allowedAction(ctx.R, action) }
 	btn := func(action, text, icon string, enabled bool, query ...string) h.HTMLComponent {
 		if !allowed(action) {
 			return nil

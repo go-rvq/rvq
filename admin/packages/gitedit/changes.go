@@ -134,7 +134,7 @@ func (h *IDE) serveGit(w http.ResponseWriter, r *http.Request, op string) {
 		ideError(w, http.StatusNotFound, "not available")
 		return
 	}
-	d, err := h.repo.Draft(r.Context(), h.DraftKey(r))
+	d, err := h.draft(r)
 	if err != nil {
 		ideError(w, http.StatusInternalServerError, err.Error())
 		return
