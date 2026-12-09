@@ -460,3 +460,18 @@ func TestFixedPointInt(t *testing.T) {
 		t.Errorf("DisplayText: %q", got)
 	}
 }
+
+// A field `[when={…}]` is shown, as it is drawn in the form, only while the
+// record holds what it asks for: the width of a paper "custom", not of an
+// "a4".
+func TestDisplayWhen(t *testing.T) {
+	const src = `export class default {
+	paper str
+	[label="Largura", when={paper: "custom"}] width? float
+}`
+	got := show(t, New(), src, "paper: a4", false)
+	mustContain(t, got, "a4")
+	mustNotContain(t, got, "Largura")
+	got = show(t, New(), src, "paper: custom\nwidth: 120", false)
+	mustContain(t, got, "Largura", "120")
+}

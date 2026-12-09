@@ -252,7 +252,7 @@ func (b *Builder) showRecord(schema *Schema, c *Context, data any) h.HTMLCompone
 	if c.Compact {
 		return b.showRecordCompact(schema, c, data)
 	}
-	return h.Div(drawRows(shownFields(schema.Fields), func(f *Field) h.HTMLComponent {
+	return h.Div(drawRows(shownFieldsOf(schema.Fields, data), func(f *Field) h.HTMLComponent {
 		fc := b.fieldContext(c, f, recordValue(data, f.Name))
 		return h.Div(
 			// a label as the detail's (presets): .v-label
@@ -320,6 +320,35 @@ func shownFields(fields []*Field) []*Field {
 	return out
 }
 
+// shownFieldsOf are the fields of a record data shows: shownFields, but a
+// field whose `[when={…}]` the record does not hold (`width? float` of a
+// paper not "custom"), as the form hides it.
+func shownFieldsOf(fields []*Field, data any) []*Field {
+	out := shownFields(fields)[:0:0]
+	for _, f := range shownFields(fields) {
+		if whenHolds(f, data) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// whenHolds says the record data holds the values the `[when={…}]` of f
+// asks for (whenCondition, in Go); true when it asks for none.
+func whenHolds(f *Field, data any) bool {
+	when, ok := f.Meta[MetaWhen].(Meta)
+	if !ok || len(when) == 0 {
+		return true
+	}
+	m, _ := data.(map[string]any)
+	for k, v := range when {
+		if fmt.Sprint(m[k]) != fmt.Sprint(v) {
+			return false
+		}
+	}
+	return true
+}
+
 // showRecordCompact is a record in a listing cell: "label: value" of each
 // field it has, by the labels, apart by ", " — "Layout das postagens:
 // Serviços". An empty field is left out: there is no room to say it is empty.
@@ -329,7 +358,7 @@ func (b *Builder) showRecordCompact(schema *Schema, c *Context, data any) h.HTML
 		fc    *Context
 	}
 	var pairs []pair
-	for _, f := range shownFields(schema.Fields) {
+	for _, f := range shownFieldsOf(schema.Fields, data) {
 		fc := b.fieldContext(c, f, recordValue(data, f.Name))
 		if isEmpty(fc.Data) {
 			continue
