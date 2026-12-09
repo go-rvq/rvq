@@ -73,6 +73,7 @@ type Messages struct {
 	FilterStringContains       string `json:"filterStringContains" i18n:"hint='Modifier of a text filter.'"`
 	FilterIn                   string `json:"filterIn" i18n:"hint='Modifier of a choice filter: one of them.'"`
 	FilterNotIn                string `json:"filterNotIn" i18n:"hint='Modifier of a choice filter: none of them.'"`
+	FilterSearch               string `json:"filterSearch" i18n:"hint='Filter, a tree of options: placeholder of the search of its options (by their labels or their paths).'"`
 	Copy                       string `json:"copy" i18n:"hint='Button that copies.'"`
 	Copied                     string `json:"copied" i18n:"hint='Said once copied.'"`
 	CopyError                  string `json:"copyError" i18n:"hint='Said when the copy failed.'"`
@@ -470,6 +471,7 @@ var Messages_en_US = &Messages{
 	FilterStringContains:        "contains",
 	FilterIn:                    "in",
 	FilterNotIn:                 "not in",
+	FilterSearch:                "Search",
 	Copy:                        "Copy",
 	Copied:                      "Copied!",
 	CopyError:                   "Press Ctrl+C to copy",
@@ -865,6 +867,7 @@ var Messages_pt_BR = &Messages{
 	FilterStringContains:        "contém",
 	FilterIn:                    "em",
 	FilterNotIn:                 "fora de",
+	FilterSearch:                "Buscar",
 	Copy:                        "Copiar",
 	Copied:                      "Copiado!",
 	CopyError:                   "Tecle Ctrl+C para copiar",

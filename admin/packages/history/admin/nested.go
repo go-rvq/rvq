@@ -278,12 +278,14 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 	// filtering — keeping only revisions where that field changed — is done in
 	// the read callback via FieldHistory; this only provides the picker).
 	l.FilterDataFunc(func(ctx *web.EventContext) vx.FilterData {
-		paths := mh.fieldPaths(mh.fetchedRecord(ctx))
+		paths := mh.fieldPaths(mh.fetchedRecord(ctx), ctx)
 		opts := make([]*vx.SelectItem, len(paths))
 		for i, f := range paths {
-			text := f.Path
-			if f.Label != "" {
-				text += " — " + f.Label
+			// its labels from the top, joined by LabelSep — the tree draws
+			// them as a breadcrumb, its path in a chip —; none, its path
+			text := f.Label
+			if text == "" {
+				text = f.Path
 			}
 			opts[i] = &vx.SelectItem{Text: text, Value: f.Path}
 		}

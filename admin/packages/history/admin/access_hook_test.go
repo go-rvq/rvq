@@ -44,3 +44,23 @@ func TestAccessHook(t *testing.T) {
 		t.Error("denied")
 	}
 }
+
+// The options of the field filter: each path with its labels from the top —
+// the field's, then a sub-path's given (FieldSubPaths) —, joined by LabelSep.
+func TestFieldPathsLabels(t *testing.T) {
+	_, _, mh := setupHistory(t)
+	mh.FieldSubPaths("Body", func(any) []FieldPath {
+		return []FieldPath{{Path: "page.margins.top", Label: "Página" + LabelSep + "Margens" + LabelSep + "Superior"}}
+	})
+	ctx := &web.EventContext{R: httptest.NewRequest("GET", "/admin/docs/1/revisions", nil)}
+	got := map[string]string{}
+	for _, p := range mh.fieldPaths(&histDoc{}, ctx) {
+		got[p.Path] = p.Label
+	}
+	if got["Body.page.margins.top"] != "Body"+LabelSep+"Página"+LabelSep+"Margens"+LabelSep+"Superior" {
+		t.Errorf("the sub-path's labels: %q", got["Body.page.margins.top"])
+	}
+	if got["Title"] != "Title" || got["Body"] != "Body" {
+		t.Errorf("the fields' labels: %v", got)
+	}
+}

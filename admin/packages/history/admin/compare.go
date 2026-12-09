@@ -413,8 +413,11 @@ func fieldsParam(ctx *web.EventContext) []string {
 // sub-paths (e.g. "PageOptions", "PageOptions.Layout"). Slices, maps and the
 // media/time value types are left whole — but a field whose sub-paths are
 // given (FieldSubPaths), by them, of the record obj (nil: none). It is the
-// option list for the field filter.
-func (mh *ModelHistory) fieldPaths(obj any) []FieldPath {
+// option list for the field filter, each path with its labels translated by
+// ctx — the field's (the model's), a struct's sub-field's (its nested
+// model's), a sub-path's given — from the top (FieldPath.Labels; nil ctx:
+// none).
+func (mh *ModelHistory) fieldPaths(obj any, ctx *web.EventContext) []FieldPath {
 	var paths []string
 	model := mh.mb.NewModel()
 	var walk func(prefix string, t reflect.Type, depth int)
@@ -443,10 +446,15 @@ func (mh *ModelHistory) fieldPaths(obj any) []FieldPath {
 	for _, f := range mh.resolved {
 		paths = paths[:0]
 		if fn := mh.subPaths[f]; fn != nil {
-			out = append(out, FieldPath{Path: f})
+			top := mh.pathLabels(f, ctx)
+			out = append(out, FieldPath{Path: f, Label: strings.Join(top, LabelSep)})
 			if obj != nil {
 				for _, p := range fn(obj) {
-					out = append(out, FieldPath{Path: f + "." + p.Path, Label: p.Label})
+					label := strings.Join(append(append([]string(nil), top...), p.Label), LabelSep)
+					if p.Label == "" {
+						label = ""
+					}
+					out = append(out, FieldPath{Path: f + "." + p.Path, Label: label})
 				}
 			}
 			continue
@@ -457,15 +465,38 @@ func (mh *ModelHistory) fieldPaths(obj any) []FieldPath {
 			paths = append(paths, f)
 		}
 		for _, p := range paths {
-			out = append(out, FieldPath{Path: p})
+			out = append(out, FieldPath{Path: p, Label: strings.Join(mh.pathLabels(p, ctx), LabelSep)})
 		}
 	}
 	return out
 }
 
+// LabelSep joins the labels of a path, from the top: "Configurações ›
+// Página › Margens › Superior" (the field filter's tree draws them as a
+// breadcrumb, split by it).
+const LabelSep = " › "
+
+// pathLabels are the labels of the path p (dotted), from the top: its field's
+// by the model, each sub-field's by the nested model of the one above it (its
+// name when there is none); nil without ctx.
+func (mh *ModelHistory) pathLabels(p string, ctx *web.EventContext) []string {
+	if ctx == nil {
+		return nil
+	}
+	mb := mh.mb
+	var out []string
+	for _, seg := range strings.Split(p, ".") {
+		out = append(out, fieldLabelOf(mb, seg, ctx))
+		mb = nestedModelOf(mb, seg)
+	}
+	return out
+}
+
 // FieldPath is a path of a field the history of a record is filtered by:
-// "Settings.page.margins.top", and its words ("Página › Margens › Superior"),
-// what a search of the filter finds it by too.
+// "Settings.page.margins.top", and its words — of FieldSubPaths, relative to
+// the field ("Página › Margens › Superior", joined by LabelSep); of the
+// filter's options, from the top ("Configurações › Página › …") — what the
+// filter shows it by, a search finds it by too.
 type FieldPath struct {
 	Path, Label string
 }

@@ -46,6 +46,7 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   filterStringEquals: "é igual a",
   filterStringContains: "contém",
   filterIn: "em",
+  filterSearch: "Buscar",
   filterNotIn: "fora de",
   copy: "Copiar",
   copied: "Copiado!",

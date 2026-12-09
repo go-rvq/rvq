@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 // A filter item that presents its options as a checkbox tree. The options are
 // flat paths ("PageOptions", "PageOptions.Layout", "Tags[0].Name"); this builds
@@ -35,9 +35,16 @@ if (!model.value.modifier) {
   model.value.modifier = 'in'
 }
 
+// The text of an option is its labels, from the top, joined by LABEL_SEP —
+// "Configurações › Página › Margens › Superior" —: a node shows them as a
+// breadcrumb, and a chip with its real path (its value); a node of no option
+// of its own (a level only the paths make) shows its segment.
+const LABEL_SEP = ' › '
+
 interface TreeNode {
   title: string
   value: string
+  labels: string[]
   children?: TreeNode[]
 }
 
@@ -68,16 +75,28 @@ function segments(path: string): { title: string; full: string }[] {
   return out
 }
 
+// labelsOf are the labels of an option's text; none when its text is its
+// path (no labels given).
+function labelsOf(opt: Item): string[] {
+  if (!opt.text || opt.text === opt.value) return []
+  return opt.text.split(LABEL_SEP)
+}
+
 const tree = computed<TreeNode[]>(() => {
   const roots: TreeNode[] = []
   const byPath = new Map<string, TreeNode>()
+  const textOf = new Map<string, string[]>()
+  for (const opt of model.value!.options) {
+    textOf.set(opt.value, labelsOf(opt))
+  }
   for (const opt of model.value!.options) {
     const segs = segments(opt.value)
     let parent: TreeNode[] = roots
     for (const s of segs) {
       let node = byPath.get(s.full)
       if (!node) {
-        node = { title: s.title, value: s.full }
+        const labels = textOf.get(s.full) || []
+        node = { title: labels.length ? labels[labels.length - 1] : s.title, value: s.full, labels }
         byPath.set(s.full, node)
         parent.push(node)
       }
@@ -92,6 +111,15 @@ const tree = computed<TreeNode[]>(() => {
   return roots
 })
 
+// search: a node is found by its labels or its path ("top", "Superior")
+const search = ref('')
+function filterNode(_value: string, query: string, item?: any): boolean {
+  const n: TreeNode | undefined = item?.raw
+  if (!n || !query) return true
+  const q = query.toLowerCase()
+  return n.value.toLowerCase().includes(q) || n.labels.some((l) => l.toLowerCase().includes(q))
+}
+
 const selected = computed<string[]>({
   get: () => model.value!.valuesAre || [],
   set: (v) => {
@@ -102,6 +130,16 @@ const selected = computed<string[]>({
 
 <template>
   <div>
+    <v-text-field
+      v-model="search"
+      density="compact"
+      variant="outlined"
+      hide-details
+      clearable
+      prepend-inner-icon="mdi-magnify"
+      :placeholder="translations?.search || 'Search'"
+      class="mb-2"
+    />
     <v-treeview
       :items="tree"
       item-value="value"
@@ -110,7 +148,24 @@ const selected = computed<string[]>({
       selectable
       open-all
       density="compact"
+      :search="search"
+      :custom-filter="filterNode"
       v-model:selected="selected"
-    />
+    >
+      <template #title="{ item }">
+        <div class="d-flex align-center flex-wrap ga-1">
+          <v-breadcrumbs
+            v-if="item.labels && item.labels.length"
+            :items="item.labels"
+            density="compact"
+            class="pa-0"
+          >
+            <template #divider><v-icon icon="mdi-chevron-right" size="x-small" /></template>
+          </v-breadcrumbs>
+          <span v-else>{{ item.title }}</span>
+          <v-chip size="x-small" variant="tonal" label class="font-monospace">{{ item.value }}</v-chip>
+        </div>
+      </template>
+    </v-treeview>
   </div>
 </template>

@@ -93,6 +93,8 @@ export interface VxMessages {
   filterStringContains: string
   /** Modifier of a choice filter: one of them. */
   filterIn: string
+  /** Filter, a tree of options: placeholder of the search of its options (by their labels or their paths). */
+  filterSearch: string
   /** Modifier of a choice filter: none of them. */
   filterNotIn: string
   /** Button that copies. */

@@ -40,6 +40,7 @@ const tr = computed(() => {
     apply: given.apply || w.apply,
     to: given.to || w.filterTo,
     filterBy: w.filterBy,
+    search: given.search || w.filterSearch,
     // the month pickers count the months from 1
     month: { year: w.year, month: w.month, monthNames: ['', ...w.monthNames.map(capitalized)], ...given.month },
     number: {
@@ -79,7 +80,7 @@ const trans = computed<any>(() => {
     StringItem: t.string,
     SelectItem: {},
     MultipleSelectItem: t.multipleSelect,
-    TreeSelectItem: t.multipleSelect,
+    TreeSelectItem: { ...t.multipleSelect, search: t.search },
     LinkageSelectItem: {},
     RecordPickerItem: {}
   }
