@@ -322,6 +322,12 @@ func revisionChanged(rev *histmodels.Revision, field string) bool {
 		if c == field || strings.HasPrefix(c, field+".") {
 			return true
 		}
+		// a path above the field recorded with none below it: it changed
+		// whole (an object added, taken out, of another kind) — the field in
+		// it too
+		if c != top && strings.HasPrefix(field, c+".") && !recordedBelow(cf, c) {
+			return true
+		}
 		if c == top {
 			topOnly = true
 		}
@@ -334,6 +340,16 @@ func revisionChanged(rev *histmodels.Revision, field string) bool {
 			}
 		}
 		return true
+	}
+	return false
+}
+
+// recordedBelow says cf records a path below c.
+func recordedBelow(cf []string, c string) bool {
+	for _, x := range cf {
+		if strings.HasPrefix(x, c+".") {
+			return true
+		}
 	}
 	return false
 }

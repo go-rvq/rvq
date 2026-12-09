@@ -49,6 +49,11 @@ func TestRevisionChangedPaths(t *testing.T) {
 			t.Errorf("%s: %v, want %v", field, got, want)
 		}
 	}
+	// an object added whole: the paths in it changed
+	added := rev("Settings", "Settings.page", "Settings.page.margins", "Settings.page.sides")
+	if !revisionChanged(added, "Settings.page.margins.top") || revisionChanged(added, "Settings.toc.depth") {
+		t.Error("a path in an object added whole")
+	}
 	if !revisionChanged(rev("Settings"), "Settings.page.margins.top") {
 		t.Error("a revision of the field alone hidden")
 	}
