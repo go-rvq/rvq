@@ -3,6 +3,7 @@ import {FilterItem} from '@/lib/Filter/Model'
 import FilterButton from '@/lib/Filter/components/FilterButton.vue'
 import {ref} from 'vue'
 import {fmt} from '@/lib/locale'
+import VxDialog from '@/lib/Dialog.vue'
 
 interface WithBeforeDoneHandler {
   beforeDoneHandler: (cb:(empty:boolean)=>void)=>void
@@ -71,7 +72,14 @@ const clear = (e: any) => {
 </script>
 
 <template>
-  <v-menu :close-on-content-click="false" class="rounded-lg" v-model="menu">
+  <!-- the dialog of a filter: its item's component, "Apply" in its actions -->
+  <vx-dialog
+    v-model="menu"
+    :title="modelValue.translations?.filterBy || fmt(translations.filterBy, { filter: modelValue.label ?? '' })"
+    :container-props="{ maxWidth: 560 }"
+    density="compact"
+    closable
+  >
     <template v-slot:activator="{ props }">
       <filter-button
         :comp-translations="compTranslations"
@@ -81,8 +89,7 @@ const clear = (e: any) => {
         @clear="clear"
       />
     </template>
-    <v-card class="pa-3 bg-white">
-      <div>{{ modelValue.translations?.filterBy || fmt(translations.filterBy, { filter: modelValue.label ?? '' }) }}</div>
+    <template v-slot:body>
       <component ref="itemEl"
         v-model="value"
         :is="itemComp"
@@ -90,13 +97,12 @@ const clear = (e: any) => {
         :config="config"
         @postSetup="(o:WithBeforeDoneHandler) => beforeDoneHandler = o.beforeDoneHandler"
       ></component>
-      <div>
-        <v-btn class="mt-5 float-right" color="primary" rounded @click="clickDone">{{
-          translations.apply
-        }}</v-btn>
-      </div>
-    </v-card>
-  </v-menu>
+    </template>
+    <template v-slot:bottom>
+      <v-spacer />
+      <v-btn color="primary" variant="flat" @click="clickDone">{{ translations.apply }}</v-btn>
+    </template>
+  </vx-dialog>
 </template>
 
 <style scoped></style>
