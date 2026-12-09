@@ -47,6 +47,9 @@ func (mh *ModelHistory) installChild() {
 					state.DB = state.DB.Table(mh.table)
 					key := parentRecordKey(state.Ctx)
 					if key != "" {
+						if mh.denied(state.Ctx, key) {
+							return presets.ErrRecordNotFound
+						}
 						state.DB = state.DB.Where("record_key = ?", key)
 					}
 					// Listing scoped to fields (?field=): keep only the revisions
@@ -101,17 +104,35 @@ func parentRecordKey(ctx *web.EventContext) string {
 // fetcher and read with MustRecordID (the same key createRevision stores).
 func (mh *ModelHistory) recordKey(ctx *web.EventContext) string {
 	if k := parentRecordKey(ctx); k != "" {
+		if mh.denied(ctx, k) {
+			return "" // not the user's to read: as no record
+		}
 		return k
 	}
 	if mh.mb.GetSingleton() {
 		obj := mh.mb.NewModel()
 		if err := mh.mb.Editing().Fetcher(obj, mh.mb.MustRecordID(obj), ctx); err == nil {
-			if id := mh.mb.MustRecordID(obj); !id.IsZero() {
+			if id := mh.mb.MustRecordID(obj); !id.IsZero() && !mh.denied(ctx, id.String()) {
 				return id.String()
 			}
 		}
 	}
 	return ""
+}
+
+// Access sets whether the user of a request may read, compare and revert the
+// history of a record (its key): a model whose records are not all of every
+// user of its routes — a user's own, shared with some — says so by it; an
+// error, the history of that record is none (as of no record). Unset, whoever
+// reaches the model's routes reads it.
+func (mh *ModelHistory) Access(fn func(ctx *web.EventContext, recordKey string) error) *ModelHistory {
+	mh.access = fn
+	return mh
+}
+
+// denied says the user of ctx may not read the history of recordKey (Access).
+func (mh *ModelHistory) denied(ctx *web.EventContext, recordKey string) bool {
+	return mh.access != nil && mh.access(ctx, recordKey) != nil
 }
 
 // errRecordNotOfPath says a request named a record (its "record") other
