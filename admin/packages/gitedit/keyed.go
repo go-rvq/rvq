@@ -231,3 +231,9 @@ func RepoKeyOf(ctx context.Context) string {
 	k, _ := ctx.Value(repoKeyCtx{}).(string)
 	return k
 }
+
+// WithRepoKey is ctx with the key of a repository (RepoKeyOf): of a check
+// the application runs itself, as Validate is given it.
+func WithRepoKey(ctx context.Context, key string) context.Context {
+	return context.WithValue(ctx, repoKeyCtx{}, key)
+}
