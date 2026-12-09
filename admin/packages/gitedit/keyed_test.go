@@ -67,7 +67,7 @@ func newKeyedApp(t *testing.T) *keyedApp {
 		},
 		Preview: func(w http.ResponseWriter, r *http.Request, d *Draft, prefix string) {
 			b, _ := os.ReadFile(filepath.Join(d.Dir, "index.gadx"))
-			w.Write([]byte(prefix + " " + d.RepoKey + " " + r.URL.Path + " " + string(b)))
+			w.Write([]byte(prefix + " " + d.RepoKey + RepoKeyOf(r.Context()) + " " + r.URL.Path + " " + string(b)))
 		},
 		DB: db,
 	}
@@ -135,7 +135,7 @@ func TestKeyedEditor(t *testing.T) {
 		t.Error("a draft of b made by the IDE of a")
 	}
 	// the preview of the draft of a, under its key
-	if w := a.do("GET", "/admin/pubs-preview/a/x", ""); w.Body.String() != "/admin/pubs-preview/a a /x of a\n" {
+	if w := a.do("GET", "/admin/pubs-preview/a/x", ""); w.Body.String() != "/admin/pubs-preview/a aa /x of a\n" {
 		t.Errorf("the preview of a: %d %q", w.Code, w.Body.String())
 	}
 	// committed and published in a; b as it was

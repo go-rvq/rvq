@@ -224,3 +224,10 @@ func (b *Builder) verifier(r *http.Request, action string, ver *perm.Verifier) *
 	}
 	return ver.SetMode(perm.VerifierModeMustDeny)
 }
+
+// RepoKeyOf is the key of the repository of ctx — the context of Validate,
+// or of the request of Preview —, of an editor by key; "" none.
+func RepoKeyOf(ctx context.Context) string {
+	k, _ := ctx.Value(repoKeyCtx{}).(string)
+	return k
+}
