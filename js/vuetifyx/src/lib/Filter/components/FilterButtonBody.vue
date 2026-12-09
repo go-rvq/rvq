@@ -122,11 +122,18 @@ const showValueComputed = computed(() => {
         break
       }
       case 'TreeSelectItem': {
-        // valuesAre are the selected paths themselves ("PageOptions.Layout", …).
+        // valuesAre are the selected paths themselves ("PageOptions.Layout", …):
+        // each by its option's text — its labels from the top, a trail
+        // ("Configurações › Página › Margens › Superior") — and its real path
+        // beside it; an option of no text of its own, its path alone.
         const mod = props.op.modifier || 'in'
         if (props.op.valuesAre && props.op.valuesAre.length > 0) {
           const label = props.compTranslations?.[mod] || mod
-          showValue = ` ${label} [ ${props.op.valuesAre.join(', ')} ]`
+          const shown = props.op.valuesAre.map((v: string) => {
+            const text = props.op.options?.find((o: any) => o.value === v)?.text
+            return text && text !== v ? `${text} (${v})` : v
+          })
+          showValue = ` ${label} [ ${shown.join(', ')} ]`
         }
         break
       }
