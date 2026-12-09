@@ -360,8 +360,33 @@ func (r *reader) class(c *gad.Class) (*Schema, error) {
 		}
 		chunks = append(chunks, chunk{pos: at(cf.Name), own: f})
 	}
+	// a field declared again over a parent's (gad: the nearest's, where first
+	// declared) is the class's own, in the parent's place — its row, its
+	// group —, not a second field
+	redeclared := map[string]int{}
+	for i, ch := range chunks {
+		if ch.own != nil && !isGroupName(ch.own.Name) {
+			redeclared[ch.own.Name] = i
+		}
+	}
+	for _, ch := range chunks {
+		for i, pf := range ch.parent {
+			j, ok := redeclared[pf.Name]
+			if !ok {
+				continue
+			}
+			f := chunks[j].own
+			f.Row, f.Group, f.Percent = pf.Row, pf.Group, pf.Percent
+			ch.parent[i] = f
+			chunks[j].own = nil
+			delete(redeclared, pf.Name)
+		}
+	}
 	sort.SliceStable(chunks, func(i, j int) bool { return chunks[i].pos < chunks[j].pos })
 	for _, ch := range chunks {
+		if ch.own == nil && ch.parent == nil {
+			continue // a field of its own put in a parent's place
+		}
 		if ch.own == nil {
 			appendRows(s, ch.parent)
 			continue
@@ -1234,8 +1259,22 @@ func (r *reader) enum(e *gad.Enum) (*Enum, error) {
 		// module's
 		out.Module = e.Module.Name
 	}
+	labeled := false
 	for _, n := range names {
-		out.Names = append(out.Names, n.ToString())
+		name := n.ToString()
+		out.Names = append(out.Names, name)
+		// a member's words, its metadata's: `[label="A4 (210 × 297 mm)"] a4`
+		it := EnumItem{Name: name}
+		if v := e.Values[name]; v != nil {
+			meta := metaOf(v.Meta)
+			it.Label, _ = meta["label"].(string)
+			it.Hint, _ = meta["hint"].(string)
+		}
+		labeled = labeled || it.Label != "" || it.Hint != ""
+		out.Items = append(out.Items, it)
+	}
+	if !labeled {
+		out.Items = nil
 	}
 	r.enums[out.Name] = out
 	return out, nil
