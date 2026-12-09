@@ -377,14 +377,12 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 
 	if filterBar != nil {
 		cb.PreBody = append(cb.PreBody,
-			h.Div(
-				VDivider(),
-				VContainer(VRow(filterBar.(*vx.VXFilterBuilder).Attr("@data", `data => filterBarVisible.value = true`))).
-					// a shade of the theme's (light or dark)
-					Style("background: rgba(var(--v-theme-on-surface), 0.03)"),
-				VDivider(),
-				h.Div().Class("mb-2"),
-			).Attr(":style", `filterBarVisible.value ? "" : "display:none"`),
+			// the bar of the filters: the whole width, a shade of the theme's
+			// (light or dark), rounded
+			h.Div(filterBar.(*vx.VXFilterBuilder).Attr("@data", `data => filterBarVisible.value = true`)).
+				Class("d-flex px-2 py-1 mb-2 rounded-lg").
+				Style("background: rgba(var(--v-theme-on-surface), 0.04)").
+				Attr(":style", `filterBarVisible.value ? "" : "display:none"`),
 		)
 	}
 

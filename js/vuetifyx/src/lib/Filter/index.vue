@@ -156,12 +156,13 @@ const filtersGetFunc = (f: (item: FilterItem) => boolean, isFoldedItem: boolean)
   }
 }
 
-const fixedFilters = computed(() => {
-  return filtersGetFunc((item) => !item.folded, false)(itemTypes, trans.value)
+// the filters of the bar: the ones applied first (folded or not), then the
+// others not folded — each part in the order they are declared
+const appliedFilters = computed(() => {
+  return filtersGetFunc((item) => !!item.selected, false)(itemTypes, trans.value)
 })
-
-const otherSelectedFilters = computed(() => {
-  return filtersGetFunc((item) => item.folded && !!item.selected, false)(itemTypes, trans.value)
+const otherFilters = computed(() => {
+  return filtersGetFunc((item) => !item.folded && !item.selected, false)(itemTypes, trans.value)
 })
 const foldedFilters = computed(() => {
   return filtersGetFunc((item) => item.folded && !item.selected, true)(itemTypes, trans.value)
@@ -176,52 +177,91 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="d-flex flex-grow-1">
-    <div>
+  <!-- the bar: the filters' chips (the ones applied first; a line that
+       scrolls on a phone) and its actions, icons (their names in tooltips) -->
+  <div class="vx-filter-bar">
+    <div class="vx-filter-chips">
       <item-filter
-        v-for="item in fixedFilters"
+        v-for="item in appliedFilters"
         v-model="item.op"
         v-bind="item"
         @change="clickDone"
         @clear="clear"
       ></item-filter>
       <item-filter
-        v-for="item in otherSelectedFilters"
+        v-for="item in otherFilters"
         v-model="item.op"
         v-bind="item"
         @change="clickDone"
         @clear="clear"
       ></item-filter>
     </div>
-    <v-spacer />
-    <v-btn
-      @click="clearAll"
-      variant="plain"
-      size="small"
-      :disabled="internalValue.findIndex((item) => item.selected) < 0"
-      class="my-1"
-    >
-      <v-icon size="small" icon="mdi-close"></v-icon>
-      {{ t.clearAll }}
-    </v-btn>
-    <v-menu v-if="foldedFilters.length > 0" :close-on-content-click="false" class="rounded-lg">
-      <template v-slot:activator="{ props }">
-        <v-btn v-bind="props" variant="plain" size="small" color="primary" class="my-1">
-          <v-icon size="small" icon="mdi-filter"></v-icon>
-          {{ t.add }}
-        </v-btn>
-      </template>
-      <v-list variant="flat" class="white pa-0">
-        <item-filter
-          v-for="item in foldedFilters"
-          v-model="item.op"
-          v-bind="item"
-          @change="clickDone"
-          @clear="clear"
-        ></item-filter>
-      </v-list>
-    </v-menu>
+    <div class="vx-filter-actions">
+      <v-btn
+        @click="clearAll"
+        variant="text"
+        size="small"
+        icon
+        :aria-label="t.clearAll"
+        :disabled="internalValue.findIndex((item) => item.selected) < 0"
+      >
+        <v-icon icon="mdi-filter-remove-outline"></v-icon>
+        <v-tooltip activator="parent" location="top" :text="t.clearAll" />
+      </v-btn>
+      <v-menu v-if="foldedFilters.length > 0" :close-on-content-click="false" class="rounded-lg">
+        <template v-slot:activator="{ props }">
+          <v-btn v-bind="props" variant="text" size="small" icon color="primary" :aria-label="t.add">
+            <v-icon icon="mdi-filter-plus-outline"></v-icon>
+            <v-tooltip activator="parent" location="top" :text="t.add" />
+          </v-btn>
+        </template>
+        <v-list variant="flat" class="white pa-0">
+          <item-filter
+            v-for="item in foldedFilters"
+            v-model="item.op"
+            v-bind="item"
+            @change="clickDone"
+            @clear="clear"
+          ></item-filter>
+        </v-list>
+      </v-menu>
+    </div>
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.vx-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.vx-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.vx-filter-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+/* a phone: the chips in a line that scrolls (by the finger) */
+@media (max-width: 599.98px) {
+  .vx-filter-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .vx-filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .vx-filter-chips :deep(.v-chip) {
+    flex-shrink: 0;
+  }
+}
+</style>

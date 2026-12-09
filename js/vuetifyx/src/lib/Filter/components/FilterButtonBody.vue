@@ -191,14 +191,16 @@ const clear = (e: any) => {
 </script>
 
 <template>
-  <span class="cursor-pointer">
+  <!-- its icon centered on the line of its text -->
+  <span class="cursor-pointer d-inline-flex align-center">
     <v-icon
       start
       @click="clear"
       :icon="op.selected ? 'mdi-close-circle' : 'mdi-plus-circle'"
+      :color="op.selected ? 'error' : undefined"
     ></v-icon>
-    {{ op.label }}
-    <span v-if="op.selected">
+    <span>{{ op.label }}</span>
+    <span v-if="op.selected" class="ml-1">
       | <span class="text-primary">{{ showValueComputed }}</span>
     </span>
     <!-- the chip is cut to its width: the whole of it on hover -->
