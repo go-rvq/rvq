@@ -45,13 +45,14 @@ func (mh *ModelHistory) installChild() {
 			WithReadCallbacks(func(cb *gorm2op.Callbacks[*gorm2op.DataOperatorBuilder]) {
 				cb.Pre(func(state *gorm2op.CallbackState) error {
 					state.DB = state.DB.Table(mh.table)
-					key := parentRecordKey(state.Ctx)
-					if key != "" {
-						if mh.denied(state.Ctx, key) {
-							return presets.ErrRecordNotFound
-						}
-						state.DB = state.DB.Where("record_key = ?", key)
+					// the record of the path (a singleton's, its own), the user's
+					// to read (Access): none resolved, nothing listed — never the
+					// revisions of every record of the table
+					key := mh.recordKey(state.Ctx)
+					if key == "" {
+						return presets.ErrRecordNotFound
 					}
+					state.DB = state.DB.Where("record_key = ?", key)
 					// Listing scoped to fields (?field=): keep only the revisions
 					// in which ANY of those fields changed.
 					if state.SearchParams != nil && key != "" {
