@@ -96,11 +96,14 @@ func UnknownText(v any) string {
 // chip, its value as a text — `Página › Margens (margins.top) 25`.
 func UnknownFieldComponent(u Unknown) h.HTMLComponent {
 	return h.Div(
+		// the path and the labels are the JSON's and the class's — of who
+		// edits them —: text, never a template Vue compiles ({{ … }}): each
+		// in a v-pre span (the chip still a component)
 		h.Div(
 			h.Iff(len(u.Labels) > 0, func() h.HTMLComponent {
-				return h.Span(strings.Join(u.Labels, " › ")).Class("me-2")
+				return h.Span(strings.Join(u.Labels, " › ")).Class("me-2").Attr("v-pre", true)
 			}),
-			v.VChip(h.Text(u.PathString())).Size(v.SizeXSmall).Variant(v.VariantTonal).Label(true),
+			v.VChip(h.Span(u.PathString()).Attr("v-pre", true)).Size(v.SizeXSmall).Variant(v.VariantTonal).Label(true),
 		).Class("v-label theme--light text-caption d-flex align-center"),
 		v.VTextField().ModelValue(UnknownText(u.Value)).Readonly(true).
 			Variant(v.FieldVariantUnderlined).Density(v.DensityCompact).HideDetails(true),

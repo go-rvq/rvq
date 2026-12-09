@@ -90,3 +90,27 @@ export class default { [label="Margens"] margins Margins; paper str }`)
 	}
 	mustContain(t, string(out), "Margens", "margins.top", "25", "readonly")
 }
+
+// The path and the labels of an Unknown are text, never a template: a key
+// "{{ … }}" is not compiled by Vue (v-pre), its value a bound prop.
+func TestUnknownFieldNotATemplate(t *testing.T) {
+	u := Unknown{Path: []string{"{{ alert(1) }}"}, Labels: []string{"{{ x }}"}, Value: "{{ y }}"}
+	out, err := h.Marshal(UnknownFieldComponent(u), context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(out)
+	for _, text := range []string{"{{ alert(1) }}", "{{ x }}"} {
+		if !strings.Contains(got, "v-pre") || !strings.Contains(got, ">"+text+"</span>") {
+			t.Fatalf("%s not a v-pre span:\n%s", text, got)
+		}
+	}
+	for _, tag := range strings.Split(got, "<span")[1:] {
+		if strings.Contains(tag, "{{") && !strings.Contains(strings.SplitN(tag, ">", 2)[0], "v-pre") {
+			t.Errorf("a span of a template not v-pre: <span%s", tag)
+		}
+	}
+	if strings.Contains(got, ">{{ y }}<") {
+		t.Errorf("the value as text:\n%s", got)
+	}
+}
