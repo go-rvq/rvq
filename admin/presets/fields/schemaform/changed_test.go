@@ -3,6 +3,7 @@ package schemaform
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	h "github.com/go-rvq/htmlgo"
@@ -57,4 +58,35 @@ func show2(t *testing.T, b *Builder, s *Schema, value any) string {
 		t.Fatal(err)
 	}
 	return string(out)
+}
+
+// What a schema does not know of a record: by its leaves, with the labels
+// of the fields above it it still has; the rest, known.
+func TestSplitKnown(t *testing.T) {
+	b := New()
+	s, err := b.Parse(`class Margins { [label="Interna"] inner float }
+export class default { [label="Margens"] margins Margins; paper str }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	known, unknown := SplitKnown(s, map[string]any{
+		"paper": "a4", "gone": map[string]any{"top": 1.0, "deep": map[string]any{"x": "y"}},
+		"margins": map[string]any{"inner": 2.0, "top": 25.0},
+	})
+	if !reflect.DeepEqual(known, map[string]any{"paper": "a4", "margins": map[string]any{"inner": 2.0}}) {
+		t.Errorf("known %v", known)
+	}
+	var got []string
+	for _, u := range unknown {
+		got = append(got, u.PathString()+"="+UnknownText(u.Value)+"|"+strings.Join(u.Labels, ">"))
+	}
+	want := []string{"gone.deep.x=y|", "gone.top=1|", "margins.top=25|Margens"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("unknown %v", got)
+	}
+	out, err := h.Marshal(UnknownFieldComponent(unknown[2]), context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, string(out), "Margens", "margins.top", "25", "readonly")
 }
