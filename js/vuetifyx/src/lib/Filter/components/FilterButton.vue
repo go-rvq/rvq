@@ -23,12 +23,19 @@ const clear = (e: any) => {
     v-else
     variant="outlined"
     class="mr-2 my-1"
-    :class="op.selected ? '' : 'text-grey-darken-1'"
-    :style="{ borderStyle: op.selected ? 'solid' : 'dashed' }"
+    :class="{ 'vx-filter-empty': !op.selected }"
     v-bind="slotProps"
   >
     <filter-button-body :comp-translations="compTranslations" :op="op" @clear="clear" />
   </v-chip>
 </template>
 
-<style scoped></style>
+<style scoped>
+/* a filter with no value: dashed, its text and border of the theme, lighter
+   than a filter set (solid, its value highlighted) */
+.vx-filter-empty {
+  border-style: dashed;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  border-color: rgba(var(--v-theme-on-surface), calc(var(--v-border-opacity) * 2.5));
+}
+</style>
