@@ -101,6 +101,16 @@ function place(doc: PMNode, config: AnnotationsConfig): Map<string, Range | null
   return out
 }
 
+// COLOR is the colour of an author of none, or of one not a colour
+const COLOR = '#ffb300'
+const colorRe = /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\(\s*[0-9.%,\s/]+\))$/
+
+/** safeColor is c when it is a colour (#hex, rgb(), hsl()) — nothing else
+ * reaches a style —, else the default. */
+export function safeColor(c?: string): string {
+  return c && colorRe.test(c.trim()) ? c.trim() : COLOR
+}
+
 // decorations are the marks of the annotations at their places
 function decorations(doc: PMNode, s: AnnotationsStorage): DecorationSet {
   const ds: Decoration[] = []
@@ -109,7 +119,7 @@ function decorations(doc: PMNode, s: AnnotationsStorage): DecorationSet {
     if (!r) continue
     const cls = ['vx-annot', 'vx-annot--' + a.kind, 'vx-annot--' + a.status, s.active === a.id ? 'vx-annot--active' : '']
       .filter(Boolean).join(' ')
-    const style = '--vx-annot-color: ' + (a.author?.color || '#ffb300')
+    const style = '--vx-annot-color: ' + safeColor(a.author?.color)
     if (r.from === r.to) {
       ds.push(Decoration.widget(r.from, () => {
         const pin = document.createElement('span')

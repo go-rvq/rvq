@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {Schema} from '@tiptap/pm/model'
 import {indexDoc, makeAnchor, posAt, resolveAnchor} from './anchor'
+import {safeColor} from './extension'
 
 // a document of paragraphs
 const schema = new Schema({
@@ -67,5 +68,17 @@ describe('annotation anchors', () => {
     const r = find(d, 'some')
     const a = makeAnchor(d, r.from, r.to, 'r1')
     expect(resolveAnchor(doc('Tudo outro.'), a, 'r2')).toBeNull()
+  })
+})
+
+// The colour of an author: a colour only reaches the style of a mark.
+describe('annotation colours', () => {
+  it('keeps colours, drops anything else', () => {
+    expect(safeColor('#1e88e5')).toBe('#1e88e5')
+    expect(safeColor('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)')
+    expect(safeColor('hsl(10 20% 30%)')).toBe('hsl(10 20% 30%)')
+    for (const bad of ['red; background: url(//x)', '#fff;position:fixed', 'expression(alert(1))', '', undefined]) {
+      expect(safeColor(bad as any)).toBe('#ffb300')
+    }
   })
 })

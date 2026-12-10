@@ -8,7 +8,7 @@
 import type {Editor} from '@tiptap/vue-3'
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
 import {useI18n} from '@/lib/locale'
-import type {Annotation, AnnotationKind, AnnotationsStorage} from '../plugins/annotations/extension'
+import {type Annotation, type AnnotationKind, type AnnotationsStorage, safeColor} from '../plugins/annotations/extension'
 
 const props = defineProps<{ editor: Editor }>()
 const {t} = useI18n()
@@ -109,7 +109,7 @@ onBeforeUnmount(() => {
         <div v-if="group.title && group.items.length" class="text-caption font-weight-bold mt-3 mb-1 px-1">{{ group.title }}</div>
         <v-card v-for="a in group.items" :key="a.id" variant="outlined" class="vx-annot-card mb-2"
                 :class="{'vx-annot-card--active': storage.active === a.id, 'vx-annot-card--loose': !!group.title}"
-                :style="{'--vx-annot-color': a.author.color}" :data-annot-card="a.id"
+                :style="{'--vx-annot-color': safeColor(a.author.color)}" :data-annot-card="a.id"
                 @click="choose(a)" @mouseenter="editor.commands.activateAnnotation(a.id)">
           <div class="d-flex align-center px-2 pt-2 ga-1">
             <span class="vx-annot-dot"/>
