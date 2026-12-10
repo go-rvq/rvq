@@ -7,6 +7,9 @@ import (
 )
 
 func (m *ModelBuilder) isMenuItemActive(ctx *web.EventContext) bool {
+	if m.menuActive != nil && m.menuActive(ctx.R) {
+		return true
+	}
 	href := m.Info().ListingHref(ParentsModelID(ctx.R)...)
 	if m.link != "" {
 		href = m.link

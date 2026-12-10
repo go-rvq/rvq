@@ -77,6 +77,9 @@ type ModelBuilder struct {
 	// lock for a model with no UpdatedAt (see SetRecordStateStamp).
 	noRecordStateStamp bool
 	menuIcon           string
+	// menuActive, when set, says the item of the model in the menu is the
+	// active one at a page of its own out of its listing (MenuActiveFunc)
+	menuActive func(r *http.Request) bool
 	menuChildren       MenuChildrenFunc
 	// menuRecordSelector: a record of it chosen in the side menu, its
 	// resources under it (MenuRecordSelector)
@@ -565,6 +568,14 @@ func (mb *ModelBuilder) InMenu(v bool) (r *ModelBuilder) {
 
 func (mb *ModelBuilder) IsInMenu() bool {
 	return !mb.notInMenu
+}
+
+// MenuActiveFunc makes the item of the model in the menu the active one at
+// the pages f says too — pages of its records out of its listing's path (an
+// editor of a record, say) —, beside its listing and what is under it.
+func (mb *ModelBuilder) MenuActiveFunc(f func(r *http.Request) bool) *ModelBuilder {
+	mb.menuActive = f
+	return mb
 }
 
 func (mb *ModelBuilder) MenuIcon(v string) (r *ModelBuilder) {

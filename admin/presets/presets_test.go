@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/go-rvq/rvq/web"
@@ -61,5 +62,20 @@ func TestIsMenuItemActive(t *testing.T) {
 				t.Errorf("isMenuItemActive() = %v, excepted %v", got, io.excepted)
 			}
 		})
+	}
+}
+
+// MenuActiveFunc: the item of a model active at a page of its own out of
+// its listing's path too (an editor of its records), not at another.
+func TestMenuActiveFunc(t *testing.T) {
+	b := New(i18n.New())
+	m := NewModelBuilder(b, &struct{}{})
+	m.link = "/order"
+	m.MenuActiveFunc(func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/order-editor/") })
+	for path, want := range map[string]bool{"/order": true, "/order-editor/7": true, "/product": false} {
+		ctx := &web.EventContext{R: &http.Request{URL: &url.URL{Path: path}}}
+		if got := m.isMenuItemActive(ctx); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
 	}
 }
