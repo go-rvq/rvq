@@ -3,6 +3,7 @@ package presets_test
 import (
 	"context"
 	"html"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -206,5 +207,46 @@ func TestNestedPageMenuGroup(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("the menu has no %s", want)
 		}
+	}
+}
+
+// A page out of the menu, of no group and under no page (an editor of a
+// record): its trail the menu's way to the item active at it — the group (a
+// link to its page) and the model (MenuActiveFunc, a link to its listing)
+// —, its title last.
+func TestPageTrailFollowsTheMenu(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&gpBank{}); err != nil {
+		t.Fatal(err)
+	}
+	b := presets.New(i18n.New()).URIPrefix("/admin").DataOperator(gorm2op.DataOperator(db))
+	banks := b.Model(&gpBank{}, presets.ModelWithID("bancos")).URIName("bancos")
+	b.MenuGroup("cadastros").Title("Cadastros").Add(presets.ModelItem("bancos"))
+	banks.MenuActiveFunc(func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/admin/bank-editor/") })
+	b.PagesRegistrator().New(presets.HttpPage("/bank-editor/{id}").InMenu(false).
+		TitleFunc(func(context.Context) string { return "Editor do banco" })).
+		Layout(func(ctx *web.EventContext) (r web.PageResponse, err error) {
+			r.Body = h.Div(h.Text("o editor"))
+			return
+		}).Build()
+	b.Build()
+	w := httptest.NewRecorder()
+	b.ServeHTTP(w, httptest.NewRequest("GET", "/admin/bank-editor/7", nil))
+	body := html.UnescapeString(strings.NewReplacer("\\u003c", "<", "\\u003e", ">", "\\u0026", "&", `\"`, `"`).Replace(w.Body.String()))
+	i := strings.Index(body, "rvq-presets-breadcrumbs")
+	if w.Code != 200 || i < 0 {
+		t.Fatalf("the page: %d %.300s", w.Code, body)
+	}
+	trail := body[i:]
+	if j := strings.Index(trail, "</nav>"); j > 0 {
+		trail = trail[:j]
+	}
+	cad, bancos, here := strings.Index(trail, "href='/admin/cadastros'"), strings.Index(trail, "href='/admin/cadastros/bancos'"),
+		strings.Index(trail, "Editor do banco")
+	if cad < 0 || bancos < cad || here < bancos {
+		t.Errorf("the trail: %s", trail)
 	}
 }

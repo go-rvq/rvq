@@ -33,8 +33,14 @@ var pathParam = regexp.MustCompile(`\{([^{}.]+)(\.\.\.)?\}`)
 
 // trail appends to bc where the page is: the groups of the menu it is in
 // (their titles), and the pages it is under (Sub) — their titles, linked,
-// the parameters of their paths the request's.
+// the parameters of their paths the request's. A page of no group and under
+// no page (an editor of a record, out of the menu) is where the menu shows
+// the request: the way to its active item (menuTrail).
 func (m *HttpPageBuilder) trail(ctx *web.EventContext, bc *BreadcrumbsBuilder) {
+	if m.GetMenuGroupBuilder() == nil && m.parent == nil && m.b != nil {
+		m.b.menuTrail(ctx, bc, m.fullPath)
+		return
+	}
 	appendRootGroups(ctx, bc, m.GetMenuGroupBuilder())
 	var parents []*HttpPageBuilder
 	for p := m.parent; p != nil; p = p.parent {
@@ -46,4 +52,42 @@ func (m *HttpPageBuilder) trail(ctx *web.EventContext, bc *BreadcrumbsBuilder) {
 		})
 		bc.Append(&Breadcrumb{Label: p.TTitle(ctx.Context()), URI: href})
 	}
+}
+
+// menuTrail appends to bc the way of the menu to its item active at the
+// request — the groups and the items it is under, and it —, each its title
+// and its page (a group's, its page as in the trail of a model); self (the page shown, its title
+// the trail's end) left out.
+func (b *Builder) menuTrail(ctx *web.EventContext, bc *BreadcrumbsBuilder, self string) {
+	nodes, _, activated := b.menuNodes(ctx)
+	if len(activated) == 0 {
+		return
+	}
+	for _, n := range menuNodePath(nodes, activated[0]) {
+		if n.Value == self {
+			continue
+		}
+		href, _ := n.Props["href"].(string)
+		// a group: its page, as in the trail of a model (appendRootGroups)
+		if name, ok := strings.CutPrefix(n.Key, MenuKeyGroup); ok && href == "" {
+			if g := b.GetMenuGroup(name); g != nil {
+				href = g.rootHref()
+			}
+		}
+		bc.Append(&Breadcrumb{Label: n.Title, URI: href})
+	}
+}
+
+// menuNodePath are the nodes from the root of nodes to the one of value v,
+// it last; nil when there is none.
+func menuNodePath(nodes []*MenuNode, v string) []*MenuNode {
+	for _, n := range nodes {
+		if n.Value == v {
+			return []*MenuNode{n}
+		}
+		if p := menuNodePath(n.Children, v); p != nil {
+			return append([]*MenuNode{n}, p...)
+		}
+	}
+	return nil
 }
