@@ -59,10 +59,15 @@ type FieldContext struct {
 	FormKey      string
 	Path         FieldPath
 	Label        string
-	HintLoader   func() string
-	Hint         string
-	Errors       []string
-	SliceErrors  map[int][]string
+	// HiddenLabel: the field drawn with no label (Label, InputLabel empty)
+	// — of its options (CtxFieldOptions.HiddenLabel), of its builder
+	// (SetHiddenLabel), or set by a FieldContextFunc (a field that is its
+	// tab: FieldTab)
+	HiddenLabel bool
+	HintLoader  func() string
+	Hint        string
+	Errors      []string
+	SliceErrors map[int][]string
 	// SubErrors are the errors of the fields under the field's key (a form
 	// in a field: `FormKey.a`, `FormKey[0].b`), by their keys — what it
 	// draws says them under each.
@@ -89,7 +94,7 @@ type FieldContext struct {
 // InputLabel is the label a field component should render on its input: empty
 // when MustInput is set (the label lives in the table header), otherwise Label.
 func (fc *FieldContext) InputLabel() string {
-	if fc.MustInput {
+	if fc.MustInput || fc.HiddenLabel {
 		return ""
 	}
 	return fc.Label

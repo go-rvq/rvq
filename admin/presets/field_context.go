@@ -127,6 +127,7 @@ func (b *FieldContextBuilder) Build() (fctx *FieldContext) {
 		Path:               path,
 		Name:               b.field.name,
 		Label:              label,
+		HiddenLabel:        options.HiddenLabel || b.field.hiddenLabel,
 		HintLoader: func() string {
 			if options.Hint != "" {
 				return options.Hint

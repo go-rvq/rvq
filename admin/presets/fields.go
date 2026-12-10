@@ -475,6 +475,16 @@ type FieldsGroup struct {
 	// Condition: the group drawn (and its fields validated) only when it
 	// accepts the record — the detail, which has no form, and the save.
 	Condition FieldsCondition
+
+	// fieldContextFuncs, fieldContextFallback: what makes the context of
+	// its fields (FieldContextFunc, FieldContextFallback)
+	fieldContextFuncs    map[string]FieldContextFunc
+	fieldContextFallback FieldContextFunc
+	// fieldTab is the field the group is the tab of (FieldTab): its title
+	// the field's label
+	fieldTab string
+	// icon is the icon of its tab (Icon)
+	icon string
 }
 
 // FieldsCondition says, on the server, whether a group of fields is of the
@@ -1427,7 +1437,20 @@ func (b *FieldsBuilder) toComponentWithFormValueKey(opts *ToComponentOptions, in
 		return comp
 	}
 
+	// hs are the FieldContextFunc of the groups being drawn (in a group,
+	// its own over the ones around it): set as a group is entered, put back
+	// as it is left — the drawing is one, recursive
+	var hs *fieldContextFuncs
 	var doLayout func(layout FieldsLayout) (comps []h.HTMLComponent)
+	// inGroups draws layout in the groups gs (each in the one before)
+	inGroups := func(layout FieldsLayout, gs ...*FieldsGroup) []h.HTMLComponent {
+		prev := hs
+		for _, g := range gs {
+			hs = hs.with(g)
+		}
+		defer func() { hs = prev }()
+		return doLayout(layout)
+	}
 	doLayout = func(layout FieldsLayout) (comps []h.HTMLComponent) {
 		for _, iv := range layout {
 			var comp h.HTMLComponent
@@ -1438,7 +1461,7 @@ func (b *FieldsBuilder) toComponentWithFormValueKey(opts *ToComponentOptions, in
 				}
 				okNames[t] = nil
 
-				comp = b.fieldToComponentWithFormValueKey(opts, info, obj, mode, parent, ctx, t, vErr)
+				comp = b.fieldComponent(opts, info, obj, mode, parent, ctx, t, vErr, hs)
 			case []string:
 				colsComp := make([]h.HTMLComponent, 0, len(t))
 				for _, n := range t {
@@ -1446,7 +1469,7 @@ func (b *FieldsBuilder) toComponentWithFormValueKey(opts *ToComponentOptions, in
 						continue
 					}
 					okNames[n] = nil
-					fComp := b.fieldToComponentWithFormValueKey(opts, info, obj, mode, parent, ctx, n, vErr)
+					fComp := b.fieldComponent(opts, info, obj, mode, parent, ctx, n, vErr, hs)
 					if fComp == nil {
 						continue
 					}
@@ -1468,7 +1491,7 @@ func (b *FieldsBuilder) toComponentWithFormValueKey(opts *ToComponentOptions, in
 						}
 						okNames[n] = nil
 
-						fComp := b.fieldToComponentWithFormValueKey(opts, info, obj, mode, parent, ctx, n, vErr)
+						fComp := b.fieldComponent(opts, info, obj, mode, parent, ctx, n, vErr, hs)
 						if fComp == nil {
 							continue
 						}
@@ -1493,10 +1516,14 @@ func (b *FieldsBuilder) toComponentWithFormValueKey(opts *ToComponentOptions, in
 					continue
 				}
 				if t.Tabs {
-					comp = onCondition(b.tabsComponent(t, info, obj, parentKey, vErr, inForm, ctx, doLayout), t.VIf, t.VShow)
+					tabs := t
+					comp = onCondition(b.tabsComponent(t, info, obj, parentKey, vErr, inForm, ctx,
+						func(tab *FieldsGroup, layout FieldsLayout) []h.HTMLComponent {
+							return inGroups(layout, tabs, tab)
+						}), t.VIf, t.VShow)
 					break
 				}
-				if g := doLayout(t.Items); len(g) > 0 {
+				if g := inGroups(t.Items, t); len(g) > 0 {
 					var (
 						titleComp,
 						hintComp h.HTMLComponent
@@ -1554,11 +1581,12 @@ func (b *FieldsBuilder) toComponentWithFormValueKey(opts *ToComponentOptions, in
 // of a tab not shown is still in the form —; a tab with a field in error
 // (vErr) is marked, and the first of them is the one open.
 func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, parentKey string, vErr *web.ValidationErrors, inForm bool,
-	ctx *web.EventContext, doLayout func(FieldsLayout) []h.HTMLComponent) h.HTMLComponent {
+	ctx *web.EventContext, doLayout func(tab *FieldsGroup, layout FieldsLayout) []h.HTMLComponent) h.HTMLComponent {
 	type tab struct {
-		name, title string
-		layout      FieldsLayout
-		vIf, vShow  string
+		name, title, icon string
+		group             *FieldsGroup
+		layout            FieldsLayout
+		vIf, vShow        string
 	}
 	var tabs []tab
 	var loose FieldsLayout
@@ -1572,16 +1600,21 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 			continue
 		}
 		title := ""
-		if sub.AutoTitle {
+		switch {
+		case sub.fieldTab != "":
+			// the field as the tab (FieldTab): its label, as the field
+			// translates it
+			title = b.GetFieldOrDefault(sub.fieldTab).ContextLabel(info, ctx.Context())
+		case sub.AutoTitle:
 			title = b.GroupTitle(info, ctx.Context(), sub.Name)
-		} else if sub.Title != nil {
+		case sub.Title != nil:
 			title = sub.Title(ctx.Context())
 		}
 		layout := sub.Items
 		if sub.Tabs {
 			layout = FieldsLayout{sub}
 		}
-		tab := tab{name: sub.Name, title: title, layout: layout}
+		tab := tab{name: sub.Name, title: title, icon: sub.icon, group: sub, layout: layout}
 		if inForm {
 			tab.vIf, tab.vShow = sub.VIf, sub.VShow
 		}
@@ -1612,11 +1645,14 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 			}
 			return nil
 		})
-		content := doLayout(t.layout)
+		content := doLayout(t.group, t.layout)
 		if len(content) == 0 {
 			continue
 		}
 		head := v.VTab(h.Text(t.title)).Value(i).Attr("data-fields-tab", i)
+		if t.icon != "" {
+			head.PrependIcon(t.icon)
+		}
 		if inError {
 			head.PrependIcon("mdi-alert-circle").Color("error")
 			if open < 0 {
@@ -1772,6 +1808,12 @@ func (b *FieldsBuilder) GroupHint(info *ModelInfo, ctx context.Context, name str
 }
 
 func (b *FieldsBuilder) fieldToComponentWithFormValueKey(opts *ToComponentOptions, info *ModelInfo, obj interface{}, mode FieldModeStack, parent *FieldContext, ctx *web.EventContext, name string, vErr *web.ValidationErrors) h.HTMLComponent {
+	return b.fieldComponent(opts, info, obj, mode, parent, ctx, name, vErr, nil)
+}
+
+// fieldComponent is fieldToComponentWithFormValueKey, the FieldContextFunc
+// of hs (the groups the field is in) applied to its context.
+func (b *FieldsBuilder) fieldComponent(opts *ToComponentOptions, info *ModelInfo, obj interface{}, mode FieldModeStack, parent *FieldContext, ctx *web.EventContext, name string, vErr *web.ValidationErrors, hs *fieldContextFuncs) h.HTMLComponent {
 	f := b.GetFieldOrDefault(name)
 
 	if f.disabled || (f.compFunc == nil && f.nested == nil) {
@@ -1810,6 +1852,13 @@ func (b *FieldsBuilder) fieldToComponentWithFormValueKey(opts *ToComponentOption
 
 	b.FieldToComponentSetup.Setup(fctx)
 	f.ConfigureContext(fctx)
+	// the groups' handler of it (FieldsGroup.FieldContextFunc)
+	if fn := hs.of(name); fn != nil {
+		fn(fctx)
+	}
+	if fctx.HiddenLabel {
+		fctx.Label = ""
+	}
 
 	if fctx.Disabled || !f.IsEnabled(fctx) {
 		return nil
