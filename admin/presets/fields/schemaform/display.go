@@ -252,8 +252,17 @@ func (b *Builder) showRecord(schema *Schema, c *Context, data any) h.HTMLCompone
 	if c.Compact {
 		return b.showRecordCompact(schema, c, data)
 	}
-	return h.Div(drawRows(shownFieldsOf(schema.Fields, data), func(f *Field) h.HTMLComponent {
+	return h.Div(drawRows(shownFieldsOf(schema.Fields, data), func(f *Field, inTab bool) h.HTMLComponent {
 		fc := b.fieldContext(c, f, recordValue(data, f.Name))
+		if inTab {
+			// its label the tab's: a record its fields as the tab's own, no
+			// label over them, not set in
+			if f.Schema != nil && !f.Schema.Slice && !f.Schema.Choice {
+				return h.Div(b.showRecord(f.Schema, fc, recordValue(data, f.Name)),
+					warningsComponent(fieldWarnings(data, f.Name)))
+			}
+			return h.Div(b.showField(fc), warningsComponent(fieldWarnings(data, f.Name))).Class("mb-3")
+		}
 		return h.Div(
 			// a label as the detail's (presets): .v-label
 			h.Div(safeText(displayLabel(fc))).Class("v-label theme--light text-caption"),

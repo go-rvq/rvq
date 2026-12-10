@@ -17,11 +17,14 @@ import (
 // drawRows draws fields by their rows: a group's a row of columns, each at
 // its share (Field.Percent); on a narrow screen they stack.
 // tabAt, when given, is the JS of the tab a group of tabs or steps opens
-// at: the first whose fields have what the server found wrong.
-func drawRows(fields []*Field, draw func(f *Field) h.HTMLComponent, tabAt ...func(row []*Field) string) (comps []h.HTMLComponent) {
+// at: the first whose fields have what the server found wrong. draw is
+// told when the field is a tab (inTab): its tab says its label, so it draws
+// none — a record its fields as the tab's own, no label over them, not set
+// in —.
+func drawRows(fields []*Field, draw func(f *Field, inTab bool) h.HTMLComponent, tabAt ...func(row []*Field) string) (comps []h.HTMLComponent) {
 	for _, row := range Rows(fields) {
 		if row[0].Row == 0 {
-			comps = append(comps, draw(row[0]))
+			comps = append(comps, draw(row[0], false))
 			continue
 		}
 		if g := row[0].Group; g != nil && (g.Kind == GroupTabs || g.Kind == GroupSteps) {
@@ -34,7 +37,7 @@ func drawRows(fields []*Field, draw func(f *Field) h.HTMLComponent, tabAt ...fun
 		}
 		cols := make([]h.HTMLComponent, len(row))
 		for i, f := range row {
-			cols[i] = v.VCol(draw(f)).Attr("style", columnStyle(f.Percent)).
+			cols[i] = v.VCol(draw(f, false)).Attr("style", columnStyle(f.Percent)).
 				Class("py-0 sf-col").Attr("data-schemaform-column", f.Name)
 		}
 		comps = append(comps, h.Style(columnCSS), v.VRow(cols...).Dense(true).Class("mb-1").
@@ -55,7 +58,7 @@ func fieldTitle(f *Field) string {
 // back and next — one panel each, the one chosen shown. Next checks the
 // step's fields first (a VForm of the step: their rules), and goes on only
 // when nothing is wrong; a tab is chosen freely.
-func drawTabs(row []*Field, g *Group, draw func(f *Field) h.HTMLComponent, start string) h.HTMLComponent {
+func drawTabs(row []*Field, g *Group, draw func(f *Field, inTab bool) h.HTMLComponent, start string) h.HTMLComponent {
 	steps := g.Kind == GroupSteps
 	id := stepsSeq.Add(1)
 	tabs := make([]h.HTMLComponent, len(row))
@@ -88,7 +91,7 @@ func drawTabs(row []*Field, g *Group, draw func(f *Field) h.HTMLComponent, start
 			}
 			nav = h.Div(back, v.VSpacer(), next).Class("d-flex mt-2")
 		}
-		var body h.HTMLComponent = draw(f)
+		var body h.HTMLComponent = draw(f, true)
 		if steps {
 			// a step's fields in a form of their own: what next checks
 			// a named ref (not the scope's: a component kept in it would draw

@@ -189,4 +189,14 @@ export class default {
 	if strings.Contains(got, "data-schemaform-tab='recto'") {
 		t.Error("a field of its own a tab")
 	}
+	// in its tab, a record its fields as the tab's own: no label over them
+	// (the tab's), not set in; its fields' labels as they are
+	if n := strings.Count(got, "Página"); n != 1 || strings.Contains(got, nestedRecordClass) || !strings.Contains(got, "Size") {
+		t.Errorf("the record in its tab: %d labels, set in %v\n%.3000s", n, strings.Contains(got, nestedRecordClass), got)
+	}
+	// the detail the same
+	shown := show(t, New(), src, `{"page": {"size": "A4"}, "notes": {"where": "page"}, "recto": true}`, false)
+	if n := strings.Count(shown, "Página"); n != 1 || !strings.Contains(shown, "A4") || !strings.Contains(shown, "Size") {
+		t.Errorf("the detail in its tab: %d labels\n%.3000s", n, shown)
+	}
 }

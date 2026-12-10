@@ -826,8 +826,10 @@ func (b *Builder) isEnum(c *Context) bool {
 // reachable at its own path.
 func (b *Builder) record(schema *Schema, c *Context, value, path string) h.HTMLComponent {
 	readOnly := showsValues(c.Form)
-	field := func(f *Field) h.HTMLComponent {
+	field := func(f *Field, inTab bool) h.HTMLComponent {
 		fc := c.sub(f, value, path)
+		// a tab: its label the tab's (a record its fields as the tab's own)
+		fc.noLabel = fc.noLabel || inTab
 
 		var comp h.HTMLComponent
 		if readOnly && (f.Schema == nil || f.Schema.Slice) {
