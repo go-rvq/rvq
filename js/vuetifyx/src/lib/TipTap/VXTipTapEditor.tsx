@@ -10,6 +10,8 @@ import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
 import {HelpDialog, LinkIcon, withCodeMirror} from '@rvq/mdkit'
 import {tiptapPlugins} from './plugins'
+import type {AnnotationEvent, AnnotationsConfig} from './plugins/annotations/extension'
+import AnnotationsPanel from './components/AnnotationsPanel.vue'
 
 import {Heading as TiptapHeading, Level as TiptapHeadingLevel} from '@tiptap/extension-heading'
 import {Blockquote as TiptapBlockquote} from '@tiptap/extension-blockquote'
@@ -120,6 +122,10 @@ export const makeProps = propsFactory({
   // citations are the references the text may cite (the plugin citations):
   // their key and title
   citations: { type: Array as PropType<{ key: string, title: string }[]>, default: () => [] },
+  // annotations are the annotations of the text (the plugin annotations,
+  // go-rvq/rvq#30): theirs, who reads, what they may do; only, annotate only
+  // (the text not changed). null, none: the editor as it is
+  annotations: { type: Object as PropType<AnnotationsConfig | null>, default: null },
   ...makeComponentProps(),
   ...makeDensityProps(),
   ...makeThemeProps(),
@@ -174,7 +180,9 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
 
   emits: {
     'update:modelValue': (value: any) => true,
-    'editor': (value: Editor) => true
+    'editor': (value: Editor) => true,
+    // an annotation made, changed, resolved…; the anchors where they are now
+    'annotation': (value: AnnotationEvent) => true
   },
 
   setup(props, { expose, slots, emit }) {
@@ -186,7 +194,9 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
     ttLocale.setLang((locale.value as any) as string)
 
     // the plugins of the editor, and the HTML the field keeps by them
-    const plugins = tiptapPlugins(props.plugins),
+    const plugins = tiptapPlugins(props.annotations ? [...props.plugins, 'annotations'] : props.plugins),
+      // annotate only: no bar, no bubble of formatting
+      annotateOnly = !!props.annotations?.only,
       output = (v: any) => typeof v === 'string' ? plugins.reduce((html, p) => p.output ? p.output(html) : html, v) : v
 
     const imageTabs: any[] = [
@@ -220,7 +230,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           bubble: {
             defaultBubbleList: editor => {
               // You can customize the bubble menu here
-              return defaultBubbleList(editor) // default customize bubble list
+              return annotateOnly ? [] : defaultBubbleList(editor) // default customize bubble list
             }
           }
         }),
@@ -302,7 +312,10 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           items: [CopyAndPasteContentItem()]
         }),
         // the plugins' (their buttons after the editor's own)
-        ...plugins.flatMap((p) => p.extensions?.({ t, plugins: props.plugins as string[], citations: props.citations as any }) ?? [])
+        ...plugins.flatMap((p) => p.extensions?.({
+          t, plugins: props.plugins as string[], citations: props.citations as any,
+          annotations: props.annotations as any, emit: (name: string, v: any) => emit(name as any, v)
+        }) ?? [])
       ],
       messages = computed(() => {
         if (props.errorMessages?.length) {
@@ -322,7 +335,9 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         density: props.density
       })),
       vuetifyTiptap = useTemplateRef<any>('vuetifyTiptap'),
-      editor = computed(() => vuetifyTiptap.value.editor),
+      editor = computed(() => vuetifyTiptap.value?.editor),
+      // the editor made: the panel of the annotations drawn
+      editorReady = computed(() => !!vuetifyTiptap.value?.editor),
       editorHeight = ref(0)
 
     useResizeObserver(vuetifyTiptap, (entries) => {
@@ -393,9 +408,20 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             max-height={props.maxHeight}
             max-width={props.maxWidth}
             extensions={extensions}
+            hide-toolbar={props.hideToolbar || annotateOnly}
             ref="vuetifyTiptap"
             style="width:100%"
           />),
+        // the annotations: their panel beside the editor
+        annotated = props.annotations ? (
+          <div class={['vx-annotated', { 'vx-annotated--only': annotateOnly }]} data-vx-annotated>
+            <div class="vx-annotated__body">
+              <div class="vx-annotated__editor">{editorComp}</div>
+              <div class="vx-annotated__panel" style={{ maxHeight: toSize(props.maxHeight + 60) }}>
+                {editorReady.value && <AnnotationsPanel editor={editor.value} />}
+              </div>
+            </div>
+          </div>) : editorComp,
         helpBtn = (title:string, icon:string, action:()=>void) => <VXBtn class="rounded me-1 ms-0" density="comfortable" size="small" icon={'mdi-'+icon} title={t(title)} variant="text" {...{onClick:action}} />
 
       const defaultComp = (ro: boolean) => {
@@ -435,7 +461,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
                 <>
                   <div class="d-flex">
                     {helpExpanded.value ? undefined : (<>
-                      {editorComp}
+                      {annotated}
                       <VDivider vertical />
                     </>)}
                     {editorHeight.value && helpVisible.value ? (
@@ -462,7 +488,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
                       : undefined}
                   </div>
                 </>
-              ) : editorComp}
+              ) : annotated}
             {!props.label && <>
               <VDivider />
               {detailComp && (
@@ -480,6 +506,11 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         }) : defaultComp(true)) : defaultComp(false)}
       </div>
     })
+
+    // the annotations again (the application's): the editor's
+    watch(() => props.annotations, (c) => {
+      if (c && editor.value) editor.value.commands.setAnnotations(c)
+    }, { deep: true })
 
     expose({
       vuetifyTiptap

@@ -365,6 +365,25 @@ type Messages struct {
 	MdkitBlocksCitationPrefix   string `json:"mdkitBlocksCitationPrefix" i18n:"hint='Editors of a text (mdkit), blocks: citationPrefix.'"`
 	MdkitBlocksCitationSuffix   string `json:"mdkitBlocksCitationSuffix" i18n:"hint='Editors of a text (mdkit), blocks: citationSuffix.'"`
 	MdkitBlocksCitationNone     string `json:"mdkitBlocksCitationNone" i18n:"hint='Editors of a text (mdkit), blocks: citationNone.'"`
+	AnnotTitle                  string `json:"annotTitle" i18n:"hint='Editors of a text, annotations: the title of the panel.'"`
+	AnnotNote                   string `json:"annotNote" i18n:"hint='Editors of a text, annotations: a note at a point.'"`
+	AnnotHighlight              string `json:"annotHighlight" i18n:"hint='Editors of a text, annotations: a highlight of a passage.'"`
+	AnnotWrite                  string `json:"annotWrite" i18n:"hint='Editors of a text, annotations: the field of the note.'"`
+	AnnotSave                   string `json:"annotSave" i18n:"hint='Editors of a text, annotations: the button that makes it.'"`
+	AnnotCancel                 string `json:"annotCancel" i18n:"hint='Editors of a text, annotations: the button that gives up.'"`
+	AnnotReply                  string `json:"annotReply" i18n:"hint='Editors of a text, annotations: the conversation of one.'"`
+	AnnotResolve                string `json:"annotResolve" i18n:"hint='Editors of a text, annotations: marks one resolved.'"`
+	AnnotReopen                 string `json:"annotReopen" i18n:"hint='Editors of a text, annotations: opens one again.'"`
+	AnnotDelete                 string `json:"annotDelete" i18n:"hint='Editors of a text, annotations: deletes their own.'"`
+	AnnotOpen                   string `json:"annotOpen" i18n:"hint='Editors of a text, annotations: the filter: the open ones.'"`
+	AnnotResolved               string `json:"annotResolved" i18n:"hint='Editors of a text, annotations: the filter: the resolved ones.'"`
+	AnnotStatusResolved         string `json:"annotStatusResolved" i18n:"hint='Editors of a text, annotations: the state of one resolved.'"`
+	AnnotAll                    string `json:"annotAll" i18n:"hint='Editors of a text, annotations: the filter: all.'"`
+	AnnotAllAuthors             string `json:"annotAllAuthors" i18n:"hint='Editors of a text, annotations: the filter: every author.'"`
+	AnnotLoose                  string `json:"annotLoose" i18n:"hint='Editors of a text, annotations: the ones not found in the text.'"`
+	AnnotNone                   string `json:"annotNone" i18n:"hint='Editors of a text, annotations: none.'"`
+	AnnotHint                   string `json:"annotHint" i18n:"hint='Editors of a text, annotations: how to annotate.'"`
+	AnnotReplies                string `json:"annotReplies" i18n:"hint='Editors of a text, annotations: how many answers.'"`
 	MdkitBlocksLatex            string `json:"mdkitBlocksLatex" i18n:"hint='Editors of a text (mdkit), blocks: latex.'"`
 	MdkitBlocksInline           string `json:"mdkitBlocksInline" i18n:"hint='Editors of a text (mdkit), blocks: inline.'"`
 	MdkitBlocksBlock            string `json:"mdkitBlocksBlock" i18n:"hint='Editors of a text (mdkit), blocks: block.'"`
@@ -761,6 +780,25 @@ var Messages_en_US = &Messages{
 	MdkitBlocksCitationPrefix:   "Before (see)",
 	MdkitBlocksCitationSuffix:   "After (emphasis added)",
 	MdkitBlocksCitationNone:     "No reference to cite: register them first.",
+	AnnotTitle:                  "Annotations",
+	AnnotNote:                   "Note",
+	AnnotHighlight:              "Highlight",
+	AnnotWrite:                  "Write the annotation",
+	AnnotSave:                   "Annotate",
+	AnnotCancel:                 "Cancel",
+	AnnotReply:                  "Reply",
+	AnnotResolve:                "Resolve",
+	AnnotReopen:                 "Reopen",
+	AnnotDelete:                 "Delete",
+	AnnotOpen:                   "Open",
+	AnnotResolved:               "Resolved",
+	AnnotStatusResolved:         "Resolved",
+	AnnotAll:                    "All",
+	AnnotAllAuthors:             "All authors",
+	AnnotLoose:                  "Loose (the text changed)",
+	AnnotNone:                   "No annotation.",
+	AnnotHint:                   "Select a passage to highlight it, or click a point for a note.",
+	AnnotReplies:                "replies",
 	MdkitBlocksLatex:            "LaTeX",
 	MdkitBlocksInline:           "In the line",
 	MdkitBlocksBlock:            "On a line of its own",
@@ -1157,6 +1195,25 @@ var Messages_pt_BR = &Messages{
 	MdkitBlocksCitationPrefix:   "Antes (ver)",
 	MdkitBlocksCitationSuffix:   "Depois (grifo nosso)",
 	MdkitBlocksCitationNone:     "Nenhuma referência para citar: cadastre-as antes.",
+	AnnotTitle:                  "Anotações",
+	AnnotNote:                   "Nota",
+	AnnotHighlight:              "Destaque",
+	AnnotWrite:                  "Escreva a anotação",
+	AnnotSave:                   "Anotar",
+	AnnotCancel:                 "Cancelar",
+	AnnotReply:                  "Responder",
+	AnnotResolve:                "Resolver",
+	AnnotReopen:                 "Reabrir",
+	AnnotDelete:                 "Excluir",
+	AnnotOpen:                   "Abertas",
+	AnnotResolved:               "Resolvidas",
+	AnnotStatusResolved:         "Resolvida",
+	AnnotAll:                    "Todas",
+	AnnotAllAuthors:             "Todos os autores",
+	AnnotLoose:                  "Soltas (o texto mudou)",
+	AnnotNone:                   "Nenhuma anotação.",
+	AnnotHint:                   "Selecione um trecho para destacá-lo, ou clique num ponto para uma nota.",
+	AnnotReplies:                "respostas",
 	MdkitBlocksLatex:            "LaTeX",
 	MdkitBlocksInline:           "Na linha",
 	MdkitBlocksBlock:            "Em linha própria",

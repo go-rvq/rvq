@@ -1,0 +1,94 @@
+package vuetifyx
+
+// The annotations of a text in vx-tiptap-editor (go-rvq/rvq#30): marks on
+// it — a note at a point, a highlight of a passage —, each its author's
+// colour, never in its HTML; their panel beside the editor. The
+// application keeps them: it gives them (Annotations, AnnotationsVar) and
+// does what the editor tells (OnAnnotation: its event "annotation", an
+// AnnotationEvent as $event).
+
+// TipTapAnchor is where an annotation is (W3C Web Annotation: a position and
+// a quote with its context): From == To, a point.
+type TipTapAnchor struct {
+	From     int    `json:"from"`
+	To       int    `json:"to"`
+	Quote    string `json:"quote"`
+	Prefix   string `json:"prefix"`
+	Suffix   string `json:"suffix"`
+	Revision string `json:"revision,omitempty"`
+}
+
+// TipTapAnnotationAuthor is who wrote an annotation: its colour, theirs.
+type TipTapAnnotationAuthor struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// TipTapAnnotation is an annotation of a text: its kind (note, highlight),
+// its anchor, its author, its state (open, resolved, rejected), its note
+// (plain text), how many replies it has.
+type TipTapAnnotation struct {
+	ID      string                 `json:"id"`
+	Kind    string                 `json:"kind"`
+	Anchor  TipTapAnchor           `json:"anchor"`
+	Author  TipTapAnnotationAuthor `json:"author"`
+	Status  string                 `json:"status"`
+	Text    string                 `json:"text,omitempty"`
+	Replies int                    `json:"replies,omitempty"`
+}
+
+// TipTapAnnotationsCan are what who reads may do: annotate, resolve (and
+// reopen) any, reply (the application has the conversations: the event
+// "open" of one).
+type TipTapAnnotationsCan struct {
+	Annotate bool `json:"annotate,omitempty"`
+	Resolve  bool `json:"resolve,omitempty"`
+	Reply    bool `json:"reply,omitempty"`
+}
+
+// TipTapAnnotations are the annotations of a text as the editor gets them:
+// who reads (their own are theirs), what they may do, the revision of the
+// text (the anchors made of it, found by it), Only: annotate only — the
+// text not changed.
+type TipTapAnnotations struct {
+	Items    []TipTapAnnotation     `json:"items"`
+	User     TipTapAnnotationAuthor `json:"user"`
+	Can      TipTapAnnotationsCan   `json:"can"`
+	Revision string                 `json:"revision,omitempty"`
+	Only     bool                   `json:"only,omitempty"`
+}
+
+// TipTapAnnotationEvent is what the editor tells (its event "annotation"):
+// Action create (Kind, Anchor, Text), delete, resolve, reopen, open (its
+// conversation) of ID; anchors, where each is now (the text edited).
+type TipTapAnnotationEvent struct {
+	Action  string                  `json:"action"`
+	ID      string                  `json:"id,omitempty"`
+	Kind    string                  `json:"kind,omitempty"`
+	Anchor  *TipTapAnchor           `json:"anchor,omitempty"`
+	Text    string                  `json:"text,omitempty"`
+	Anchors map[string]TipTapAnchor `json:"anchors,omitempty"`
+}
+
+// Annotations are the annotations of the text (the plugin annotations: its
+// marks and its panel).
+func (b *VXTipTapEditorBuilder) Annotations(a *TipTapAnnotations) *VXTipTapEditorBuilder {
+	if a.Items == nil {
+		a.Items = []TipTapAnnotation{}
+	}
+	return b.Attr(":annotations", a)
+}
+
+// AnnotationsVar are the annotations of the text as the expression expr of
+// the page gives them (locals.annotations: what an event of the application
+// changes again).
+func (b *VXTipTapEditorBuilder) AnnotationsVar(expr string) *VXTipTapEditorBuilder {
+	return b.Attr(":annotations", expr)
+}
+
+// OnAnnotation is the script of the event "annotation" ($event a
+// TipTapAnnotationEvent): an event of the application, which keeps it.
+func (b *VXTipTapEditorBuilder) OnAnnotation(script string) *VXTipTapEditorBuilder {
+	return b.Attr("@annotation", script)
+}

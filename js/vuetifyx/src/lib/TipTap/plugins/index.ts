@@ -6,6 +6,7 @@
 // details (sections that fold), buttons, tabs (their dialogs), citations
 // (Pandoc's, of the editor's references); an application registers its own (registerTiptapPlugin).
 import type {AnyExtension} from '@tiptap/core'
+import type {AnnotationsConfig} from './annotations/extension'
 
 export interface TiptapPluginContext {
   /** t is the words of the namespace vx (useI18n) */
@@ -14,6 +15,10 @@ export interface TiptapPluginContext {
   plugins?: readonly string[]
   /** citations are the references the text cites (the plugin citations): their key, their title */
   citations?: {key: string, title: string}[]
+  /** annotations are the annotations of the text (the plugin annotations) */
+  annotations?: AnnotationsConfig | null
+  /** emit tells the field's listeners (the plugin annotations: "annotation") */
+  emit?: (name: string, value: any) => void
 }
 
 export interface TiptapPlugin {
@@ -45,6 +50,7 @@ import details from './details'
 import buttons from './buttons'
 import tabs from './tabs'
 import citations from './citations'
+import annotations from './annotations'
 
 registerTiptapPlugin('footnotes', footnotes)
 registerTiptapPlugin('tables', tablesPlugin)
@@ -55,3 +61,4 @@ registerTiptapPlugin('details', details)
 registerTiptapPlugin('buttons', buttons)
 registerTiptapPlugin('tabs', tabs)
 registerTiptapPlugin('citations', citations)
+registerTiptapPlugin('annotations', annotations)

@@ -675,6 +675,44 @@ export interface VxMessages {
   mdkitBlocksCitationSuffix: string
   /** Editors of a text (mdkit), blocks: citationNone. */
   mdkitBlocksCitationNone: string
+  /** Editors of a text, annotations: the title of the panel. */
+  annotTitle: string
+  /** Editors of a text, annotations: a note at a point. */
+  annotNote: string
+  /** Editors of a text, annotations: a highlight of a passage. */
+  annotHighlight: string
+  /** Editors of a text, annotations: the field of the note. */
+  annotWrite: string
+  /** Editors of a text, annotations: the button that makes it. */
+  annotSave: string
+  /** Editors of a text, annotations: the button that gives up. */
+  annotCancel: string
+  /** Editors of a text, annotations: the conversation of one. */
+  annotReply: string
+  /** Editors of a text, annotations: marks one resolved. */
+  annotResolve: string
+  /** Editors of a text, annotations: opens one again. */
+  annotReopen: string
+  /** Editors of a text, annotations: deletes one's own. */
+  annotDelete: string
+  /** Editors of a text, annotations: the filter: the open ones. */
+  annotOpen: string
+  /** Editors of a text, annotations: the filter: the resolved ones. */
+  annotResolved: string
+  /** Editors of a text, annotations: the state of one resolved. */
+  annotStatusResolved: string
+  /** Editors of a text, annotations: the filter: all. */
+  annotAll: string
+  /** Editors of a text, annotations: the filter: every author. */
+  annotAllAuthors: string
+  /** Editors of a text, annotations: the ones not found in the text. */
+  annotLoose: string
+  /** Editors of a text, annotations: none. */
+  annotNone: string
+  /** Editors of a text, annotations: how to annotate. */
+  annotHint: string
+  /** Editors of a text, annotations: how many answers. */
+  annotReplies: string
   /** Editors of a text (mdkit), blocks: latex. */
   mdkitBlocksLatex: string
   /** Editors of a text (mdkit), blocks: inline. */

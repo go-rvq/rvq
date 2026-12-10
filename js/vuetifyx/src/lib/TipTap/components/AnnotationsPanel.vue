@@ -1,0 +1,184 @@
+<script setup lang="ts">
+// The panel of the annotations of vx-tiptap-editor (go-rvq/rvq#30): each in
+// the order of the text — its author's colour, its kind, its passage, its
+// note —, filtered by state and author, the loose ones apart; one clicked,
+// its passage selected and its mark lit. The bar over the selection (Note,
+// Highlight) and the box of the note; the actions the reader may do
+// (reply, resolve, reopen, delete their own), told to the application.
+import type {Editor} from '@tiptap/vue-3'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
+import {useI18n} from '@/lib/locale'
+import type {Annotation, AnnotationKind, AnnotationsStorage} from '../plugins/annotations/extension'
+
+const props = defineProps<{ editor: Editor }>()
+const {t} = useI18n()
+
+const storage = computed(() => (props.editor.storage as any).vxAnnotations as AnnotationsStorage)
+// the version of the places: the list follows it
+const version = ref(0)
+const status = ref<'open' | 'resolved' | 'all'>('open')
+const author = ref<string | null>(null)
+const draft = ref<{kind: AnnotationKind} | null>(null)
+const text = ref('')
+const bar = shallowRef<{top: number, left: number, range: boolean} | null>(null)
+
+const config = computed(() => { version.value; return storage.value.config })
+const can = computed(() => config.value.can || {})
+const authors = computed(() => {
+  const m = new Map<string, string>()
+  for (const a of config.value.items) m.set(a.author.id, a.author.name)
+  return [{title: t('annotAllAuthors'), value: null}, ...[...m].map(([value, title]) => ({title, value}))]
+})
+const shown = (a: Annotation) => (status.value === 'all' || a.status === status.value) && (!author.value || a.author.id === author.value)
+// placed: in the order of the text; loose: not found in it
+const placed = computed(() => {
+  version.value
+  return config.value.items.filter((a) => shown(a) && storage.value.places.get(a.id))
+    .sort((a, b) => storage.value.places.get(a.id)!.from - storage.value.places.get(b.id)!.from)
+})
+const loose = computed(() => {
+  version.value
+  return config.value.items.filter((a) => shown(a) && !storage.value.places.get(a.id))
+})
+
+// one chosen: its passage selected, seen, its mark lit
+function choose(a: Annotation) {
+  const r = storage.value.places.get(a.id)
+  props.editor.commands.activateAnnotation(a.id)
+  if (r) props.editor.chain().setTextSelection(r).scrollIntoView().run()
+}
+const emit = (action: any, a: Annotation) => storage.value.emit({action, id: a.id})
+const mine = (a: Annotation) => a.author.id === config.value.user.id
+
+// the bar over the selection: a passage, Highlight (and Note); a point, Note
+function follow() {
+  version.value++
+  const {state, view} = props.editor
+  if (!can.value.annotate || !view.hasFocus()) {
+    bar.value = null
+    return
+  }
+  const {from, to, head} = state.selection
+  // above the selection: the bubble of formatting is under it
+  const c = view.coordsAtPos(from === to ? head : from)
+  bar.value = {top: Math.max(4, c.top - 42), left: c.left, range: from !== to}
+}
+function start(kind: AnnotationKind) {
+  draft.value = {kind}
+  text.value = ''
+}
+function save() {
+  if (draft.value) props.editor.commands.annotate(draft.value.kind, text.value.trim())
+  draft.value = null
+  bar.value = null
+}
+
+onMounted(() => {
+  storage.value.onSelect = (id) => {
+    const a = config.value.items.find((x) => x.id === id)
+    if (a) choose(a)
+  }
+  props.editor.on('selectionUpdate', follow)
+  props.editor.on('transaction', () => version.value++)
+  props.editor.on('blur', () => setTimeout(() => { if (!draft.value) bar.value = null }, 200))
+})
+onBeforeUnmount(() => {
+  props.editor.off('selectionUpdate', follow)
+  storage.value.onSelect = null
+})
+</script>
+
+<template>
+  <div class="vx-annotations d-flex flex-column" data-vx-annotations>
+    <div class="px-3 pt-2 text-subtitle-2">{{ t('annotTitle') }}</div>
+    <div class="px-3 py-2">
+      <v-btn-toggle v-model="status" density="compact" variant="outlined" mandatory divided>
+        <v-btn value="open" size="x-small">{{ t('annotOpen') }}</v-btn>
+        <v-btn value="resolved" size="x-small">{{ t('annotResolved') }}</v-btn>
+        <v-btn value="all" size="x-small">{{ t('annotAll') }}</v-btn>
+      </v-btn-toggle>
+    </div>
+    <div class="px-3 pb-2" v-if="authors.length > 2">
+      <v-select v-model="author" :items="authors" density="compact" variant="outlined" hide-details/>
+    </div>
+    <div class="px-3 pb-2 text-caption text-medium-emphasis" v-if="can.annotate">{{ t('annotHint') }}</div>
+    <v-divider/>
+    <div class="overflow-y-auto flex-grow-1 pa-2">
+      <div v-if="!placed.length && !loose.length" class="text-body-2 text-medium-emphasis pa-2">{{ t('annotNone') }}</div>
+      <template v-for="group in [{items: placed, title: ''}, {items: loose, title: t('annotLoose')}]" :key="group.title">
+        <div v-if="group.title && group.items.length" class="text-caption font-weight-bold mt-3 mb-1 px-1">{{ group.title }}</div>
+        <v-card v-for="a in group.items" :key="a.id" variant="outlined" class="vx-annot-card mb-2"
+                :class="{'vx-annot-card--active': storage.active === a.id, 'vx-annot-card--loose': !!group.title}"
+                :style="{'--vx-annot-color': a.author.color}" :data-annot-card="a.id"
+                @click="choose(a)" @mouseenter="editor.commands.activateAnnotation(a.id)">
+          <div class="d-flex align-center px-2 pt-2 ga-1">
+            <span class="vx-annot-dot"/>
+            <span class="text-body-2 font-weight-medium">{{ a.author.name }}</span>
+            <span class="text-caption text-medium-emphasis">· {{ a.kind === 'note' ? t('annotNote') : t('annotHighlight') }}</span>
+            <v-spacer/>
+            <v-chip v-if="a.status !== 'open'" size="x-small" variant="tonal">{{ a.status === 'resolved' ? t('annotStatusResolved') : a.status }}</v-chip>
+          </div>
+          <div v-if="a.anchor.quote" class="vx-annot-quote text-caption px-2 pt-1">“{{ a.anchor.quote.length > 120 ? a.anchor.quote.slice(0, 120) + '…' : a.anchor.quote }}”</div>
+          <div v-if="a.text" class="text-body-2 px-2 pt-1" style="white-space: pre-wrap">{{ a.text }}</div>
+          <div class="d-flex align-center px-1 pb-1 ga-1">
+            <v-btn v-if="can.reply" size="x-small" variant="text" @click.stop="emit('open', a)">
+              {{ t('annotReply') }}<span v-if="a.replies" class="ms-1">({{ a.replies }})</span>
+            </v-btn>
+            <v-spacer/>
+            <v-btn v-if="can.resolve && a.status === 'open'" size="x-small" variant="text" color="success" @click.stop="emit('resolve', a)">{{ t('annotResolve') }}</v-btn>
+            <v-btn v-if="can.resolve && a.status !== 'open'" size="x-small" variant="text" @click.stop="emit('reopen', a)">{{ t('annotReopen') }}</v-btn>
+            <v-btn v-if="mine(a) && a.status === 'open'" size="x-small" variant="text" color="error" @click.stop="emit('delete', a)">{{ t('annotDelete') }}</v-btn>
+          </div>
+        </v-card>
+      </template>
+    </div>
+
+    <!-- the bar over the selection -->
+    <Teleport to="body">
+      <div v-if="bar && !draft" class="vx-annot-bar elevation-4" :style="{top: bar.top + 'px', left: bar.left + 'px'}"
+           data-annot-bar @mousedown.prevent>
+        <v-btn size="small" variant="text" prepend-icon="mdi-comment-outline" @click="start('note')" data-annot-new="note">{{ t('annotNote') }}</v-btn>
+        <v-btn v-if="bar.range" size="small" variant="text" prepend-icon="mdi-marker" @click="start('highlight')" data-annot-new="highlight">{{ t('annotHighlight') }}</v-btn>
+      </div>
+    </Teleport>
+    <v-dialog :model-value="!!draft" max-width="480" @update:model-value="(v: boolean) => { if (!v) draft = null }">
+      <v-card v-if="draft">
+        <v-card-title class="text-subtitle-1">{{ draft.kind === 'note' ? t('annotNote') : t('annotHighlight') }}</v-card-title>
+        <v-card-text>
+          <v-textarea v-model="text" :label="t('annotWrite')" auto-grow rows="3" autofocus hide-details data-annot-text/>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer/>
+          <v-btn variant="text" @click="draft = null">{{ t('annotCancel') }}</v-btn>
+          <v-btn color="primary" variant="flat" :disabled="draft.kind === 'note' && !text.trim()" @click="save" data-annot-save>{{ t('annotSave') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </div>
+</template>
+
+<style>
+.vx-annot { background: color-mix(in srgb, var(--vx-annot-color) 30%, transparent); border-radius: 2px; cursor: pointer; }
+.vx-annot--resolved { background: color-mix(in srgb, var(--vx-annot-color) 10%, transparent); }
+.vx-annot--active { background: color-mix(in srgb, var(--vx-annot-color) 55%, transparent); outline: 1px solid var(--vx-annot-color); }
+.vx-annot-pin { display: inline-block; width: .8em; height: .8em; margin: 0 1px; border-radius: 50% 50% 50% 0; background: var(--vx-annot-color); vertical-align: super; cursor: pointer; }
+.vx-annot-pin.vx-annot--resolved { opacity: .4; }
+.vx-annot-pin.vx-annot--active { outline: 2px solid var(--vx-annot-color); outline-offset: 1px; }
+.vx-annotations { min-width: 0; width: 100%; }
+/* the panel beside the editor; under it where the room is little */
+.vx-annotated { container-type: inline-size; }
+/* annotate only: no bubble of formatting (nothing is formatted) */
+.vx-annotated--only .vuetify-pro-tiptap-editor__menu-bubble { display: none !important; }
+.vx-annotated__body { display: flex; }
+.vx-annotated__editor { flex: 1 1 auto; min-width: 0; }
+.vx-annotated__panel { flex: 0 0 300px; width: 300px; display: flex; border-left: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+@container (max-width: 760px) {
+  .vx-annotated__body { flex-direction: column; }
+  .vx-annotated__panel { flex: 1 1 auto; width: 100%; max-height: 360px !important; border-left: 0; border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+}
+.vx-annot-card { border-left: 4px solid var(--vx-annot-color) !important; cursor: pointer; }
+.vx-annot-card--active { background: color-mix(in srgb, var(--vx-annot-color) 10%, transparent); }
+.vx-annot-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--vx-annot-color); display: inline-block; }
+.vx-annot-quote { font-style: italic; opacity: .8; }
+.vx-annot-bar { position: fixed; z-index: 3000; display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: rgb(var(--v-theme-surface)); }
+</style>

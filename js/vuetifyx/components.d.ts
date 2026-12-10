@@ -11,6 +11,7 @@ declare module 'vue' {
     ActionBarItem: typeof import('./src/lib/ActionBarItem.vue')['default']
     AddressField: typeof import('./src/lib/AddressField.vue')['default']
     AdvancedSelect: typeof import('./src/lib/AdvancedSelect.vue')['default']
+    AnnotationsPanel: typeof import('./src/lib/TipTap/components/AnnotationsPanel.vue')['default']
     Autocomplete: typeof import('./src/lib/Autocomplete.vue')['default']
     AutoCompleteExample: typeof import('./src/demo/components/AutoCompleteExample.vue')['default']
     Button: typeof import('./src/lib/TipTap/extensions/codeblock-script-value/Button.vue')['default']
