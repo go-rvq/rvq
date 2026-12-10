@@ -264,6 +264,9 @@ func (b *Builder) class(vm *gad.VM, c *gad.Class, contractsMod gad.Object) (*Sch
 	s.shareEnums(r.enums)
 	s.vm, s.class = vm, c
 	s.setRoundVM(vm)
+	if ClassFlag(c, MetaTabs) && !ClassFlag(c, MetaSteps) {
+		s.classTabs()
+	}
 	return s, nil
 }
 

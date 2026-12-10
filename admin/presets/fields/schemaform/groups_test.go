@@ -140,3 +140,53 @@ export class default {
 		}
 	}
 }
+
+// The blocks of tabs of a record — a class's `[tabs]` after its parent's
+// (embedded), a field between them or not — are one bar of tabs, at the
+// first's place; the field after it.
+func TestTabsOneBar(t *testing.T) {
+	got := render(t, New(), `class P { [tabs] { [label="Pg"] page str; [label="Tx"] text str } }
+export class default {
+	*P
+	[tabs] { [label="M"] m str }
+}`)
+	if n := strings.Count(got, "data-schemaform-tabs="); n != 1 || strings.Count(got, "data-schemaform-tab=") != 3 {
+		t.Errorf("one bar of three tabs: %d bars\n%.3000s", n, got)
+	}
+	got = render(t, New(), `export class default {
+	[tabs] { [label="A"] a str }
+	between str
+	[tabs] { [label="B"] b str }
+}`)
+	if n := strings.Count(got, "data-schemaform-tabs="); n != 1 || strings.Count(got, "data-schemaform-tab=") != 2 ||
+		strings.Index(got, "data-schemaform-tab='b'") > strings.Index(got, `form["Value"].between`) {
+		t.Errorf("a field between: %d bars\n%.3000s", n, got)
+	}
+}
+
+// `[tabs]` before a class: each field of it that is a form of its own — a
+// record, a list of records, a parent's too — a tab, in one bar; the other
+// fields where they are; the value as it was (no group).
+func TestClassTabs(t *testing.T) {
+	src := `class Page { size str }
+class Notes { where str }
+class P { [label="Página", icon="mdi-file-outline"] page Page; [label="Notas"] notes Notes }
+[tabs]
+export class default {
+	*P
+	[label="Ímpar"] recto bool
+	[label="Pessoas"] people? []Page
+}`
+	got := render(t, New(), src)
+	if n := strings.Count(got, "data-schemaform-tabs="); n != 1 || strings.Count(got, "data-schemaform-tab=") != 3 {
+		t.Errorf("one bar of three tabs: %d bars\n%.3000s", n, got)
+	}
+	for _, want := range []string{"Página", "mdi-file-outline", "Notas", "Pessoas", `form["Value"].recto`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	if strings.Contains(got, "data-schemaform-tab='recto'") {
+		t.Error("a field of its own a tab")
+	}
+}

@@ -98,10 +98,22 @@ func isGroupName(name string) bool {
 }
 
 // Rows are fields as they are drawn: a field alone a row of its own, the
-// fields of a group (Field.Row) one row of them.
+// fields of a group (Field.Row) one row of them; the blocks of tabs of a
+// record — a class's and its parents' (`*P` then `[tabs] { … }`) — one bar
+// of tabs, at the first's place.
 func Rows(fields []*Field) (rows [][]*Field) {
+	tabsRow := -1
 	for _, f := range fields {
-		if n := len(rows); f.Row != 0 && n > 0 && rows[n-1][0].Row == f.Row {
+		if f.Row != 0 && f.Group != nil && f.Group.Kind == GroupTabs {
+			if tabsRow >= 0 {
+				rows[tabsRow] = append(rows[tabsRow], f)
+				continue
+			}
+			tabsRow = len(rows)
+			rows = append(rows, []*Field{f})
+			continue
+		}
+		if n := len(rows); f.Row != 0 && n > 0 && n-1 != tabsRow && rows[n-1][0].Row == f.Row {
 			rows[n-1] = append(rows[n-1], f)
 			continue
 		}
@@ -172,4 +184,23 @@ func groupWidths(group string, fields []*Field) error {
 		f.Percent = units * 100 / WidthUnits
 	}
 	return nil
+}
+
+// MetaTabs before a class — `[tabs] export class default { … }` — makes each
+// field of it that is a form of its own (a record of fields, a list of
+// them: Type FormType) — its parents' too — a tab (its label, its icon), in
+// one bar at the first's place; the other fields where they are. The value
+// is the same: no group, no name added.
+const MetaTabs = "tabs"
+
+// classTabs makes the fields of s that are forms of their own, of no group,
+// the tabs of one bar (MetaTabs).
+func (s *Schema) classTabs() {
+	g := &Group{Name: "$tabs", Kind: GroupTabs}
+	row := maxRow(s.Fields) + 1
+	for _, f := range s.Fields {
+		if f.Row == 0 && f.Type == FormType {
+			f.Group, f.Row = g, row
+		}
+	}
 }
