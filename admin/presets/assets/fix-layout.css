@@ -277,3 +277,32 @@
 [aria-required="true"] .v-input .v-label::after {
     content: " *";
 }
+
+/* The card list of a list editor (presets ListEditorListBuilder): each item
+   numbered among the ones shown — a removed one (hidden) not counted —, its
+   number a small tonal circle in its header. */
+.rvq-list-editor-items {
+    counter-reset: rvq-list-editor-item;
+}
+.rvq-list-editor-items .rvq-list-editor-item {
+    counter-increment: rvq-list-editor-item;
+}
+.rvq-list-editor-item__head {
+    min-height: 40px;
+}
+.rvq-list-editor-item__index::before {
+    content: counter(rvq-list-editor-item);
+}
+.rvq-list-editor-item__index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-primary), 0.12);
+}

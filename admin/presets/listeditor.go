@@ -193,30 +193,39 @@ func (b *ListEditorListBuilder) Container(ctx *ListEditorContainerContext, items
 	}
 	return VCard(
 		h.Div(items...).Class("d-flex flex-column ga-3"),
-	).Variant(VariantFlat).Class("pa-3 border rounded-lg").
+	).Variant(VariantFlat).Class("rvq-list-editor-items pa-3 border rounded-lg").
 		Style("background: rgba(var(--v-theme-on-surface), 0.03)").
 		Attr("data-list-editor-items", true)
 }
 
+// Item is a card of the item: a header — its number among the items shown
+// (1, 2, 3… a CSS counter: one removed not counted), its label, its delete
+// — over its fields; its border the theme's.
 func (b *ListEditorListBuilder) Item(ctx *ListEditorItemContext) h.HTMLComponent {
-	return VCard(
+	head := h.Div(
+		h.Span("").Class("rvq-list-editor-item__index"),
+		h.If(ctx.Label != "", h.Span(ctx.Label).Class("text-body-2 text-medium-emphasis text-truncate").Attr("v-pre", true)),
+		VSpacer(),
 		h.If(!ctx.FieldContext.ReadOnly,
-			VToolbar(
-				web.Slot(VBtn("").
-					Color("error").
-					Variant(VariantText).
-					Density(DensityCompact).
-					Icon("mdi-delete").
-					// mark the item deleted in the reactive scope instead of
-					// round-tripping to the server, so it can be reverted and its
-					// data is not lost.
-					Attr("@click", ctx.DeleteExpr()),
-				).Name("append"),
-			).Density(DensityCompact).AutoHeight(true),
+			VBtn("").
+				Color("error").
+				Variant(VariantText).
+				Size(SizeSmall).
+				Density(DensityComfortable).
+				Icon("mdi-delete-outline").
+				// mark the item deleted in the reactive scope instead of
+				// round-tripping to the server, so it can be reverted and its
+				// data is not lost.
+				Attr("@click", ctx.DeleteExpr()).
+				Attr("data-list-editor-item-delete", true),
 		),
+	).Class("rvq-list-editor-item__head d-flex align-center ga-2 px-3 py-1")
+	return VCard(
+		head,
+		VDivider(),
 		VCardText(ctx.Body()),
 		// the surface over the shade of its container
-	).Variant(VariantOutlined).Class("bg-surface").Attr("v-show", "!"+ctx.DeletedCond())
+	).Variant(VariantFlat).Class("rvq-list-editor-item bg-surface border").Attr("v-show", "!"+ctx.DeletedCond())
 }
 
 func (b *ListEditorListBuilder) DeletedItem(ctx *ListEditorItemContext) h.HTMLComponent {
