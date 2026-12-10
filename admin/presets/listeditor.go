@@ -184,8 +184,18 @@ type ListEditorComponentBuilder interface {
 type ListEditorListBuilder struct {
 }
 
+// Container holds the cards of the items in a card of their own — a shade
+// of the theme's (light or dark) —, a space between them; none with no
+// item.
 func (b *ListEditorListBuilder) Container(ctx *ListEditorContainerContext, items h.HTMLComponents) h.HTMLComponent {
-	return items
+	if len(items) == 0 {
+		return nil
+	}
+	return VCard(
+		h.Div(items...).Class("d-flex flex-column ga-3"),
+	).Variant(VariantFlat).Class("pa-3 border rounded-lg").
+		Style("background: rgba(var(--v-theme-on-surface), 0.03)").
+		Attr("data-list-editor-items", true)
 }
 
 func (b *ListEditorListBuilder) Item(ctx *ListEditorItemContext) h.HTMLComponent {
@@ -205,7 +215,8 @@ func (b *ListEditorListBuilder) Item(ctx *ListEditorItemContext) h.HTMLComponent
 			).Density(DensityCompact).AutoHeight(true),
 		),
 		VCardText(ctx.Body()),
-	).Variant(VariantOutlined).Attr("v-show", "!"+ctx.DeletedCond())
+		// the surface over the shade of its container
+	).Variant(VariantOutlined).Class("bg-surface").Attr("v-show", "!"+ctx.DeletedCond())
 }
 
 func (b *ListEditorListBuilder) DeletedItem(ctx *ListEditorItemContext) h.HTMLComponent {

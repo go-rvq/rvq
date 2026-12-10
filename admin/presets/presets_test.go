@@ -99,3 +99,18 @@ func TestActionButtonObjCompFunc(t *testing.T) {
 		t.Errorf("the button: %q", got)
 	}
 }
+
+// The card list of a list editor (its default): the items in a card of
+// their own, a space between them; none with no item.
+func TestListEditorListContainer(t *testing.T) {
+	b := &ListEditorListBuilder{}
+	if b.Container(nil, nil) != nil {
+		t.Error("a container with no item")
+	}
+	got := h.MustString(b.Container(nil, h.HTMLComponents{h.Div(h.Text("a")), h.Div(h.Text("b"))}), context.Background())
+	for _, want := range []string{"data-list-editor-items", "d-flex flex-column ga-3", "<v-card", "<div>a</div>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %s", want, got)
+		}
+	}
+}
