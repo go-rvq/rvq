@@ -40,9 +40,11 @@ type PageDoActionOptions struct {
 type ActionBuilder struct {
 	NameLabel
 
-	p                           *Builder
-	onClick                     ActionOnClickHandler
-	buttonCompFunc              ButtonComponentFunc
+	p              *Builder
+	onClick        ActionOnClickHandler
+	buttonCompFunc ButtonComponentFunc
+	// buttonObjCompFunc, when set, is the button of the record (ButtonObjCompFunc)
+	buttonObjCompFunc           func(ctx *web.EventContext, id string, obj any) h.HTMLComponent
 	updateFunc                  ActionUpdateFunc
 	compFunc                    ActionComponentFunc
 	buildCompFunc               ActionBuildComponentFunc
@@ -187,6 +189,14 @@ func (b *ActionBuilder) ButtonCompFunc(v ButtonComponentFunc) (r *ActionBuilder)
 
 func (b *ActionBuilder) WrapButtonFunc(v func(old ButtonComponentFunc) ButtonComponentFunc) *ActionBuilder {
 	b.wrapButtonFunc = v
+	return b
+}
+
+// ButtonObjCompFunc makes the button of the action of the record id (obj)
+// whole — a link of its own, say (a page opened in a dialog, its middle
+// click a tab) —, in place of the button that runs the action.
+func (b *ActionBuilder) ButtonObjCompFunc(f func(ctx *web.EventContext, id string, obj any) h.HTMLComponent) *ActionBuilder {
+	b.buttonObjCompFunc = f
 	return b
 }
 
@@ -691,6 +701,9 @@ func (b *ActionBuilder) SetPermName(v string) *ActionBuilder {
 }
 
 func (b *ActionBuilder) BuildButton(defaultBtnBuilder ButtonComponentFunc, onclick *web.VueEventTagBuilder, id string, obj any, ctx *web.EventContext) h.HTMLComponent {
+	if b.buttonObjCompFunc != nil {
+		return b.buttonObjCompFunc(ctx, id, obj)
+	}
 	var (
 		btnf = b.buttonCompFunc
 		oc   = &OnClick{

@@ -1,11 +1,16 @@
 package presets
 
 import (
+	"context"
+	"net/http/httptest"
+
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+
+	h "github.com/go-rvq/htmlgo"
 
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
@@ -77,5 +82,20 @@ func TestMenuActiveFunc(t *testing.T) {
 		if got := m.isMenuItemActive(ctx); got != want {
 			t.Errorf("%s: %v", path, got)
 		}
+	}
+}
+
+// ButtonObjCompFunc: the button of the action of a record made whole by it,
+// of the record (its id, its object), in place of the default.
+func TestActionButtonObjCompFunc(t *testing.T) {
+	a := &ActionBuilder{}
+	a.ButtonObjCompFunc(func(_ *web.EventContext, id string, obj any) h.HTMLComponent {
+		return h.A(h.Text(obj.(string))).Href("/p/" + id)
+	})
+	def := func(*web.EventContext, *OnClick) h.HTMLComponent { return h.Text("default") }
+	got := strings.TrimSpace(h.MustString(a.BuildButton(def, nil, "7", "Livro",
+		&web.EventContext{R: httptest.NewRequest("GET", "/", nil)}), context.Background()))
+	if got != "<a href='/p/7'>Livro</a>" {
+		t.Errorf("the button: %q", got)
 	}
 }
