@@ -147,42 +147,6 @@ function want(editor: any, key: string) {
   }, 150)
 }
 
-/** convertCitations turns the citations written as text in the editor's
- * document — [prefix @key, locator suffix] of a key known, @key of a
- * prefix of the editor's in the text — into citations (the old texts):
- * how many. */
-export function convertCitations(editor: any): number {
-  const s = storageOf(editor)
-  const type = editor.schema.nodes.citation
-  if (!s || !type) return 0
-  const bracket = /\[([^[\]]*@[^[\]]+)\]/g
-  const inText = new RegExp(String.raw`(^|[\s(])@(` + KEY + String.raw`)`, 'gu')
-  const found: {from: number, to: number, attrs: CitationAttrs}[] = []
-  editor.state.doc.descendants((node: any, pos: number) => {
-    if (!node.isText) return
-    const text: string = node.text
-    const taken: [number, number][] = []
-    for (const m of text.matchAll(bracket)) {
-      const a = parseCitation(m[1])
-      if (!a || !known(s, a.key)) continue
-      found.push({from: pos + m.index!, to: pos + m.index! + m[0].length, attrs: a})
-      taken.push([m.index!, m.index! + m[0].length])
-    }
-    for (const m of text.matchAll(inText)) {
-      const at = m.index! + m[1].length
-      const key = m[2]
-      if (!s.prefixes.some((p) => key.startsWith(p)) || taken.some(([a, b]) => at >= a && at < b)) continue
-      found.push({from: pos + at, to: pos + at + 1 + key.length, attrs: {key, intext: '1'}})
-    }
-  })
-  if (!found.length) return 0
-  const tr = editor.state.tr
-  // from the end: the positions before it stay
-  for (const f of found.sort((a, b) => b.from - a.from)) tr.replaceWith(f.from, f.to, type.create(f.attrs))
-  editor.view.dispatch(tr)
-  return found.length
-}
-
 // Citation is the node of a citation
 export const Citation = Node.create({
   name: 'citation',
@@ -287,12 +251,6 @@ export const CitationControl = Extension.create({
       spacer: false,
       button: ({editor}: any) => ({component: CitationAction, componentProps: {editor}})
     } as any
-  },
-  // the old texts: their citations written as text, citations (once the
-  // editor is made — its storage, the references and the prefixes, given)
-  onCreate() {
-    const editor = this.editor
-    setTimeout(() => { if (!editor.isDestroyed) convertCitations(editor) })
   },
   addCommands() {
     return {
