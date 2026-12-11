@@ -82,3 +82,23 @@ describe('tiptap citations, named', () => {
     editor.destroy()
   })
 })
+
+// The old texts: their citations written as text of keys known (or of a
+// prefix) become citations once the editor is made; the others stay.
+import {convertCitations} from './citations'
+describe('tiptap citations, the old texts', () => {
+  it('converts the citations written as text', async () => {
+    const [p] = tiptapPlugins(['citations'])
+    const exts = p.extensions!({t: (k) => k, citations: [{key: 'silva2020', title: 'H'}], citationPrefixes: ['pub:', 'sec:']})
+    const html = '<p>Obra [ver @silva2020, p. 2] e [@pub:abc/sec:x#ff] e @sec:raizes, mas [@outro] e email@sec:no.</p>'
+    const editor = new Editor({extensions: [Document, Paragraph, Text, ...exts], content: html})
+    await new Promise((r) => setTimeout(r, 20))
+    const keys: string[] = []
+    editor.state.doc.descendants((n) => { if (n.type.name === 'citation') keys.push(n.attrs.key + (n.attrs.intext ? ':in' : '') + (n.attrs.locator ? '|' + n.attrs.locator : '')) })
+    expect(keys).toEqual(['silva2020|p. 2', 'pub:abc/sec:x#ff', 'sec:raizes:in'])
+    expect(editor.getText()).toContain('[@outro]')
+    expect(editor.getText()).toContain('email@sec:no')
+    expect(convertCitations(editor)).toBe(0)
+    editor.destroy()
+  })
+})
