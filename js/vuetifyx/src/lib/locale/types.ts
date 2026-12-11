@@ -701,6 +701,22 @@ export interface VxMessages {
   annotResolved: string
   /** Editors of a text, annotations: the state of one resolved. */
   annotStatusResolved: string
+  /** Editors of a text, annotations: the kind underline. */
+  annotUnderline: string
+  /** Editors of a text, annotations: the kind strike. */
+  annotStrike: string
+  /** Editors of a text, annotations: the kind insert. */
+  annotInsert: string
+  /** Editors of a text, annotations: the kind replace. */
+  annotReplace: string
+  /** Editors of a text, annotations: the text a suggestion suggests. */
+  annotSuggestion: string
+  /** Editors of a text, annotations: applies a suggestion. */
+  annotAccept: string
+  /** Editors of a text, annotations: rejects a suggestion. */
+  annotReject: string
+  /** Editors of a text, annotations: the state of one rejected. */
+  annotStatusRejected: string
   /** Editors of a text, citations: the tab of the references. */
   citeTabReference: string
   /** Editors of a text, citations: the search of a source. */

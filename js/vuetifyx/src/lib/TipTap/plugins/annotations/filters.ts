@@ -25,14 +25,15 @@ export function filterItems(config: AnnotationsConfig, t: Words, picker?: Author
   return [
     {...base, key: 'status', label: t('annotFilterState'), itemType: 'MultipleSelectItem', modifier: 'in',
       valuesAre: ['open'], selected: true,
-      options: [option('open', t('annotStatusOpen')), option('resolved', t('annotStatusResolved'))]},
+      options: [option('open', t('annotStatusOpen')), option('resolved', t('annotStatusResolved')), option('rejected', t('annotStatusRejected'))]},
     picker
       ? {...base, key: 'author', label: t('annotFilterAuthor'), itemType: 'RecordPickerItem', modifier: 'in', config: picker,
         options: [...authors].map(([v, n]) => option(v, n))}
       : {...base, key: 'author', label: t('annotFilterAuthor'), itemType: 'MultipleSelectItem', modifier: 'in',
         options: [...authors].map(([v, n]) => option(v, n))},
     {...base, key: 'kind', label: t('annotFilterKind'), itemType: 'MultipleSelectItem', modifier: 'in',
-      options: kinds.map((k) => option(k, k === 'note' ? t('annotNote') : k === 'highlight' ? t('annotHighlight') : k))},
+      options: kinds.map((k) => option(k, t(({note: 'annotNote', highlight: 'annotHighlight', underline: 'annotUnderline',
+        strike: 'annotStrike', insert: 'annotInsert', replace: 'annotReplace'} as any)[k] || k)))},
     {...base, key: 'created', label: t('annotFilterPeriod'), itemType: 'DateRangeItem', modifier: 'between'},
     {...base, key: 'text', label: t('annotFilterText'), itemType: 'StringItem', modifier: 'contains'},
     {...base, key: 'replies', label: t('annotFilterReplies'), itemType: 'SelectItem', modifier: 'equals',
@@ -80,7 +81,7 @@ export function matches(a: Annotation, pairs: Pair[], c: Context): boolean {
         break
       }
       case 'text': {
-        const hay = ((a.text || '') + '\n' + (a.anchor?.quote || '')).toLocaleLowerCase()
+        const hay = ((a.text || '') + '\n' + (a.anchor?.quote || '') + '\n' + (a.suggestion || '')).toLocaleLowerCase()
         const needle = String(v).toLocaleLowerCase()
         if (mod === 'ilike' ? !hay.includes(needle) : (a.text || '').toLocaleLowerCase() !== needle) return false
         break

@@ -29,13 +29,15 @@ type TipTapAnnotationAuthor struct {
 // its anchor, its author, its state (open, resolved, rejected), its note
 // (plain text), how many replies it has.
 type TipTapAnnotation struct {
-	ID      string                 `json:"id"`
-	Kind    string                 `json:"kind"`
-	Anchor  TipTapAnchor           `json:"anchor"`
-	Author  TipTapAnnotationAuthor `json:"author"`
-	Status  string                 `json:"status"`
-	Text    string                 `json:"text,omitempty"`
-	Replies int                    `json:"replies,omitempty"`
+	ID     string                 `json:"id"`
+	Kind   string                 `json:"kind"`
+	Anchor TipTapAnchor           `json:"anchor"`
+	Author TipTapAnnotationAuthor `json:"author"`
+	Status string                 `json:"status"`
+	Text   string                 `json:"text,omitempty"`
+	// Suggestion is the text an insertion, a replacement suggests
+	Suggestion string `json:"suggestion,omitempty"`
+	Replies    int    `json:"replies,omitempty"`
 	// CreatedAt is when it was made (RFC 3339): the filter of the period
 	CreatedAt string `json:"createdAt,omitempty"`
 }
@@ -66,15 +68,18 @@ type TipTapAnnotations struct {
 }
 
 // TipTapAnnotationEvent is what the editor tells (its event "annotation"):
-// Action create (Kind, Anchor, Text), delete, resolve, reopen, open (its
-// conversation) of ID; anchors, where each is now (the text edited).
+// Action create (Kind, Anchor, Text, Suggestion), delete, resolve, reopen,
+// open (its conversation), accept (its change applied in the editor),
+// reject of ID; anchors, where each is now (the text edited); list, the
+// annotations again.
 type TipTapAnnotationEvent struct {
-	Action  string                  `json:"action"`
-	ID      string                  `json:"id,omitempty"`
-	Kind    string                  `json:"kind,omitempty"`
-	Anchor  *TipTapAnchor           `json:"anchor,omitempty"`
-	Text    string                  `json:"text,omitempty"`
-	Anchors map[string]TipTapAnchor `json:"anchors,omitempty"`
+	Action     string                  `json:"action"`
+	ID         string                  `json:"id,omitempty"`
+	Kind       string                  `json:"kind,omitempty"`
+	Anchor     *TipTapAnchor           `json:"anchor,omitempty"`
+	Text       string                  `json:"text,omitempty"`
+	Suggestion string                  `json:"suggestion,omitempty"`
+	Anchors    map[string]TipTapAnchor `json:"anchors,omitempty"`
 }
 
 // Annotations are the annotations of the text (the plugin annotations: its

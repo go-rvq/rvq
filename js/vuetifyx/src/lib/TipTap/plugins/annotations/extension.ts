@@ -60,11 +60,13 @@ export interface AnnotationsConfig {
 
 /** AnnotationEvent is what the editor tells the application. */
 export interface AnnotationEvent {
-  action: 'create' | 'update' | 'delete' | 'resolve' | 'reopen' | 'open' | 'anchors'
+  action: 'create' | 'update' | 'delete' | 'resolve' | 'reopen' | 'open' | 'anchors' | 'accept' | 'reject' | 'list'
   id?: string
   kind?: AnnotationKind
   anchor?: Anchor
   text?: string
+  /** suggestion is the text suggested (insert, replace) */
+  suggestion?: string
   /** anchors are, by id, where each is now (the event anchors) */
   anchors?: Record<string, Anchor>
 }
@@ -79,7 +81,10 @@ declare module '@tiptap/core' {
       /** activateAnnotation makes id the one active (its mark lit) */
       activateAnnotation: (id: string | null) => ReturnType
       /** annotate tells the application of a new annotation at the selection */
-      annotate: (kind: AnnotationKind, text: string) => ReturnType
+      annotate: (kind: AnnotationKind, text: string, suggestion?: string) => ReturnType
+      /** acceptAnnotation applies the change a suggestion suggests (strike,
+       * insert, replace) to the text, and tells the application */
+      acceptAnnotation: (id: string) => ReturnType
     }
   }
 }
@@ -96,6 +101,12 @@ export interface AnnotationsStorage {
   /** version grows at each change of the places (the panel's watch) */
   version: number
 }
+
+/** atPoint says annotations of kind are at a point (a note, an insertion). */
+export const atPoint = (kind: AnnotationKind) => kind === 'note' || kind === 'insert'
+
+/** suggests says annotations of kind suggest a change of the text. */
+export const suggests = (kind: AnnotationKind) => kind === 'strike' || kind === 'insert' || kind === 'replace'
 
 // place resolves the places of the annotations of config in doc
 function place(doc: PMNode, config: AnnotationsConfig): Map<string, Range | null> {
@@ -126,15 +137,28 @@ function decorations(doc: PMNode, s: AnnotationsStorage): DecorationSet {
     if (r.from === r.to) {
       ds.push(Decoration.widget(r.from, () => {
         const pin = document.createElement('span')
-        pin.className = cls + ' vx-annot-pin'
+        // an insertion: a caret, its text in the tooltip
+        pin.className = cls + (a.kind === 'insert' ? ' vx-annot-caret' : ' vx-annot-pin')
+        if (a.kind === 'insert') pin.textContent = '‸'
         pin.setAttribute('style', style)
         pin.setAttribute('data-annot-id', a.id)
-        pin.setAttribute('title', a.author?.name || '')
+        pin.setAttribute('title', (a.author?.name || '') + (a.suggestion ? ': + ' + a.suggestion : ''))
         pin.setAttribute('role', 'button')
         return pin
       }, {side: -1, key: a.id + ':' + a.status + ':' + (s.active === a.id)}))
     } else {
       ds.push(Decoration.inline(r.from, r.to, {class: cls, style, 'data-annot-id': a.id}))
+      // a replacement: its text after the passage
+      if (a.kind === 'replace' && a.suggestion) {
+        ds.push(Decoration.widget(r.to, () => {
+          const s2 = document.createElement('span')
+          s2.className = 'vx-annot-suggestion vx-annot--' + a.status
+          s2.setAttribute('style', style)
+          s2.setAttribute('data-annot-id', a.id)
+          s2.textContent = a.suggestion!
+          return s2
+        }, {side: 1, key: a.id + ':s:' + a.suggestion}))
+      }
     }
   }
   return DecorationSet.create(doc, ds)
@@ -177,13 +201,30 @@ export const Annotations = Extension.create<{config: AnnotationsConfig, emit: (e
       },
       /** annotate tells the application of a new annotation of kind at the
        * selection (a point: its head), its note text */
-      annotate: (kind: AnnotationKind, text: string) => ({state, editor}: any) => {
+      annotate: (kind: AnnotationKind, text: string, suggestion = '') => ({state, editor}: any) => {
         const s = editor.storage.vxAnnotations as AnnotationsStorage
         if (!s.config.can?.annotate) return false
         let {from, to} = state.selection
-        if (kind === 'note' && from !== to) from = to = state.selection.head
-        if (kind !== 'note' && from === to) return false
-        s.emit({action: 'create', kind, text, anchor: makeAnchor(state.doc, from, to, s.config.revision)})
+        // a point: a note, an insertion (at the selection's head)
+        if (atPoint(kind) && from !== to) from = to = state.selection.head
+        if (!atPoint(kind) && from === to) return false
+        if (suggests(kind) && kind !== 'strike' && !suggestion) return false
+        s.emit({action: 'create', kind, text, suggestion, anchor: makeAnchor(state.doc, from, to, s.config.revision)})
+        return true
+      },
+      acceptAnnotation: (id: string) => ({editor, tr, dispatch}: any) => {
+        const s = editor.storage.vxAnnotations as AnnotationsStorage
+        const a = s.config.items.find((x) => x.id === id)
+        const r = s.places.get(id)
+        if (!a || !r || !s.config.can?.resolve || s.config.only || !suggests(a.kind)) return false
+        if (dispatch) {
+          // the change, in the editor's transaction (saved with the text)
+          if (a.kind === 'strike') tr.delete(r.from, r.to)
+          else if (a.kind === 'insert') tr.insertText(a.suggestion || '', r.from)
+          else tr.insertText(a.suggestion || '', r.from, r.to)
+          // told once the change is the editor's
+          setTimeout(() => s.emit({action: 'accept', id}))
+        }
         return true
       }
     } as any

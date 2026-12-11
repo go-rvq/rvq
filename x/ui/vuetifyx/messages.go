@@ -378,6 +378,14 @@ type Messages struct {
 	AnnotOpen                   string `json:"annotOpen" i18n:"hint='Editors of a text, annotations: the filter: the open ones.'"`
 	AnnotResolved               string `json:"annotResolved" i18n:"hint='Editors of a text, annotations: the filter: the resolved ones.'"`
 	AnnotStatusResolved         string `json:"annotStatusResolved" i18n:"hint='Editors of a text, annotations: the state of one resolved.'"`
+	AnnotUnderline              string `json:"annotUnderline" i18n:"hint='Editors of a text, annotations: the kind underline.'"`
+	AnnotStrike                 string `json:"annotStrike" i18n:"hint='Editors of a text, annotations: the kind strike.'"`
+	AnnotInsert                 string `json:"annotInsert" i18n:"hint='Editors of a text, annotations: the kind insert.'"`
+	AnnotReplace                string `json:"annotReplace" i18n:"hint='Editors of a text, annotations: the kind replace.'"`
+	AnnotSuggestion             string `json:"annotSuggestion" i18n:"hint='Editors of a text, annotations: the text a suggestion suggests.'"`
+	AnnotAccept                 string `json:"annotAccept" i18n:"hint='Editors of a text, annotations: applies a suggestion.'"`
+	AnnotReject                 string `json:"annotReject" i18n:"hint='Editors of a text, annotations: rejects a suggestion.'"`
+	AnnotStatusRejected         string `json:"annotStatusRejected" i18n:"hint='Editors of a text, annotations: the state of one rejected.'"`
 	CiteTabReference            string `json:"citeTabReference" i18n:"hint='Editors of a text, citations: the tab of the references.'"`
 	CiteSearch                  string `json:"citeSearch" i18n:"hint='Editors of a text, citations: the search of a source.'"`
 	CiteOpen                    string `json:"citeOpen" i18n:"hint='Editors of a text, citations: opens the next level of an item.'"`
@@ -812,6 +820,14 @@ var Messages_en_US = &Messages{
 	AnnotOpen:                   "Open",
 	AnnotResolved:               "Resolved",
 	AnnotStatusResolved:         "Resolved",
+	AnnotUnderline:              "Underline",
+	AnnotStrike:                 "Strike (delete)",
+	AnnotInsert:                 "Insertion",
+	AnnotReplace:                "Replacement",
+	AnnotSuggestion:             "Suggested text",
+	AnnotAccept:                 "Accept",
+	AnnotReject:                 "Reject",
+	AnnotStatusRejected:         "Rejected",
 	CiteTabReference:            "Reference",
 	CiteSearch:                  "Search",
 	CiteOpen:                    "Open",
@@ -1246,6 +1262,14 @@ var Messages_pt_BR = &Messages{
 	AnnotOpen:                   "Abertas",
 	AnnotResolved:               "Resolvidas",
 	AnnotStatusResolved:         "Resolvida",
+	AnnotUnderline:              "Sublinhado",
+	AnnotStrike:                 "Riscado (excluir)",
+	AnnotInsert:                 "Inserção",
+	AnnotReplace:                "Substituição",
+	AnnotSuggestion:             "Texto sugerido",
+	AnnotAccept:                 "Aceitar",
+	AnnotReject:                 "Rejeitar",
+	AnnotStatusRejected:         "Rejeitada",
 	CiteTabReference:            "Referência",
 	CiteSearch:                  "Buscar",
 	CiteOpen:                    "Abrir",

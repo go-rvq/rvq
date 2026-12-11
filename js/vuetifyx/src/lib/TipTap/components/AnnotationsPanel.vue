@@ -11,7 +11,7 @@ import VXFilter from '@/lib/Filter/index.vue'
 import {filterData} from '@/lib/Filter/FilterData'
 import {filterItems, matches, type Pair} from '../plugins/annotations/filters'
 import {useI18n} from '@/lib/locale'
-import {type Annotation, type AnnotationKind, type AnnotationsStorage, safeColor} from '../plugins/annotations/extension'
+import {type Annotation, type AnnotationKind, type AnnotationsStorage, atPoint, safeColor, suggests} from '../plugins/annotations/extension'
 
 const props = defineProps<{ editor: Editor }>()
 const {t} = useI18n()
@@ -21,6 +21,15 @@ const storage = computed(() => (props.editor.storage as any).vxAnnotations as An
 const version = ref(0)
 const draft = ref<{kind: AnnotationKind} | null>(null)
 const text = ref('')
+const suggestion = ref('')
+// the name of a kind
+const kindName = (k: string) => t(({note: 'annotNote', highlight: 'annotHighlight', underline: 'annotUnderline',
+  strike: 'annotStrike', insert: 'annotInsert', replace: 'annotReplace'} as any)[k] || 'annotNote')
+// the kinds of the bar: a passage, its; a point, a note and an insertion
+const rangeKinds: AnnotationKind[] = ['note', 'highlight', 'underline', 'strike', 'replace']
+const pointKinds: AnnotationKind[] = ['note', 'insert']
+const kindIcon: Record<string, string> = {note: 'mdi-comment-outline', highlight: 'mdi-marker', underline: 'mdi-format-underline-wavy',
+  strike: 'mdi-format-strikethrough', insert: 'mdi-format-text-variant', replace: 'mdi-find-replace'}
 const bar = shallowRef<{top: number, left: number, range: boolean} | null>(null)
 
 const config = computed(() => { version.value; return storage.value.config })
@@ -73,9 +82,18 @@ function follow() {
 function start(kind: AnnotationKind) {
   draft.value = {kind}
   text.value = ''
+  suggestion.value = ''
 }
+// what a draft needs: a note its text; an insertion, a replacement their text
+const ready = computed(() => {
+  const k = draft.value?.kind
+  if (!k) return false
+  if (k === 'note') return !!text.value.trim()
+  if (k === 'insert' || k === 'replace') return !!suggestion.value.trim()
+  return true
+})
 function save() {
-  if (draft.value) props.editor.commands.annotate(draft.value.kind, text.value.trim())
+  if (draft.value) props.editor.commands.annotate(draft.value.kind, text.value.trim(), suggestion.value)
   draft.value = null
   bar.value = null
 }
@@ -115,18 +133,24 @@ onBeforeUnmount(() => {
           <div class="d-flex align-center px-2 pt-2 ga-1">
             <span class="vx-annot-dot"/>
             <span class="text-body-2 font-weight-medium">{{ a.author.name }}</span>
-            <span class="text-caption text-medium-emphasis">· {{ a.kind === 'note' ? t('annotNote') : t('annotHighlight') }}</span>
+            <span class="text-caption text-medium-emphasis">· {{ kindName(a.kind) }}</span>
             <v-spacer/>
-            <v-chip v-if="a.status !== 'open'" size="x-small" variant="tonal">{{ a.status === 'resolved' ? t('annotStatusResolved') : a.status }}</v-chip>
+            <v-chip v-if="a.status !== 'open'" size="x-small" variant="tonal">{{ a.status === 'resolved' ? t('annotStatusResolved') : a.status === 'rejected' ? t('annotStatusRejected') : a.status }}</v-chip>
           </div>
           <div v-if="a.anchor.quote" class="vx-annot-quote text-caption px-2 pt-1">“{{ a.anchor.quote.length > 120 ? a.anchor.quote.slice(0, 120) + '…' : a.anchor.quote }}”</div>
+          <div v-if="a.suggestion" class="text-body-2 px-2 pt-1 vx-annot-suggested">→ {{ a.suggestion }}</div>
           <div v-if="a.text" class="text-body-2 px-2 pt-1" style="white-space: pre-wrap">{{ a.text }}</div>
           <div class="d-flex align-center px-1 pb-1 ga-1">
             <v-btn v-if="can.reply" size="x-small" variant="text" @click.stop="emit('open', a)">
               {{ t('annotReply') }}<span v-if="a.replies" class="ms-1">({{ a.replies }})</span>
             </v-btn>
             <v-spacer/>
-            <v-btn v-if="can.resolve && a.status === 'open'" size="x-small" variant="text" color="success" @click.stop="emit('resolve', a)">{{ t('annotResolve') }}</v-btn>
+            <template v-if="can.resolve && a.status === 'open' && suggests(a.kind) && !config.only">
+              <v-btn size="x-small" variant="text" color="success" :disabled="!storage.places.get(a.id)"
+                     @click.stop="editor.commands.acceptAnnotation(a.id)" data-annot-accept>{{ t('annotAccept') }}</v-btn>
+              <v-btn size="x-small" variant="text" @click.stop="emit('reject', a)" data-annot-reject>{{ t('annotReject') }}</v-btn>
+            </template>
+            <v-btn v-else-if="can.resolve && a.status === 'open'" size="x-small" variant="text" color="success" @click.stop="emit('resolve', a)">{{ t('annotResolve') }}</v-btn>
             <v-btn v-if="can.resolve && a.status !== 'open'" size="x-small" variant="text" @click.stop="emit('reopen', a)">{{ t('annotReopen') }}</v-btn>
             <v-btn v-if="mine(a) && a.status === 'open'" size="x-small" variant="text" color="error" @click.stop="emit('delete', a)">{{ t('annotDelete') }}</v-btn>
           </div>
@@ -138,20 +162,23 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div v-if="bar && !draft" class="vx-annot-bar elevation-4" :style="{top: bar.top + 'px', left: bar.left + 'px'}"
            data-annot-bar @mousedown.prevent>
-        <v-btn size="small" variant="text" prepend-icon="mdi-comment-outline" @click="start('note')" data-annot-new="note">{{ t('annotNote') }}</v-btn>
-        <v-btn v-if="bar.range" size="small" variant="text" prepend-icon="mdi-marker" @click="start('highlight')" data-annot-new="highlight">{{ t('annotHighlight') }}</v-btn>
+        <v-btn v-for="k in (bar.range ? rangeKinds : pointKinds)" :key="k" size="small" variant="text" :icon="kindIcon[k]"
+               :title="kindName(k)" @click="start(k)" :data-annot-new="k"/>
       </div>
     </Teleport>
     <v-dialog :model-value="!!draft" max-width="480" @update:model-value="(v: boolean) => { if (!v) draft = null }">
       <v-card v-if="draft">
-        <v-card-title class="text-subtitle-1">{{ draft.kind === 'note' ? t('annotNote') : t('annotHighlight') }}</v-card-title>
+        <v-card-title class="text-subtitle-1">{{ kindName(draft.kind) }}</v-card-title>
         <v-card-text>
-          <v-textarea v-model="text" :label="t('annotWrite')" auto-grow rows="3" autofocus hide-details data-annot-text/>
+          <v-textarea v-if="draft.kind === 'insert' || draft.kind === 'replace'" v-model="suggestion" :label="t('annotSuggestion')"
+                      auto-grow rows="2" autofocus class="mb-3" hide-details data-annot-suggestion/>
+          <v-textarea v-model="text" :label="t('annotWrite')" auto-grow rows="3" :autofocus="!(draft.kind === 'insert' || draft.kind === 'replace')"
+                      hide-details data-annot-text/>
         </v-card-text>
         <v-card-actions>
           <v-spacer/>
           <v-btn variant="text" @click="draft = null">{{ t('annotCancel') }}</v-btn>
-          <v-btn color="primary" variant="flat" :disabled="draft.kind === 'note' && !text.trim()" @click="save" data-annot-save>{{ t('annotSave') }}</v-btn>
+          <v-btn color="primary" variant="flat" :disabled="!ready" @click="save" data-annot-save>{{ t('annotSave') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -164,6 +191,15 @@ onBeforeUnmount(() => {
 .vx-annot--active { background: color-mix(in srgb, var(--vx-annot-color) 55%, transparent); outline: 1px solid var(--vx-annot-color); }
 .vx-annot-pin { display: inline-block; width: .8em; height: .8em; margin: 0 1px; border-radius: 50% 50% 50% 0; background: var(--vx-annot-color); vertical-align: super; cursor: pointer; }
 .vx-annot-pin.vx-annot--resolved { opacity: .4; }
+/* the suggestions: underlined (wavy), struck (to delete), a caret (to insert), the text of a replacement */
+.vx-annot--underline { background: none; text-decoration: underline wavy var(--vx-annot-color); text-underline-offset: 3px; }
+.vx-annot--strike { background: none; text-decoration: line-through 2px rgb(var(--v-theme-error)); }
+.vx-annot--replace { background: none; text-decoration: line-through 2px rgb(var(--v-theme-error)); }
+.vx-annot-suggestion { margin-left: 2px; padding: 0 3px; border-radius: 3px; color: rgb(var(--v-theme-success));
+  background: color-mix(in srgb, var(--vx-annot-color) 20%, transparent); cursor: pointer; }
+.vx-annot-caret { color: var(--vx-annot-color); font-weight: bold; cursor: pointer; margin: 0 1px; }
+.vx-annot--resolved.vx-annot-suggestion, .vx-annot--rejected.vx-annot-suggestion, .vx-annot--rejected { opacity: .5; }
+.vx-annot-suggested { color: rgb(var(--v-theme-success)); }
 .vx-annot-pin.vx-annot--active { outline: 2px solid var(--vx-annot-color); outline-offset: 1px; }
 .vx-annotations { min-width: 0; width: 100%; }
 /* the panel beside the editor; under it where the room is little */
