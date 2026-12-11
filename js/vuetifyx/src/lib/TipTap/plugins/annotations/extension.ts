@@ -53,6 +53,9 @@ export interface AnnotationsConfig {
   revision?: string
   /** only: annotate only — the text not changed */
   only?: boolean
+  /** authorPicker, when given, chooses the authors of the filter by the
+   * listing of a model (the filter's RecordPickerItem config) */
+  authorPicker?: Record<string, any>
 }
 
 /** AnnotationEvent is what the editor tells the application. */

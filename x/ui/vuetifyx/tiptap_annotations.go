@@ -36,6 +36,8 @@ type TipTapAnnotation struct {
 	Status  string                 `json:"status"`
 	Text    string                 `json:"text,omitempty"`
 	Replies int                    `json:"replies,omitempty"`
+	// CreatedAt is when it was made (RFC 3339): the filter of the period
+	CreatedAt string `json:"createdAt,omitempty"`
 }
 
 // TipTapAnnotationsCan are what who reads may do: annotate, resolve (and
@@ -57,6 +59,10 @@ type TipTapAnnotations struct {
 	Can      TipTapAnnotationsCan   `json:"can"`
 	Revision string                 `json:"revision,omitempty"`
 	Only     bool                   `json:"only,omitempty"`
+	// AuthorPicker, when given, chooses the authors of the filter by the
+	// listing of a model (a RecordPickerConfig, as a listing's filter):
+	// else among the authors there are
+	AuthorPicker *RecordPickerConfig `json:"authorPicker,omitempty"`
 }
 
 // TipTapAnnotationEvent is what the editor tells (its event "annotation"):

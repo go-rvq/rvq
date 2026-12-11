@@ -183,6 +183,7 @@ onMounted(() => {
     <div class="vx-filter-chips">
       <item-filter
         v-for="item in appliedFilters"
+        :key="item.op.key"
         v-model="item.op"
         v-bind="item"
         @change="clickDone"
@@ -190,6 +191,7 @@ onMounted(() => {
       ></item-filter>
       <item-filter
         v-for="item in otherFilters"
+        :key="item.op.key"
         v-model="item.op"
         v-bind="item"
         @change="clickDone"
@@ -218,6 +220,7 @@ onMounted(() => {
         <v-list variant="flat" class="white pa-0">
           <item-filter
             v-for="item in foldedFilters"
+        :key="item.op.key"
             v-model="item.op"
             v-bind="item"
             @change="clickDone"

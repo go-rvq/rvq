@@ -6,7 +6,10 @@
 // Highlight) and the box of the note; the actions the reader may do
 // (reply, resolve, reopen, delete their own), told to the application.
 import type {Editor} from '@tiptap/vue-3'
-import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
+import VXFilter from '@/lib/Filter/index.vue'
+import {filterData} from '@/lib/Filter/FilterData'
+import {filterItems, matches, type Pair} from '../plugins/annotations/filters'
 import {useI18n} from '@/lib/locale'
 import {type Annotation, type AnnotationKind, type AnnotationsStorage, safeColor} from '../plugins/annotations/extension'
 
@@ -16,20 +19,24 @@ const {t} = useI18n()
 const storage = computed(() => (props.editor.storage as any).vxAnnotations as AnnotationsStorage)
 // the version of the places: the list follows it
 const version = ref(0)
-const status = ref<'open' | 'resolved' | 'all'>('open')
-const author = ref<string | null>(null)
 const draft = ref<{kind: AnnotationKind} | null>(null)
 const text = ref('')
 const bar = shallowRef<{top: number, left: number, range: boolean} | null>(null)
 
 const config = computed(() => { version.value; return storage.value.config })
 const can = computed(() => config.value.can || {})
-const authors = computed(() => {
-  const m = new Map<string, string>()
-  for (const a of config.value.items) m.set(a.author.id, a.author.name)
-  return [{title: t('annotAllAuthors'), value: null}, ...[...m].map(([value, title]) => ({title, value}))]
+// the filter bar (a listing's: rvq Filter): its items, the conditions applied
+const filters = ref<any[]>(filterItems(storage.value.config, t, storage.value.config.authorPicker))
+const pairs = ref<Pair[]>(filterData(filters.value))
+// the authors and kinds there are, again when the annotations change
+watch(() => config.value.items.map((a) => a.author.id + a.kind).join(), () => {
+  const fresh = filterItems(config.value, t, config.value.authorPicker)
+  for (const f of filters.value) {
+    const n = fresh.find((x) => x.key === f.key)
+    if (n && n.options) f.options = n.options
+  }
 })
-const shown = (a: Annotation) => (status.value === 'all' || a.status === status.value) && (!author.value || a.author.id === author.value)
+const shown = (a: Annotation) => matches(a, pairs.value, {placed: !!storage.value.places.get(a.id), me: config.value.user.id})
 // placed: in the order of the text; loose: not found in it
 const placed = computed(() => {
   version.value
@@ -91,15 +98,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="vx-annotations d-flex flex-column" data-vx-annotations>
     <div class="px-3 pt-2 text-subtitle-2">{{ t('annotTitle') }}</div>
-    <div class="px-3 py-2">
-      <v-btn-toggle v-model="status" density="compact" variant="outlined" mandatory divided>
-        <v-btn value="open" size="x-small">{{ t('annotOpen') }}</v-btn>
-        <v-btn value="resolved" size="x-small">{{ t('annotResolved') }}</v-btn>
-        <v-btn value="all" size="x-small">{{ t('annotAll') }}</v-btn>
-      </v-btn-toggle>
-    </div>
-    <div class="px-3 pb-2" v-if="authors.length > 2">
-      <v-select v-model="author" :items="authors" density="compact" variant="outlined" hide-details/>
+    <!-- the filter bar of a listing: state, author, kind, period, text… -->
+    <div class="px-2 py-1 vx-annot-filters" data-annot-filters>
+      <VXFilter :internal-value="filters" @data="(d: any) => pairs = d"/>
     </div>
     <div class="px-3 pb-2 text-caption text-medium-emphasis" v-if="can.annotate">{{ t('annotHint') }}</div>
     <v-divider/>

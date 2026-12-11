@@ -701,6 +701,34 @@ export interface VxMessages {
   annotResolved: string
   /** Editors of a text, annotations: the state of one resolved. */
   annotStatusResolved: string
+  /** Editors of a text, annotations: the filter of the state. */
+  annotFilterState: string
+  /** Editors of a text, annotations: the filter of the author. */
+  annotFilterAuthor: string
+  /** Editors of a text, annotations: the filter of the kind. */
+  annotFilterKind: string
+  /** Editors of a text, annotations: the filter of when made. */
+  annotFilterPeriod: string
+  /** Editors of a text, annotations: the filter of the text (the note, the passage). */
+  annotFilterText: string
+  /** Editors of a text, annotations: the filter of the replies. */
+  annotFilterReplies: string
+  /** Editors of a text, annotations: the filter of the place (in the text, loose). */
+  annotFilterPlace: string
+  /** Editors of a text, annotations: the filter of the reader own. */
+  annotFilterMine: string
+  /** Editors of a text, annotations: the state of one open. */
+  annotStatusOpen: string
+  /** Editors of a text, annotations: with replies. */
+  annotWithReplies: string
+  /** Editors of a text, annotations: without replies. */
+  annotWithoutReplies: string
+  /** Editors of a text, annotations: found in the text. */
+  annotPlaced: string
+  /** Editors of a text, annotations: not found in the text. */
+  annotLooseShort: string
+  /** Editors of a text, annotations: only the reader own. */
+  annotMineOnly: string
   /** Editors of a text, annotations: the filter: all. */
   annotAll: string
   /** Editors of a text, annotations: the filter: every author. */

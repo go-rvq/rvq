@@ -378,6 +378,20 @@ type Messages struct {
 	AnnotOpen                   string `json:"annotOpen" i18n:"hint='Editors of a text, annotations: the filter: the open ones.'"`
 	AnnotResolved               string `json:"annotResolved" i18n:"hint='Editors of a text, annotations: the filter: the resolved ones.'"`
 	AnnotStatusResolved         string `json:"annotStatusResolved" i18n:"hint='Editors of a text, annotations: the state of one resolved.'"`
+	AnnotFilterState            string `json:"annotFilterState" i18n:"hint='Editors of a text, annotations: the filter of the state.'"`
+	AnnotFilterAuthor           string `json:"annotFilterAuthor" i18n:"hint='Editors of a text, annotations: the filter of the author.'"`
+	AnnotFilterKind             string `json:"annotFilterKind" i18n:"hint='Editors of a text, annotations: the filter of the kind.'"`
+	AnnotFilterPeriod           string `json:"annotFilterPeriod" i18n:"hint='Editors of a text, annotations: the filter of when made.'"`
+	AnnotFilterText             string `json:"annotFilterText" i18n:"hint='Editors of a text, annotations: the filter of the text (the note, the passage).'"`
+	AnnotFilterReplies          string `json:"annotFilterReplies" i18n:"hint='Editors of a text, annotations: the filter of the replies.'"`
+	AnnotFilterPlace            string `json:"annotFilterPlace" i18n:"hint='Editors of a text, annotations: the filter of the place (in the text, loose).'"`
+	AnnotFilterMine             string `json:"annotFilterMine" i18n:"hint='Editors of a text, annotations: the filter of the reader own.'"`
+	AnnotStatusOpen             string `json:"annotStatusOpen" i18n:"hint='Editors of a text, annotations: the state of one open.'"`
+	AnnotWithReplies            string `json:"annotWithReplies" i18n:"hint='Editors of a text, annotations: with replies.'"`
+	AnnotWithoutReplies         string `json:"annotWithoutReplies" i18n:"hint='Editors of a text, annotations: without replies.'"`
+	AnnotPlaced                 string `json:"annotPlaced" i18n:"hint='Editors of a text, annotations: found in the text.'"`
+	AnnotLooseShort             string `json:"annotLooseShort" i18n:"hint='Editors of a text, annotations: not found in the text.'"`
+	AnnotMineOnly               string `json:"annotMineOnly" i18n:"hint='Editors of a text, annotations: only the reader own.'"`
 	AnnotAll                    string `json:"annotAll" i18n:"hint='Editors of a text, annotations: the filter: all.'"`
 	AnnotAllAuthors             string `json:"annotAllAuthors" i18n:"hint='Editors of a text, annotations: the filter: every author.'"`
 	AnnotLoose                  string `json:"annotLoose" i18n:"hint='Editors of a text, annotations: the ones not found in the text.'"`
@@ -793,6 +807,20 @@ var Messages_en_US = &Messages{
 	AnnotOpen:                   "Open",
 	AnnotResolved:               "Resolved",
 	AnnotStatusResolved:         "Resolved",
+	AnnotFilterState:            "State",
+	AnnotFilterAuthor:           "Author",
+	AnnotFilterKind:             "Kind",
+	AnnotFilterPeriod:           "Period",
+	AnnotFilterText:             "Text",
+	AnnotFilterReplies:          "Replies",
+	AnnotFilterPlace:            "Place",
+	AnnotFilterMine:             "Mine",
+	AnnotStatusOpen:             "Open",
+	AnnotWithReplies:            "With replies",
+	AnnotWithoutReplies:         "Without replies",
+	AnnotPlaced:                 "In the text",
+	AnnotLooseShort:             "Loose",
+	AnnotMineOnly:               "Only mine",
 	AnnotAll:                    "All",
 	AnnotAllAuthors:             "All authors",
 	AnnotLoose:                  "Loose (the text changed)",
@@ -1208,6 +1236,20 @@ var Messages_pt_BR = &Messages{
 	AnnotOpen:                   "Abertas",
 	AnnotResolved:               "Resolvidas",
 	AnnotStatusResolved:         "Resolvida",
+	AnnotFilterState:            "Estado",
+	AnnotFilterAuthor:           "Autor",
+	AnnotFilterKind:             "Tipo",
+	AnnotFilterPeriod:           "Período",
+	AnnotFilterText:             "Texto",
+	AnnotFilterReplies:          "Respostas",
+	AnnotFilterPlace:            "Local",
+	AnnotFilterMine:             "Minhas",
+	AnnotStatusOpen:             "Aberta",
+	AnnotWithReplies:            "Com respostas",
+	AnnotWithoutReplies:         "Sem respostas",
+	AnnotPlaced:                 "No texto",
+	AnnotLooseShort:             "Soltas",
+	AnnotMineOnly:               "Só as minhas",
 	AnnotAll:                    "Todas",
 	AnnotAllAuthors:             "Todos os autores",
 	AnnotLoose:                  "Soltas (o texto mudou)",
