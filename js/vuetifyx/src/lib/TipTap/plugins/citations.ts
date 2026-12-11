@@ -6,7 +6,16 @@
 // locator, the prefix, the suffix); one clicked, the same on it. What the
 // citation becomes (an author-date, a number) is the application's: it
 // formats the citations of the HTML kept.
-import {Extension, Node, mergeAttributes} from '@tiptap/core'
+//
+// In the editor a citation shows its name as the application resolves it
+// (go-rvq/rvq#31: the editor's citationTitles, asked by its event
+// "citations" for the keys it has none of) — "Silva (2020), p. 23",
+// "📖 Livro › Cap. 1", "Seção 2.3" —, unavailable in red with why in its
+// tooltip; its code (Pandoc's) only where there is no name. Typed or pasted
+// as text — [prefix @key, locator suffix] of a key known, or of a prefix of
+// the editor's (citationPrefixes: pub:, sec:…), and @sec:x in the text — it
+// becomes a citation.
+import {Extension, InputRule, Node, PasteRule, mergeAttributes} from '@tiptap/core'
 import {Plugin, PluginKey} from '@tiptap/pm/state'
 import CitationAction from '../components/CitationAction.vue'
 import type {TiptapPlugin} from './index'
@@ -16,10 +25,22 @@ export interface CitationAttrs {
   locator?: string
   prefix?: string
   suffix?: string
+  /** intext: in the text (@key), not in brackets ("1") */
+  intext?: string
 }
 
-/** citationText is the citation as Pandoc writes it: [ver @silva2020, p. 23]. */
+/** CitationTitle is a citation's name as the application resolves it:
+ * state unavailable (why: hint). */
+export interface CitationTitle {
+  title: string
+  state?: 'ok' | 'unavailable'
+  hint?: string
+}
+
+/** citationText is the citation as Pandoc writes it: [ver @silva2020, p. 23]
+ * (in the text: @silva2020). */
 export function citationText(a: CitationAttrs): string {
+  if (a.intext) return '@' + (a.key || '')
   let s = '@' + (a.key || '')
   if (a.locator) s += ', ' + a.locator
   if (a.suffix) s += ' ' + a.suffix
@@ -27,11 +48,88 @@ export function citationText(a: CitationAttrs): string {
   return '[' + s + ']'
 }
 
+/** citationLabel is how the editor shows a citation of name t: its prefix,
+ * its name, its locator, its suffix (no name: its code). */
+export function citationLabel(a: CitationAttrs, t?: CitationTitle): string {
+  if (!t || !t.title) return citationText(a)
+  let s = t.title
+  if (a.locator) s += ', ' + a.locator
+  if (a.suffix) s += ' ' + a.suffix
+  if (a.prefix) s = a.prefix + ' ' + s
+  return s
+}
+
+// a key, as Pandoc's (rvq/hermon cite's)
+const KEY = String.raw`[\p{L}\p{N}_](?:[\p{L}\p{N}_:.#$%&+?<>~/-]*[\p{L}\p{N}_])?`
+const itemRe = new RegExp(String.raw`^(.*?)@(` + KEY + String.raw`)(.*)$`, 'u')
+const locatorRe = /^(?:p|pp|pág|cap|chap|v|vol|sec|seç|fig|n|nº|l|f|fl|fls|t|col|ed|line|para|§)\.?\s*[\divxlcdm]/i
+
+/** parseCitation is the citation of the inside of the brackets s
+ * ("ver @a, p. 2"): one item only (else null). */
+export function parseCitation(s: string): CitationAttrs | null {
+  if (s.includes(';')) return null
+  const m = itemRe.exec(s.trim())
+  if (!m) return null
+  const a: CitationAttrs = {key: m[2], prefix: m[1].trim(), locator: '', suffix: '', intext: ''}
+  let rest = m[3].trim()
+  if (rest.startsWith(',')) {
+    rest = rest.slice(1).trim()
+    if (locatorRe.test(rest)) {
+      a.locator = rest
+      rest = ''
+    }
+  }
+  a.suffix = rest
+  return a
+}
+
 const attr = (name: string) => ({
   default: '',
   parseHTML: (el: HTMLElement) => el.getAttribute('data-' + name) || '',
   renderHTML: (attrs: Record<string, any>) => (attrs[name] ? {['data-' + name]: attrs[name]} : {})
 })
+
+/** CitationsStorage is the storage of the citations: the dialog's opener
+ * and choices; the names resolved by key; who asks the application for the
+ * names of keys (its event "citations"); the prefixes of keys typed as text
+ * that become citations; the views drawn (each drawn again with a name). */
+export interface CitationsStorage {
+  open: null | ((attrs?: CitationAttrs, pos?: number | null) => void)
+  items: {key: string, title: string}[]
+  titles: Record<string, CitationTitle>
+  ask: null | ((keys: string[]) => void)
+  prefixes: string[]
+  views: Set<() => void>
+}
+
+// storageOf is the citations' storage of the editor
+const storageOf = (editor: any): CitationsStorage | undefined => editor?.storage?.citations
+
+// known says the key is to become a citation: one of the references, or of
+// a prefix of the editor's
+function known(s: CitationsStorage | undefined, key: string): boolean {
+  if (!s) return false
+  return s.items.some((it) => it.key === key) || s.prefixes.some((p) => key.startsWith(p))
+}
+
+// asked are the keys asked for (once each), by editor
+const pending = new WeakMap<object, {keys: Set<string>, timer: any}>()
+
+// want asks the application the name of key (a moment after: the keys of a
+// text together), when there is none
+function want(editor: any, key: string) {
+  const s = storageOf(editor)
+  if (!s || !s.ask || !key || s.titles[key]) return
+  let p = pending.get(editor)
+  if (!p) pending.set(editor, p = {keys: new Set(), timer: null})
+  p.keys.add(key)
+  clearTimeout(p.timer)
+  p.timer = setTimeout(() => {
+    const keys = [...p!.keys].filter((k) => !s.titles[k])
+    p!.keys.clear()
+    if (keys.length) s.ask!(keys)
+  }, 150)
+}
 
 // Citation is the node of a citation
 export const Citation = Node.create({
@@ -41,7 +139,7 @@ export const Citation = Node.create({
   atom: true,
   selectable: true,
   addAttributes() {
-    return {key: attr('key'), locator: attr('locator'), prefix: attr('prefix'), suffix: attr('suffix')}
+    return {key: attr('key'), locator: attr('locator'), prefix: attr('prefix'), suffix: attr('suffix'), intext: attr('intext')}
   },
   parseHTML() {
     return [{tag: 'span[data-type="citation"]'}]
@@ -52,6 +150,75 @@ export const Citation = Node.create({
   },
   renderText({node}) {
     return citationText(node.attrs as CitationAttrs)
+  },
+  // in the editor: its name, as a link of the content (none: its code)
+  addNodeView() {
+    return ({node, editor}) => {
+      let attrs = node.attrs as CitationAttrs
+      const dom = document.createElement('span')
+      dom.setAttribute('data-type', 'citation')
+      const draw = () => {
+        const s = storageOf(editor)
+        const t = s?.titles[attrs.key]
+        dom.className = 'citation vx-citation' + (t ? (t.state === 'unavailable' ? ' vx-citation--unavailable' : ' vx-citation--resolved') : '')
+        dom.textContent = (t?.state === 'unavailable' ? '⚠ ' : '') + citationLabel(attrs, t)
+        dom.title = t?.hint || citationText(attrs)
+        dom.setAttribute('data-key', attrs.key)
+      }
+      draw()
+      want(editor, attrs.key)
+      const views = storageOf(editor)?.views
+      views?.add(draw)
+      return {
+        dom,
+        update: (n) => {
+          if (n.type.name !== 'citation') return false
+          attrs = n.attrs as CitationAttrs
+          draw()
+          want(editor, attrs.key)
+          return true
+        },
+        destroy: () => { views?.delete(draw) }
+      }
+    }
+  },
+  // typed: [… @key …] of a key known; @sec:x and a space, in the text
+  addInputRules() {
+    const type = this.type
+    const editor = this.editor
+    return [
+      new InputRule({
+        find: /\[([^[\]]*@[^[\]]+)\]$/,
+        handler: ({state, range, match}) => {
+          const a = parseCitation(match[1])
+          if (!a || !known(storageOf(editor), a.key)) return null
+          state.tr.replaceWith(range.from, range.to, type.create(a))
+        }
+      }),
+      new InputRule({
+        find: new RegExp(String.raw`(?:^|\s)@(` + KEY + String.raw`)([\s.,;:!?])$`, 'u'),
+        handler: ({state, range, match}) => {
+          const key = match[1]
+          const s = storageOf(editor)
+          if (!s || !s.prefixes.some((p) => key.startsWith(p))) return null
+          const from = range.from + match[0].indexOf('@')
+          state.tr.replaceWith(from, range.to, [type.create({key, intext: '1'}), state.schema.text(match[2])])
+        }
+      })
+    ]
+  },
+  // pasted: each [… @key …] of a key known
+  addPasteRules() {
+    const type = this.type
+    const editor = this.editor
+    return [new PasteRule({
+      find: /\[([^[\]]*@[^[\]]+)\]/g,
+      handler: ({state, range, match}) => {
+        const a = parseCitation(match[1])
+        if (!a || !known(storageOf(editor), a.key)) return null
+        state.tr.replaceWith(range.from, range.to, type.create(a))
+      }
+    })]
   }
 })
 
@@ -59,17 +226,27 @@ export const Citation = Node.create({
 // citation that open it (editor.storage.citations.open: the button's)
 export const CitationControl = Extension.create({
   name: 'citations',
-  addStorage() {
-    return {
-      open: null as null | ((attrs?: CitationAttrs, pos?: number | null) => void),
-      items: [] as {key: string, title: string}[]
-    }
+  addStorage(): CitationsStorage {
+    return {open: null, items: [], titles: {}, ask: null, prefixes: [], views: new Set()}
   },
   addOptions() {
     return {
       divider: false,
       spacer: false,
       button: ({editor}: any) => ({component: CitationAction, componentProps: {editor}})
+    } as any
+  },
+  addCommands() {
+    return {
+      /** setCitationTitles sets the names of the keys (the application's,
+       * again): each citation drawn again */
+      setCitationTitles: (titles: Record<string, CitationTitle>) => ({editor}: any) => {
+        const s = storageOf(editor)
+        if (!s) return false
+        s.titles = {...s.titles, ...(titles || {})}
+        s.views.forEach((draw) => draw())
+        return true
+      }
     } as any
   },
   addProseMirrorPlugins() {
@@ -87,11 +264,25 @@ export const CitationControl = Extension.create({
   }
 })
 
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    citations: {
+      /** setCitationTitles sets the names of the keys of citations */
+      setCitationTitles: (titles: Record<string, CitationTitle>) => ReturnType
+    }
+  }
+}
+
 const citations: TiptapPlugin = {
-  // the button's storage holds the editor's references (its dialog's choices)
+  // the button's storage holds the editor's references (its dialog's
+  // choices), the names resolved, who asks for them, the prefixes
   extensions: (ctx) => [Citation, CitationControl.extend({
-    addStorage() {
-      return {open: null, items: ctx.citations || []}
+    addStorage(): CitationsStorage {
+      return {
+        open: null, items: ctx.citations || [], titles: {...(ctx.citationTitles || {})},
+        ask: ctx.emit ? (keys) => ctx.emit!('citations', keys) : null,
+        prefixes: ctx.citationPrefixes || [], views: new Set()
+      }
     }
   })]
 }

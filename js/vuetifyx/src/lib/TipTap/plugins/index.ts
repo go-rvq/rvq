@@ -15,6 +15,12 @@ export interface TiptapPluginContext {
   plugins?: readonly string[]
   /** citations are the references the text cites (the plugin citations): their key, their title */
   citations?: {key: string, title: string}[]
+  /** citationTitles are the names of the keys of citations, resolved by the
+   * application (the plugin citations: its event "citations" asks them) */
+  citationTitles?: Record<string, {title: string, state?: 'ok' | 'unavailable', hint?: string}> | null
+  /** citationPrefixes are the prefixes of the keys that typed as text become
+   * citations (pub:, sec:…) */
+  citationPrefixes?: string[]
   /** annotations are the annotations of the text (the plugin annotations) */
   annotations?: AnnotationsConfig | null
   /** emit tells the field's listeners (the plugin annotations: "annotation") */

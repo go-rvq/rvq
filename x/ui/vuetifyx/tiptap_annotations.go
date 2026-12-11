@@ -98,3 +98,35 @@ func (b *VXTipTapEditorBuilder) AnnotationsVar(expr string) *VXTipTapEditorBuild
 func (b *VXTipTapEditorBuilder) OnAnnotation(script string) *VXTipTapEditorBuilder {
 	return b.Attr("@annotation", script)
 }
+
+// CitationTitle is the name of the key of a citation as the application
+// resolves it (go-rvq/rvq#31): drawn in the editor in place of its code;
+// State "unavailable" in red, Hint its tooltip (why).
+type CitationTitle struct {
+	Title string `json:"title"`
+	State string `json:"state,omitempty"`
+	Hint  string `json:"hint,omitempty"`
+}
+
+// CitationTitlesVar are the names of the keys of the citations as the
+// expression expr of the page gives them (locals.citationTitles: what the
+// event of OnCitations fills).
+func (b *VXTipTapEditorBuilder) CitationTitlesVar(expr string) *VXTipTapEditorBuilder {
+	return b.Attr(":citation-titles", expr)
+}
+
+// CitationPrefixes are the prefixes of the keys that, typed or pasted as
+// text ([@pub:…], @sec:x), become citations (besides the references').
+func (b *VXTipTapEditorBuilder) CitationPrefixes(prefixes ...string) *VXTipTapEditorBuilder {
+	if prefixes == nil {
+		prefixes = []string{}
+	}
+	return b.Attr(":citation-prefixes", prefixes)
+}
+
+// OnCitations is the script of the event "citations" ($event the keys with
+// no name): an event of the application, which answers their names
+// (CitationTitle by key) into the expression of CitationTitlesVar.
+func (b *VXTipTapEditorBuilder) OnCitations(script string) *VXTipTapEditorBuilder {
+	return b.Attr("@citations", script)
+}

@@ -126,6 +126,12 @@ export const makeProps = propsFactory({
   // go-rvq/rvq#30): theirs, who reads, what they may do; only, annotate only
   // (the text not changed). null, none: the editor as it is
   annotations: { type: Object as PropType<AnnotationsConfig | null>, default: null },
+  // citationTitles are the names of the keys of citations, resolved by the
+  // application (go-rvq/rvq#31): its event "citations" asks them for keys it
+  // has none of; citationPrefixes, the prefixes of keys typed as text that
+  // become citations (pub:, sec:…)
+  citationTitles: { type: Object as PropType<Record<string, any> | null>, default: null },
+  citationPrefixes: { type: Array as PropType<string[]>, default: () => [] },
   ...makeComponentProps(),
   ...makeDensityProps(),
   ...makeThemeProps(),
@@ -182,7 +188,9 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
     'update:modelValue': (value: any) => true,
     'editor': (value: Editor) => true,
     // an annotation made, changed, resolved…; the anchors where they are now
-    'annotation': (value: AnnotationEvent) => true
+    'annotation': (value: AnnotationEvent) => true,
+    // the keys of citations with no name: the application resolves them
+    'citations': (keys: string[]) => true
   },
 
   setup(props, { expose, slots, emit }) {
@@ -314,7 +322,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         // the plugins' (their buttons after the editor's own)
         ...plugins.flatMap((p) => p.extensions?.({
           t, plugins: props.plugins as string[], citations: props.citations as any,
-          annotations: props.annotations as any, emit: (name: string, v: any) => emit(name as any, v)
+          annotations: props.annotations as any, emit: (name: string, v: any) => emit(name as any, v),
+          citationTitles: props.citationTitles as any, citationPrefixes: props.citationPrefixes as string[]
         }) ?? [])
       ],
       messages = computed(() => {
@@ -506,6 +515,11 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         }) : defaultComp(true)) : defaultComp(false)}
       </div>
     })
+
+    // the names of the citations again (the application's): the editor's
+    watch(() => props.citationTitles, (c) => {
+      if (c && editor.value && (editor.value.commands as any).setCitationTitles) editor.value.commands.setCitationTitles(c as any)
+    }, { deep: true })
 
     // the annotations again (the application's): the editor's
     watch(() => props.annotations, (c) => {
