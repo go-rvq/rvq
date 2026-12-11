@@ -130,3 +130,42 @@ func (b *VXTipTapEditorBuilder) CitationPrefixes(prefixes ...string) *VXTipTapEd
 func (b *VXTipTapEditorBuilder) OnCitations(script string) *VXTipTapEditorBuilder {
 	return b.Attr("@citations", script)
 }
+
+// CitationSource is a source of citations of the application — a tab of the
+// dialog of a citation: its name, label, icon, the prefixes of its keys —;
+// its event (URL, Event, more of its Query) answers, for the search q at
+// the path (the nexts opened, a JSON list), CitationSourceItems.
+type CitationSource struct {
+	Name     string            `json:"name"`
+	Label    string            `json:"label"`
+	Icon     string            `json:"icon,omitempty"`
+	Prefixes []string          `json:"prefixes"`
+	URL      string            `json:"url"`
+	Event    string            `json:"event"`
+	Query    map[string]string `json:"query,omitempty"`
+}
+
+// CitationSourceItem is an item of a source: Key, chosen; Next, opened (the
+// next level: its items at the path with Next).
+type CitationSourceItem struct {
+	Key      string `json:"key,omitempty"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle,omitempty"`
+	Next     string `json:"next,omitempty"`
+	Icon     string `json:"icon,omitempty"`
+}
+
+// CitationSourceItems are what the event of a source answers (its Data).
+type CitationSourceItems struct {
+	Items []CitationSourceItem `json:"items"`
+}
+
+// CitationSources are the sources of citations of the application: tabs of
+// the dialog of a citation (their keys' prefixes, typed as text, become
+// citations too).
+func (b *VXTipTapEditorBuilder) CitationSources(sources ...CitationSource) *VXTipTapEditorBuilder {
+	if sources == nil {
+		sources = []CitationSource{}
+	}
+	return b.Attr(":citation-sources", sources)
+}

@@ -132,6 +132,9 @@ export const makeProps = propsFactory({
   // become citations (pub:, sec:…)
   citationTitles: { type: Object as PropType<Record<string, any> | null>, default: null },
   citationPrefixes: { type: Array as PropType<string[]>, default: () => [] },
+  // citationSources are the sources of citations of the application: tabs
+  // of the dialog of a citation (another publication, a cross-reference…)
+  citationSources: { type: Array as PropType<any[]>, default: () => [] },
   ...makeComponentProps(),
   ...makeDensityProps(),
   ...makeThemeProps(),
@@ -323,7 +326,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         ...plugins.flatMap((p) => p.extensions?.({
           t, plugins: props.plugins as string[], citations: props.citations as any,
           annotations: props.annotations as any, emit: (name: string, v: any) => emit(name as any, v),
-          citationTitles: props.citationTitles as any, citationPrefixes: props.citationPrefixes as string[]
+          citationTitles: props.citationTitles as any, citationPrefixes: props.citationPrefixes as string[],
+          citationSources: props.citationSources as any
         }) ?? [])
       ],
       messages = computed(() => {

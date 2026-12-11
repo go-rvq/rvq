@@ -21,6 +21,9 @@ export interface TiptapPluginContext {
   /** citationPrefixes are the prefixes of the keys that typed as text become
    * citations (pub:, sec:…) */
   citationPrefixes?: string[]
+  /** citationSources are the sources of citations of the application (tabs
+   * of the dialog of a citation) */
+  citationSources?: import('./citations').CitationSource[]
   /** annotations are the annotations of the text (the plugin annotations) */
   annotations?: AnnotationsConfig | null
   /** emit tells the field's listeners (the plugin annotations: "annotation") */

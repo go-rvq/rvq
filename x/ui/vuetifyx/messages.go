@@ -378,6 +378,11 @@ type Messages struct {
 	AnnotOpen                   string `json:"annotOpen" i18n:"hint='Editors of a text, annotations: the filter: the open ones.'"`
 	AnnotResolved               string `json:"annotResolved" i18n:"hint='Editors of a text, annotations: the filter: the resolved ones.'"`
 	AnnotStatusResolved         string `json:"annotStatusResolved" i18n:"hint='Editors of a text, annotations: the state of one resolved.'"`
+	CiteTabReference            string `json:"citeTabReference" i18n:"hint='Editors of a text, citations: the tab of the references.'"`
+	CiteSearch                  string `json:"citeSearch" i18n:"hint='Editors of a text, citations: the search of a source.'"`
+	CiteOpen                    string `json:"citeOpen" i18n:"hint='Editors of a text, citations: opens the next level of an item.'"`
+	CiteInText                  string `json:"citeInText" i18n:"hint='Editors of a text, citations: a citation in the text.'"`
+	CiteNothing                 string `json:"citeNothing" i18n:"hint='Editors of a text, citations: no item.'"`
 	AnnotFilterState            string `json:"annotFilterState" i18n:"hint='Editors of a text, annotations: the filter of the state.'"`
 	AnnotFilterAuthor           string `json:"annotFilterAuthor" i18n:"hint='Editors of a text, annotations: the filter of the author.'"`
 	AnnotFilterKind             string `json:"annotFilterKind" i18n:"hint='Editors of a text, annotations: the filter of the kind.'"`
@@ -807,6 +812,11 @@ var Messages_en_US = &Messages{
 	AnnotOpen:                   "Open",
 	AnnotResolved:               "Resolved",
 	AnnotStatusResolved:         "Resolved",
+	CiteTabReference:            "Reference",
+	CiteSearch:                  "Search",
+	CiteOpen:                    "Open",
+	CiteInText:                  "In the text (no brackets, no page)",
+	CiteNothing:                 "Nothing found.",
 	AnnotFilterState:            "State",
 	AnnotFilterAuthor:           "Author",
 	AnnotFilterKind:             "Kind",
@@ -1236,6 +1246,11 @@ var Messages_pt_BR = &Messages{
 	AnnotOpen:                   "Abertas",
 	AnnotResolved:               "Resolvidas",
 	AnnotStatusResolved:         "Resolvida",
+	CiteTabReference:            "Referência",
+	CiteSearch:                  "Buscar",
+	CiteOpen:                    "Abrir",
+	CiteInText:                  "No texto (sem colchetes, sem página)",
+	CiteNothing:                 "Nada encontrado.",
 	AnnotFilterState:            "Estado",
 	AnnotFilterAuthor:           "Autor",
 	AnnotFilterKind:             "Tipo",

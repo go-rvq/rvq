@@ -89,6 +89,21 @@ const attr = (name: string) => ({
   renderHTML: (attrs: Record<string, any>) => (attrs[name] ? {['data-' + name]: attrs[name]} : {})
 })
 
+/** CitationSource is a source of citations of the application (a tab of
+ * the dialog): its name, label, icon, the prefixes of its keys, and the
+ * event (url, event, more of its query) that answers {items: [{key?,
+ * title, subtitle?, next?, icon?}]} for a search (q) at a path (path: the
+ * nexts opened, JSON). */
+export interface CitationSource {
+  name: string
+  label: string
+  icon?: string
+  prefixes: string[]
+  url: string
+  event: string
+  query?: Record<string, string>
+}
+
 /** CitationsStorage is the storage of the citations: the dialog's opener
  * and choices; the names resolved by key; who asks the application for the
  * names of keys (its event "citations"); the prefixes of keys typed as text
@@ -99,6 +114,7 @@ export interface CitationsStorage {
   titles: Record<string, CitationTitle>
   ask: null | ((keys: string[]) => void)
   prefixes: string[]
+  sources: CitationSource[]
   views: Set<() => void>
 }
 
@@ -227,7 +243,7 @@ export const Citation = Node.create({
 export const CitationControl = Extension.create({
   name: 'citations',
   addStorage(): CitationsStorage {
-    return {open: null, items: [], titles: {}, ask: null, prefixes: [], views: new Set()}
+    return {open: null, items: [], titles: {}, ask: null, prefixes: [], sources: [], views: new Set()}
   },
   addOptions() {
     return {
@@ -281,7 +297,8 @@ const citations: TiptapPlugin = {
       return {
         open: null, items: ctx.citations || [], titles: {...(ctx.citationTitles || {})},
         ask: ctx.emit ? (keys) => ctx.emit!('citations', keys) : null,
-        prefixes: ctx.citationPrefixes || [], views: new Set()
+        prefixes: [...(ctx.citationPrefixes || []), ...(ctx.citationSources || []).flatMap((s) => s.prefixes)],
+        sources: ctx.citationSources || [], views: new Set()
       }
     }
   })]

@@ -701,6 +701,16 @@ export interface VxMessages {
   annotResolved: string
   /** Editors of a text, annotations: the state of one resolved. */
   annotStatusResolved: string
+  /** Editors of a text, citations: the tab of the references. */
+  citeTabReference: string
+  /** Editors of a text, citations: the search of a source. */
+  citeSearch: string
+  /** Editors of a text, citations: opens the next level of an item. */
+  citeOpen: string
+  /** Editors of a text, citations: a citation in the text. */
+  citeInText: string
+  /** Editors of a text, citations: no item. */
+  citeNothing: string
   /** Editors of a text, annotations: the filter of the state. */
   annotFilterState: string
   /** Editors of a text, annotations: the filter of the author. */
