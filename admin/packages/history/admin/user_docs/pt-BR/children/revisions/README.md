@@ -9,3 +9,5 @@ recentes às mais antigas.
   mudou entre elas — veja {%= admin.doc("actions/Diff").link %}.
 - Volte a uma revisão com {%= admin.doc("actions/revert").link %}.
 - Veja onde uma revisão foi feita com {%= admin.doc("actions/origin").link %}.
+- Um link com `?highlight=<hash>` destaca uma revisão (em azul; a atual fica em
+  verde) e abre a lista na página em que ela está.

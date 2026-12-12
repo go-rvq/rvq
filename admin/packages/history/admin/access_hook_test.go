@@ -88,3 +88,43 @@ func TestUnknownPaths(t *testing.T) {
 		t.Errorf("unknown paths: %+v", got)
 	}
 }
+
+// A revision told apart (?highlight=<hash>): read from the request (a hash
+// only); how many are newer than it — the page it is on —; of no revision
+// of the record, none.
+func TestHighlight(t *testing.T) {
+	_, mb, mh := setupHistory(t)
+	obj := &histDoc{Title: "A", Body: "<p>one</p>"}
+	save(t, mb, obj, model.ID{})
+	id := mb.MustRecordID(obj)
+	for _, title := range []string{"B", "C"} {
+		obj.Title = title
+		save(t, mb, obj, id)
+	}
+	revs, err := mh.Chain(id.String())
+	if err != nil || len(revs) != 3 {
+		t.Fatalf("the chain: %d %v", len(revs), err)
+	}
+	// the oldest: two newer than it
+	oldest := revs[0]
+	for _, r := range revs {
+		if r.CreatedAt.Before(oldest.CreatedAt) {
+			oldest = r
+		}
+	}
+	if n, ok := mh.newerThan(id.String(), oldest.Hash); !ok || n != 2 {
+		t.Errorf("newer than the oldest: %d %v", n, ok)
+	}
+	if _, ok := mh.newerThan("another", oldest.Hash); ok {
+		t.Error("a revision of another record")
+	}
+	ctx := func(q string) *web.EventContext {
+		return &web.EventContext{R: httptest.NewRequest("GET", "/admin/docs/"+id.String()+"/revisions?"+q, nil)}
+	}
+	if h := highlightOf(ctx(ParamHighlight + "=" + oldest.Hash.String())); h.String() != oldest.Hash.String() {
+		t.Errorf("the hash asked: %s", h)
+	}
+	if h := highlightOf(ctx(ParamHighlight + "=zz")); h != nil {
+		t.Errorf("not a hash: %s", h)
+	}
+}

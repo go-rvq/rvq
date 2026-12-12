@@ -101,6 +101,10 @@ func writeOp(d *Draft, path string) IdeOp {
 // git/compare, git/compare/diff (two refs), git/authors, git/blame,
 // git/file, git/patch. Each as the IDE's own operations
 // ask: seeing the files (a file's, the one given), writing the file.
+// oneCommitOps are the operations of the git of one commit (its query's
+// hash).
+var oneCommitOps = map[string]bool{"git/commit": true, "git/commit/diff": true, "git/file": true, "git/patch": true}
+
 func (h *IDE) serveGit(w http.ResponseWriter, r *http.Request, op string) {
 	allowed := func(o IdeOp, p string) bool { return h.Allowed == nil || h.Allowed(r, o, p) }
 	if !allowed(IdeRead, "") {
@@ -121,6 +125,26 @@ func (h *IDE) serveGit(w http.ResponseWriter, r *http.Request, op string) {
 			if inGit(p) || !allowed(IdeRead, relPath(p)) {
 				ideError(w, http.StatusForbidden, "permission denied")
 				return
+			}
+		}
+		// the commits: their own permission, when asked (IDE.Commits) — an
+		// operation of one commit, its hash: its author sees it —; a commit
+		// not in the draft, brought from its origin
+		hash := ""
+		if oneCommitOps[op] {
+			hash = r.URL.Query().Get("hash")
+			if hash != "" && !commitParamRe.MatchString(hash) {
+				ideError(w, http.StatusBadRequest, "not a commit")
+				return
+			}
+		}
+		if op != "git/branches" && h.Commits != nil && !h.Commits(r, hash) {
+			ideError(w, http.StatusForbidden, "permission denied: the commits")
+			return
+		}
+		if hash != "" {
+			if d, err := h.draft(r); err == nil {
+				_ = d.EnsureCommit(r.Context(), hash)
 			}
 		}
 		s, err := h.server(r)

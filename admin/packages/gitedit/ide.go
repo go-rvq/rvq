@@ -35,6 +35,9 @@ const (
 	// the server —: what it writes asks IdeCreate (a new file) or IdeEdit
 	// (one that is there) too.
 	IdeImport
+	// IdeCommits is seeing the commits (Builder.CommitsPermission): asked
+	// by IDE.Commits, not of a path.
+	IdeCommits
 )
 
 // IdeOps are the ways of changing the files, by the name the IDE is told
@@ -96,6 +99,10 @@ type IDE struct {
 	// Allowed says whether the request may do op on the file at path ("static/a.css";
 	// "" the files as a whole).
 	Allowed func(r *http.Request, op IdeOp, path string) bool
+	// Commits, when set, says whether the request sees the commits — hash,
+	// the commit asked for by an operation of one ("" the history as a
+	// whole) —; nil, whoever sees the files does (go-rvq/rvq#34).
+	Commits func(r *http.Request, hash string) bool
 	// OnWrite, when set, is told of a change of the files allowed (before it
 	// is made): who changes them.
 	OnWrite func(r *http.Request)

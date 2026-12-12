@@ -177,3 +177,17 @@ may not be seen (a denial of `@get` on it), the clone is refused.
 The site's repository is the deploy's (the step **Sync with the local
 development**): a push here is as a publishing — whoever develops brings what
 was published before the next deploy.
+
+## A commit by a link
+
+The editor opens on a commit with `?commit=<hash>` in its address (the whole
+hash or its start, 7 characters at least): the **Git** panel open on it — its
+message, its files, the diff of each. A commit not yet in your draft is
+brought from the repository first.
+
+## Seeing the commits: a permission of its own
+
+An editor may ask a permission of its own to see the commits (the log, a
+commit, its files then, a compare, the blame): **View commits**
+(`!view_commits`). Without it, the Git panel says so; the author of a commit
+always sees it.

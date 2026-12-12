@@ -539,6 +539,32 @@ func (d *Draft) Sync(ctx context.Context) (s Sync, err error) {
 	return
 }
 
+// EnsureCommit makes the commit hash be in the draft: one it has not
+// (pushed to the branch after it was cloned) fetched from its origin.
+func (d *Draft) EnsureCommit(ctx context.Context, hash string) error {
+	if _, err := git(ctx, d.Dir, "cat-file", "-e", hash+"^{commit}"); err == nil {
+		return nil
+	}
+	if _, err := git(ctx, d.Dir, "fetch", "--quiet", "origin"); err != nil {
+		return err
+	}
+	_, err := git(ctx, d.Dir, "cat-file", "-e", hash+"^{commit}")
+	return err
+}
+
+// CommitAuthorEmail is the e-mail of the author of the commit hash of the
+// draft ("" not found).
+func (d *Draft) CommitAuthorEmail(ctx context.Context, hash string) string {
+	if err := d.EnsureCommit(ctx, hash); err != nil {
+		return ""
+	}
+	out, err := git(ctx, d.Dir, "log", "-1", "--format=%ae", hash)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
 // Update brings the commits of the branch into the draft: its own commits
 // rebased on them, the changes not committed kept. A conflict aborts it,
 // leaving the draft as it was.

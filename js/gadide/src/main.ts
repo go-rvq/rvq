@@ -87,6 +87,9 @@ const GadIdeHost = defineComponent({
     mode: { type: String as PropType<"ide" | "git">, default: "ide" },
     // the Settings' tabs shown (panels, formatter, transpile, template); none: all
     settingsTabs: { type: Array as PropType<string[]>, default: () => [] },
+    // a commit (its hash) shown when it opens: the Git panel on it (a link
+    // to a commit: the editor's ?commit=)
+    commit: { type: String, default: "" },
   },
   setup(props) {
     const api = createHttpIdeApi(props.base);
@@ -159,6 +162,7 @@ const GadIdeHost = defineComponent({
               panels: git ? [] : props.panels,
               openPanels: git ? ["changes", "git"] : [],
               settingsTabs: props.settingsTabs,
+              gitCommit: props.commit,
               messages: viaI18n ? undefined : props.messages,
               headerActions: props.headerActions,
               extraPanels: hostPanels,

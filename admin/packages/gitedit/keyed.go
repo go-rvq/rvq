@@ -136,7 +136,7 @@ func (b *Builder) actionsAllowed(r *http.Request, action string) (allowed, decid
 // opActions are the actions of the operations on the files (ActionsOf).
 var opActions = map[IdeOp]string{
 	IdeRead: ActionRead, IdeCreate: ActionCreate, IdeEdit: ActionEdit, IdeRename: ActionRename,
-	IdeMove: ActionMove, IdeDelete: ActionDelete, IdeImport: ActionImport,
+	IdeMove: ActionMove, IdeDelete: ActionDelete, IdeImport: ActionImport, IdeCommits: ActionViewCommits,
 }
 
 // pageURL is the full path p of the page of the editor (with {repo}) for

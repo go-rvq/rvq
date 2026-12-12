@@ -175,3 +175,17 @@ caminho não pode ser visto (uma negação de `@get` nele), o clone é recusado.
 O repositório do site é o mesmo do deploy (passo **Sincronizar com o
 desenvolvimento local**): um push aqui é como uma publicação — quem desenvolve
 traz o que foi publicado antes do próximo deploy.
+
+## Um commit por link
+
+O editor abre direto num commit com `?commit=<hash>` no endereço (o hash
+inteiro ou o começo dele, ao menos 7 caracteres): o painel **Git** aberto
+nele — a mensagem, os arquivos, o diff de cada um. Um commit que ainda não está
+no seu rascunho é buscado do repositório antes.
+
+## Ver os commits: uma permissão própria
+
+Um editor pode exigir uma permissão própria para ver os commits (o log, um
+commit, os arquivos de então, a comparação, o blame): **Ver commits**
+(`!view_commits`). Sem ela, o painel Git diz que falta a permissão; o autor de
+um commit sempre vê o seu.

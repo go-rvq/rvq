@@ -768,3 +768,72 @@ func TestIDEChanges(t *testing.T) {
 		t.Errorf("an unknown route: %d", code)
 	}
 }
+
+// The commits as a permission of their own (CommitsPermission): denied, no
+// history; a commit of another, refused; one of the user's own — made in
+// the repository after the draft was cloned: brought from its origin —,
+// seen; the editor's ?commit= given to the IDE (a hash only).
+func TestIDECommitsPermission(t *testing.T) {
+	var invalid error
+	pb := perm.New().AllowAll()
+	pb.CreatePolicies(perm.PolicyFor(perm.Anybody).WhoAre(perm.Denied).ToDo(perm.Anything).On("admin:/site-files:" + presets.ActionPerm(ActionViewCommits)))
+	h, repo, served, b := appWith(t, &invalid, pb)
+	b.ide.Commits = b.commitsAllowed
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/admin/site-files", nil))
+	call := func(path string) int {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/admin/site-files/ide/api/ide/"+path, nil))
+		return w.Code
+	}
+	// the served repository by its own work tree (its core.worktree another machine's)
+	g := func(args ...string) (string, error) {
+		return git(context.Background(), served, append([]string{"--work-tree=" + served}, args...)...)
+	}
+	first, err := g("rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first = strings.TrimSpace(first)
+	if code := call("git/log?ref=HEAD"); code != 403 {
+		t.Errorf("the log, denied: %d", code)
+	}
+	if code := call("git/commit?hash=" + first); code != 403 {
+		t.Errorf("another's commit: %d", code)
+	}
+	if code := call("git/branches"); code != 200 {
+		t.Errorf("the branches: %d", code)
+	}
+	// a commit of Ana (the user), in the repository after the draft
+	os.WriteFile(filepath.Join(served, "index.gadx"), []byte("by ana\n"), 0o644)
+	for _, args := range [][]string{{"add", "."}, {"-c", "user.name=Ana", "-c", "user.email=ANA@x", "commit", "--quiet", "-m", "hers"}} {
+		if _, err := g(args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hers, _ := g("rev-parse", "HEAD")
+	hers = strings.TrimSpace(hers)
+	if code := call("git/commit?hash=" + hers); code != 200 {
+		t.Errorf("her own commit: %d", code)
+	}
+	if code := call("git/file?hash=" + hers + "&path=index.gadx"); code != 200 {
+		t.Errorf("a file of her own commit: %d", code)
+	}
+	if code := call("git/commit?hash=not-a-hash"); code != 400 {
+		t.Errorf("not a hash: %d", code)
+	}
+	_ = repo
+
+	// the editor on a commit
+	for q, want := range map[string]string{"?commit=" + hers[:12]: `commit="` + hers[:12] + `"`, "?commit=x;y": ""} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/admin/site-files/editor"+q, nil))
+		body := w.Body.String()
+		if want != "" && !strings.Contains(body, "commit=&#39;"+hers[:12]) && !strings.Contains(body, want) {
+			t.Errorf("%s: not given to the IDE", q)
+		}
+		if want == "" && strings.Contains(body, "x;y") {
+			t.Errorf("%s: given", q)
+		}
+	}
+}

@@ -155,6 +155,42 @@ func (mh *ModelHistory) requestRecordKey(ctx *web.EventContext) (string, error) 
 	return key, nil
 }
 
+// ParamHighlight is the parameter of the listing of the revisions that
+// tells one apart (its hash, hex): its row marked, its page the one open.
+const ParamHighlight = "highlight"
+
+// highlightOf is the revision the request asks to be told apart (nil none).
+func highlightOf(ctx *web.EventContext) histmodels.Hash {
+	s := ctx.R.URL.Query().Get(ParamHighlight)
+	if s == "" {
+		s = ctx.R.FormValue(ParamHighlight)
+	}
+	if s == "" || len(s) > 128 {
+		return nil
+	}
+	h, err := decodeHash(s)
+	if err != nil {
+		return nil
+	}
+	return h
+}
+
+// newerThan is how many revisions of the record are newer than its revision
+// hash (false: no such revision of it).
+func (mh *ModelHistory) newerThan(recordKey string, hash histmodels.Hash) (int64, bool) {
+	var at struct{ CreatedAt sql.NullTime }
+	if err := mh.db.Table(mh.table).Select("created_at").Where("hash = ? AND record_key = ?", hash, recordKey).
+		Limit(1).Scan(&at).Error; err != nil || !at.CreatedAt.Valid {
+		return 0, false
+	}
+	var n int64
+	if err := mh.db.Table(mh.table).Where("record_key = ? AND created_at > ?", recordKey, at.CreatedAt.Time).
+		Count(&n).Error; err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
 func decodeHash(s string) (histmodels.Hash, error) {
 	b, err := hex.DecodeString(s)
 	return histmodels.Hash(b), err
@@ -223,7 +259,26 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 		if len(cur) > 0 && bytes.Equal(cur, rev.Hash) {
 			row.SetAttr("class", "bg-success")
 		}
+		// the revision asked to be seen (?highlight=<hash>): told apart
+		if hl := highlightOf(ctx); len(hl) > 0 && bytes.Equal(hl, rev.Hash) {
+			row.SetAttr("class", "bg-info")
+			row.SetAttr("data-history-highlight", true)
+		}
 		return row
+	})
+	// the revision asked to be seen, with no page asked: the page it is on
+	// (its place in the order of the listing, newest first)
+	l.WrapSearchFunc(func(in presets.SearchFunc) presets.SearchFunc {
+		return func(model any, params *presets.SearchParams, ctx *web.EventContext) (any, int, error) {
+			if hl := highlightOf(ctx); len(hl) > 0 && ctx.R.URL.Query().Get("page") == "" && params.PerPage > 0 {
+				if key, err := mh.requestRecordKey(ctx); err == nil {
+					if n, ok := mh.newerThan(key, hl); ok {
+						params.Page = n/params.PerPage + 1
+					}
+				}
+			}
+			return in(model, params, ctx)
+		}
 	})
 
 	// Changed fields: the nested label of what changed in this revision. The

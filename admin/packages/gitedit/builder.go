@@ -8,6 +8,7 @@ import (
 	"github.com/go-rvq/rvq/x/timezone"
 	"io/fs"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +47,11 @@ const (
 	// computer, or downloaded from a URL by the server. What it writes asks
 	// ActionCreate or ActionEdit too.
 	ActionImport = "Import"
+	// ActionViewCommits is seeing the commits of the repository — its log,
+	// a commit, its files then, a compare, a blame (IdeCommits) —, asked only
+	// of an editor that requires it (Builder.CommitsPermission); the author of
+	// a commit always sees it
+	ActionViewCommits = "ViewCommits"
 	// ActionPreview is seeing the site as the draft makes it.
 	ActionPreview = "Preview"
 )
@@ -85,6 +91,10 @@ type Builder struct {
 	// git (another name of it: "owner/slug" of an id); the key itself when
 	// not set.
 	KeyOf func(r *http.Request, gitKey string) (string, bool)
+	// CommitsPermission makes seeing the commits (the Git panel's history)
+	// its own permission (ActionViewCommits, IdeCommits) — not whoever
+	// sees the files —; the author of a commit sees it anyway (go-rvq/rvq#34)
+	CommitsPermission bool
 	// Path is the page's ("/site-files").
 	Path string
 	// Identity is the draft and the author of the request (its user).
@@ -178,13 +188,31 @@ func (b *Builder) title(ctx context.Context) string {
 
 // opPerms are the permissions of the operations on the files.
 var opPerms = map[IdeOp]string{
-	IdeRead:   presets.PermGet,
-	IdeCreate: presets.ActionPerm(ActionCreate),
-	IdeEdit:   presets.ActionPerm(ActionEdit),
-	IdeRename: presets.ActionPerm(ActionRename),
-	IdeMove:   presets.ActionPerm(ActionMove),
-	IdeDelete: presets.ActionPerm(ActionDelete),
-	IdeImport: presets.ActionPerm(ActionImport),
+	IdeRead:    presets.PermGet,
+	IdeCreate:  presets.ActionPerm(ActionCreate),
+	IdeEdit:    presets.ActionPerm(ActionEdit),
+	IdeRename:  presets.ActionPerm(ActionRename),
+	IdeMove:    presets.ActionPerm(ActionMove),
+	IdeDelete:  presets.ActionPerm(ActionDelete),
+	IdeImport:  presets.ActionPerm(ActionImport),
+	IdeCommits: presets.ActionPerm(ActionViewCommits),
+}
+
+// commitsAllowed says whether r sees the commits (IdeCommits; an editor
+// of CommitsPermission): its permission, or — an operation of one commit,
+// hash — its author is the user of r (the e-mails, case aside).
+func (b *Builder) commitsAllowed(r *http.Request, hash string) bool {
+	if b.AllowedOp(r, IdeCommits, "") {
+		return true
+	}
+	if hash == "" {
+		return false
+	}
+	d, author, err := b.Draft(r)
+	if err != nil || author.Email == "" {
+		return false
+	}
+	return strings.EqualFold(d.CommitAuthorEmail(r.Context(), hash), author.Email)
 }
 
 // AllowedOp says whether r may do op on the file (or folder) at p, a path of
@@ -410,6 +438,9 @@ func (b *Builder) Install(p *presets.Builder) error {
 	b.ide.DraftKey = func(r *http.Request) string { key, _ := b.ownerKey(r); return b.repoName(r) + "/" + key }
 	b.ide.DraftOf = func(r *http.Request) (*Draft, error) { d, _, err := b.Draft(r); return d, err }
 	b.ide.Allowed = b.AllowedOp
+	if b.CommitsPermission {
+		b.ide.Commits = b.commitsAllowed
+	}
 	// a write of the IDE: its user a co-author of the next commit
 	b.ide.OnWrite = b.noteEditor
 	b.adminURL = p.GetURIPrefix()
@@ -540,9 +571,21 @@ func (b *Builder) ideComponent(r *http.Request, height string) h.HTMLComponent {
 // ideTag is the IDE of the draft r reaches, its height to be given.
 func (b *Builder) ideTag(r *http.Request) *h.HTMLTagBuilder {
 	base := b.ideBase(r)
-	return h.Tag("vx-gad-ide").Attr("src", base+"gadide.js?"+web.ExeMTime).Attr("css", base+"gadide.css?"+web.ExeMTime).
+	t := h.Tag("vx-gad-ide").Attr("src", base+"gadide.js?"+web.ExeMTime).Attr("css", base+"gadide.css?"+web.ExeMTime).
 		Attr("base", base)
+	// a link to a commit (?commit=<hash>): the Git panel opened on it
+	if c := r.URL.Query().Get(ParamCommit); commitParamRe.MatchString(c) {
+		t.Attr("commit", strings.ToLower(c))
+	}
+	return t
 }
+
+// ParamCommit is the parameter of the address of the editor that opens it
+// on a commit (its hash, 7 to 40 hex digits; another value ignored).
+const ParamCommit = "commit"
+
+// commitParamRe is the hash of a commit, whole or its start.
+var commitParamRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
 // editorFunc is the page of the editor: a header — the admin's brand, the
 // title, the user, the way back to the admin, signing out, the theme — and

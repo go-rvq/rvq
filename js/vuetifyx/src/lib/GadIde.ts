@@ -47,7 +47,9 @@ export default defineComponent({
     // "git": the IDE of a repository, its Changes and Git panels alone
     mode: { type: String, default: 'ide' },
     // the Settings' tabs shown (panels, formatter, transpile, template); none: all
-    settingsTabs: { type: Array, default: () => [] }
+    settingsTabs: { type: Array, default: () => [] },
+    // a commit (its hash) shown when it opens: the Git panel on it
+    commit: { type: String, default: '' }
   },
   setup(props) {
     const comp = shallowRef<Component>()
@@ -71,7 +73,8 @@ export default defineComponent({
         headerActions: props.headerActions,
         extraPanels: props.extraPanels,
         mode: props.mode,
-        settingsTabs: props.settingsTabs
+        settingsTabs: props.settingsTabs,
+        commit: props.commit
       })
     }
   }
