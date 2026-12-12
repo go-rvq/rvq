@@ -1,3 +1,4 @@
+import { createStorage } from './storage'
 import { closerUrlOwnsPopstate } from './closer-url'
 import {
     type App,
@@ -124,6 +125,8 @@ export const plaidPlugin = {
     }
 
     app.config.globalProperties.$closer = createCloser
+    // the browser's localStorage in the templates (storage.ts)
+    app.config.globalProperties.$storage = createStorage()
     app.config.globalProperties.onSaveCallbacks = []
     app.config.globalProperties.presetsListing = null
     app.config.globalProperties.presetsDetailing = null

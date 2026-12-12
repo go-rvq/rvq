@@ -79,8 +79,8 @@ type ModelBuilder struct {
 	menuIcon           string
 	// menuActive, when set, says the item of the model in the menu is the
 	// active one at a page of its own out of its listing (MenuActiveFunc)
-	menuActive func(r *http.Request) bool
-	menuChildren       MenuChildrenFunc
+	menuActive   func(r *http.Request) bool
+	menuChildren MenuChildrenFunc
 	// menuRecordSelector: a record of it chosen in the side menu, its
 	// resources under it (MenuRecordSelector)
 	menuRecordSelector *MenuRecordSelectorConfig

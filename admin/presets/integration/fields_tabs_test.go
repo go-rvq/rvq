@@ -84,3 +84,74 @@ func TestFieldsTabs(t *testing.T) {
 		t.Errorf("the tab in error is not the one open:\n%s", got)
 	}
 }
+
+// Tabs at the side too (TabsLayout, TabsSwitchable), sections between them
+// (TabsSection: one with no tab after it not drawn), counts (Badge: zero
+// none), in lines (TabsWrap); the default as before.
+func TestFieldsTabsLayouts(t *testing.T) {
+	pb := New(i18n.New())
+	pb.Model(&tabsRecord{})
+	title := func(s string) func(context.Context) string { return func(context.Context) string { return s } }
+	group := func(layout TabsLayout, switchable bool) *FieldsGroup {
+		return NewFieldsTabs("Settings",
+			TabsSection("Out").WithTitle(title("Saída")),
+			(&FieldsGroup{Name: "Sending", Title: title("Envio"), Items: FieldsLayout{"Sender", "Prefix"}}).
+				Badge(func(any, *web.EventContext) (int, string) { return 3, "warning" }),
+			TabsSection("Empty").WithTitle(title("Vazia")),
+			TabsSection("In").WithTitle(title("Entrada")),
+			(&FieldsGroup{Name: "Answers", Title: title("Respostas"), Items: FieldsLayout{"Server", "Mailbox"}}).
+				Badge(func(any, *web.EventContext) (int, string) { return 0, "" }),
+		).TabsLayout(layout).TabsSwitchable(switchable)
+	}
+	render := func(g *FieldsGroup) string {
+		fb := NewFieldsBuilder(pb).Model(&tabsRecord{}).Defaults(NewFieldDefaults(WRITE)).Only(g)
+		ctx := &web.EventContext{R: httptest.NewRequest("POST", "/", nil)}
+		return h.MustString(fb.ToComponent(nil, nil, &tabsRecord{}, FieldModeStack{WRITE}, ctx), context.TODO())
+	}
+
+	// the default: a row, as before; the sections dividers, the count
+	got := render(group(TabsHorizontal, false))
+	for _, want := range []string{"{tab: 0}", "border-b", "data-fields-tabs-section='Out'", "data-fields-tabs-section='In'",
+		"title='Saída'", "data-fields-tab-badge='3'", "warning"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("horizontal: no %q:\n%s", want, got)
+		}
+	}
+	for _, not := range []string{"Vazia", "data-fields-tab-badge='0'", ":direction", "locals.vertical", "data-fields-tabs-switch"} {
+		if strings.Contains(got, not) {
+			t.Errorf("horizontal: %q", not)
+		}
+	}
+	if strings.Index(got, "Saída") > strings.Index(got, "Envio") || strings.Index(got, "Entrada") > strings.Index(got, "Respostas") {
+		t.Error("a section not before its tabs")
+	}
+
+	// vertical: from md up, the column; the sections titles there
+	got = render(group(TabsVertical, false))
+	for _, want := range []string{"{tab: 0, vertical: true}", `:direction='(locals.vertical && $vuetify.display.mdAndUp) ? &#39;vertical&#39; : &#39;horizontal&#39;'`,
+		"border-e", "text-overline", ">Saída<", "data-fields-tabs-head"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("vertical: no %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "data-fields-tabs-switch") {
+		t.Error("vertical: a switch not asked for")
+	}
+
+	// switchable: the button, the choice kept by the group's name
+	got = render(group(TabsHorizontal, true))
+	for _, want := range []string{"data-fields-tabs-switch", `vertical: ((v) => v ? v === "v" : false)($storage.get("rvq:tabs:Settings"))}`,
+		`$storage.set("rvq:tabs:Settings", locals.vertical ? &#39;v&#39; : &#39;h&#39;)`, "Tabs at the side", "Tabs on top"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("switchable: no %q:\n%s", want, got)
+		}
+	}
+
+	// in lines
+	got = render(group(TabsWrap, false))
+	for _, want := range []string{"data-fields-tabs-wrap", "flex-wrap: wrap", "{tab: 0}"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("wrap: no %q:\n%s", want, got)
+		}
+	}
+}

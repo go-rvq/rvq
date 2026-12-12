@@ -1,5 +1,7 @@
 package presets
 
+import "github.com/go-rvq/rvq/web"
+
 // FieldContextFunc makes the context of a field of a group of fields
 // (FieldsGroup.FieldContextFunc) before it is drawn — its label hidden
 // (HiddenLabel), read only, disabled… —: after the field's own
@@ -28,6 +30,59 @@ func (g *FieldsGroup) FieldContextFallback(f FieldContextFunc) *FieldsGroup {
 // title.
 func (g *FieldsGroup) Icon(v string) *FieldsGroup {
 	g.icon = v
+	return g
+}
+
+// TabsLayout is how the tabs of a group of tabs (NewFieldsTabs) are laid
+// out.
+type TabsLayout int
+
+const (
+	// TabsHorizontal: a row above the content, scrolled when they do not
+	// fit (the default)
+	TabsHorizontal TabsLayout = iota
+	// TabsVertical: a column at the side of the content — from the md
+	// breakpoint up; below it (a drawer, a phone), a row
+	TabsVertical
+	// TabsWrap: a row above the content, broken into lines when they do
+	// not fit
+	TabsWrap
+)
+
+// TabsLayout lays the tabs of the group out as l (TabsHorizontal,
+// TabsVertical, TabsWrap): with TabsSwitchable, only how they start.
+func (g *FieldsGroup) TabsLayout(l TabsLayout) *FieldsGroup {
+	g.tabsLayout = l
+	return g
+}
+
+// TabsSwitchable gives the tabs of the group a button that switches them
+// between horizontal and vertical, the choice kept in the browser
+// (corejs's $storage: localStorage, by the group's name: TabsStorageKey);
+// its TabsLayout how they start.
+func (g *FieldsGroup) TabsSwitchable(v bool) *FieldsGroup {
+	g.tabsSwitchable = v
+	return g
+}
+
+// TabsStorageKey is the key of the browser's localStorage that keeps how
+// the tabs of the group name are laid out ("v", "h").
+func TabsStorageKey(name string) string { return "rvq:tabs:" + name }
+
+// TabsSection is a title between the tabs of a group of tabs: not a tab
+// (out of the tab chosen); titled as a group is (WithTitle, AutoTitle);
+// one with no tab drawn after it, before the next section, not drawn.
+func TabsSection(name string) *FieldsGroup {
+	return &FieldsGroup{Name: name, section: true}
+}
+
+// TabBadgeFunc is the count of a tab — of the record obj —: n (0 none) and
+// its color ("" the default).
+type TabBadgeFunc func(obj any, ctx *web.EventContext) (n int, color string)
+
+// Badge gives the tab of the group a count, made when the tabs are drawn.
+func (g *FieldsGroup) Badge(f TabBadgeFunc) *FieldsGroup {
+	g.badge = f
 	return g
 }
 

@@ -214,6 +214,9 @@ type Messages struct {
 	ServiceAuthAccessKey  string `i18n:"hint='How a service’s route is reached: an access key.'"`
 	ServiceAuthToken      string `i18n:"hint='How a service’s route is reached: a token given by the service.'"`
 	ServiceAuthBasic      string `i18n:"hint='How a service’s route is reached: HTTP Basic (login and password, or an access key).'"`
+	// the button of the tabs of a group of fields (FieldsGroup.TabsSwitchable)
+	TabsVertical   string `i18n:"hint='Button of a group of tabs: puts the tabs at the side (vertical).'"`
+	TabsHorizontal string `i18n:"hint='Button of a group of tabs: puts the tabs on top (horizontal).'"`
 }
 
 // FormatDateTime writes an instant the way this language does. Falls back to a
@@ -441,6 +444,8 @@ var Messages_en_US = &Messages{
 	ServiceAuthAccessKey:  "access key",
 	ServiceAuthToken:      "token",
 	ServiceAuthBasic:      "HTTP Basic",
+	TabsVertical:          "Tabs at the side",
+	TabsHorizontal:        "Tabs on top",
 }
 
 var DefaultMessages = Messages_en_US
@@ -655,4 +660,6 @@ var Messages_pt_BR = &Messages{
 	ServiceAuthAccessKey:  "chave de acesso",
 	ServiceAuthToken:      "token",
 	ServiceAuthBasic:      "HTTP Basic",
+	TabsVertical:          "Abas na lateral",
+	TabsHorizontal:        "Abas em cima",
 }

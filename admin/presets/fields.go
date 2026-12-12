@@ -485,6 +485,14 @@ type FieldsGroup struct {
 	fieldTab string
 	// icon is the icon of its tab (Icon)
 	icon string
+	// tabsLayout, tabsSwitchable: how its tabs are laid out (TabsLayout),
+	// and whether who uses them may switch it (TabsSwitchable)
+	tabsLayout     TabsLayout
+	tabsSwitchable bool
+	// section: the group is a title between tabs, not a tab (TabsSection)
+	section bool
+	// badge is the count of its tab (Badge)
+	badge TabBadgeFunc
 }
 
 // FieldsCondition says, on the server, whether a group of fields is of the
@@ -1587,9 +1595,26 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		group             *FieldsGroup
 		layout            FieldsLayout
 		vIf, vShow        string
+		// section is the title before it (TabsSection); its title
+		section, sectionTitle string
 	}
 	var tabs []tab
 	var loose FieldsLayout
+	titleOf := func(sub *FieldsGroup) string {
+		switch {
+		case sub.fieldTab != "":
+			// the field as the tab (FieldTab): its label, as the field
+			// translates it
+			return b.GetFieldOrDefault(sub.fieldTab).ContextLabel(info, ctx.Context())
+		case sub.AutoTitle:
+			return b.GroupTitle(info, ctx.Context(), sub.Name)
+		case sub.Title != nil:
+			return sub.Title(ctx.Context())
+		}
+		return ""
+	}
+	// the section the next tab is under
+	var section *FieldsGroup
 	for _, it := range g.Items {
 		sub, ok := it.(*FieldsGroup)
 		if !ok {
@@ -1599,22 +1624,20 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		if !sub.Condition.accepts(obj, ctx) {
 			continue
 		}
-		title := ""
-		switch {
-		case sub.fieldTab != "":
-			// the field as the tab (FieldTab): its label, as the field
-			// translates it
-			title = b.GetFieldOrDefault(sub.fieldTab).ContextLabel(info, ctx.Context())
-		case sub.AutoTitle:
-			title = b.GroupTitle(info, ctx.Context(), sub.Name)
-		case sub.Title != nil:
-			title = sub.Title(ctx.Context())
+		if sub.section {
+			section = sub
+			continue
 		}
+		title := titleOf(sub)
 		layout := sub.Items
 		if sub.Tabs {
 			layout = FieldsLayout{sub}
 		}
 		tab := tab{name: sub.Name, title: title, icon: sub.icon, group: sub, layout: layout}
+		if section != nil {
+			tab.section, tab.sectionTitle = section.Name, titleOf(section)
+			section = nil
+		}
 		if inForm {
 			tab.vIf, tab.vShow = sub.VIf, sub.VShow
 		}
@@ -1630,11 +1653,17 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		}
 		return parentKey + "." + name
 	}
+	// vertical: the tabs at the side (TabsVertical, or as switched), from
+	// the md breakpoint up — JavaScript of the scope
+	capable := g.tabsLayout == TabsVertical || g.tabsSwitchable
+	vertical := "(locals.vertical && $vuetify.display.mdAndUp)"
 	var (
 		heads   []h.HTMLComponent
 		windows []h.HTMLComponent
 		drawn   []int
 		open    = -1
+		// the section of a tab not drawn: before the next drawn
+		carry, carryTitle string
 	)
 	for i, t := range tabs {
 		// before drawing: a field drawn takes its errors (GetRemoveFieldErrors)
@@ -1645,11 +1674,29 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 			}
 			return nil
 		})
+		if t.section != "" {
+			carry, carryTitle = t.section, t.sectionTitle
+		}
 		content := doLayout(t.group, t.layout)
 		if len(content) == 0 {
 			continue
 		}
-		head := v.VTab(h.Text(t.title)).Value(i).Attr("data-fields-tab", i)
+		if carry != "" {
+			heads = append(heads, tabsSectionHead(carry, carryTitle, capable, vertical))
+			carry = ""
+		}
+		var badge h.HTMLComponent
+		if t.group != nil && t.group.badge != nil {
+			if n, color := t.group.badge(obj, ctx); n > 0 {
+				chip := v.VChip(h.Text(fmt.Sprint(n))).Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2").
+					Attr("data-fields-tab-badge", n)
+				if color != "" {
+					chip.Color(color)
+				}
+				badge = chip
+			}
+		}
+		head := v.VTab(h.Text(t.title), badge).Value(i).Attr("data-fields-tab", i)
 		if t.icon != "" {
 			head.PrependIcon(t.icon)
 		}
@@ -1694,8 +1741,14 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 	if open < 0 {
 		open = drawn[0]
 	}
-	tabsHead := v.VTabs(heads...).Attr("v-model", "locals.tab").Color(v.ColorPrimary).Density(v.DensityCompact).
-		Class("border-b")
+	tabsHead := v.VTabs(heads...).Attr("v-model", "locals.tab").Color(v.ColorPrimary).Density(v.DensityCompact)
+	if !capable {
+		tabsHead.Class("border-b")
+	}
+	if g.tabsLayout == TabsWrap {
+		// broken into lines (tabsWrapStyle): no arrows
+		tabsHead.Attr("data-fields-tabs-wrap", true).Attr(":show-arrows", "false")
+	}
 	if inForm {
 		// the tab chosen goes with the form: drawn again by the server, it
 		// stays the open one
@@ -1706,11 +1759,62 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		tabsHead.Attr("@update:model-value", fmt.Sprintf(`(typeof form !== "undefined") && (form[%q] = %s[$event])`,
 			FieldsTabFormKey(g.Name), h.JSONString(names)))
 	}
+	window := v.VWindow(windows...).Attr("v-model", "locals.tab")
+	if !capable {
+		body := h.Div(tabsHead, window).Class("mb-4").Attr("data-fields-tabs", g.Name)
+		if g.tabsLayout == TabsWrap {
+			body.AppendChildren(h.RawHTML(tabsWrapStyle))
+		}
+		return web.Scope(body).LocalsInit(fmt.Sprintf(`{tab: %d}`, open)).Slot("{ locals }")
+	}
+	// the tabs at the side, or on top: a column (sticky) and the content
+	// beside it, or a row above it; the button that switches them
+	tabsHead.Attr(":direction", vertical+" ? 'vertical' : 'horizontal'")
+	headBox := h.Div(tabsHead).Attr(":class", vertical+" ? 'd-flex flex-column border-e me-4 flex-shrink-0' : 'd-flex align-center border-b'").
+		Attr(":style", vertical+" ? {position: 'sticky', top: '72px', alignSelf: 'flex-start', width: '230px'} : {}").
+		Attr("data-fields-tabs-head", true)
+	if g.tabsSwitchable {
+		msgr := MustGetMessages(ctx.Context())
+		key := h.JSONString(TabsStorageKey(g.Name))
+		headBox.AppendChildren(v.VBtn("").Variant(v.VariantText).Size(v.SizeSmall).
+			Attr(":icon", "locals.vertical ? 'mdi-tab' : 'mdi-page-layout-sidebar-left'").
+			Attr(":title", fmt.Sprintf("locals.vertical ? %s : %s", h.JSONString(msgr.TabsHorizontal), h.JSONString(msgr.TabsVertical))).
+			Attr(":class", vertical+" ? 'align-self-end order-first' : 'ms-1'").
+			Attr("v-if", "$vuetify.display.mdAndUp").
+			Attr("@click", "locals.vertical = !locals.vertical; $storage.set("+key+", locals.vertical ? 'v' : 'h')").
+			Attr("data-fields-tabs-switch", true))
+	}
+	start := h.JSONString(g.tabsLayout == TabsVertical)
+	init := fmt.Sprintf(`{tab: %d, vertical: %s}`, open, start)
+	if g.tabsSwitchable {
+		// the choice kept ($storage: corejs's, the browser's localStorage)
+		init = fmt.Sprintf(`{tab: %d, vertical: ((v) => v ? v === "v" : %s)($storage.get(%s))}`,
+			open, start, h.JSONString(TabsStorageKey(g.Name)))
+	}
 	return web.Scope(h.Div(
-		tabsHead,
-		v.VWindow(windows...).Attr("v-model", "locals.tab"),
-	).Class("mb-4").Attr("data-fields-tabs", g.Name)).
-		LocalsInit(fmt.Sprintf(`{tab: %d}`, open)).Slot("{ locals }")
+		headBox,
+		window.Attr(":class", vertical+" ? 'flex-grow-1' : ''").Style("min-width: 0"),
+	).Class("mb-4").Attr(":class", "{'d-flex': "+vertical+"}").Attr("data-fields-tabs", g.Name)).
+		LocalsInit(init).Slot("{ locals }")
+}
+
+// tabsWrapStyle breaks the tabs of TabsWrap into lines.
+const tabsWrapStyle = `<style>[data-fields-tabs-wrap] .v-slide-group__content { flex-wrap: wrap; }` +
+	`[data-fields-tabs-wrap] .v-slide-group__prev, [data-fields-tabs-wrap] .v-slide-group__next { display: none; }</style>`
+
+// tabsSectionHead is the title of a section between tabs (TabsSection): at
+// the side, a small title over the tabs under it; on top, a divider between
+// them, the title its hint. capable: the tabs may be at the side
+// (vertical, JavaScript of the scope).
+func tabsSectionHead(name, title string, capable bool, vertical string) h.HTMLComponent {
+	divider := v.VDivider().Vertical(true).Class("mx-1 my-2").Attr("title", title)
+	if !capable {
+		return h.Div(divider).Class("d-flex").Attr("data-fields-tabs-section", name)
+	}
+	return h.Div(
+		h.Div(h.Text(title)).Class("text-overline text-medium-emphasis px-4 pt-2").Attr("v-if", vertical),
+		h.Div(divider).Class("d-flex").Attr("v-else", true),
+	).Attr("data-fields-tabs-section", name)
 }
 
 // switchComponent draws the switch s: in a form, every case under its
