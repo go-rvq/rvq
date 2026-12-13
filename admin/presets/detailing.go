@@ -189,6 +189,17 @@ func (b *DetailingBuilder) AppendNoticeFunc(f ObjectComponentFunc) *DetailingBui
 	return b
 }
 
+// Notices are the notices of the record obj (AppendNoticeFunc), as atop its
+// detail — for a page that shows the record otherwise (one of its revisions).
+func (b *DetailingBuilder) Notices(obj any, ctx *web.EventContext) (notices h.HTMLComponents) {
+	for _, nf := range b.noticeFuncs {
+		if c := nf(obj, ctx); c != nil {
+			notices = append(notices, c)
+		}
+	}
+	return
+}
+
 func (b *DetailingBuilder) GetPageFunc() web.PageFunc {
 	if b.pageFunc != nil {
 		return b.pageFunc
@@ -682,13 +693,7 @@ func (b *DetailingBuilder) configureForm(f *Form) *Form {
 		f.Body = append(actionsErrors, f.Body)
 	}
 
-	var notices h.HTMLComponents
-	for _, nf := range b.noticeFuncs {
-		if c := nf(obj, ctx); c != nil {
-			notices = append(notices, c)
-		}
-	}
-	if len(notices) > 0 {
+	if notices := b.Notices(obj, ctx); len(notices) > 0 {
 		f.Body = append(notices, f.Body)
 	}
 

@@ -84,6 +84,7 @@ func (mh *ModelHistory) installChild() {
 	mh.mb.AddChild(child)
 	mh.configChildListing(child)
 	mh.configChildDetailing(child)
+	mh.installRevisionView(child)
 	mh.installOriginAction(child)
 	mh.installRevertConfirm(child)
 }
@@ -165,7 +166,11 @@ func highlightOf(ctx *web.EventContext) histmodels.Hash {
 	if s == "" {
 		s = ctx.R.FormValue(ParamHighlight)
 	}
-	if s == "" || len(s) > 128 {
+	if s == "" {
+		// the reference of a comparison is told apart as well
+		return referenceOf(ctx)
+	}
+	if len(s) > 128 {
 		return nil
 	}
 	h, err := decodeHash(s)
@@ -314,7 +319,9 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 		SetI18nLabel(func(c context.Context) string { return getMessages(c).Hash }).
 		ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 			rev := field.Obj.(*histmodels.Revision)
-			return h.Td(h.Code(shortHash(rev.Hash)))
+			// its comparison with the reference (or the current one)
+			return h.Td(h.Div(h.Code(shortHash(rev.Hash)), mh.compareRowButton(child, rev, ctx)).
+				Class("d-flex align-center").Style("white-space:nowrap"))
 		})
 	l.Field("Creator").SetI18nLabel(func(c context.Context) string { return getMessages(c).Author })
 	// where the author made it from: the place and the address, the browser on
@@ -377,6 +384,10 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 				Attr("@click", onclick.Go())
 		}).
 		ComponentFunc(func(selectedIds []string, ctx *web.EventContext) (h.HTMLComponent, error) {
+			// one, with a reference: compared with it
+			if ref := referenceOf(ctx); len(selectedIds) == 1 && len(ref) > 0 {
+				selectedIds = append([]string{ref.String()}, selectedIds...)
+			}
 			if len(selectedIds) != 2 {
 				return v.VAlert(h.Text(msgr(ctx).SelectTwoHint)).Type("warning").Variant(v.VariantTonal), nil
 			}
@@ -393,13 +404,12 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 
 }
 
-// configChildDetailing makes /<parent>/{id}/revisions/{hash} render the revision
-// **compared with the current record** — the same view the row's "compare with
-// current" used to open. So the revision detail is the comparison (Current |
-// Revision, with whole-record and per-field/partial revert), not a static
-// snapshot; the separate compare action is therefore not needed.
+// configChildDetailing makes /<parent>/{id}/revisions/{hash} the detail of
+// the revision: the record as it was then (installRevisionView: its bar, its
+// fields), where its author made it from; compared with the others by its
+// action Compare (go-rvq/rvq#35).
 func (mh *ModelHistory) configChildDetailing(child *presets.ModelBuilder) {
-	child.Detailing("Origin", "Snapshot")
+	child.Detailing("Info", "Origin", "Snapshot")
 
 	// Fetch the revision through our own table-qualified query. gorm2op's default
 	// Fetch does state.DB.First(&Revision{}), and First appends ORDER BY on the
@@ -420,19 +430,6 @@ func (mh *ModelHistory) configChildDetailing(child *presets.ModelBuilder) {
 		}
 		*(obj.(*histmodels.Revision)) = *rev
 		return nil
-	})
-
-	child.Detailing().Field("Snapshot").ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
-		rev := field.Obj.(*histmodels.Revision)
-		cur, err := mh.latestHash(rev.RecordKey)
-		if err != nil {
-			return v.VAlert(h.Text(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
-		}
-		comp, cerr := mh.compare(rev.RecordKey, rev.Hash, cur, ctx)
-		if cerr != nil {
-			return v.VAlert(h.Text(cerr.Error())).Type(v.TypeError).Variant(v.VariantTonal)
-		}
-		return comp
 	})
 }
 
@@ -482,8 +479,14 @@ func (mh *ModelHistory) applied(rev *histmodels.Revision) (any, error) {
 	}
 	obj := mh.mb.NewModel()
 	id.SetTo(obj)
-	if err := mh.db.First(obj).Error; err != nil {
-		return nil, err
+	// deleted softly too (in the trash): its fields not of the history
+	if err := mh.db.Unscoped().First(obj).Error; err != nil {
+		// gone: the revision's fields alone
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+		obj = mh.mb.NewModel()
+		id.SetTo(obj)
 	}
 	m, err := fieldMap(rev)
 	if err != nil {

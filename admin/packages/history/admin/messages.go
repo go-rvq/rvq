@@ -63,6 +63,17 @@ type Messages struct {
 	NoHunks           string `i18n:"label='No hunks', hint='Shown when a field is the same as now.'"`
 	NoChanges         string `i18n:"hint='Shown when the revisions compared do not differ.'"`
 	Invert            string `i18n:"label='Invert comparison', hint='Button that swaps the two sides of a comparison.'"`
+	// RevisionDetail heads the detail of a revision: the record as it was.
+	RevisionDetail string `i18n:"label='Revision detail', hint='Start of the bar atop the detail of a revision (its hash, when, by whom follow).'"`
+	// RecordDeleted says, atop the detail of a revision, that the record is
+	// deleted; RecordDeletedAt, when and by whom (%s, %s).
+	RecordDeleted   string `i18n:"label='Record deleted', hint='Shown atop the detail of a revision of a record that was deleted.'"`
+	RecordDeletedAt string `i18n:"label='Record deleted: when', hint='The same, with when (first %s) and by whom (second %s).'"`
+	// CompareRevisions is the action of the detail of a revision that opens
+	// the revisions with it as the reference; CompareReference, the button
+	// of a revision there that compares it with the reference.
+	CompareRevisions string `i18n:"label='Compare with other revisions', hint='Button atop the detail of a revision: the revisions, this one the reference.'"`
+	CompareReference string `i18n:"label='Compare with the reference', hint='Button of a revision that compares it with the reference revision.'"`
 }
 
 var (
@@ -109,6 +120,11 @@ var (
 		NoHunks:           "This field is identical to the current value.",
 		NoChanges:         "No differences between the selected revisions.",
 		Invert:            "Invert comparison",
+		RevisionDetail:    "Revision detail",
+		RecordDeleted:     "This record was deleted.",
+		RecordDeletedAt:   "This record was deleted on %s by %s.",
+		CompareRevisions:  "Compare with other revisions",
+		CompareReference:  "Compare with the reference",
 	}
 
 	Messages_pt_BR = &Messages{
@@ -154,6 +170,11 @@ var (
 		NoHunks:           "Este campo é idêntico ao valor atual.",
 		NoChanges:         "Sem diferenças entre as revisões selecionadas.",
 		Invert:            "Inverter comparação",
+		RevisionDetail:    "Detalhe da revisão",
+		RecordDeleted:     "Este registro foi excluído.",
+		RecordDeletedAt:   "Este registro foi excluído em %s por %s.",
+		CompareRevisions:  "Comparar com outras revisões",
+		CompareReference:  "Comparar com a referência",
 	}
 )
 

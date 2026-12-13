@@ -49,10 +49,10 @@ type ModelHistory struct {
 	subPaths     map[string]func(obj any) []FieldPath
 	// access says whether the user of a request may read the history of a
 	// record (Access); nil: whoever reaches the model's routes
-	access func(ctx *web.EventContext, recordKey string) error
-	fieldCodecs  map[string]FieldContentCodec
-	fieldLangs   map[string]string
-	fetcher      presets.FetchFunc
+	access      func(ctx *web.EventContext, recordKey string) error
+	fieldCodecs map[string]FieldContentCodec
+	fieldLangs  map[string]string
+	fetcher     presets.FetchFunc
 
 	table      string
 	resolved   []string

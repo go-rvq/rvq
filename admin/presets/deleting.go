@@ -181,8 +181,9 @@ func (b *ListingBuilder) deleteConfirmation(ctx *web.EventContext) (r web.EventR
 		doDelete.Query(name, web.Var(extraQueries[name]))
 	}
 
+	// the portal asked, else the admin's dialog
 	b.mb.p.Dialog().
-		SetTargetPortal(targetPortal).
+		SetValidTargetPortalName(targetPortal).
 		Respond(ctx, &r, vue.UserComponent(
 			vx.VXDialog().
 				Density(DensityCompact).
