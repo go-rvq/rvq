@@ -573,6 +573,26 @@ func (h *ModelHistory) Record(obj any, creatorID uuid.UUID, creator string, r *h
 	return h.createRevision(obj, creatorID, creator, originOf(r))
 }
 
+// Unchanged says whether obj is as its last revision is — what Record
+// would not record —, and that revision's hash; nothing recorded. obj must
+// be loaded whole, as for Record. A record of no revision is not.
+func (h *ModelHistory) Unchanged(obj any) (histmodels.Hash, bool, error) {
+	snap, _, err := h.snapshot(obj)
+	if err != nil {
+		return nil, false, err
+	}
+	recordKey := h.mb.MustRecordID(obj).String()
+	last, err := h.latestHash(recordKey)
+	if err != nil || last == nil {
+		return nil, false, err
+	}
+	changed, err := h.changedFields(recordKey, last, snap)
+	if err != nil {
+		return nil, false, err
+	}
+	return last, len(changed) == 0, nil
+}
+
 // RecordDeletion records the deletion of obj — deleted outside the admin's
 // forms: by a site, a job, a command —: a revision of its own (EventDeleted),
 // its snapshot obj as it was — loaded whole, as for Record —, with who deleted

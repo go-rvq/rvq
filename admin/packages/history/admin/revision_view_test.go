@@ -80,3 +80,28 @@ func TestRevisionViewOfDeletedRecord(t *testing.T) {
 		t.Errorf("the reference told apart: %s", got)
 	}
 }
+
+// Unchanged: a record as its last revision, that revision's hash; changed
+// since, not; nothing recorded either way.
+func TestUnchanged(t *testing.T) {
+	db, mb, mh := setupHistory(t)
+	obj := &histDoc{Title: "A", Body: "<p>one</p>"}
+	save(t, mb, obj, model.ID{})
+	revs, _ := mh.Chain(mb.MustRecordID(obj).String())
+	last, ok, err := mh.Unchanged(obj)
+	if err != nil || !ok || last.String() != revs[0].Hash.String() {
+		t.Fatalf("as its revision: %s %v %v", last, ok, err)
+	}
+	obj.Title = "B"
+	if _, ok, err := mh.Unchanged(obj); err != nil || ok {
+		t.Errorf("changed: %v %v", ok, err)
+	}
+	var n int64
+	db.Table(mh.Table()).Count(&n)
+	if n != 1 {
+		t.Errorf("recorded: %d revisions", n)
+	}
+	if _, ok, _ := mh.Unchanged(&histDoc{ID: 99, Title: "X"}); ok {
+		t.Error("a record of no revision")
+	}
+}
