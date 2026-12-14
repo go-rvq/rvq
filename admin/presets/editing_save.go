@@ -40,6 +40,11 @@ func (b *EditingBuilder) doUpdate(
 		return perm.PermissionDenied
 	}
 
+	// saved otherwise (CanSaveFunc): not by this form
+	if !b.CanSave(obj, EDIT, ctx) {
+		return b.saveRefused(obj, EDIT, ctx, ErrUpdateRecordNotAllowed)
+	}
+
 	// Before ANY validation: what the form says is only worth validating if it
 	// was written over the record as it stands now — this compares the record as
 	// it was when the form was rendered against the record today.

@@ -118,6 +118,11 @@ func (b *EditingBuilder) doCreate(
 		return &vErr
 	}
 
+	// saved otherwise (CanSaveFunc): not by this form — of its values, read
+	if !b.CanSave(obj, NEW, ctx) {
+		return b.saveRefused(obj, NEW, ctx, ErrCreateRecordNotAllowed)
+	}
+
 	if b.preSaveCallback != nil {
 		if d, e := b.preSaveCallback(ctx, obj); e != nil {
 			err = e

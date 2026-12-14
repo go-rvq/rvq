@@ -28,6 +28,8 @@ type EditingBuilder struct {
 	hiddenFuncs         []ObjectComponentFunc
 	sidePanel           ObjectComponentFunc
 	actionsFunc         ObjectComponentFunc
+	canSaveFunc         CanSaveFunc
+	canSaveHintFunc     CanSaveHintFunc
 	topRightActionsFunc ObjectComponentFunc
 	editingTitleFunc    EditingTitleComponentFunc
 	onChangeAction      OnChangeActionFunc
@@ -251,6 +253,68 @@ func (b *EditingBuilder) AppendHiddenFunc(v ObjectComponentFunc) (r *EditingBuil
 	b.hiddenFuncs = append(b.hiddenFuncs, v)
 	return b
 }
+
+// CanSaveFunc says whether obj may be saved by the form of mode (NEW, the
+// creation; EDIT, the edit).
+type CanSaveFunc func(obj any, mode FieldMode, ctx *web.EventContext) bool
+
+// CanSaveHintFunc says why obj is not saved by the form of mode: where it is
+// saved instead. "" none.
+type CanSaveHintFunc func(obj any, mode FieldMode, ctx *web.EventContext) string
+
+// CanSaveFunc says, of each record and form (NEW, the creation; EDIT, the
+// edit), whether the form saves it. One that does not keeps its form — its
+// fields, its page, its address, the Edit of the detail — without the Save
+// (nor, in the creation, the "save and keep editing" beside it), and the save
+// it is sent is refused: ErrUpdateRecordNotAllowed (EDIT), right after the
+// permission is checked, or ErrCreateRecordNotAllowed (NEW), once its values
+// are read. For a record saved otherwise — by a component of its own, say a
+// table that saves page by page. Unset, every record is saved.
+//
+// Not EditingRestriction nor SetEditingDisabled: those take the whole edit
+// away (no form, no Edit).
+func (b *EditingBuilder) CanSaveFunc(v CanSaveFunc) (r *EditingBuilder) {
+	b.canSaveFunc = v
+	return b
+}
+
+// CanSaveHintFunc says why a record CanSaveFunc refuses is not saved by its
+// form: shown in the place of the Save, and the message of a save refused.
+func (b *EditingBuilder) CanSaveHintFunc(v CanSaveHintFunc) (r *EditingBuilder) {
+	b.canSaveHintFunc = v
+	return b
+}
+
+// CanSave says whether obj may be saved by the form of mode (CanSaveFunc).
+func (b *EditingBuilder) CanSave(obj any, mode FieldMode, ctx *web.EventContext) bool {
+	return b.canSaveFunc == nil || b.canSaveFunc(obj, mode, ctx)
+}
+
+// canSaveHint is why obj is not saved by the form of mode; "" none.
+func (b *EditingBuilder) canSaveHint(obj any, mode FieldMode, ctx *web.EventContext) string {
+	if b.canSaveHintFunc == nil {
+		return ""
+	}
+	return b.canSaveHintFunc(obj, mode, ctx)
+}
+
+// saveRefused is the error of a save CanSaveFunc refuses: its hint, when it
+// has one, as its message; cause (ErrUpdateRecordNotAllowed,
+// ErrCreateRecordNotAllowed) what errors.Is matches.
+func (b *EditingBuilder) saveRefused(obj any, mode FieldMode, ctx *web.EventContext, cause error) error {
+	if hint := b.canSaveHint(obj, mode, ctx); hint != "" {
+		return &saveRefusedError{msg: hint, cause: cause}
+	}
+	return cause
+}
+
+type saveRefusedError struct {
+	msg   string
+	cause error
+}
+
+func (e *saveRefusedError) Error() string { return e.msg }
+func (e *saveRefusedError) Unwrap() error { return e.cause }
 
 func (b *EditingBuilder) ActionsFunc(v ObjectComponentFunc) (r *EditingBuilder) {
 	b.actionsFunc = v

@@ -38,6 +38,30 @@ c.WrapCreateFunc(...)
 - Multiple named forms: `m.Editing(name, ...)` lets a model have more than one
   edit form (e.g. a change-password sub-form).
 - Save flow: `SaveFunc` / `WrapSaveFunc`; the create flow uses `CreateFunc`.
+- Saved otherwise: `CanSaveFunc(func(obj any, mode presets.FieldMode, ctx
+  *web.EventContext) bool)` says, of each record and form — `NEW` the creation,
+  `EDIT` the edit —, whether the form saves it. One that does not keeps its form
+  (its fields, its page, its address, the Edit of the detail) without the Save —
+  nor, in the creation, the "save and keep editing" beside it —, and the save it
+  is sent anyway is refused: `ErrUpdateRecordNotAllowed` in the edit (right after
+  the permission is checked), `ErrCreateRecordNotAllowed` in the creation (once
+  its values are read). For a record a component of its own saves — a table that
+  saves page by page, say. `CanSave(obj, mode, ctx)` is the decision.
+  `CanSaveHintFunc(func(obj any, mode presets.FieldMode, ctx *web.EventContext)
+  string)` says where it is saved instead: shown in the place of the Save (an
+  icon and its tooltip) and the message of a save refused.
+
+  ```go
+  e.CanSaveFunc(func(obj any, mode presets.FieldMode, ctx *web.EventContext) bool {
+      return mode != presets.EDIT // the edit: by its table
+  })
+  e.CanSaveHintFunc(func(obj any, mode presets.FieldMode, ctx *web.EventContext) string {
+      return "Saved by the table's Save page."
+  })
+  ```
+
+  Not `EditingRestriction` / `SetEditingDisabled`: those take the whole edit
+  away (no form, no Edit); this one, only its saving.
 - Fields can be `HiddenField(...)`, laid out in rows/sections, and validated.
 
 ## Detailing

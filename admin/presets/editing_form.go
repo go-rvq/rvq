@@ -256,7 +256,16 @@ func (b *EditingBuilder) ConfigureForm(f *Form) *Form {
 		}
 	}
 
-	if !disableUpdateBtn {
+	if !disableUpdateBtn && !b.CanSave(f.Obj, f.b.mode, f.b.ctx) {
+		// saved otherwise (CanSaveFunc): where, in the place of the Save
+		if hint := b.canSaveHint(f.Obj, f.b.mode, f.b.ctx); hint != "" {
+			f.PrimaryAction = VIcon("mdi-content-save-off-outline").
+				Attr("v-tooltip:bottom", h.JSONString(hint)).
+				Attr("aria-label", hint).
+				Attr("data-save-hint", true).
+				Class("text-medium-emphasis mx-2")
+		}
+	} else if !disableUpdateBtn {
 		f.PrimaryAction = b.SaveBtn(f.b.ctx, f.b.id, f.b.mode != NEW, f.Portal)
 		// a new one: beside it, saved and its edit opened in the same place,
 		// where it may be edited
