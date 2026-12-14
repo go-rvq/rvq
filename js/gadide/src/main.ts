@@ -159,6 +159,8 @@ const GadIdeHost = defineComponent({
               workspace: workspace.value,
               dark: dark.value,
               runMode: "none",
+              // a workspace read only (gad's ide.NewFS): nothing done with its files
+              readonly: !!(workspace.value as Workspace & { readonly?: boolean }).readonly,
               panels: git ? [] : props.panels,
               openPanels: git ? ["changes", "git"] : [],
               settingsTabs: props.settingsTabs,
