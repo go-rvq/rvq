@@ -444,6 +444,10 @@ func (b *Builder) itemsOf(ctx *web.EventContext, path string, f *Field) ([]EnumI
 	if f == nil {
 		return nil, nil
 	}
+	if f.DirChoice != nil {
+		// the directories found: never what a hook answers
+		return b.dirChoiceItems(f)
+	}
 
 	if f.Enum == nil {
 		if b.enumItems == nil {
@@ -504,6 +508,8 @@ func New() *Builder {
 			FileType:    FileComponentFunc,
 			ImageType:   FileComponentFunc,
 			AddressType: AddressComponentFunc,
+			// drawn as the select of its options (fieldFunc: an enum of its own)
+			DirChoiceType: EnumComponentFunc,
 		},
 		displays: defaultDisplays(),
 	}
@@ -530,6 +536,10 @@ func (b *Builder) TypeFunc(name string) (ComponentFunc, bool) {
 func (b *Builder) fieldFunc(c *Context) (ComponentFunc, bool) {
 	if c.Field.ReadOnly {
 		return ReadOnlyComponentFunc, true
+	}
+	if c.Field.HasDirFields() {
+		// a directory and the fields of its own
+		return b.dirChoiceForm, true
 	}
 	if c.Field.Enum != nil && c.Field.Enum.Options {
 		// the field's own `[options=…]`: a select, whatever its type

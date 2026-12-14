@@ -335,6 +335,24 @@
 //	    key, the class chosen: `{gridLayout: {columns: 3}}`. In the schema it is
 //	    a record with a field per class, so a path goes through the class:
 //	    `posts.layout.gridLayout.columns`.
+//	  - A `dirChoice` is a choice of a DIRECTORY (DirChoiceType): its options
+//	    are the directories a glob finds in the FS the application gives
+//	    (Builder.DirChoiceFS — the one its VM imports from), never the disk:
+//
+//	        [label="Formato", path="catalog/*/", include="*/card.gadx",
+//	         ignore="_*,.*", entry="card.gadx", fields="format.gad:Fields",
+//	         default="catalog/abnt"]
+//	        format dirChoice
+//
+//	    `include` and `ignore` filter them, the module of the `fields` file
+//	    of each (Builder.DirChoiceModule) labels and orders it (its `label`,
+//	    its `order`) and names the class of its own fields, drawn under the
+//	    select and switching with it. The value is the path chosen — of one
+//	    with `fields`, `{"path": "catalog/abnt", "fields": {…}}` (DirValue)
+//	    —; a path not offered is refused, and Builder.ResolveDirChoice
+//	    imports the `entry` of only one that is. Every path is clean and
+//	    relative (no `..`, nothing absolute, no `\`); without a FS the form
+//	    says it has no options.
 //	  - A type only the application knows is named by Builder.TypeOf, asked
 //	    first for every field of a single type: it answers the component the
 //	    field is drawn with (registered with Builder.Type).

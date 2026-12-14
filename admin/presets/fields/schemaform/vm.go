@@ -985,6 +985,13 @@ func options(f *Field, rawMeta gad.Object) error {
 			continue
 		}
 		switch k := kv.K.ToString(); k {
+		case MetaDirPath, MetaDirInclude, MetaDirIgnore, MetaDirEntry, MetaDirFields, MetaDirDefault:
+			if f.Type == DirChoiceType {
+				if err := dirChoiceMeta(f, k, kv.V); err != nil {
+					return err
+				}
+				continue
+			}
 		case MetaAccept, MetaMaxSize:
 			if err := fileMeta(f, kv.K.ToString(), kv.V); err != nil {
 				return err
@@ -1054,6 +1061,9 @@ func options(f *Field, rawMeta gad.Object) error {
 			return fmt.Errorf("%s: a record has no options; only a value has", MetaOptions)
 		}
 		target.Enum = e
+	}
+	if err := checkDirChoice(f); err != nil {
+		return err
 	}
 	// (choices, whatever the order of the meta: no limits)
 	for _, l := range []*Field{f, f.Range} {

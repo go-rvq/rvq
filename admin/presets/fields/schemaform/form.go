@@ -105,6 +105,9 @@ type Decoder struct {
 	// of options is not fetched — any value taken —: the page's check.
 	PageOptions map[string][]EnumItem
 	NoFetch     bool
+	// DirOptions are the directories a dirChoice offers (Builder.DirChoices):
+	// the forms of their own fields; nil, none — a value refused.
+	DirOptions func(f *Field) ([]DirOption, error)
 
 	issues   []Issue
 	warnings []Warning
@@ -269,6 +272,8 @@ func (d *Decoder) field(f *Field, raw any, path string) any {
 		return d.list(f, raw, path)
 	case f.Schema != nil && f.Schema.Choice:
 		return d.choice(f, raw, path)
+	case f.HasDirFields():
+		return d.dirChoice(f, raw, path)
 	case f.Schema != nil:
 		sub, _ := raw.(map[string]any)
 		// an optional card left blank — a form posts its inputs, empty —

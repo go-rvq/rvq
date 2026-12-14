@@ -1,6 +1,8 @@
 package schemaform
 
 import (
+	"io/fs"
+
 	"github.com/gad-lang/gad"
 )
 
@@ -42,6 +44,10 @@ type Builder struct {
 	choiceAsName bool
 	// mapsKey is the Google Maps key of the addresses (MapsKey).
 	mapsKey MapsKeyFunc
+	// dirFS and dirModule are the FS a dirChoice finds its directories in
+	// and its importer (DirChoiceFS, DirChoiceModule).
+	dirFS     fs.FS
+	dirModule DirModuleFunc
 }
 
 // TypeOfFunc says what a field's type is, for a type the schema cannot name by
@@ -104,7 +110,7 @@ func (b *Builder) TypeReader(name string, f TypeReader) *Builder {
 // Decoder is the form's reader of schema (Decoder) with the types this
 // builder reads (TypeReader).
 func (b *Builder) Decoder(schema *Schema) *Decoder {
-	return &Decoder{Schema: schema, Types: b.readers}
+	return &Decoder{Schema: schema, Types: b.readers, DirOptions: b.dirOptions()}
 }
 
 // Types are the registered type names, FormType included.

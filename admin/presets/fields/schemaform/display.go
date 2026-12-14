@@ -157,6 +157,9 @@ func compactCell(comp h.HTMLComponent, title string) h.HTMLComponent {
 // list of values shows the label of the one held, and whatever is left shows
 // as text. A read view never refuses a value for its type.
 func (b *Builder) displayFieldFunc(c *Context) ComponentFunc {
+	if c.Field.DirChoice != nil {
+		return b.showDirChoice
+	}
 	draw, registered := b.DisplayFunc(c.Field.Type)
 	if registered && c.Field.Type != DefaultType {
 		return draw

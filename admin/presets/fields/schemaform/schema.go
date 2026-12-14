@@ -176,6 +176,9 @@ func (e *Enum) ModuleKey(name string) string {
 // Field is one entry of a form.
 type Field struct {
 	Name string
+	// DirChoice is what a dirChoice field (DirChoiceType) declares: where
+	// its directories are found.
+	DirChoice *DirChoice
 	// Type names the component that renders it — DefaultType when the schema
 	// left it out, FormType when the field is an interface of its own.
 	Type string
