@@ -4,6 +4,7 @@ package schemaform
 
 import (
 	"fmt"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
@@ -27,14 +28,16 @@ func (b *Builder) dirChoiceForm(c *Context) h.HTMLComponent {
 	fieldsPath := join(c.Path, DirValueFields)
 
 	items := make([]map[string]string, len(opts))
-	empties := map[string]h.RawHTML{}
+	// the fields of each a record begins with, its class's defaults: a JS
+	// object by path
+	var empties []string
 	forms := make([]h.HTMLComponent, 0, len(opts))
 	for i, o := range opts {
 		items[i] = map[string]string{"value": o.Path, "title": o.Label, "subtitle": o.Path}
 		if o.Fields == nil {
 			continue
 		}
-		empties[o.Path] = h.RawHTML(emptyItemJS(o.Fields))
+		empties = append(empties, fmt.Sprintf("%s: %s", h.JSONString(o.Path), emptyItemJS(o.Fields)))
 		fc := &Context{
 			Field: &Field{Name: DirValueFields, Type: FormType, Schema: o.Fields},
 			Value: fieldsValue,
@@ -65,7 +68,7 @@ func (b *Builder) dirChoiceForm(c *Context) h.HTMLComponent {
 		Attr(":model-value", chosen).
 		Attr("@update:model-value", fmt.Sprintf(
 			"(v) => { const o = %[1]s || {}; %[1]s = v ? {%[2]q: v, %[3]q: o.%[2]s === v && o.%[3]s || (%[4]s)[v] || {}} : null }",
-			c.Value, DirValuePath, DirValueFields, h.JSONString(empties)))
+			c.Value, DirValuePath, DirValueFields, "{"+strings.Join(empties, ", ")+"}"))
 
 	return h.Div(append([]h.HTMLComponent{sel}, forms...)...).Class("mb-3")
 }

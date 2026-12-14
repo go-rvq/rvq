@@ -275,7 +275,9 @@ func TestDirChoiceFields(t *testing.T) {
 
 	// the form: the select, and the fields of abnt under it while chosen
 	got := render(t, b, dirFieldsSrc)
-	for _, want := range []string{"catalog/plain", "ABNT NBR 6029", "Cidade", "Colunas", `=== "catalog/abnt"`} {
+	// the fields chosen begin with the class's defaults (columns 2)
+	for _, want := range []string{"catalog/plain", "ABNT NBR 6029", "Cidade", "Colunas", `=== "catalog/abnt"`,
+		`{"catalog/abnt": {"city": "", "columns": 2}}`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("form without %q", want)
 		}
