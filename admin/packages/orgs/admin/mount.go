@@ -2,6 +2,7 @@ package admin
 
 import (
 	"net/http"
+	"sync"
 
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/gorm2op"
@@ -63,7 +64,12 @@ func ScopeToOrg(mb *presets.ModelBuilder) {
 						if tbl := statementTable(state.DB); tbl != "" {
 							col = tbl + `.organizacao_id`
 						}
-						state.DB = state.DB.Where(col+" = ?", id)
+						if IsGlobalRecords(mb) {
+							// its own and the shared ones (GlobalRecords)
+							state.DB = state.DB.Where(col+" IN ?", []uuid.UUID{id, uuid.Nil})
+						} else {
+							state.DB = state.DB.Where(col+" = ?", id)
+						}
 					}
 					return nil
 				})
@@ -153,4 +159,38 @@ func OrgIDFromRequest(r *http.Request) (uuid.UUID, bool) {
 		}
 	}
 	return uuid.Nil, false
+}
+
+// globalRecords are the models whose reads under an organization also find
+// the records of none (GlobalRecords).
+var globalRecords sync.Map
+
+// GlobalRecords makes the reads of mb under an organization (ScopeToOrg) find
+// also the records of no organization — OrganizacaoID the nil UUID —: records
+// shared by all of them, as the currencies an application seeds. Shown and
+// chosen in every organization; the model says who may change them
+// (IsGlobalRecord).
+func GlobalRecords(mb *presets.ModelBuilder) { globalRecords.Store(mb, true) }
+
+// IsGlobalRecords says the reads of mb find the records of no organization
+// too (GlobalRecords).
+func IsGlobalRecords(mb *presets.ModelBuilder) bool {
+	_, ok := globalRecords.Load(mb)
+	return ok
+}
+
+// IsGlobalRecord says obj is a record of no organization: its OrganizacaoID
+// the nil UUID (GlobalRecords).
+func IsGlobalRecord(obj any) bool {
+	v, err := reflectutils.Get(obj, "OrganizacaoID")
+	if err != nil {
+		return false
+	}
+	switch id := v.(type) {
+	case uuid.UUID:
+		return id == uuid.Nil
+	case interface{ UUID() uuid.UUID }:
+		return id.UUID() == uuid.Nil
+	}
+	return false
 }

@@ -107,3 +107,36 @@ func TestMountUnderOrgPathAndScope(t *testing.T) {
 		t.Errorf("org A listing must not show org B's Beta Item")
 	}
 }
+
+// GlobalRecords: the listing under an organization shows its records and
+// those of none — never another organization's.
+func TestGlobalRecords(t *testing.T) {
+	b, db, child := newMountTestAdmin(t)
+	GlobalRecords(child)
+
+	me := uuid.New()
+	orgA := &models.Organizacao{Nome: "Alpha SA", OwnerID: model.UUID(me)}
+	orgB := &models.Organizacao{Nome: "Beta Ltda", OwnerID: model.UUID(me)}
+	db.Create(orgA)
+	db.Create(orgB)
+	db.Create(&sampleModel{OrganizacaoID: orgA.ID, Nome: "Alpha Item"})
+	db.Create(&sampleModel{OrganizacaoID: orgB.ID, Nome: "Beta Item"})
+	global := &sampleModel{Nome: "Global Item"}
+	db.Create(global)
+
+	href := strings.Replace(child.Info().ListingHref(), "{parent_0_id}", orgA.ID.String(), 1)
+	r := multipartestutils.NewMultipartBuilder().PageURL(href).EventFunc(actions.ReloadList).BuildEventFuncRequest()
+	r = r.WithContext(context.WithValue(r.Context(), login.UserKey, &fakeUser{id: me}))
+	w := httptest.NewRecorder()
+	b.ServeHTTP(w, r)
+	body := w.Body.String()
+	if !strings.Contains(body, "Alpha Item") || !strings.Contains(body, "Global Item") {
+		t.Errorf("org A listing: its own and the global ones")
+	}
+	if strings.Contains(body, "Beta Item") {
+		t.Errorf("org A listing must not show org B's Beta Item")
+	}
+	if !IsGlobalRecord(global) || IsGlobalRecord(&sampleModel{OrganizacaoID: orgA.ID}) {
+		t.Errorf("IsGlobalRecord")
+	}
+}
