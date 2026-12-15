@@ -1,6 +1,10 @@
 package helper
 
 import (
+	"context"
+	"strings"
+
+	h "github.com/go-rvq/htmlgo"
 	"net/url"
 	"testing"
 
@@ -34,5 +38,12 @@ func TestRecordSelect_Many(t *testing.T) {
 	}
 	if got := value(RecordSelect(mb).Value("2")); got != `"2"` {
 		t.Errorf("one = %s", got)
+	}
+
+	// a form's v-model given: the value after it (the last binds)
+	sel := RecordSelect(mb).Value("2").Attr(web.VField("Type", "2")...).Component(ctx)
+	out := h.MustString(sel, context.Background())
+	if vm, mv := strings.Index(out, "v-model="), strings.Index(out, ":model-value="); vm < 0 || mv < vm {
+		t.Errorf("the value before the v-model: %s", out)
 	}
 }

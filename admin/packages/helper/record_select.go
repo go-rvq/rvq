@@ -132,6 +132,12 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 		sel.Readonly(true)
 	}
 	chipsOf(sel, b.mb, b.parents, b.many, false)
+	// the attributes given (a form's v-model, say) before the value: of the
+	// two the last binds the select's, and the form's is not set yet when it
+	// is drawn
+	if len(b.attrs) > 0 {
+		sel.Attr(b.attrs...)
+	}
 	if b.many {
 		sel.Many(true)
 		sel.Attr(":model-value", h.JSONString(b.chosenMany(ctx, sel, enc)))
@@ -140,9 +146,6 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 	}
 	if b.onChange != "" {
 		sel.Attr("@update:model-value", b.onChange)
-	}
-	if len(b.attrs) > 0 {
-		sel.Attr(b.attrs...)
 	}
 	return sel
 }

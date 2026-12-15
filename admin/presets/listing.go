@@ -1440,6 +1440,12 @@ func newQueryWithFieldToggleOrderBy(query url.Values, fieldName string) url.Valu
 }
 
 func (b *ListingBuilder) openListingDialogForSelection(ctx *web.EventContext) (r web.EventResponse, err error) {
+	// a selection is opened from a form — one in the dialog of an action,
+	// often —: in a portal of its own (ListingDialogPortalName), not the
+	// dialog's, which it would take the place of
+	if ctx.R.FormValue(ParamTargetPortal) == "" {
+		ctx.R.Form.Set(ParamTargetPortal, ListingDialogPortalName)
+	}
 	lcb := b.ListingComponentBuilderCtx(ctx).SetSelection(true)
 	ctx.R.Form.Set(ParamOverlay, actions.Dialog.String())
 	var body h.HTMLComponent
