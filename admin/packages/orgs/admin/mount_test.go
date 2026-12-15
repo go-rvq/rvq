@@ -160,3 +160,27 @@ func TestGlobalRecords(t *testing.T) {
 		t.Errorf("the global record changed by an organization: %+v", after)
 	}
 }
+
+// The organization stamped on a record whose OrganizacaoID is a uuid.UUID or
+// a type of its (model.UUID, the people's): it was not set on the latter.
+func TestSetOrgID(t *testing.T) {
+	id := uuid.New()
+	plain := &sampleModel{}
+	setOrgID(plain, id)
+	if plain.OrganizacaoID != id {
+		t.Errorf("uuid.UUID: %v", plain.OrganizacaoID)
+	}
+	type base struct{ OrganizacaoID model.UUID }
+	typed := &struct {
+		base
+		Nome string
+	}{}
+	setOrgID(typed, id)
+	if uuid.UUID(typed.OrganizacaoID) != id {
+		t.Errorf("model.UUID (embedded): %v", typed.OrganizacaoID)
+	}
+	setOrgID(&struct{ Nome string }{}, id) // none: untouched, no panic
+	if IsGlobalRecord(typed) {
+		t.Error("a model.UUID of an organization: global")
+	}
+}

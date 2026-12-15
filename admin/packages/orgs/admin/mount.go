@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"net/http"
+	"reflect"
 	"sync"
 
 	"github.com/go-rvq/rvq/admin/presets"
@@ -45,7 +46,7 @@ func ScopeToOrg(mb *presets.ModelBuilder) {
 			// is refused, never made the organization's
 			global := IsGlobalRecords(mb) && IsGlobalRecord(obj) && !mb.MustRecordID(obj).IsZero()
 			if id, ok := OrgIDFromRequest(ctx.R); ok && !global {
-				reflectutils.Set(obj, "OrganizacaoID", id)
+				setOrgID(obj, id)
 			}
 			in(obj, ctx)
 		}
@@ -224,4 +225,30 @@ func IsGlobalRecord(obj any) bool {
 		return id.UUID() == uuid.Nil
 	}
 	return false
+}
+
+// setOrgID stamps obj's OrganizacaoID with id: a uuid.UUID, or a type of its
+// (model.UUID — the people's —) converted. A model with none, untouched.
+func setOrgID(obj any, id uuid.UUID) {
+	v := reflect.ValueOf(obj)
+	for v.Kind() == reflect.Ptr {
+		if v.IsNil() {
+			return
+		}
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return
+	}
+	f := v.FieldByName("OrganizacaoID")
+	if !f.IsValid() || !f.CanSet() {
+		return
+	}
+	idv := reflect.ValueOf(id)
+	switch {
+	case idv.Type().AssignableTo(f.Type()):
+		f.Set(idv)
+	case idv.Type().ConvertibleTo(f.Type()):
+		f.Set(idv.Convert(f.Type()))
+	}
 }
