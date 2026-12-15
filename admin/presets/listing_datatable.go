@@ -293,7 +293,8 @@ func (lcb *ListingComponentBuilder) BuildTable(ctx *web.EventContext, sr *Search
 		SelectionParamName(ParamSelectedIds).
 		SelectedCountLabel(msgr.ListingSelectedCountNotice).
 		SelectableColumnsBtn(selectColumnsBtn).
-		ClearSelectionLabel(msgr.ListingClearSelection)
+		ClearSelectionLabel(msgr.ListingClearSelection).
+		SelectionActions(b.selectionActions(ctx)...)
 
 	// the icons of the rows (the actions Inline), at the left of their menu
 	if f := b.RowButtons(ctx, tempPortal); f != nil {
@@ -621,9 +622,13 @@ func (lcb *ListingComponentBuilder) actionsComponent(
 		}
 	}
 
-	// Render bulk actions
+	// the bulk actions are of the records marked: in the bar of the
+	// selection (selectionActions), not here — but one that runs with none
+	// marked (AllowEmpty), of the listing
 	for _, ba := range b.availableBulkActions(ctx) {
-		actionBtns = append(actionBtns, ba.Button(ctx))
+		if ba.AllowEmpty() {
+			actionBtns = append(actionBtns, ba.Button(ctx))
+		}
 	}
 
 	// Render actions
@@ -744,5 +749,20 @@ func (b *ListingBuilder) ReloadScript(ctx *web.EventContext) string {
 func (b *ListingBuilder) reloadCallback(ctx *web.EventContext) (cb *web.Callback) {
 	cb = new(web.Callback)
 	cb.AddScript(b.reloadURI(ctx))
+	return
+}
+
+// selectionActions are the buttons of the bulk actions of the records marked
+// — every one but those that run with none marked (AllowEmpty): in the bar
+// of the selection of the table, shown only while one is marked.
+func (b *ListingBuilder) selectionActions(ctx *web.EventContext) (out []h.HTMLComponent) {
+	if IsListingSelectMany(ctx) {
+		return nil
+	}
+	for _, ba := range b.availableBulkActions(ctx) {
+		if !ba.AllowEmpty() {
+			out = append(out, ba.Button(ctx))
+		}
+	}
 	return
 }

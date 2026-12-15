@@ -21,6 +21,25 @@ Highlights: `SearchFunc` / `WrapSearchFunc`, `OrderableFields`,
 (`UpdateForm` / `UpdateFunc`). Columns are built from the fields layout (with
 nested/grouped headers when the layout has sections).
 
+### Listing actions, bulk actions, row actions
+
+Each kind of action has its place, so who reads the page tells what an action
+works on:
+
+| Kind | Works on | Where | When |
+|---|---|---|---|
+| listing action (`l.Action`) | the listing or the model: New, Import, Export | the bar of the page, by the title | always |
+| bulk action (`l.BulkAction`) | the records marked | the bar of the selection, over the table | only with a record marked |
+| row action (the row's menu ⋮, `RowMenu`) | one record | at the end of its row | always |
+
+The bar of the selection shows the count of the records marked, the bulk
+actions — the first three as buttons, the others in its menu ⋮ — and the
+clear of the selection; it stays in sight scrolling the table, and is not
+there while none is marked. A bulk action is never in the bar of the page:
+one that also runs with none marked (`SetAllowEmpty(true)`) works on the
+listing, and is drawn there. An action that should work on every record of
+the filter when none is marked is a listing action, not a bulk one.
+
 ## Editing & Creating
 
 The edit form. `Creating` is derived from `Editing` (the create form).

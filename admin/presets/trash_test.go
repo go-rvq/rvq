@@ -239,3 +239,22 @@ func TestTrailingFieldsAfterOnly(t *testing.T) {
 		t.Errorf("out of the trash: %v", got)
 	}
 }
+
+// The bulk actions are of the records marked: their buttons in the bar of
+// the selection of the table (selectionActions) — of the mode of the
+// listing —; one that runs with none marked (AllowEmpty) is of the listing,
+// not there.
+func TestSelectionActions(t *testing.T) {
+	_, mb, _ := trashApp()
+	l := mb.Listing()
+	l.BulkAction("recalculate").SetAllowEmpty(true)
+	if got := len(l.selectionActions(trashCtx("/admin/trash-records"))); got != 2 {
+		t.Errorf("out of the trash: %d buttons, want 2 (publish, export)", got)
+	}
+	if got := len(l.selectionActions(trashCtx("/admin/trash-records?tab=trash"))); got != 2 {
+		t.Errorf("in the trash: %d buttons, want 2 (restore, export)", got)
+	}
+	if !l.BulkAction("recalculate").AllowEmpty() || l.BulkAction("publish").AllowEmpty() {
+		t.Error("AllowEmpty")
+	}
+}

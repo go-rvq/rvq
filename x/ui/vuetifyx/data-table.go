@@ -49,8 +49,11 @@ type DataTableBuilder struct {
 	loadMoreLabel      string
 	loadMoreURL        string
 	// e.g. {count} records are selected.
-	selectedCountLabel   string
-	clearSelectionLabel  string
+	selectedCountLabel  string
+	clearSelectionLabel string
+	// selectionActions are the actions on the records marked (the bulk
+	// actions): in the bar of the selection, shown only with one marked
+	selectionActions     []h.HTMLComponent
 	onClearSelectionFunc OnClearSelectionFunc
 	tfootChildren        []h.HTMLComponent
 	selectableColumnsBtn h.HTMLComponent
@@ -160,6 +163,18 @@ func (b *DataTableBuilder) SelectedCountLabel(v string) (r *DataTableBuilder) {
 	b.selectedCountLabel = v
 	return b
 }
+
+// SelectionActions sets the actions on the records marked — the bulk
+// actions —: drawn in the bar of the selection, over the table, shown only
+// while one is marked; the first three as buttons, the others in its menu.
+func (b *DataTableBuilder) SelectionActions(v ...h.HTMLComponent) (r *DataTableBuilder) {
+	b.selectionActions = v
+	return b
+}
+
+// selectionActionsMax are the actions of the bar of the selection shown as
+// buttons; the others go in its menu.
+const selectionActionsMax = 3
 
 func (b *DataTableBuilder) ClearSelectionLabel(v string) (r *DataTableBuilder) {
 	b.clearSelectionLabel = v
@@ -637,15 +652,43 @@ func (b *DataTableBuilder) Write(c *h.Context) (err error) {
 		vtable.Density(b.density)
 	}
 
+	// the bar of the selection: the count, the actions on the records
+	// marked (the first as buttons, the others in a menu), the clear; over
+	// the table, kept in sight scrolling, only while one is marked
+	bar := h.Div(h.Span("").Children(selectedCountNotice...).Class("rvq-selection-bar__count text-body-2 me-2"))
+	shown := b.selectionActions
+	if len(shown) > selectionActionsMax {
+		shown = shown[:selectionActionsMax]
+	}
+	for _, a := range shown {
+		bar.AppendChildren(a)
+	}
+	if more := b.selectionActions[len(shown):]; len(more) > 0 {
+		var items []h.HTMLComponent
+		for _, a := range more {
+			items = append(items, v.VListItem(a))
+		}
+		bar.AppendChildren(v.VMenu(
+			web.Slot(
+				v.VBtn("").Icon("mdi-dots-vertical").Variant(v.VariantText).Size(v.SizeSmall).Attr("v-bind", "props"),
+			).Name("activator").Scope("{ props }"),
+			v.VList(items...).Density(v.DensityCompact),
+		))
+	}
+	bar.AppendChildren(
+		v.VSpacer(),
+		v.VBtn(b.clearSelectionLabel).
+			Variant("plain").
+			Size("small").
+			On("click", onClearSelection),
+	)
+	// (v-show on a wrapper: the d-flex of the bar, !important, would win
+	// over its display: none)
+	bar.Class("d-flex flex-wrap align-center ga-1 px-3 py-1 bg-blue-lighten-5 rounded")
+
 	table := web.Scope(
-		h.Div(
-			selectedCountNotice,
-			v.VBtn(b.clearSelectionLabel).
-				Variant("plain").
-				Size("small").
-				On("click", onClearSelection),
-		).
-			Class("bg-grey-lighten-3 text-center pt-2 pb-2").
+		h.Div(bar).Class("rvq-selection-bar").
+			Style("position: sticky; top: 0; z-index: 2").
 			Attr("v-show", "locals.selected_count > 0"),
 		vtable,
 	).Slot("{ locals }").LocalsInit(fmt.Sprintf(` { selected_count : %v , loadmore : false }`, len(selected)))

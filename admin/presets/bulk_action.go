@@ -164,6 +164,11 @@ func (b *BulkActionBuilder) SetComponentHandler(componentHandler BulkActionCompo
 	return b
 }
 
+// AllowEmpty says the action runs with no record marked: on the listing,
+// not on a selection — its button in the bar of the page, not in the bar
+// of the selection.
+func (b *BulkActionBuilder) AllowEmpty() bool { return b.allowEmpty }
+
 func (b *BulkActionBuilder) SetAllowEmpty(v bool) *BulkActionBuilder {
 	b.allowEmpty = v
 	return b
