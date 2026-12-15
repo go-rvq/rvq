@@ -46,4 +46,10 @@ func TestRecordSelect_Many(t *testing.T) {
 	if vm, mv := strings.Index(out, "v-model="), strings.Index(out, ":model-value="); vm < 0 || mv < vm {
 		t.Errorf("the value before the v-model: %s", out)
 	}
+
+	// with no label: none on the select, its dialog's title still
+	out = h.MustString(RecordSelect(mb).Label("Tipo").HiddenLabel(true).Component(ctx), context.Background())
+	if strings.Contains(out, "label='Tipo'") || !strings.Contains(out, "dialog-title='Tipo'") {
+		t.Errorf("hidden label: %s", out)
+	}
 }

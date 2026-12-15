@@ -35,7 +35,9 @@ type RecordSelectBuilder struct {
 	values   []string
 	onChange string
 	readonly bool
-	attrs    []any
+	// hiddenLabel: drawn with no label (HiddenLabel)
+	hiddenLabel bool
+	attrs       []any
 }
 
 // RecordSelect is the choice of a record of mb.
@@ -52,6 +54,14 @@ func (b *RecordSelectBuilder) Label(v string) *RecordSelectBuilder {
 // Parents are the records the model's are under (its listing's address).
 func (b *RecordSelectBuilder) Parents(ids ...model.ID) *RecordSelectBuilder {
 	b.parents = ids
+	return b
+}
+
+// HiddenLabel draws it with no label — as presets' FieldContext.HiddenLabel:
+// in a cell of a table, the column's heading is it —; its dialog keeps it
+// as its title.
+func (b *RecordSelectBuilder) HiddenLabel(v bool) *RecordSelectBuilder {
+	b.hiddenLabel = v
 	return b
 }
 
@@ -118,10 +128,13 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 		configuror = enc.Configure(b.mb.Listing(), searcher, configuror)
 	}
 	msgs := GetMessages(ctx.Context())
-	sel := vx.VXSelectOne().Label(label).ItemValue("ID").ItemText("Text").ItemsSearcher(searcher).
+	sel := vx.VXSelectOne().ItemValue("ID").ItemText("Text").ItemsSearcher(searcher).
 		Dialog(true).DialogTexts(label, msgs.SelectorSelect, msgs.SelectorChange, msgs.SelectorSearch,
 		msgs.SelectorNoItems, msgs.SelectorClose).
 		ItemTexts(msgs.SelectorOpen, msgs.SelectorRemove)
+	if !b.hiddenLabel {
+		sel.Label(label)
+	}
 	if configuror != nil {
 		configuror(sel)
 	}
