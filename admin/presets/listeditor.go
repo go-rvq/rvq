@@ -91,6 +91,9 @@ const (
 	ListEditorMoveRefField = "__moveRef"
 	ListEditorMoveAfter    = "after"
 	ListEditorMoveBefore   = "before"
+	// ListEditorMaxMoves is the most moves of a patch of a list: each one
+	// goes over the list (a request is not to make the save quadratic).
+	ListEditorMaxMoves = 1000
 )
 
 const (

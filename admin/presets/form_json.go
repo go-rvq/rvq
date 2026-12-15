@@ -443,6 +443,9 @@ func (r *FormJSON) patch(f *FieldBuilder, key string, ops map[string]any, unknow
 		}
 		return m, nil
 	}
+	if len(moves) > ListEditorMaxMoves {
+		return &FormJSONError{Path: key + "." + FormJSONPatchMove, Msg: fmt.Sprintf("more than %d moves", ListEditorMaxMoves)}
+	}
 	moved := map[string]bool{}
 	for j, raw := range moves {
 		path := fmt.Sprintf("%s.%s[%d]", key, FormJSONPatchMove, j)

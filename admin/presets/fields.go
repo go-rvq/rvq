@@ -1165,14 +1165,15 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 
 	type placed struct {
 		obj  any
-		form int // its index in the form; -1 a record's not posted
+		form int    // its index in the form; -1 a record's not posted
+		key  string // its primary key (itemKey), once
 	}
 	var (
 		start, end, foreign []placed
 		inPlace             = make([]placed, len(existing))
 	)
 	for i, it := range existing {
-		inPlace[i] = placed{obj: it, form: -1}
+		inPlace[i] = placed{obj: it, form: -1, key: itemKey(it, pks)}
 	}
 
 	i := 0
@@ -1197,7 +1198,7 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 		if verr2 := f.nested.FieldsBuilder().SetObjectFields(opts, childFromObj, target, pf, removeDeletedAndSort, modifiedIndexes, ctx); verr2.HaveErrors() {
 			verr.Merge(verr2)
 		}
-		p := placed{obj: target, form: i}
+		p := placed{obj: target, form: i, key: itemKey(target, pks)}
 		switch {
 		case at >= 0:
 			inPlace[at] = p
@@ -1214,12 +1215,17 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 	final := append(append(append(append([]placed{}, start...), inPlace...), end...), foreign...)
 
 	// the moves, in the form's order: an item of the record to the start, the
-	// end, or after / before another by its key
+	// end, or after / before another by its key (ListEditorMaxMoves at most)
+	moves := 0
 	for form := 0; form < i; form++ {
 		ik := fmt.Sprintf("%s[%d]", fieldFormKey, form)
 		where := vals.Get(ik + "." + ListEditorMoveField)
 		if where == "" {
 			continue
+		}
+		if moves++; moves > ListEditorMaxMoves {
+			verr.FieldError(fieldFormKey, fmt.Sprintf("more than %d moves", ListEditorMaxMoves))
+			break
 		}
 		from := -1
 		for at, p := range final {
@@ -1231,7 +1237,7 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 			continue
 		}
 		p := final[from]
-		if itemKey(p.obj, pks) == "" || len(existing) == 0 {
+		if _, ofRecord := byKey[p.key]; p.key == "" || !ofRecord {
 			verr.FieldError(ik, "not an item of the record: not moved")
 			continue
 		}
@@ -1249,7 +1255,7 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 			ref := strings.Join(parts, "\x00")
 			to = -1
 			for at, q := range final {
-				if itemKey(q.obj, pks) == ref {
+				if q.key == ref {
 					to = at
 					if where == ListEditorMoveAfter {
 						to++

@@ -543,3 +543,17 @@ func TestFormJSONEmbeddedFile(t *testing.T) {
 		}
 	}
 }
+
+// More moves than ListEditorMaxMoves: refused.
+func TestFormJSONPatchMaxMoves(t *testing.T) {
+	app, _ := jsonApp(t)
+	var moves []any
+	for i := 0; i <= presets.ListEditorMaxMoves; i++ {
+		moves = append(moves, map[string]any{"ID": i + 1, "to": "end"})
+	}
+	_, err := presets.FormValuesOf(&app.GetModel(&Product{}).Editing().FieldsBuilder,
+		map[string]any{"Items": map[string]any{"$move": moves}})
+	if err == nil || !strings.Contains(err.Error(), "more than") {
+		t.Errorf("moves over the limit: %v", err)
+	}
+}
