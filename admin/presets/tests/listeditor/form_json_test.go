@@ -462,6 +462,10 @@ func TestNewFromKeyword(t *testing.T) {
 	}
 	app.GetModel(&Product{}).Listing().NewFromKeyword("Name")
 	body := page()
+	// the text typed in its search box (kept in vars), else the address'
+	if !strings.Contains(body, "presetsListingSearch") {
+		t.Error("the search box keeps nothing of what is typed")
+	}
 	if !strings.Contains(body, presets.ParamNewValues) || !strings.Contains(body, "Zed") {
 		i := strings.Index(body, "presets_New")
 		t.Errorf("the New without the text searched: %s", body[max(0, i-200):min(len(body), i+400)])

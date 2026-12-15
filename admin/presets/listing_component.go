@@ -1,7 +1,6 @@
 package presets
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -191,6 +190,8 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 						HideDetails(true).
 						SingleLine(true).
 						ModelValue(ctx.R.URL.Query().Get("keyword")).
+						Attr(listingSearchAttr, GetPortalID(ctx.R)).
+						Attr("@update:model-value", listingSearchKeep(GetPortalID(ctx.R))).
 						Attr("@keyup.enter", web.Plaid().
 							ClearMergeQuery("page").
 							Query("keyword", web.Var("[$event.target.value]")).
@@ -286,6 +287,8 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 								HideDetails(true).
 								SingleLine(true).
 								ModelValue(ctx.R.URL.Query().Get("keyword")).
+								Attr(listingSearchAttr, GetPortalID(ctx.R)).
+								Attr("@update:model-value", listingSearchKeep(GetPortalID(ctx.R))).
 								Attr("@keyup.enter", web.Plaid().
 									URL(ctx.R.RequestURI).
 									Query("keyword", web.Var("[$event.target.value]")).
@@ -471,12 +474,12 @@ func (lcb *ListingComponentBuilder) itemFormHosts(ctx *web.EventContext) *ItemFo
 		EventFunc(actions.New).
 		Query(ParamTargetPortal, newPortal).
 		Query(ParamOverlay, overlay)
-	// the text searched, in the field it fills (NewFromKeyword)
+	// the text searched, in the field it fills (NewFromKeyword): the one in
+	// the search box when the New is opened — typed and not searched yet too
+	// —, else the address' (the last search)
 	if field := b.mb.listing.newFromKeyword; field != "" {
-		if kw := strings.TrimSpace(ctx.R.URL.Query().Get("keyword")); kw != "" {
-			data, _ := json.Marshal(map[string]any{field: kw})
-			newLoad.Query(ParamNewValues, string(data))
-		}
+		newLoad.Query(ParamNewValues, web.Var(newFromKeywordJS(field, GetPortalID(ctx.R),
+			strings.TrimSpace(ctx.R.URL.Query().Get("keyword")))))
 	}
 	hosts.New = FormHost(ListingNewScope, newPortal, newLoad).
 		OnSave(reload)
@@ -512,4 +515,30 @@ func (lcb *ListingComponentBuilder) hostForms(ctx *web.EventContext, comp h.HTML
 	// isso (ver itemFormHosts), e assim o formulário abre no mesmo portal do
 	// detalhe, dentro do conteúdo.
 	return FormHosts(h.HTMLComponents{comp}, hosts.Detail, hosts.Edit, hosts.New)
+}
+
+// listingSearchAttr marks the search box of a listing (its portal's id).
+const listingSearchAttr = "data-listing-search"
+
+// listingSearchVar is the key in `vars` of the text typed in the search box
+// of the listing of the portal portalID (listingSearchKeep): the New of the
+// listing reads it (newFromKeywordJS) — a template reaches `vars`, not the
+// page.
+func listingSearchVar(portalID string) string {
+	return "presetsListingSearch" + portalID
+}
+
+// listingSearchKeep is the handler of the search box that keeps what is
+// typed in it in `vars` (listingSearchVar).
+func listingSearchKeep(portalID string) string {
+	return fmt.Sprintf("vars[%s] = $event", h.JSONString(listingSearchVar(portalID)))
+}
+
+// newFromKeywordJS is the JS of the values of the New of a listing whose
+// search fills field (NewFromKeyword): the text typed in its search box —
+// searched or not yet —, else searched (the address'); none, "".
+func newFromKeywordJS(field, portalID, searched string) string {
+	k := h.JSONString(listingSearchVar(portalID))
+	return fmt.Sprintf(`(((%s in vars) ? vars[%s] : %s) || "").trim() ? JSON.stringify({[%s]: (((%s in vars) ? vars[%s] : %s) || "").trim()}) : ""`,
+		k, k, h.JSONString(searched), h.JSONString(field), k, k, h.JSONString(searched))
 }

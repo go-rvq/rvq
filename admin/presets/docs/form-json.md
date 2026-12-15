@@ -204,6 +204,8 @@ presets.NewForm(mb).Portal("my-portal").PortalComponent()
 - The New of a listing (its **+**, also in the dialog a select chooses a
   record in) takes the text searched when the listing says which field it
   fills: `mb.Listing().NewFromKeyword("Name")` — who searched "Ana" and found
-  none creates it with the name already in. In a dialog, a search draws the
+  none creates it with the name already in — the text typed in the search
+  box, searched (Enter) or not yet (kept in `vars`, which the New's loader
+  reads). In a dialog, a search draws the
   bar again with the host of its New around it (`actionsWithNewHost`): the
   New opens by the address as it is then, with the text searched.
