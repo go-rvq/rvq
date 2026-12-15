@@ -2,6 +2,7 @@ package listeditor
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"mime/multipart"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	. "github.com/go-rvq/rvq/admin/presets/integration"
@@ -337,6 +339,11 @@ func TestNewValues(t *testing.T) {
 		t.Error("a JSON the form does not take: filled in")
 	}
 
+	// its portal in a form of its own
+	if portal := h.MustString(presets.NewForm(mb).Portal("p1").PortalComponent(), context.Background()); !strings.Contains(portal, "go-plaid-scope") ||
+		!strings.Contains(portal, `name='p1'`) || !strings.Contains(portal, ":form") {
+		t.Errorf("the portal: %s", portal)
+	}
 	js := presets.NewForm(mb).Values(map[string]any{"Name": "Ana"}).Portal("p1").OnSave("done($ID$)").Go()
 	for _, want := range []string{actions.New, presets.ParamNewValues, `\"Name\":\"Ana\"`, "p1", presets.ParamPostChangeCallback} {
 		if !strings.Contains(js, want) {
@@ -555,5 +562,23 @@ func TestFormJSONPatchMaxMoves(t *testing.T) {
 		map[string]any{"Items": map[string]any{"$move": moves}})
 	if err == nil || !strings.Contains(err.Error(), "more than") {
 		t.Errorf("moves over the limit: %v", err)
+	}
+}
+
+// The listing of a dialog drawn again by a search: its bar with the host of
+// its New around it (its own scope: a portal drawn apart reaches none of the
+// content's), the New opened with the text searched.
+func TestUpdateListingDialogNewHost(t *testing.T) {
+	app, _ := jsonApp(t)
+	app.GetModel(&Product{}).Listing().NewFromKeyword("Name")
+	q := url.Values{web.EventFuncIDName: {actions.UpdateListingDialog}, "keyword": {"Zed"}, presets.ParamPortalID: {"_p1"}}
+	r := httptest.NewRequest(http.MethodPost, "/admin/products?"+q.Encode(), nil)
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, r)
+	body := w.Body.String()
+	for _, want := range []string{presets.ListingNewScope, presets.ParamNewValues, "Zed"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the bar drawn again without %q", want)
+		}
 	}
 }

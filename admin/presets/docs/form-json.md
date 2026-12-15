@@ -185,9 +185,13 @@ POST …?__execute_event__=presets_Create   (multipart/form-data)
 presets.NewForm(mb).
 	Parents(orgID).
 	Values(map[string]any{"Name": "Ana", "Document": "123"}).
-	Portal("my-portal").        // a web.Portal of the caller's (not the dialog it opens from)
+	Portal("my-portal").        // a portal of the caller's (not the dialog it opens from)
 	OnSave("reload($ID$)").     // run after it is saved; $ID$, its id
 	Go()
+
+// the portal, placed by the caller: in a form of its own, so the New saves
+// its fields alone (a portal inside a dialog shares the dialog's form)
+presets.NewForm(mb).Portal("my-portal").PortalComponent()
 ```
 
 - `ParamNewValues` (`new_values`): the JSON of the address of the New
@@ -200,4 +204,6 @@ presets.NewForm(mb).
 - The New of a listing (its **+**, also in the dialog a select chooses a
   record in) takes the text searched when the listing says which field it
   fills: `mb.Listing().NewFromKeyword("Name")` — who searched "Ana" and found
-  none creates it with the name already in.
+  none creates it with the name already in. In a dialog, a search draws the
+  bar again with the host of its New around it (`actionsWithNewHost`): the
+  New opens by the address as it is then, with the text searched.

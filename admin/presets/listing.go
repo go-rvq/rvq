@@ -1548,11 +1548,13 @@ func (b *ListingBuilder) updateListingDialog(ctx *web.EventContext) (r web.Event
 			dataTableAdditions,
 		).
 		// Refresh the top-right actions too, so bulk-action buttons pick up the
-		// current selected_ids (their click carries the selection).
+		// current selected_ids (their click carries the selection) — with the
+		// host of the New: the bar drawn in its portal alone lost the content's
+		// (its scope), and its New did nothing; this one opens by the address
+		// as it is now (the text searched: NewFromKeyword)
 		UpdatePortal(
 			lcb.portals.Actions(),
-			vx.VXActionBar(lcb.actionsComponent(MustGetMessages(ctx.Context()), ctx, true)).
-				MoreLabel(MustGetMessages(ctx.Context()).MoreActions),
+			lcb.actionsWithNewHost(ctx),
 		)
 	if IsListingSelectMany(ctx) {
 		// the done at the bottom, with the current selected_ids
@@ -1560,4 +1562,17 @@ func (b *ListingBuilder) updateListingDialog(ctx *web.EventContext) (r web.Event
 	}
 	r.RunScript = fmt.Sprintf(`presetsListing.loader.parseUrl(%q)`, ctx.R.RequestURI)
 	return
+}
+
+// actionsWithNewHost is the bar of the actions of a listing in a dialog drawn
+// again, with the host of its New around it (its own scope): its New button
+// reaches it — a portal drawn apart reaches no scope of the content.
+func (lcb *ListingComponentBuilder) actionsWithNewHost(ctx *web.EventContext) h.HTMLComponent {
+	msgr := MustGetMessages(ctx.Context())
+	hosts := lcb.itemFormHosts(ctx)
+	bar := vx.VXActionBar(lcb.actionsComponent(msgr, ctx, true)).MoreLabel(msgr.MoreActions)
+	if hosts == nil || hosts.New == nil {
+		return bar
+	}
+	return FormHosts(h.HTMLComponents{bar}, hosts.New)
 }

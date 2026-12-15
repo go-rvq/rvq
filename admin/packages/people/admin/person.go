@@ -23,6 +23,8 @@ func (b *Builder) configurePerson(pb *presets.Builder) *presets.ModelBuilder {
 	mb.Listing("Name", "DocumentType", "Document", "Active").
 		SearchColumns("name", "document").
 		OrderBy("name")
+	// a New opened from a search (a select's dialog): the name searched
+	mb.Listing().NewFromKeyword("Name")
 
 	ed := mb.Editing("Name", "DocumentType", "Document", "Address", "Notes", "Active")
 	ed.Field("Name").Required(true)

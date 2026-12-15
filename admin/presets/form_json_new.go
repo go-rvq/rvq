@@ -2,6 +2,7 @@ package presets
 
 import (
 	"encoding/json"
+	h "github.com/go-rvq/htmlgo"
 	"log"
 	"mime/multipart"
 	"net/url"
@@ -92,8 +93,9 @@ func (b *NewFormOpener) Values(v map[string]any) *NewFormOpener {
 }
 
 // Portal is the portal of the page the dialog is drawn in (a web.Portal of
-// the caller's: not the one of the dialog it is opened from, which it would
-// take the place of); none, the dialog's (actions.Dialog).
+// the caller's — PortalComponent —: not the one of the dialog it is opened
+// from, which it would take the place of); none, the dialog's
+// (actions.Dialog).
 func (b *NewFormOpener) Portal(name string) *NewFormOpener {
 	b.portal = name
 	return b
@@ -121,6 +123,14 @@ func (b *NewFormOpener) Plaid() *web.VueEventTagBuilder {
 		e.Query(ParamPostChangeCallback, web.CallbackScript(b.onSave).Encode())
 	}
 	return e
+}
+
+// PortalComponent is the portal of Portal in a form of its own, for the
+// caller to place: the New drawn in it saves its fields alone — not with the
+// form of the dialog or the page it is opened from (a portal inside them
+// shares their form).
+func (b *NewFormOpener) PortalComponent() h.HTMLComponent {
+	return web.Scope(web.Portal().Name(b.portal)).FormInit()
 }
 
 // Go is the script that opens it.
