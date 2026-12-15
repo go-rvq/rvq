@@ -139,4 +139,24 @@ func TestGlobalRecords(t *testing.T) {
 	if !IsGlobalRecord(global) || IsGlobalRecord(&sampleModel{OrganizacaoID: orgA.ID}) {
 		t.Errorf("IsGlobalRecord")
 	}
+
+	// changed, deleted by the organization: neither — it stays global
+	post := func(event string, fields ...string) {
+		mb := multipartestutils.NewMultipartBuilder().PageURL(href).EventFunc(event).Query(presets.ParamID, global.ID.String())
+		for i := 0; i+1 < len(fields); i += 2 {
+			mb = mb.AddField(fields[i], fields[i+1])
+		}
+		r := mb.BuildEventFuncRequest()
+		r = r.WithContext(context.WithValue(r.Context(), login.UserKey, &fakeUser{id: me}))
+		b.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	post(actions.Update, "Nome", "Hijacked")
+	post(actions.DoDelete)
+	var after sampleModel
+	if err := db.First(&after, "id = ?", global.ID).Error; err != nil {
+		t.Fatalf("the global record deleted by an organization: %v", err)
+	}
+	if after.OrganizacaoID != uuid.Nil || after.Nome != "Global Item" {
+		t.Errorf("the global record changed by an organization: %+v", after)
+	}
 }

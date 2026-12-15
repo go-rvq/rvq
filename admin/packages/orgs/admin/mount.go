@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 	"sync"
 
@@ -40,7 +41,10 @@ func ScopeToOrg(mb *presets.ModelBuilder) {
 	// wrapped: the post setters of the model kept (ScopeToParent's, its own)
 	mb.Editing().WrapPostSetterFunc(func(in presets.SetterFunc) presets.SetterFunc {
 		return func(obj interface{}, ctx *web.EventContext) {
-			if id, ok := OrgIDFromRequest(ctx.R); ok {
+			// a global record edited stays global (GlobalRecords): its save
+			// is refused, never made the organization's
+			global := IsGlobalRecords(mb) && IsGlobalRecord(obj) && !mb.MustRecordID(obj).IsZero()
+			if id, ok := OrgIDFromRequest(ctx.R); ok && !global {
 				reflectutils.Set(obj, "OrganizacaoID", id)
 			}
 			in(obj, ctx)
@@ -49,6 +53,29 @@ func ScopeToOrg(mb *presets.ModelBuilder) {
 
 	mb.UpdateDataOperator(func(do presets.DataOperator) presets.DataOperator {
 		return do.(*gorm2op.DataOperatorBuilder).
+			// the global records (GlobalRecords) read in every organization,
+			// changed by none: an update of one refused, a delete only of the
+			// organization's own
+			WithUpdateCallbacks(func(cb *gorm2op.Callbacks[*gorm2op.DataOperatorBuilder]) {
+				cb.Pre(func(state *gorm2op.CallbackState) error {
+					if _, ok := OrgIDFromRequest(state.Ctx.R); ok && IsGlobalRecords(mb) && IsGlobalRecord(state.Obj) {
+						return ErrGlobalRecord
+					}
+					return nil
+				})
+			}).
+			WithDeleteCallbacks(func(cb *gorm2op.Callbacks[*gorm2op.DataOperatorBuilder]) {
+				cb.Pre(func(state *gorm2op.CallbackState) error {
+					if id, ok := OrgIDFromRequest(state.Ctx.R); ok && IsGlobalRecords(mb) {
+						col := "organizacao_id"
+						if tbl := statementTable(state.DB); tbl != "" {
+							col = tbl + `.organizacao_id`
+						}
+						state.DB = state.DB.Where(col+" = ?", id)
+					}
+					return nil
+				})
+			}).
 			WithReadCallbacks(func(cb *gorm2op.Callbacks[*gorm2op.DataOperatorBuilder]) {
 				cb.Pre(func(state *gorm2op.CallbackState) (err error) {
 					if id, ok := OrgIDFromRequest(state.Ctx.R); ok {
@@ -160,6 +187,10 @@ func OrgIDFromRequest(r *http.Request) (uuid.UUID, bool) {
 	}
 	return uuid.Nil, false
 }
+
+// ErrGlobalRecord: a record of no organization (GlobalRecords) is not changed
+// under an organization.
+var ErrGlobalRecord = errors.New("orgs: a global record is not changed by an organization")
 
 // globalRecords are the models whose reads under an organization also find
 // the records of none (GlobalRecords).
