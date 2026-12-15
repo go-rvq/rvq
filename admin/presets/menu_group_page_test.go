@@ -276,15 +276,15 @@ func TestMenuGroupRecordPages(t *testing.T) {
 	org := b.Model(&gpOrg{}, presets.ModelWithID("orgs")).URIName("orgs")
 	wallets := presets.NewModelBuilder(b, &gpWallet{}, presets.ModelWithID("wallets")).URIName("wallets")
 	org.AddChild(wallets)
-	wallets.SetMenuGroupName("fin")
+	wallets.SetMenuGroupName("finance")
 	projects := presets.NewModelBuilder(b, &gpProject{}, presets.ModelWithID("projects")).URIName("projects")
 	org.AddChild(projects)
 	movements := presets.NewModelBuilder(b, &gpMovement{}, presets.ModelWithID("movements")).URIName("movements")
 	projects.AddChild(movements)
-	movements.SetMenuGroupName("fin")
+	movements.SetMenuGroupName("finance")
 
 	pageOf := func(mb *presets.ModelBuilder, text string) *presets.HttpPageBuilder {
-		page := presets.HttpPage("/fin").TitleFunc(func(context.Context) string { return "Financeiro" }).MenuIcon("mdi-finance")
+		page := presets.HttpPage("/finance").TitleFunc(func(context.Context) string { return "Financeiro" }).MenuIcon("mdi-finance")
 		mb.Detailing().PagesRegistrator().New(page).
 			RecordLayout(func(ctx *web.EventContext, mid model.ID, _ []model.ID, _ func() (any, error)) (r web.PageResponse, err error) {
 				r.Body = h.Div(h.Text(text + " " + mid.String()))
@@ -293,23 +293,51 @@ func TestMenuGroupRecordPages(t *testing.T) {
 		return page
 	}
 	orgPage, projectPage := pageOf(org, "o financeiro da organização"), pageOf(projects, "o financeiro do projeto")
+	// a report of the project, in its Financeiro, in a group of pages
+	projects.Detailing().PagesRegistrator().New(presets.HttpPage("/finance/rel/saldos").
+		TitleFunc(func(context.Context) string { return "Saldos" })).
+		RecordLayout(func(ctx *web.EventContext, mid model.ID, _ []model.ID, _ func() (any, error)) (r web.PageResponse, err error) {
+			r.Body = h.Div(h.Text("os saldos"))
+			return
+		}).Build()
+	projects.MenuRecordSelectorConfig().PageGroups = []presets.MenuRecordPageGroup{{Name: "rel", Group: "finance",
+		Title: func(context.Context) string { return "Relatórios" }, Pages: []string{"/finance/rel/saldos"}}}
 	g := b.PageMenuGroup(orgPage)
 	if b.PageMenuGroup(projectPage) != g || b.PageMenuGroup(orgPage) != g || projectPage.IsInMenu() {
 		t.Fatal("one group of the two pages")
 	}
 	b.Build()
 
-	if href := movements.Info().ListingHref(org.MustParseRecordID("1"), projects.MustParseRecordID("2")); !strings.HasSuffix(href, "/orgs/1/projects/2/fin/movements") {
+	if href := movements.Info().ListingHref(org.MustParseRecordID("1"), projects.MustParseRecordID("2")); !strings.HasSuffix(href, "/orgs/1/projects/2/finance/movements") {
 		t.Errorf("the movements of a project: %s", href)
 	}
 	for url, want := range map[string]string{
-		"/admin/orgs/1/fin":            "o financeiro da organização 1",
-		"/admin/orgs/1/projects/2/fin": "o financeiro do projeto 2",
+		"/admin/orgs/1/finance":            "o financeiro da organização 1",
+		"/admin/orgs/1/projects/2/finance": "o financeiro do projeto 2",
 	} {
 		w := httptest.NewRecorder()
 		b.ServeHTTP(w, httptest.NewRequest("GET", url, nil))
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("%s: %d, want %q", url, w.Code, want)
 		}
+	}
+
+	// the trail of the report as its URI: the project, its Financeiro (a
+	// link to its page), its group of reports, the report
+	w := httptest.NewRecorder()
+	b.ServeHTTP(w, httptest.NewRequest("GET", "/admin/orgs/1/projects/2/finance/rel/saldos", nil))
+	body := html.UnescapeString(strings.NewReplacer("\\u003c", "<", "\\u003e", ">", "\\u0026", "&", `\"`, `"`).Replace(w.Body.String()))
+	i := strings.Index(body, "rvq-presets-breadcrumbs")
+	if w.Code != http.StatusOK || i < 0 {
+		t.Fatalf("the report: %d", w.Code)
+	}
+	trail := body[i:]
+	if j := strings.Index(trail, "</nav>"); j > 0 {
+		trail = trail[:j]
+	}
+	fin := strings.Index(trail, `href='/admin/orgs/1/projects/2/finance'`)
+	rel, saldos := strings.Index(trail, "Relatórios"), strings.Index(trail, "Saldos")
+	if fin < 0 || rel < fin || saldos < rel {
+		t.Errorf("the trail of the report: %s", trail)
 	}
 }

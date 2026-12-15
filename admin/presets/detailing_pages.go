@@ -3,6 +3,7 @@ package presets
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/model"
@@ -73,10 +74,12 @@ func (d *DetailingBuilder) setupPagesRegistrator() {
 							return
 						}
 
+						href := d.mb.Info().DetailingHref(mid.String(), parentsID...)
 						bc.Append(&Breadcrumb{
 							Label: label,
-							URI:   d.mb.Info().DetailingHref(mid.String(), parentsID...),
+							URI:   href,
 						})
+						d.appendPagePath(ctx, bc, href)
 					}
 				}
 
@@ -85,6 +88,38 @@ func (d *DetailingBuilder) setupPagesRegistrator() {
 				return f(ctx)
 			}), config)
 		})
+}
+
+// appendPagePath appends to bc the steps of the path of the page of the
+// record (its detail at href) between the record and the page — the
+// page itself the layout's —, as its URI says them
+// (…/projetos/{p}/finance/relatorios/saldos: Financeiro, Relatórios): a page
+// of the record there, a link to it; a group of pages of the record chosen
+// in the menu of that name (MenuRecordPageGroup), its title; another, none.
+func (d *DetailingBuilder) appendPagePath(ctx *web.EventContext, bc *BreadcrumbsBuilder, href string) {
+	rest, ok := strings.CutPrefix(ctx.R.URL.Path, href+"/")
+	if !ok {
+		return
+	}
+	segs := strings.Split(strings.Trim(rest, "/"), "/")
+	for i := 1; i < len(segs); i++ {
+		sub := "/" + strings.Join(segs[:i], "/")
+		if page := d.pagesRegistrator.GetHttpPage(sub); page != nil {
+			bc.Append(&Breadcrumb{Label: page.TTitle(ctx.Context()), URI: href + sub})
+			continue
+		}
+		for _, pg := range d.mb.MenuRecordSelectorConfig().PageGroups {
+			if pg.Name != segs[i-1] {
+				continue
+			}
+			label := pg.Name
+			if pg.Title != nil {
+				label = pg.Title(ctx.Context())
+			}
+			bc.Append(&Breadcrumb{Label: label})
+			break
+		}
+	}
 }
 
 func (b *DetailingBuilder) PagesRegistrator() *PagesRegistrator {
