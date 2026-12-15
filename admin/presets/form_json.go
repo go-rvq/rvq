@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,7 +37,17 @@ const FormJSONPartName = "__json"
 // $file).
 type FormJSON struct {
 	Values url.Values
-	Files  map[string][]string
+	Files  map[string][]FormFileRef
+}
+
+// FormFileRef is a file of a form's JSON: Part, the part of the multipart
+// request it is (`{"$file": "part"}`); or embedded — Name, Type, Data
+// (`{"$file": {"name": "a.png", "type": "image/png", "data": "<base64>"}}`).
+type FormFileRef struct {
+	Part string
+	Name string
+	Type string
+	Data []byte
 }
 
 // FormJSONError is a value of the JSON its field does not take: Path, the
@@ -91,7 +102,7 @@ func (e *FormJSONUnknownError) Unwrap() error { return ErrFormJSONUnknownFields 
 // A name that is no field of the form is an error (FormJSONUnknownError),
 // and so a value its field does not take (FormJSONError).
 func FormValuesOf(fb *FieldsBuilder, v map[string]any) (r *FormJSON, err error) {
-	r = &FormJSON{Values: url.Values{}, Files: map[string][]string{}}
+	r = &FormJSON{Values: url.Values{}, Files: map[string][]FormFileRef{}}
 	var unknown []string
 	if err = r.object(fb, "", v, &unknown); err != nil {
 		return nil, err
@@ -251,6 +262,7 @@ const (
 	FormJSONPatchAppend  = "$append"
 	FormJSONPatchUpdate  = "$update"
 	FormJSONPatchRemove  = "$remove"
+	FormJSONPatchMove    = "$move"
 )
 
 // patch writes ops, the patch of the items of the list editor of f: the
@@ -263,7 +275,7 @@ func (r *FormJSON) patch(f *FieldBuilder, key string, ops map[string]any, unknow
 	}
 	for op := range ops {
 		switch op {
-		case FormJSONPatchPrepend, FormJSONPatchAppend, FormJSONPatchUpdate, FormJSONPatchRemove:
+		case FormJSONPatchPrepend, FormJSONPatchAppend, FormJSONPatchUpdate, FormJSONPatchRemove, FormJSONPatchMove:
 		default:
 			return &FormJSONError{Path: key, Msg: fmt.Sprintf("%s: not an operator of a patch", op)}
 		}
@@ -302,9 +314,14 @@ func (r *FormJSON) patch(f *FieldBuilder, key string, ops map[string]any, unknow
 	r.Values.Set(key+"."+ListEditorPresentField, "1")
 	r.Values.Set(key+"."+ListEditorPatchField, "1")
 	i := 0
+	// the item key of the record's of each key posted (a move joins its update)
+	itemOf := map[string]string{}
 	item := func(path string, m map[string]any, flags map[string]string) error {
 		ik := fmt.Sprintf("%s[%d]", key, i)
 		i++
+		if k := keyOf(m); k != "" {
+			itemOf[k] = ik
+		}
 		rest := map[string]any{}
 		for name, x := range m {
 			if slices.Contains(pks, name) && f.nested.FieldsBuilder().GetField(name) == nil {
@@ -401,6 +418,95 @@ func (r *FormJSON) patch(f *FieldBuilder, key string, ops map[string]any, unknow
 		if err = item(path, m, map[string]string{ListEditorDeletedField: "true"}); err != nil {
 			return err
 		}
+		updated[k] = false // removed
+	}
+
+	// moved: an item of the record, by its key, to the start, the end, or
+	// after / before another by its key
+	moves, err := listOf(FormJSONPatchMove)
+	if err != nil {
+		return err
+	}
+	if len(pks) == 0 && len(moves) > 0 {
+		return &FormJSONError{Path: key, Msg: "its items have no key: no move"}
+	}
+	keyFields := func(path string, raw any) (map[string]any, error) {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			if len(pks) != 1 {
+				return nil, &FormJSONError{Path: path, Msg: "expected the fields of its key"}
+			}
+			m = map[string]any{pks[0]: raw}
+		}
+		if len(m) != len(pks) || keyOf(m) == "" {
+			return nil, &FormJSONError{Path: path, Msg: "expected the fields of its key"}
+		}
+		return m, nil
+	}
+	moved := map[string]bool{}
+	for j, raw := range moves {
+		path := fmt.Sprintf("%s.%s[%d]", key, FormJSONPatchMove, j)
+		m, ok := raw.(map[string]any)
+		if !ok {
+			return &FormJSONError{Path: path, Msg: "expected an object"}
+		}
+		own := map[string]any{}
+		var (
+			where string
+			ref   any
+			n     int
+		)
+		for name, x := range m {
+			switch name {
+			case "to":
+				n++
+				s, _ := x.(string)
+				if s != ListEditorAtStart && s != ListEditorAtEnd {
+					return &FormJSONError{Path: path + ".to", Msg: `expected "start" or "end"`}
+				}
+				where = s
+			case ListEditorMoveAfter, ListEditorMoveBefore:
+				n++
+				where, ref = name, x
+			default:
+				own[name] = x
+			}
+		}
+		if n != 1 {
+			return &FormJSONError{Path: path, Msg: `expected one of "to", "after", "before"`}
+		}
+		if _, err = keyFields(path, own); err != nil {
+			return err
+		}
+		k := keyOf(own)
+		if v, seen := updated[k]; seen && !v {
+			return &FormJSONError{Path: path, Msg: "removed and moved"}
+		}
+		if moved[k] {
+			return &FormJSONError{Path: path, Msg: "moved twice"}
+		}
+		moved[k] = true
+		ik, ok := itemOf[k]
+		if !ok {
+			if err = item(path, own, nil); err != nil {
+				return err
+			}
+			ik = itemOf[k]
+		}
+		r.Values.Set(ik+"."+ListEditorMoveField, where)
+		if ref != nil {
+			rm, err := keyFields(path+"."+where, ref)
+			if err != nil {
+				return err
+			}
+			if keyOf(rm) == k {
+				return &FormJSONError{Path: path, Msg: "moved by itself"}
+			}
+			for name, x := range rm {
+				s, _ := formJSONScalar(x)
+				r.Values.Set(ik+"."+ListEditorMoveRefField+"."+name, s)
+			}
+		}
 	}
 	return nil
 }
@@ -425,23 +531,55 @@ func (r *FormJSON) value(key string, val any) error {
 		if !ok || len(x) != 1 {
 			return &FormJSONError{Path: key, Msg: "expected a value"}
 		}
-		switch p := ref.(type) {
-		case string:
-			r.Files[key] = append(r.Files[key], p)
-		case []any:
-			for _, it := range p {
-				s, ok := it.(string)
-				if !ok {
-					return &FormJSONError{Path: key, Msg: "expected the name of a part"}
-				}
-				r.Files[key] = append(r.Files[key], s)
+		refs := []any{ref}
+		if l, ok := ref.([]any); ok {
+			refs = l
+		}
+		for _, it := range refs {
+			f, err := formFileRef(key, it)
+			if err != nil {
+				return err
 			}
-		default:
-			return &FormJSONError{Path: key, Msg: "expected the name of a part"}
+			r.Files[key] = append(r.Files[key], f)
 		}
 		return nil
 	}
 	return r.scalar(key, val)
+}
+
+// formFileRef is the file v of a field's $file: the name of a part, or an
+// embedded one (name, type, data in base64).
+func formFileRef(key string, v any) (f FormFileRef, err error) {
+	switch x := v.(type) {
+	case string:
+		if x == "" {
+			return f, &FormJSONError{Path: key, Msg: "expected the name of a part"}
+		}
+		f.Part = x
+		return f, nil
+	case map[string]any:
+		for name := range x {
+			if name != "name" && name != "type" && name != "data" {
+				return f, &FormJSONError{Path: key, Msg: fmt.Sprintf("%s: not of an embedded file (name, type, data)", name)}
+			}
+		}
+		f.Name, _ = x["name"].(string)
+		f.Type, _ = x["type"].(string)
+		data, _ := x["data"].(string)
+		if f.Name == "" || strings.ContainsAny(f.Name, "/\\") {
+			return f, &FormJSONError{Path: key, Msg: "an embedded file has its name (no path)"}
+		}
+		if f.Type == "" {
+			f.Type = "application/octet-stream"
+		}
+		if f.Data, err = base64.StdEncoding.DecodeString(data); err != nil {
+			if f.Data, err = base64.RawStdEncoding.DecodeString(data); err != nil {
+				return f, &FormJSONError{Path: key, Msg: "the data of an embedded file: not base64"}
+			}
+		}
+		return f, nil
+	}
+	return f, &FormJSONError{Path: key, Msg: "expected the name of a part or an embedded file"}
 }
 
 func (r *FormJSON) scalar(key string, val any) error {

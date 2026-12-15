@@ -42,12 +42,15 @@ type Config struct {
 // from network traffic. With --user, it runs as that account through
 // login.WithTrustedUser, the in-process equivalent of an authenticated session.
 //
-// A JSON body is flattened into dot/bracket form fields
-// (e.g. {"Config":{"TypeID":2}} -> Config.TypeID=2) and sent as multipart form
-// data, since the admin event handlers read form values rather than JSON. A key
-// of the form "file:KEY" attaches the file at its string value (a path on disk)
-// as the multipart file field KEY, read directly from disk and left in place
-// (not treated as a temporary to remove after the request).
+// A JSON body of the save of a form — presets_Create, presets_Update — is sent
+// as JSON (the presets' forms as JSON, go-rvq/rvq#40), and so asked of the Edit
+// (its record's stamp); a key "file:KEY" (a path on disk, or a list of them)
+// makes it a multipart body: the JSON in its part "__json", KEY a reference
+// to the file's part ({"$file": "file1"}), the file read from disk and left in
+// place. A JSON body of another event is flattened into dot/bracket form
+// fields (e.g. {"Config":{"TypeID":2}} -> Config.TypeID=2) and sent as
+// multipart form data, since it reads form values; there "file:KEY" attaches
+// the file as the multipart file field KEY.
 //
 // In the response, the flash portal (see flashPortalName) is handled specially:
 // its snackbar text is stripped of HTML and reported under "flash", and the
@@ -74,7 +77,18 @@ SPEC FIELDS (an omitted field falls back to the matching flag)
   method            HTTP method (default GET)
   uri               request URI (required)
   contentType       request Content-Type (default application/json)
-  body              request body; a JSON body is flattened into form fields:
+  body              request body. Of the save of a form (presets_Create,
+                    presets_Update) it is sent as JSON — the record's fields
+                    by name, a list editor's items as a list or a patch
+                    ($prepend, $append, $update, $remove, $move); see the
+                    presets' docs/form-json.md —, answered in JSON
+                    ({"data": {"id", "stamp"}} or its errors); the Edit is asked
+                    as JSON too (its "stamp": the __formSign of the update):
+                      {"file:Cover":"/img.png"}   -> multipart: the JSON in the
+                                                     part "__json", Cover a
+                                                     {"$file": "file1"} of the
+                                                     file read from disk
+                    Of another event a JSON body is flattened into form fields:
                       {"Config":{"TypeID":2}}     -> Config.TypeID=2
                       {"Tags":["a","b"]}          -> Tags[0]=a, Tags[1]=b
                       {"file:Cover":"/img.png"}   -> file field "Cover", read from
@@ -384,7 +398,7 @@ type Dispatch struct {
 // form-stamp check), validates the response against d.Expected, and returns the
 // processed result. It is exported for reuse by other in-process commands.
 func Serve(baseCtx context.Context, cfg Config, d Dispatch) (*DispatchResult, error) {
-	wireBody, wireContentType, err := prepareBody(d.ContentType, d.RawBody)
+	wireBody, wireContentType, err := prepareBody(d.ContentType, d.URI, d.RawBody)
 	if err != nil {
 		return nil, err
 	}
@@ -430,6 +444,9 @@ func Serve(baseCtx context.Context, cfg Config, d Dispatch) (*DispatchResult, er
 	if wireContentType != "" && len(wireBody) > 0 {
 		req.Header.Set("Content-Type", wireContentType)
 	}
+	if takesFormJSON(d.URI) {
+		req.Header.Set("Accept", "application/json")
+	}
 
 	rec := httptest.NewRecorder()
 	cfg.Handler(http.NewServeMux()).ServeHTTP(rec, req)
@@ -469,6 +486,9 @@ func serveRemote(c context.Context, d Dispatch, wireBody []byte, wireContentType
 	}
 	if wireContentType != "" && len(wireBody) > 0 {
 		req.Header.Set("Content-Type", wireContentType)
+	}
+	if takesFormJSON(d.URI) {
+		req.Header.Set("Accept", "application/json")
 	}
 	if d.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+d.Token)
@@ -577,12 +597,28 @@ func keyExists(root any, path string) bool {
 	return true
 }
 
-// prepareBody turns a request body into its wire form. A JSON body is flattened
-// into dot/bracket multipart form fields (the admin reads form values, not
-// JSON); anything else is sent as-is.
-func prepareBody(contentType string, rawBody []byte) (body []byte, wireContentType string, err error) {
+// formJSONEvents are the events of the admin that take a form as JSON —
+// the save of the edit and of the new, and the Edit (the record's stamp) —
+// (go-rvq/rvq#40; mirrors presets' actions, free of an import cycle).
+var formJSONEvents = map[string]bool{"presets_Create": true, "presets_Update": true, "presets_Edit": true}
+
+// takesFormJSON reports whether the request of uri is of an event that
+// takes its form as JSON (formJSONEvents): sent as JSON, answered in JSON.
+func takesFormJSON(uri string) bool {
+	u, err := url.Parse(uri)
+	return err == nil && formJSONEvents[u.Query().Get(web.EventFuncIDName)]
+}
+
+// prepareBody turns a request body into its wire form. A JSON body of an event
+// that takes the form as JSON (takesFormJSON) is sent as JSON — with files,
+// multipart (formJSONBody) —; of another, flattened into dot/bracket
+// multipart form fields (it reads form values); anything else is sent as-is.
+func prepareBody(contentType, uri string, rawBody []byte) (body []byte, wireContentType string, err error) {
 	if len(rawBody) == 0 || !isJSONContentType(contentType) {
 		return rawBody, contentType, nil
+	}
+	if takesFormJSON(uri) {
+		return formJSONBody(rawBody)
 	}
 	var decoded any
 	if err = json.Unmarshal(rawBody, &decoded); err != nil {
@@ -723,6 +759,106 @@ func flattenJSON(prefix string, v any, out url.Values, files *[]formFile) {
 	default:
 		out.Add(prefix, fmt.Sprintf("%v", t))
 	}
+}
+
+// formJSONBody is the JSON of a form as its wire form: as it is, or — with
+// "file:KEY" entries (a path on disk) — a multipart body of the JSON (its part
+// "__json", each file a reference {"$file": "<part>"} in it) and the files.
+func formJSONBody(rawBody []byte) (body []byte, contentType string, err error) {
+	d := json.NewDecoder(bytes.NewReader(rawBody))
+	d.UseNumber()
+	var v any
+	if err = d.Decode(&v); err != nil {
+		return nil, "", fmt.Errorf("parse JSON body: %w", err)
+	}
+	var files []formFile
+	v, err = formJSONFiles(v, &files)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(files) == 0 {
+		return rawBody, "application/json", nil
+	}
+	js, err := json.Marshal(v)
+	if err != nil {
+		return nil, "", err
+	}
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if err = mw.WriteField(formJSONPartName, string(js)); err != nil {
+		return nil, "", err
+	}
+	for _, f := range files {
+		if err = writeFilePart(mw, f); err != nil {
+			return nil, "", err
+		}
+	}
+	if err = mw.Close(); err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), mw.FormDataContentType(), nil
+}
+
+// formJSONPartName mirrors presets.FormJSONPartName.
+const formJSONPartName = "__json"
+
+// formJSONFiles is v with each "file:KEY" entry — a path, or a list of them —
+// the field KEY of references to parts ({"$file": "file1"}), the files to
+// send as those parts appended to files.
+func formJSONFiles(v any, files *[]formFile) (any, error) {
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, val := range t {
+			if !strings.HasPrefix(k, fileKeyPrefix) {
+				x, err := formJSONFiles(val, files)
+				if err != nil {
+					return nil, err
+				}
+				out[k] = x
+				continue
+			}
+			name := k[len(fileKeyPrefix):]
+			var paths []string
+			switch p := val.(type) {
+			case string:
+				paths = []string{p}
+			case []any:
+				for _, it := range p {
+					s, ok := it.(string)
+					if !ok {
+						return nil, fmt.Errorf("%s: expected the path of a file", k)
+					}
+					paths = append(paths, s)
+				}
+			default:
+				return nil, fmt.Errorf("%s: expected the path of a file", k)
+			}
+			var refs []any
+			for _, path := range paths {
+				part := fmt.Sprintf("file%d", len(*files)+1)
+				*files = append(*files, formFile{Field: part, Path: path})
+				refs = append(refs, part)
+			}
+			if len(refs) == 1 {
+				out[name] = map[string]any{"$file": refs[0]}
+			} else {
+				out[name] = map[string]any{"$file": refs}
+			}
+		}
+		return out, nil
+	case []any:
+		out := make([]any, len(t))
+		for i, val := range t {
+			x, err := formJSONFiles(val, files)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = x
+		}
+		return out, nil
+	}
+	return v, nil
 }
 
 func encodeMultipart(values url.Values, files []formFile) (body []byte, contentType string, err error) {

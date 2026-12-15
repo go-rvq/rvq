@@ -72,7 +72,8 @@ editor's field takes an object of operators instead of a list:
   "$prepend": [{"Label": "first"}, {"Label": "second"}],
   "$append":  [{"Label": "last"}],
   "$update":  [{"ID": 3, "Label": "another name"}],
-  "$remove":  [2, 5]
+  "$remove":  [2, 5],
+  "$move":    [{"ID": 4, "after": 7}, {"ID": 8, "before": 3}, {"ID": 9, "to": "start"}]
 }}
 ```
 
@@ -84,11 +85,18 @@ editor's field takes an object of operators instead of a list:
   and where they go (`__at=start` / `__at=end`); those of `$update` with
   their key; those of `$remove` their key and `__deleted` — a composite key,
   an object (`"$remove": [{"OrgID": 1, "Code": "x"}]`);
+- `$move`: an item of the record, by its key, to `"to": "start"` / `"end"`,
+  or `"after"` / `"before"` another by its key (a composite key, an object);
+  one place each; applied in the JSON's order, over the list the other
+  operators make — an item may be updated and moved (`$update` and `$move`
+  of one key), not removed and moved, nor moved twice, nor by itself;
+  posted as `__move` (`start`, `end`, `after`, `before`) and
+  `__moveRef.<key field>`;
 - rules: the operators together, each optional, one at least; another `$…`
   an error; a new item has no key, one of `$update`/`$remove` has it (a model
   of items with no primary key has no patch); a key in `$update` and
   `$remove`, an error; a key of no item of the record, refused by the saver;
-- not yet: moving an item, and the patch of a list of values (`Tags`).
+- not yet: the patch of a list of values (`Tags`).
 
 The save's side (`setWithChildFromObjs`): an item of the form with its primary
 key is the record's item of that key, at the place it came; one with none, a
@@ -155,7 +163,14 @@ POST …?__execute_event__=presets_Create   (multipart/form-data)
 ```
 
 - A field takes a file by the name of its part (`{"$file": "photo1"}`), several
-  by a list of them. Each part referred to is put under its field's key
+  by a list of them.
+- Or **embedded**, in the JSON itself — no multipart:
+  `{"$file": {"name": "a.png", "type": "image/png", "data": "<base64>"}}`
+  (`type` optional: `application/octet-stream`; a name with no path). It is
+  made a part of a multipart body in memory (a `*multipart.FileHeader` comes
+  of it alone), under the editing's `maxPostSize`. A list may mix parts and
+  embedded files. Base64 makes the body a third bigger: for large files, the
+  parts. Each part referred to is put under its field's key
   (`Photo`, `Attachments[0].File`) — where the field's setter finds it, as the
   one of a form.
 - Refused (400): a reference to a part not sent; a part no field refers to.

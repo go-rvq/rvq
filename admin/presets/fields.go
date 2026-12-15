@@ -1212,6 +1212,64 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 	})
 
 	final := append(append(append(append([]placed{}, start...), inPlace...), end...), foreign...)
+
+	// the moves, in the form's order: an item of the record to the start, the
+	// end, or after / before another by its key
+	for form := 0; form < i; form++ {
+		ik := fmt.Sprintf("%s[%d]", fieldFormKey, form)
+		where := vals.Get(ik + "." + ListEditorMoveField)
+		if where == "" {
+			continue
+		}
+		from := -1
+		for at, p := range final {
+			if p.form == form {
+				from = at
+			}
+		}
+		if from < 0 {
+			continue
+		}
+		p := final[from]
+		if itemKey(p.obj, pks) == "" || len(existing) == 0 {
+			verr.FieldError(ik, "not an item of the record: not moved")
+			continue
+		}
+		final = append(final[:from], final[from+1:]...)
+		to := len(final)
+		switch where {
+		case ListEditorAtStart:
+			to = 0
+		case ListEditorAtEnd:
+		case ListEditorMoveAfter, ListEditorMoveBefore:
+			var parts []string
+			for _, pk := range pks {
+				parts = append(parts, vals.Get(ik+"."+ListEditorMoveRefField+"."+pk))
+			}
+			ref := strings.Join(parts, "\x00")
+			to = -1
+			for at, q := range final {
+				if itemKey(q.obj, pks) == ref {
+					to = at
+					if where == ListEditorMoveAfter {
+						to++
+					}
+					break
+				}
+			}
+			if to < 0 {
+				verr.FieldError(ik, "the item to move it by is not in the list")
+				final = append(final[:from], append([]placed{p}, final[from:]...)...)
+				continue
+			}
+		default:
+			verr.FieldError(ik, "not a move: "+where)
+			final = append(final[:from], append([]placed{p}, final[from:]...)...)
+			continue
+		}
+		final = append(final[:to], append([]placed{p}, final[to:]...)...)
+	}
+
 	out := reflect.MakeSlice(sliceType, 0, len(final))
 	for _, p := range final {
 		out = reflect.Append(out, reflect.ValueOf(p.obj))

@@ -344,7 +344,10 @@ func TestServeRemote(t *testing.T) {
 	var auth, ct, path, title string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth, ct, path = r.Header.Get("Authorization"), r.Header.Get("Content-Type"), r.URL.RequestURI()
-		title = r.FormValue("Title")
+		// the save of a form: its JSON as it is
+		var body struct{ Title string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		title = body.Title
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"updatePortals":[{"name":"flash","body":"<b>Saved</b>"}]}`))
 	}))
@@ -361,7 +364,7 @@ func TestServeRemote(t *testing.T) {
 	if auth != "Bearer k3y" {
 		t.Errorf("Authorization = %q", auth)
 	}
-	if !strings.HasPrefix(ct, "multipart/form-data") || title != "Oi" {
+	if ct != "application/json" || title != "Oi" {
 		t.Errorf("body: Content-Type %q, Title %q", ct, title)
 	}
 	if path != "/admin/pages?__execute_event__=presets_Update" {
@@ -428,5 +431,62 @@ func TestRemoteAsked(t *testing.T) {
 	}
 	if handled, _ := RunRemoteIfAsked([]string{"app", "serve"}); handled {
 		t.Error("another command is not handled")
+	}
+}
+
+// The save of a form goes as JSON (its files a multipart of the JSON and
+// their parts); another event's body, flattened as before.
+func TestPrepareBodyFormJSON(t *testing.T) {
+	const update = "/admin/products?__execute_event__=presets_Update&id=1"
+	raw := []byte(`{"Name": "P", "Amount": 12.50, "Items": {"$append": [{"Label": "x"}]}}`)
+	body, ct, err := prepareBody("application/json", update, raw)
+	if err != nil || ct != "application/json" || string(body) != string(raw) {
+		t.Fatalf("as JSON: %s %q %v", ct, body, err)
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pic.txt")
+	if err = os.WriteFile(path, []byte("PNGDATA"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body, ct, err = prepareBody("application/json", update,
+		[]byte(`{"Name": "P", "Amount": 12.50, "Items": [{"file:Doc": "`+path+`"}]}`))
+	if err != nil || !strings.HasPrefix(ct, "multipart/form-data") {
+		t.Fatalf("with a file: %s %v", ct, err)
+	}
+	if !containsAll(string(body), `name="__json"`, `"Doc":{"$file":"file1"}`, `"Amount":12.50`, `name="file1"`, "pic.txt", "PNGDATA") {
+		t.Fatalf("multipart body:\n%s", body)
+	}
+
+	// another event: flattened
+	body, ct, err = prepareBody("application/json", "/admin/products?__execute_event__=presets_DoAction", []byte(`{"Name": "P"}`))
+	if err != nil || !strings.HasPrefix(ct, "multipart/form-data") || !containsAll(string(body), `name="Name"`) {
+		t.Fatalf("another event: %s %v\n%s", ct, err, body)
+	}
+}
+
+// The requests of the events of a form's JSON ask for JSON.
+func TestServeAsksFormJSON(t *testing.T) {
+	var accept, ct string
+	cfg := Config{Handler: func(*http.ServeMux) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			accept, ct = r.Header.Get("Accept"), r.Header.Get("Content-Type")
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"data": {"id": "1"}}`))
+		})
+	}}
+	if _, err := Serve(context.Background(), cfg, Dispatch{Method: http.MethodPost, ContentType: "application/json",
+		URI: "/admin/products?__execute_event__=presets_Update&id=1", RawBody: []byte(`{"Name": "P"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if accept != "application/json" || ct != "application/json" {
+		t.Errorf("update: accept %q, content type %q", accept, ct)
+	}
+	if _, err := Serve(context.Background(), cfg, Dispatch{Method: http.MethodPost,
+		URI: "/admin/products?__execute_event__=presets_DoAction"}); err != nil {
+		t.Fatal(err)
+	}
+	if accept != "" {
+		t.Errorf("another event: accept %q", accept)
 	}
 }

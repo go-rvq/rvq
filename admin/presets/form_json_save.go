@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"sort"
 	"strings"
@@ -127,17 +129,25 @@ func (b *EditingBuilder) applyFormJSON(ctx *web.EventContext) error {
 	}
 
 	// the files: each part referred to, under its field's key; none sent
-	// that no field refers to
+	// that no field refers to; the embedded ones, made parts (in memory)
 	files := map[string][]*multipart.FileHeader{}
 	used := map[string]bool{}
+	embedded, err := embeddedFiles(conv.Files, limit)
+	if err != nil {
+		return err
+	}
 	for _, key := range sortedMapKeys(conv.Files) {
-		for _, name := range conv.Files[key] {
-			fs := parts[name]
+		for j, ref := range conv.Files[key] {
+			if ref.Part == "" {
+				files[key] = append(files[key], embedded[fmt.Sprintf("%s#%d", key, j)])
+				continue
+			}
+			fs := parts[ref.Part]
 			if len(fs) == 0 {
-				return &FormJSONError{Path: key, Msg: fmt.Sprintf("the part %q was not sent", name)}
+				return &FormJSONError{Path: key, Msg: fmt.Sprintf("the part %q was not sent", ref.Part)}
 			}
 			files[key] = append(files[key], fs...)
-			used[name] = true
+			used[ref.Part] = true
 		}
 	}
 	var orphans []string
@@ -282,4 +292,56 @@ func (b *EditingBuilder) createJSON(ctx *web.EventContext) (r web.EventResponse)
 	obj := *created
 	b.respondFormJSON(ctx, &r, obj, err)
 	return
+}
+
+// embeddedFiles are the embedded files of refs (FormFileRef with no Part) as
+// the parts of a request, by "<key>#<index>": a multipart body made of them
+// in memory and read back — a *multipart.FileHeader comes of it alone —,
+// of limit bytes at most.
+func embeddedFiles(refs map[string][]FormFileRef, limit int64) (map[string]*multipart.FileHeader, error) {
+	var (
+		buf  bytes.Buffer
+		mw   = multipart.NewWriter(&buf)
+		size int64
+		n    int
+	)
+	for _, key := range sortedMapKeys(refs) {
+		for j, ref := range refs[key] {
+			if ref.Part != "" {
+				continue
+			}
+			size += int64(len(ref.Data))
+			if size > limit {
+				return nil, fmt.Errorf("the form's JSON: its embedded files larger than %d bytes", limit)
+			}
+			h := textproto.MIMEHeader{}
+			h.Set("Content-Disposition", fmt.Sprintf(`form-data; name=%q; filename=%q`, fmt.Sprintf("%s#%d", key, j), ref.Name))
+			h.Set("Content-Type", ref.Type)
+			w, err := mw.CreatePart(h)
+			if err != nil {
+				return nil, err
+			}
+			if _, err = w.Write(ref.Data); err != nil {
+				return nil, err
+			}
+			n++
+		}
+	}
+	if n == 0 {
+		return nil, nil
+	}
+	if err := mw.Close(); err != nil {
+		return nil, err
+	}
+	form, err := multipart.NewReader(&buf, mw.Boundary()).ReadForm(limit)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]*multipart.FileHeader{}
+	for name, fs := range form.File {
+		if len(fs) > 0 {
+			out[name] = fs[0]
+		}
+	}
+	return out, nil
 }

@@ -28,6 +28,7 @@ values. Each item posts, besides its real fields, per-item metadata under
 | `<field>[i].__new` | the row was created in the browser. |
 | `<field>.__patch` | the items posted are a part of the list: the record's not posted kept in their places (a JSON's patch, see [Forms as JSON](form-json.md)). |
 | `<field>[i].__at` | of a patch: where a new item goes, `start` (before the record's) or `end`. |
+| `<field>[i].__move`, `<field>[i].__moveRef.<key>` | of a patch: an item of the record moved to `start`, `end`, or `after` / `before` the item of that key. |
 | `<field>[i].__deleted` | the row was removed. A persisted row posts only `{ID, __deleted:true}` so its fields are not overwritten and the deletion is revertible. |
 
 An item is matched to the record's **by its primary key**, not its index: the

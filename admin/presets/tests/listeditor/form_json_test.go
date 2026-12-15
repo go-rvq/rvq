@@ -120,7 +120,7 @@ func TestFormValuesOf(t *testing.T) {
 
 	// files: by the parts they refer to
 	conv, err = presets.FormValuesOf(fb, decodeJSON(t, `{"Name": {"$file": ["a", "b"]}}`))
-	if err != nil || !reflect.DeepEqual(conv.Files, map[string][]string{"Name": {"a", "b"}}) {
+	if err != nil || !reflect.DeepEqual(conv.Files, map[string][]presets.FormFileRef{"Name": {{Part: "a"}, {Part: "b"}}}) {
 		t.Errorf("files: %v %v", conv, err)
 	}
 }
@@ -381,7 +381,7 @@ func TestFormJSONPatch(t *testing.T) {
 	}
 
 	for js, msg := range map[string]string{
-		`{"Items": {"$move": []}}`: "not an operator",
+		`{"Items": {"$swap": []}}`: "not an operator",
 		`{"Items": {}}`:            "expected a list",
 		`{"Items": {"$append": [{"ID": 3, "Label": "x"}]}}`:                 "a new item has no key",
 		`{"Items": {"$update": [{"Label": "x"}]}}`:                          "has its key",
@@ -458,5 +458,88 @@ func TestNewFromKeyword(t *testing.T) {
 	if !strings.Contains(body, presets.ParamNewValues) || !strings.Contains(body, "Zed") {
 		i := strings.Index(body, "presets_New")
 		t.Errorf("the New without the text searched: %s", body[max(0, i-200):min(len(body), i+400)])
+	}
+}
+
+// patched runs the form of Product over p — the JSON js as its values —
+// and gives the labels of its items in their order.
+func patched(t *testing.T, app *presets.Builder, p *Product, js string) []string {
+	t.Helper()
+	mb := app.GetModel(&Product{})
+	conv, err := presets.FormValuesOf(&mb.Editing().FieldsBuilder, decodeJSON(t, js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/", nil)
+	r.Form, r.PostForm = conv.Values, conv.Values
+	r.MultipartForm = &multipart.Form{Value: conv.Values}
+	if vErr := mb.Editing().Unmarshal(&presets.FieldsSetterOptions{SkipPermVerify: true}, p, mb.Info(), false,
+		&web.EventContext{R: r}); vErr.HaveErrors() {
+		t.Fatalf("%s: %v", js, vErr.Error())
+	}
+	var labels []string
+	for _, it := range p.Items {
+		labels = append(labels, it.Label)
+	}
+	return labels
+}
+
+// The order a patch ends with — its moves too —, on the record's list.
+func TestFormJSONPatchOrder(t *testing.T) {
+	app, _ := jsonApp(t)
+	record := func() *Product {
+		return &Product{ID: 1, Name: "P1", Items: []*Item{
+			{ID: 1, ProductID: 1, Label: "A"}, {ID: 2, ProductID: 1, Label: "B"}, {ID: 3, ProductID: 1, Label: "C"},
+		}}
+	}
+	for js, want := range map[string][]string{
+		`{"Items": {"$prepend": [{"Label": "S1"}, {"Label": "S2"}], "$append": [{"Label": "E"}], "$update": [{"ID": 2, "Label": "B2"}]}}`: {"S1", "S2", "A", "B2", "C", "E"},
+		`{"Items": {"$move": [{"ID": 3, "to": "start"}]}}`:                                                                  {"C", "A", "B"},
+		`{"Items": {"$move": [{"ID": 1, "to": "end"}]}}`:                                                                    {"B", "C", "A"},
+		`{"Items": {"$move": [{"ID": 1, "after": 2}]}}`:                                                                     {"B", "A", "C"},
+		`{"Items": {"$move": [{"ID": 3, "before": 1}, {"ID": 2, "before": 3}]}}`:                                            {"B", "C", "A"},
+		`{"Items": {"$update": [{"ID": 3, "Label": "C2"}], "$move": [{"ID": 3, "after": 1}], "$append": [{"Label": "E"}]}}`: {"A", "C2", "B", "E"},
+	} {
+		if got := patched(t, app, record(), js); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %v, want %v", js, got, want)
+		}
+	}
+
+	mb := app.GetModel(&Product{})
+	for js, msg := range map[string]string{
+		`{"Items": {"$move": [{"ID": 1}]}}`:                                        `one of "to", "after", "before"`,
+		`{"Items": {"$move": [{"ID": 1, "to": "middle"}]}}`:                        `"start" or "end"`,
+		`{"Items": {"$move": [{"ID": 1, "after": 1}]}}`:                            "moved by itself",
+		`{"Items": {"$move": [{"ID": 1, "to": "end"}, {"ID": 1, "to": "start"}]}}`: "moved twice",
+		`{"Items": {"$remove": [1], "$move": [{"ID": 1, "to": "end"}]}}`:           "removed and moved",
+	} {
+		if _, err := presets.FormValuesOf(&mb.Editing().FieldsBuilder, decodeJSON(t, js)); err == nil || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%s: %v, want %q", js, err, msg)
+		}
+	}
+}
+
+// An embedded file: its name, type and data; refused, a name with a path,
+// data not base64.
+func TestFormJSONEmbeddedFile(t *testing.T) {
+	app, _ := jsonApp(t)
+	fb := &app.GetModel(&Product{}).Editing().FieldsBuilder
+	conv, err := presets.FormValuesOf(fb, decodeJSON(t,
+		`{"Name": {"$file": [{"name": "a.txt", "type": "text/plain", "data": "b2xh"}, "part1"]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []presets.FormFileRef{{Name: "a.txt", Type: "text/plain", Data: []byte("ola")}, {Part: "part1"}}
+	if !reflect.DeepEqual(conv.Files["Name"], want) {
+		t.Errorf("files: %+v", conv.Files)
+	}
+	for js, msg := range map[string]string{
+		`{"Name": {"$file": {"name": "../x", "data": "b2xh"}}}`: "no path",
+		`{"Name": {"$file": {"name": "x", "data": "@@"}}}`:      "not base64",
+		`{"Name": {"$file": {"name": "x", "size": 1}}}`:         "not of an embedded file",
+	} {
+		if _, err = presets.FormValuesOf(fb, decodeJSON(t, js)); err == nil || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%s: %v, want %q", js, err, msg)
+		}
 	}
 }

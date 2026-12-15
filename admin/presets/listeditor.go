@@ -83,6 +83,14 @@ const (
 	ListEditorAtField = "__at"
 	ListEditorAtStart = "start"
 	ListEditorAtEnd   = "end"
+	// ListEditorMoveField: of a patch, an item of the record moved —
+	// ListEditorAtStart, ListEditorAtEnd, or ListEditorMoveAfter /
+	// ListEditorMoveBefore the item whose key its ListEditorMoveRefField
+	// holds (`<field>[i].__moveRef.<key field>`).
+	ListEditorMoveField    = "__move"
+	ListEditorMoveRefField = "__moveRef"
+	ListEditorMoveAfter    = "after"
+	ListEditorMoveBefore   = "before"
 )
 
 const (
