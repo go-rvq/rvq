@@ -26,10 +26,13 @@ import (
 // one is chosen, OnChange. Its messages: EnsureMessages, before the admin
 // serves.
 type RecordSelectBuilder struct {
-	mb       *presets.ModelBuilder
-	label    string
-	parents  []model.ID
-	value    string
+	mb      *presets.ModelBuilder
+	label   string
+	parents []model.ID
+	value   string
+	// many: several chosen (Many, Values)
+	many     bool
+	values   []string
 	onChange string
 	readonly bool
 	attrs    []any
@@ -55,6 +58,19 @@ func (b *RecordSelectBuilder) Parents(ids ...model.ID) *RecordSelectBuilder {
 // Value is the id of the record chosen ("" none).
 func (b *RecordSelectBuilder) Value(id string) *RecordSelectBuilder {
 	b.value = id
+	return b
+}
+
+// Many makes it the choice of several records (each a chip, chosen by the
+// listing at once): their ids by Values, the value of the select a list.
+func (b *RecordSelectBuilder) Many(v bool) *RecordSelectBuilder {
+	b.many = v
+	return b
+}
+
+// Values are the ids of the records chosen of a choice of several (Many).
+func (b *RecordSelectBuilder) Values(ids ...string) *RecordSelectBuilder {
+	b.values = ids
 	return b
 }
 
@@ -115,9 +131,13 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 	if b.readonly {
 		sel.Readonly(true)
 	}
-	chipsOf(sel, b.mb, b.parents, false, false)
-	value := b.chosen(ctx, sel, enc)
-	sel.Attr(":model-value", h.JSONString(value))
+	chipsOf(sel, b.mb, b.parents, b.many, false)
+	if b.many {
+		sel.Many(true)
+		sel.Attr(":model-value", h.JSONString(b.chosenMany(ctx, sel, enc)))
+	} else {
+		sel.Attr(":model-value", h.JSONString(b.chosen(ctx, sel, enc)))
+	}
 	if b.onChange != "" {
 		sel.Attr("@update:model-value", b.onChange)
 	}
@@ -165,6 +185,35 @@ func (b *RecordSelectBuilder) chosen(ctx *web.EventContext, sel *vx.VXAdvancedSe
 		sel.Items([]map[string]string{{"ID": id, "Text": fmt.Sprint(rec)}})
 	}
 	return id
+}
+
+// chosenMany are the ids of Values the user may choose (Chosen, each), their
+// items in sel.
+func (b *RecordSelectBuilder) chosenMany(ctx *web.EventContext, sel *vx.VXAdvancedSelectBuilder, enc *RecordEncodeFactory) []string {
+	ids := []string{}
+	var recs []any
+	for _, v := range b.values {
+		one := *b
+		one.many, one.value = false, v
+		if id, rec := one.Chosen(ctx); id != "" {
+			ids = append(ids, id)
+			recs = append(recs, rec)
+		}
+	}
+	if len(ids) == 0 {
+		return ids
+	}
+	if enc != nil {
+		// (a list of them, as the field's select of many encodes)
+		sel.Items(enc.REF.EncodeSlice(ctx, recs))
+	} else {
+		items := make([]map[string]string, len(ids))
+		for i, id := range ids {
+			items[i] = map[string]string{"ID": id, "Text": fmt.Sprint(recs[i])}
+		}
+		sel.Items(items)
+	}
+	return ids
 }
 
 // chipsOf makes sel (a select of the records of mb under the parents, in its
