@@ -380,7 +380,10 @@ func (h *ModelHistory) SeedInitialRevisions() error {
 				obj = fresh
 			}
 		}
-		if _, _, err := h.createRevision(obj, uuid.Nil, "", histmodels.Origin{}); err != nil && firstErr == nil {
+		// the first only: a revision written meanwhile — by a form, by
+		// another process on the same database — is newer than this
+		// snapshot
+		if _, _, err := h.writeRevision(obj, "", uuid.Nil, "", histmodels.Origin{}, true); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
@@ -433,12 +436,18 @@ func (h *ModelHistory) Backfill() error {
 // parent revision. With no parent (the first revision) every versioned field is
 // "changed" — the record's initial state.
 func (h *ModelHistory) changedFields(recordKey string, parent histmodels.Hash, snap map[string]json.RawMessage) ([]string, error) {
+	return h.changedFieldsOn(h.db, recordKey, parent, snap)
+}
+
+// changedFieldsOn is changedFields, the parent read by db (a writer's
+// transaction: writerOf).
+func (h *ModelHistory) changedFieldsOn(db *gorm.DB, recordKey string, parent histmodels.Hash, snap map[string]json.RawMessage) ([]string, error) {
 	if parent == nil {
 		out := make([]string, len(h.resolved))
 		copy(out, h.resolved)
 		return out, nil
 	}
-	prev, err := h.Revision(recordKey, parent)
+	prev, err := h.revisionOn(db, recordKey, parent)
 	if err != nil {
 		return nil, err
 	}
@@ -660,11 +669,53 @@ func (h *ModelHistory) createRevision(obj interface{}, creatorID uuid.UUID, crea
 // record, as its deletion — always a revision of its own, its snapshot the
 // record as it was, nothing changed in it.
 func (h *ModelHistory) createEventRevision(obj interface{}, event string, creatorID uuid.UUID, creator string, origin histmodels.Origin) (histmodels.Hash, bool, error) {
+	return h.writeRevision(obj, event, creatorID, creator, origin, false)
+}
+
+// writerOf runs write as the only writer of the revisions of recordKey: on
+// Postgres, in a transaction holding a lock of the table and the key
+// (pg_advisory_xact_lock) — the writers of a record, of every process on
+// the database, one after the other: none reads the newest revision another
+// is writing over —, write's db the transaction; elsewhere (SQLite: one
+// connection, one process), as it is.
+func (h *ModelHistory) writerOf(recordKey string, write func(db *gorm.DB) error) error {
+	if h.db.Dialector.Name() != "postgres" {
+		return write(h.db)
+	}
+	return h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", h.table+":"+recordKey).Error; err != nil {
+			return err
+		}
+		return write(tx)
+	})
+}
+
+// writeRevision is createEventRevision, written as the only writer of the
+// record's revisions (writerOf); firstOnly, only when the record has none
+// (SeedInitialRevisions: one written meanwhile is newer than obj).
+func (h *ModelHistory) writeRevision(obj interface{}, event string, creatorID uuid.UUID, creator string, origin histmodels.Origin, firstOnly bool) (hash histmodels.Hash, created bool, err error) {
 	snap, data, err := h.snapshot(obj)
 	if err != nil {
 		return nil, false, err
 	}
 	recordKey := h.mb.MustRecordID(obj).String()
+	err = h.writerOf(recordKey, func(db *gorm.DB) error {
+		hash, created, err = h.newRevision(db, recordKey, snap, data, event, creatorID, creator, origin, firstOnly)
+		return err
+	})
+	return hash, created, err
+}
+
+// newRevision writes, by db, the revision of the record recordKey of the
+// snapshot snap (data, its encoding) — unless an identical one is the
+// newest (dedup) —: its hash, and whether it is new.
+func (h *ModelHistory) newRevision(db *gorm.DB, recordKey string, snap map[string]json.RawMessage, data []byte, event string, creatorID uuid.UUID, creator string, origin histmodels.Origin, firstOnly bool) (histmodels.Hash, bool, error) {
+	if firstOnly {
+		var n int64
+		if err := db.Table(h.table).Where("record_key = ?", recordKey).Count(&n).Error; err != nil || n > 0 {
+			return nil, false, err
+		}
+	}
 	// Fold the record key into the hash so it is unique per record (sole PK,
 	// clean nested route) yet still collapses an unchanged save. An event's
 	// folds the event and when it happened too: its own revision.
@@ -675,7 +726,7 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 	sum := sha256.Sum256(append([]byte(prefix), data...))
 	hash := histmodels.Hash(sum[:])
 
-	parent, err := h.latestHash(recordKey)
+	parent, err := scanLatestHash(db, h.table, recordKey)
 	if err != nil {
 		return nil, false, err
 	}
@@ -683,7 +734,7 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 	if event == "" {
 		// a save that changed nothing of the current revision: none
 		if parent != nil {
-			same, err := h.changedFields(recordKey, parent, snap)
+			same, err := h.changedFieldsOn(db, recordKey, parent, snap)
 			if err != nil {
 				return nil, false, err
 			}
@@ -695,7 +746,7 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 		// its own — the current one —, its hash folding its parent (the hash
 		// is the key)
 		var exists int64
-		if err = h.db.Table(h.table).
+		if err = db.Table(h.table).
 			Where("hash = ? AND record_key = ?", hash, recordKey).
 			Count(&exists).Error; err != nil {
 			return nil, false, err
@@ -711,7 +762,7 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 	// field without walking the chain or re-diffing.
 	var changed []string
 	if event == "" {
-		if changed, err = h.changedFields(recordKey, parent, snap); err != nil {
+		if changed, err = h.changedFieldsOn(db, recordKey, parent, snap); err != nil {
 			return nil, false, err
 		}
 	}
@@ -728,7 +779,7 @@ func (h *ModelHistory) createEventRevision(obj interface{}, event string, creato
 		Origin:        origin,
 		Event:         event,
 	}
-	if err = h.db.Table(h.table).Create(&rev).Error; err != nil {
+	if err = db.Table(h.table).Create(&rev).Error; err != nil {
 		return nil, false, err
 	}
 	return hash, true, nil

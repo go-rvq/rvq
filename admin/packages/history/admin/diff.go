@@ -26,12 +26,17 @@ type FieldChange struct {
 
 // Revision loads one revision of a record by its hash.
 func (h *ModelHistory) Revision(recordKey string, hash []byte) (*histmodels.Revision, error) {
+	return h.revisionOn(h.db, recordKey, hash)
+}
+
+// revisionOn is Revision read by db (a writer's transaction: writerOf).
+func (h *ModelHistory) revisionOn(db *gorm.DB, recordKey string, hash []byte) (*histmodels.Revision, error) {
 	var rev histmodels.Revision
 	// A fresh session with an explicit ORDER (First would otherwise order by the
 	// Revision schema's table "revisions", which is not the FROM — the model maps
 	// to <table>_revisions via .Table): both avoid a leaked scope and the wrong
 	// table qualifier.
-	if err := h.db.Session(&gorm.Session{}).Table(h.table).
+	if err := db.Session(&gorm.Session{}).Table(h.table).
 		Where("record_key = ? AND hash = ?", recordKey, hash).
 		Order("created_at").Take(&rev).Error; err != nil {
 		return nil, err
