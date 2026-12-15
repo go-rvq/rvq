@@ -78,6 +78,18 @@ func (b *ValidationErrors) GetFieldErrorsUnder(key string) (r map[string][]strin
 	return
 }
 
+// AllFieldErrors are the errors of every field, by its key (a copy).
+func (b *ValidationErrors) AllFieldErrors() (r map[string][]string) {
+	if b == nil || len(b.fieldErrors) == 0 {
+		return
+	}
+	r = make(map[string][]string, len(b.fieldErrors))
+	for k, msgs := range b.fieldErrors {
+		r[k] = append([]string(nil), msgs...)
+	}
+	return
+}
+
 func (b *ValidationErrors) GetGlobalError() (r string) {
 	if len(b.globalErrors) == 0 {
 		return

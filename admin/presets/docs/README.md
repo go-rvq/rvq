@@ -31,6 +31,12 @@ Reference notes for the `presets` admin package. See the package
   in the request's context), saying where the trash is (`SetInTrashFunc`,
   `SetDeletedFunc`), where an action is available (`TrashPolicy`), what the
   trash offers and what the server refuses: a deleted record is read only.
+- [Forms as JSON](form-json.md) — the save of the edit and of the new as JSON
+  (an API) and multipart with its files (`{"$file": "part"}`), the JSON as the
+  form's values (`FormValuesOf`: strict, by the convention; a list editor's
+  items by their key, its order the list's; `[]`/`null` empties a list,
+  omitted leaves it), the answers in JSON, and the New filled in
+  (`new_values`, `NewForm`).
 - [Record stamp](record-stamp.md) — the edit form refuses to overwrite what
   somebody else saved while it was open: the signed `__formSign` field it
   carries (`RVQ_FORM_SECRET`), the check before any validation, and the message

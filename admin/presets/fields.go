@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -1013,8 +1014,40 @@ func (b *FieldsBuilder) setWithChildFromObjs(
 	growFormItems(fromObj, f.name, fieldFormKey, ctx)
 
 	childFromObjs := reflectutils.MustGet(fromObj, f.name)
-	if childFromObjs == nil || reflect.TypeOf(childFromObjs).Kind() != reflect.Slice {
+	if childFromObjs == nil || reflect.TypeOf(childFromObjs).Kind() != reflect.Slice ||
+		reflect.ValueOf(childFromObjs).Len() == 0 {
+		// the list in the form with no item (present, empty): none kept
+		if ListEditorInitialized(ListEditorFormValues(ctx), fieldFormKey) {
+			if t := reflectutils.GetType(toObj, f.name); t != nil && t.Kind() == reflect.Slice {
+				if err := reflectutils.Set(toObj, f.name, reflect.MakeSlice(t, 0, 0).Interface()); err != nil {
+					panic(err)
+				}
+			}
+		}
 		return
+	}
+
+	// a patch: the items posted, a part of the list
+	vals := ListEditorFormValues(ctx)
+	if vals.Get(fieldFormKey+"."+ListEditorPatchField) == "1" {
+		return b.setPatchChildFromObjs(opts, childFromObjs, toObj, parent, f, info, fieldFormKey, vals, removeDeletedAndSort, modifiedIndexes, ctx)
+	}
+
+	// the record's items by their primary key: an item of the form with its
+	// key is the record's of that key — not the one at its place —, at the
+	// place it came (the form's order); one with none, a new one. Items of a
+	// model with no primary key go by their place.
+	pks := itemPrimaryKeys(f)
+	var byKey map[string]any
+	if len(pks) > 0 {
+		byKey = map[string]any{}
+		if cur := reflectutils.MustGet(toObj, f.name); cur != nil {
+			reflectutils.ForEach(cur, func(it interface{}) {
+				if k := itemKey(it, pks); k != "" {
+					byKey[k] = it
+				}
+			})
+		}
 	}
 
 	i := 0
@@ -1026,6 +1059,23 @@ func (b *FieldsBuilder) setWithChildFromObjs(
 		}
 
 		sliceFieldName := fmt.Sprintf("%s[%d]", f.name, i)
+
+		if byKey != nil {
+			var place any
+			if k := itemKey(childFromObj, pks); k != "" {
+				// of the record: its item (a key of none, by its place — the
+				// saver refuses one not of the record)
+				if it, ok := byKey[k]; ok {
+					place = it
+				} else {
+					place = reflectutils.MustGet(toObj, sliceFieldName)
+				}
+			}
+			// none: a new one (nil, made below)
+			if err := reflectutils.Set(toObj, sliceFieldName, place); err != nil {
+				panic(err)
+			}
+		}
 
 		childToObj := reflectutils.MustGet(toObj, sliceFieldName)
 		if childToObj == nil {
@@ -1062,7 +1112,208 @@ func (b *FieldsBuilder) setWithChildFromObjs(
 			verr.Merge(verr2)
 		}
 	})
+
+	// by key, the list is the form's: the record's items it did not carry —
+	// beyond its length, each moved to its place or left out — not kept
+	if byKey != nil {
+		if cur := reflect.ValueOf(reflectutils.MustGet(toObj, f.name)); cur.Kind() == reflect.Slice && cur.Len() > i {
+			if err := reflectutils.Set(toObj, f.name, cur.Slice(0, i).Interface()); err != nil {
+				panic(err)
+			}
+		}
+	}
 	return
+}
+
+// setPatchChildFromObjs sets the items of a patch of the list of f
+// (ListEditorPatchField): each item of the form with its key over the
+// record's of that key, in its place; a new one before the record's
+// (ListEditorAtStart) or after them; the record's not posted, as they are.
+// The flags of the form (__deleted, __new) are put at the places the items
+// end in, where the saver reads them.
+func (b *FieldsBuilder) setPatchChildFromObjs(
+	opts *FieldsSetterOptions,
+	childFromObjs interface{},
+	toObj interface{},
+	parent *FieldContext,
+	f *FieldBuilder,
+	info *ModelInfo,
+	fieldFormKey string,
+	vals url.Values,
+	removeDeletedAndSort bool,
+	modifiedIndexes *ModifiedIndexesBuilder,
+	ctx *web.EventContext,
+) (verr web.ValidationErrors) {
+	pks := itemPrimaryKeys(f)
+	sliceType := reflectutils.GetType(toObj, f.name)
+	elemType := sliceType.Elem()
+	if elemType.Kind() != reflect.Ptr {
+		panic(fmt.Sprintf("%s (%s) must be a slice of pointers", f.name, sliceType))
+	}
+
+	// the record's items, and by their key
+	var existing []any
+	byKey := map[string]int{}
+	if cur := reflectutils.MustGet(toObj, f.name); cur != nil {
+		reflectutils.ForEach(cur, func(it interface{}) {
+			if k := itemKey(it, pks); k != "" {
+				byKey[k] = len(existing)
+			}
+			existing = append(existing, it)
+		})
+	}
+
+	type placed struct {
+		obj  any
+		form int // its index in the form; -1 a record's not posted
+	}
+	var (
+		start, end, foreign []placed
+		inPlace             = make([]placed, len(existing))
+	)
+	for i, it := range existing {
+		inPlace[i] = placed{obj: it, form: -1}
+	}
+
+	i := 0
+	reflectutils.ForEach(childFromObjs, func(childFromObj interface{}) {
+		defer func() { i++ }()
+		if childFromObj == nil {
+			return
+		}
+		var (
+			target any
+			at     = -1
+		)
+		if k := itemKey(childFromObj, pks); k != "" {
+			if idx, ok := byKey[k]; ok {
+				target, at = existing[idx], idx
+			}
+		}
+		if target == nil {
+			target = reflect.New(elemType.Elem()).Interface()
+		}
+		pf := f.NewContextBuilder(info, ctx, parent, childFromObj).Index(i).Build()
+		if verr2 := f.nested.FieldsBuilder().SetObjectFields(opts, childFromObj, target, pf, removeDeletedAndSort, modifiedIndexes, ctx); verr2.HaveErrors() {
+			verr.Merge(verr2)
+		}
+		p := placed{obj: target, form: i}
+		switch {
+		case at >= 0:
+			inPlace[at] = p
+		case vals.Get(fmt.Sprintf("%s[%d].%s", fieldFormKey, i, ListEditorAtField)) == ListEditorAtStart:
+			start = append(start, p)
+		case vals.Get(fmt.Sprintf("%s[%d].%s", fieldFormKey, i, ListEditorNewField)) != "":
+			end = append(end, p)
+		default:
+			// a key of none of the record's: after them (the saver refuses it)
+			foreign = append(foreign, p)
+		}
+	})
+
+	final := append(append(append(append([]placed{}, start...), inPlace...), end...), foreign...)
+	out := reflect.MakeSlice(sliceType, 0, len(final))
+	for _, p := range final {
+		out = reflect.Append(out, reflect.ValueOf(p.obj))
+	}
+	if err := reflectutils.Set(toObj, f.name, out.Interface()); err != nil {
+		panic(err)
+	}
+
+	// the form's keys of each item at its place in the list
+	reindexListValues(ctx, fieldFormKey, func(form int) int {
+		for at, p := range final {
+			if p.form == form {
+				return at
+			}
+		}
+		return -1
+	})
+	return
+}
+
+// reindexListValues moves the form's keys of the items of the list
+// fieldFormKey (`<key>[i]…`) to the index newIndex gives each (-1: dropped),
+// in every map of the form's values of ctx.
+func reindexListValues(ctx *web.EventContext, fieldFormKey string, newIndex func(form int) int) {
+	prefix := fieldFormKey + "["
+	done := map[uintptr]bool{}
+	move := func(vals url.Values) {
+		// (a map once: the form's maps may be the same)
+		if vals == nil || done[reflect.ValueOf(vals).Pointer()] {
+			return
+		}
+		done[reflect.ValueOf(vals).Pointer()] = true
+		moved := url.Values{}
+		for k, vs := range vals {
+			if !strings.HasPrefix(k, prefix) {
+				continue
+			}
+			rest := k[len(prefix):]
+			end := strings.IndexByte(rest, ']')
+			if end < 0 {
+				continue
+			}
+			form, err := strconv.Atoi(rest[:end])
+			if err != nil {
+				continue
+			}
+			delete(vals, k)
+			if at := newIndex(form); at >= 0 {
+				moved[fmt.Sprintf("%s%d%s", prefix, at, rest[end:])] = vs
+			}
+		}
+		for k, vs := range moved {
+			vals[k] = vs
+		}
+	}
+	if mf := ctx.R.MultipartForm; mf != nil {
+		move(mf.Value)
+	}
+	move(ctx.R.Form)
+	move(ctx.R.PostForm)
+}
+
+// itemPrimaryKeys are the names of the primary key of the items of the list
+// of f (none: a model with no primary key, or none known).
+func itemPrimaryKeys(f *FieldBuilder) (names []string) {
+	if f.nested == nil || f.nested.Model() == nil {
+		return
+	}
+	s := f.nested.Model().Info().Schema()
+	if s == nil {
+		return
+	}
+	for _, pk := range s.PrimaryFields() {
+		names = append(names, pk.Name())
+	}
+	return
+}
+
+// itemKey is the primary key of the item it (its fields pks) as a text; ""
+// when it has none (nil, or every field of it zero).
+func itemKey(it any, pks []string) string {
+	if it == nil || reflect.ValueOf(it).IsZero() {
+		return ""
+	}
+	var (
+		parts []string
+		zero  = true
+	)
+	for _, name := range pks {
+		v, err := reflectutils.Get(it, name)
+		if err != nil {
+			return ""
+		}
+		if v != nil && !reflect.ValueOf(v).IsZero() {
+			zero = false
+		}
+		parts = append(parts, fmt.Sprint(v))
+	}
+	if zero {
+		return ""
+	}
+	return strings.Join(parts, "\x00")
 }
 
 func (b FieldsBuilder) Clone() *FieldsBuilder {

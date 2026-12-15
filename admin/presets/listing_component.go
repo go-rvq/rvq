@@ -1,7 +1,9 @@
 package presets
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets/actions"
@@ -464,12 +466,19 @@ func (lcb *ListingComponentBuilder) itemFormHosts(ctx *web.EventContext) *ItemFo
 	}
 
 	newPortal := ctx.UID()
-	hosts.New = FormHost(ListingNewScope, newPortal,
-		web.Plaid().
-			URL(ctx.R.RequestURI).
-			EventFunc(actions.New).
-			Query(ParamTargetPortal, newPortal).
-			Query(ParamOverlay, overlay)).
+	newLoad := web.Plaid().
+		URL(ctx.R.RequestURI).
+		EventFunc(actions.New).
+		Query(ParamTargetPortal, newPortal).
+		Query(ParamOverlay, overlay)
+	// the text searched, in the field it fills (NewFromKeyword)
+	if field := b.mb.listing.newFromKeyword; field != "" {
+		if kw := strings.TrimSpace(ctx.R.URL.Query().Get("keyword")); kw != "" {
+			data, _ := json.Marshal(map[string]any{field: kw})
+			newLoad.Query(ParamNewValues, string(data))
+		}
+	}
+	hosts.New = FormHost(ListingNewScope, newPortal, newLoad).
 		OnSave(reload)
 
 	if !b.mb.creatingDisabled {

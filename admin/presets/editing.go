@@ -372,6 +372,11 @@ func (b *EditingBuilder) RunSetterFunc(opts *FieldsSetterOptions, ctx *web.Event
 		b.Setter(toObj, ctx)
 	}
 
+	// a form as JSON: its values, the form's (go-rvq/rvq#40)
+	if err := b.formJSONApply(ctx); err != nil {
+		return formJSONErrors(err)
+	}
+
 	if err := b.ParseMultipartForm(ctx); err != nil {
 		vErr.GlobalError(err.Error())
 		return

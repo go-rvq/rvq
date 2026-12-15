@@ -22,7 +22,10 @@ import (
 )
 
 type ListingBuilder struct {
-	mb                 *ModelBuilder
+	mb *ModelBuilder
+	// newFromKeyword: the field the New opened from the listing takes the
+	// text searched (NewFromKeyword)
+	newFromKeyword     string
 	bulkActions        []*BulkActionBuilder
 	footerActions      []*FooterActionBuilder
 	actions            []*ActionBuilder
@@ -213,6 +216,14 @@ func (b *ListingBuilder) WrapSearchFunc(w func(in SearchFunc) SearchFunc) (r *Li
 
 func (b *ListingBuilder) Title(title string) (r *ListingBuilder) {
 	b.title = title
+	return b
+}
+
+// NewFromKeyword is the field of the form New the text searched in the
+// listing fills when its New is opened from it (ParamNewValues): who searched
+// "Ana" and found none creates it with the name already in. None, not filled.
+func (b *ListingBuilder) NewFromKeyword(field string) (r *ListingBuilder) {
+	b.newFromKeyword = field
 	return b
 }
 

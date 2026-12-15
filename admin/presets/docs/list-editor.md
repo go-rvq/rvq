@@ -26,7 +26,16 @@ values. Each item posts, besides its real fields, per-item metadata under
 | `<field>.__present` | the list was submitted (even if empty). Present + empty ⇒ delete all children; absent ⇒ leave untouched. |
 | `<field>[i].__pos` | the row's desired position (the decoder reorders by it). |
 | `<field>[i].__new` | the row was created in the browser. |
+| `<field>.__patch` | the items posted are a part of the list: the record's not posted kept in their places (a JSON's patch, see [Forms as JSON](form-json.md)). |
+| `<field>[i].__at` | of a patch: where a new item goes, `start` (before the record's) or `end`. |
 | `<field>[i].__deleted` | the row was removed. A persisted row posts only `{ID, __deleted:true}` so its fields are not overwritten and the deletion is revertible. |
+
+An item is matched to the record's **by its primary key**, not its index: the
+row of the form with a key is the record's item of that key, at the place the
+form gives it (`__pos`); one with none is a new item; the record's items the
+form does not carry are not kept. A model of items with no primary key is
+matched by index. The same list can be given as JSON — its order the list's,
+`[]`/`null` emptying it, omitted leaving it — see [Forms as JSON](form-json.md).
 
 Deletion is toggled on the reactive form client-side (no round-trip): the item's
 inputs stay in the DOM (hidden) so it can be reverted, and the server data

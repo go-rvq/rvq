@@ -144,6 +144,12 @@ func (b *EditingBuilder) formEdit(ctx *web.EventContext) (r web.EventResponse, e
 		return
 	}
 
+	// asked as JSON (an API): the record's id and stamp, for its save
+	if IsFormJSONRequest(ctx.R) {
+		b.respondFormJSON(ctx, &r, obj, nil)
+		return
+	}
+
 	return b.respondFormEdit(ctx, obj)
 }
 

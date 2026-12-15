@@ -53,6 +53,10 @@ func (b *EditingBuilder) Creating(vs ...interface{}) (r *EditingBuilder) {
 }
 
 func (b *EditingBuilder) defaultCreate(ctx *web.EventContext) (r web.EventResponse, err error) {
+	// a form as JSON (an API): answered in JSON
+	if IsFormJSONRequest(ctx.R) {
+		return b.createJSON(ctx), nil
+	}
 	uErr := b.doCreate(ctx, &r, false)
 	if uErr == nil {
 		msgr := MustGetMessages(ctx.Context())
@@ -174,6 +178,10 @@ func (b *EditingBuilder) doCreate(
 	}
 
 	id := vx.ObjectID(obj)
+	// the record created, for who answers the save (createJSON)
+	if created, ok := ctx.R.Context().Value(ctxCreatedRecordKey{}).(*any); ok {
+		*created = obj
+	}
 
 	// see doUpdate: the closer is the host's state, which knows what to refresh
 	web.AppendRunScripts(r, PostSaveScript(id))
@@ -251,6 +259,9 @@ func (b *EditingBuilder) formNew(ctx *web.EventContext) (r web.EventResponse, er
 			return
 		}
 	}
+
+	// filled in by who opened it (ParamNewValues): drawn by its values
+	ctx = b.applyNewValues(ctx, obj)
 
 	respondTargetPortal := ctx.R.FormValue(ParamTargetPortal)
 	overlay := actions.OverlayMode(ctx.R.FormValue(ParamOverlay))

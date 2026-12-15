@@ -74,6 +74,15 @@ const (
 	ListEditorLayoutMobile = "mobile"
 	ListEditorPurgedField  = "__purged"
 	ListEditorIndexField   = "__index"
+	// ListEditorPatchField: "1" on the list (`<field>.__patch`) — the items
+	// posted are a part of the list, not all of it: the record's not posted
+	// kept in their places (the patch of a form's JSON, FormValuesOf).
+	ListEditorPatchField = "__patch"
+	// ListEditorAtField: where a new item of a patch goes — ListEditorAtStart,
+	// before the record's items; ListEditorAtEnd, after them.
+	ListEditorAtField = "__at"
+	ListEditorAtStart = "start"
+	ListEditorAtEnd   = "end"
 )
 
 const (
