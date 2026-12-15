@@ -41,7 +41,13 @@ func (b *Builder) PageMenuGroup(page *HttpPageBuilder) *MenuGroupBuilder {
 	if it := b.menuItems[menuKey(MenuItemGroup, name)]; it != nil {
 		if g := it.Group(); g != nil {
 			switch {
-			case g.page == page:
+			case g.page == page || (page.owner != nil && g.recordPages[page.owner] == page):
+				return g
+			case g.page != nil && g.page.owner != nil && page.owner != nil && g.recordPages[page.owner] == nil:
+				// a page of the records of another model: the group's page
+				// there (its title and icon the first page's)
+				g.recordPages[page.owner], page.group = page, g
+				page.notInMenu = true
 				return g
 			case g.page != nil:
 				panic(fmt.Sprintf("presets: the menu group %q is of another page", name))
@@ -49,15 +55,29 @@ func (b *Builder) PageMenuGroup(page *HttpPageBuilder) *MenuGroupBuilder {
 				panic(fmt.Sprintf("presets: the menu group %q has a title, an icon or an URI name of its own: of a page, they are the page's", name))
 			}
 			g.page, page.group = page, g
+			g.addRecordPage(page)
 			page.notInMenu = true
 			return g
 		}
 	}
 	g := b.MenuGroup(name)
 	g.page, page.group = page, g
+	g.addRecordPage(page)
 	// the group is the page: no entry of its own
 	page.notInMenu = true
 	return g
+}
+
+// addRecordPage keeps page as the group's page of the records of its owner
+// (a page of a model's detail), none of the builder's.
+func (b *MenuGroupBuilder) addRecordPage(page *HttpPageBuilder) {
+	if page.owner == nil {
+		return
+	}
+	if b.recordPages == nil {
+		b.recordPages = map[*ModelBuilder]*HttpPageBuilder{}
+	}
+	b.recordPages[page.owner] = page
 }
 
 // GetPage is the page the group is (PageMenuGroup), nil none.
@@ -97,11 +117,8 @@ func (b *MenuGroupBuilder) recordHref(mb *ModelBuilder, id string, parents IDSli
 	if b == nil {
 		return ""
 	}
-	if b.page != nil {
-		if b.page.owner != mb {
-			return ""
-		}
-		return mb.Info().DetailingHref(id, parents...) + b.page.path
+	if p := b.recordPages[mb]; p != nil {
+		return mb.Info().DetailingHref(id, parents...) + p.path
 	}
 	if b.indexRecords == nil || !b.indexRecords[mb] {
 		return ""
@@ -151,7 +168,8 @@ func (b *Builder) setupGroupPages() {
 		seen := map[*MenuGroupBuilder]bool{}
 		for _, child := range mb.children {
 			g := child.MenuGroup()
-			if g == nil || seen[g] || g.page != nil || g.URIPath() == "" {
+			// (a group of its own page there: that page)
+			if g == nil || seen[g] || g.recordPages[mb] != nil || g.URIPath() == "" {
 				continue
 			}
 			seen[g] = true

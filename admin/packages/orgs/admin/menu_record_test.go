@@ -72,7 +72,11 @@ type choiceApp struct {
 	p1, p2, pOther *choiceProject
 }
 
-func newChoiceApp(t *testing.T) *choiceApp {
+func newChoiceApp(t *testing.T) *choiceApp { t.Helper(); return newChoiceAppWith(t, nil) }
+
+// newChoiceAppWith is newChoiceApp, before is called before its Build (a
+// group of the resources, say).
+func newChoiceAppWith(t *testing.T, before func(a *choiceApp)) *choiceApp {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	if err != nil {
@@ -111,6 +115,9 @@ func newChoiceApp(t *testing.T) *choiceApp {
 	cfg.Pages = []string{"/relatorios"}
 	cfg.DefaultConditions = presets.SQLConditions{{Query: "padrao"}}
 	a.proj.MenuRecordSelector(true)
+	if before != nil {
+		before(a)
+	}
 	b.Build()
 
 	a.org = &models.Organizacao{Nome: "Alpha", OwnerID: model.UUID(a.me)}
@@ -404,6 +411,27 @@ func TestMenuRecordPageGroups(t *testing.T) {
 	_, opened, active := orgMenuRoot(a.b, a.db)(&web.EventContext{R: r})
 	if !slices.Contains(opened, g.Value) || active != page {
 		t.Errorf("opened %v, active %v", opened, active)
+	}
+}
+
+// A group of pages of the record in a menu group of its resources (Group):
+// in that group's node, after them.
+func TestMenuRecordPageGroupInGroup(t *testing.T) {
+	a := newChoiceAppWith(t, func(a *choiceApp) {
+		a.items.SetMenuGroupName("fin")
+		cfg := a.proj.MenuRecordSelectorConfig()
+		cfg.Pages = nil
+		cfg.PageGroups = []presets.MenuRecordPageGroup{{Name: "rel", Group: "fin",
+			Title: func(context.Context) string { return "Relatórios" }, Pages: []string{"/relatorios"}}}
+	})
+	a.db.Model(a.p1).Update("padrao", true)
+	n := a.menu(t, "/admin/orgs/"+a.org.ID.String(), nil)
+	if len(n.Children) != 1 {
+		t.Fatalf("the group of the resources only: %s", h.JSONString(n.Children))
+	}
+	fin := n.Children[0]
+	if fin.Value != n.Value+":fin" || len(fin.Children) != 2 || fin.Children[1].Value != n.Value+":pages:rel" {
+		t.Errorf("the reports in the group: %s", h.JSONString(fin))
 	}
 }
 

@@ -82,6 +82,10 @@ type MenuGroupBuilder struct {
 	// page: the group is this page (PageMenuGroup) — its name, title and
 	// icon are the page's
 	page *HttpPageBuilder
+	// recordPages are its pages of the records of each model (a page of the
+	// detail of a model's record made a group, PageMenuGroup): the
+	// organization's Financeiro, a project's — one group, a page each
+	recordPages map[*ModelBuilder]*HttpPageBuilder
 	// indexRoot: its index is a page of the root (setupGroupPages);
 	// indexRecords, of the records of these models
 	indexRoot    bool

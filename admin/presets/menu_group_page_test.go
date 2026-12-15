@@ -250,3 +250,66 @@ func TestPageTrailFollowsTheMenu(t *testing.T) {
 		t.Errorf("the trail: %s", trail)
 	}
 }
+
+type gpProject struct {
+	ID      uint
+	GpOrgID uint
+}
+type gpMovement struct {
+	ID          uint
+	GpProjectID uint
+}
+
+// One group, a page of each model's records: the organization's Financeiro
+// and a project's — its children in the group's segment, under its record.
+func TestMenuGroupRecordPages(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&gpOrg{}, &gpWallet{}, &gpProject{}, &gpMovement{}); err != nil {
+		t.Fatal(err)
+	}
+	db.Create(&gpOrg{ID: 1, Name: "Acme"})
+	db.Create(&gpProject{ID: 2, GpOrgID: 1})
+	b := presets.New(i18n.New()).URIPrefix("/admin").DataOperator(gorm2op.DataOperator(db))
+	org := b.Model(&gpOrg{}, presets.ModelWithID("orgs")).URIName("orgs")
+	wallets := presets.NewModelBuilder(b, &gpWallet{}, presets.ModelWithID("wallets")).URIName("wallets")
+	org.AddChild(wallets)
+	wallets.SetMenuGroupName("fin")
+	projects := presets.NewModelBuilder(b, &gpProject{}, presets.ModelWithID("projects")).URIName("projects")
+	org.AddChild(projects)
+	movements := presets.NewModelBuilder(b, &gpMovement{}, presets.ModelWithID("movements")).URIName("movements")
+	projects.AddChild(movements)
+	movements.SetMenuGroupName("fin")
+
+	pageOf := func(mb *presets.ModelBuilder, text string) *presets.HttpPageBuilder {
+		page := presets.HttpPage("/fin").TitleFunc(func(context.Context) string { return "Financeiro" }).MenuIcon("mdi-finance")
+		mb.Detailing().PagesRegistrator().New(page).
+			RecordLayout(func(ctx *web.EventContext, mid model.ID, _ []model.ID, _ func() (any, error)) (r web.PageResponse, err error) {
+				r.Body = h.Div(h.Text(text + " " + mid.String()))
+				return
+			}).Build()
+		return page
+	}
+	orgPage, projectPage := pageOf(org, "o financeiro da organização"), pageOf(projects, "o financeiro do projeto")
+	g := b.PageMenuGroup(orgPage)
+	if b.PageMenuGroup(projectPage) != g || b.PageMenuGroup(orgPage) != g || projectPage.IsInMenu() {
+		t.Fatal("one group of the two pages")
+	}
+	b.Build()
+
+	if href := movements.Info().ListingHref(org.MustParseRecordID("1"), projects.MustParseRecordID("2")); !strings.HasSuffix(href, "/orgs/1/projects/2/fin/movements") {
+		t.Errorf("the movements of a project: %s", href)
+	}
+	for url, want := range map[string]string{
+		"/admin/orgs/1/fin":            "o financeiro da organização 1",
+		"/admin/orgs/1/projects/2/fin": "o financeiro do projeto 2",
+	} {
+		w := httptest.NewRecorder()
+		b.ServeHTTP(w, httptest.NewRequest("GET", url, nil))
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: %d, want %q", url, w.Code, want)
+		}
+	}
+}

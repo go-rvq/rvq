@@ -79,6 +79,10 @@ type MenuRecordPageGroup struct {
 	Title func(ctx context.Context) string
 	Icon  string
 	Pages []string
+	// Group is the name of the menu group of the record's children it goes
+	// in (Financeiro: the reports of a project there); "", or that group
+	// not shown, under the record.
+	Group string
 }
 
 // MenuRecordSelector turns on (or off) the record chosen in the side menu
@@ -554,6 +558,10 @@ func (mb *ModelBuilder) menuRecordSelectorNode(ctx *web.EventContext, parents ID
 			selector.Children = append(selector.Children, pn)
 		}
 	}
+	groupNamed := map[string]*MenuNode{}
+	for g, gn := range groups {
+		groupNamed[g.Name()] = gn
+	}
 	for _, pg := range mb.MenuRecordSelectorConfig().PageGroups {
 		gi := pg.Icon
 		if gi == "" {
@@ -576,6 +584,13 @@ func (mb *ModelBuilder) menuRecordSelectorNode(ctx *web.EventContext, parents ID
 		}
 		if active != was {
 			opened = append(opened, gn.Value)
+		}
+		if in := groupNamed[pg.Group]; pg.Group != "" && in != nil {
+			in.Children = append(in.Children, gn)
+			if active != was {
+				opened = append(opened, in.Value)
+			}
+			continue
 		}
 		selector.Children = append(selector.Children, gn)
 	}
