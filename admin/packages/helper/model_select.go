@@ -849,8 +849,8 @@ func (b *ModelSelectorBuilder) listingID(field *presets.FieldContext, value any)
 }
 
 // listingLink is the record chosen in a cell of a listing: its title, a
-// link to its detail (in a dialog; its address, a new tab): the color of
-// the text of the cell, underlined under the pointer (rvq-record-link,
+// link to its detail (in a dialog; its address, a new tab) as a chip: a
+// light background, of the theme's color under the pointer (rvq-record-link,
 // assets/fix-layout.css of presets).
 func (b *ModelSelectorBuilder) listingLink(ctx *web.EventContext, record any, id model.ID) h.HTMLComponent {
 	parents := presets.ParentsModelID(ctx.R)
