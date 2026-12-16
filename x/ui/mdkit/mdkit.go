@@ -31,10 +31,12 @@ func PagePack() web.ComponentsPack {
 // VendorMeta is the meta of the assets the page's formulas, diagrams and code
 // load (mdkit-vendor: KaTeX, its styles, Mermaid, the Material Design Icons —
 // their CDN, their copy —,
-// Prism and CodeMirror — the app's).
+// Prism and CodeMirror — the app's; the gad IDE, the studio of the editors of
+// a text, loaded on demand).
 func VendorMeta() string {
 	m := map[string]map[string]string{}
-	for _, a := range []*vendor.Asset{vendor.KaTeX, vendor.KaTeXStyle, vendor.Mermaid, vendor.MDIStyle, vendor.Prism, vendor.CodeMirror} {
+	for _, a := range []*vendor.Asset{vendor.KaTeX, vendor.KaTeXStyle, vendor.Mermaid, vendor.MDIStyle, vendor.Prism, vendor.CodeMirror,
+		vendor.GadIDE, vendor.GadIDEStyle} {
 		m[a.Name] = map[string]string{"src": a.Src(), "local": a.URL(), "integrity": a.Integrity}
 	}
 	b, _ := json.Marshal(m)

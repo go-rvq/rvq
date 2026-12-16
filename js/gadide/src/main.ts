@@ -7,7 +7,7 @@
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, resolveComponent, watch, type PropType } from "vue";
 import { useTheme } from "vuetify";
 import { useI18n } from "vue-i18n";
-import { createHttpIdeApi, GadIde, type ExtraPanel, type HeaderAction, type IdeMessages, type SerializedDockview, type Workspace } from "@gad-lang/ide-vuetify";
+import { createDockState, createHttpIdeApi, DockShell, DockStrips, GadIde, type ExtraPanel, type HeaderAction, type IdeMessages, type SerializedDockview, type Workspace } from "@gad-lang/ide-vuetify";
 
 import "dockview-core/dist/styles/dockview.css";
 import "./styles.css";
@@ -177,5 +177,10 @@ const GadIdeHost = defineComponent({
   },
 });
 
-declare const window: Window & { GadIde?: { component: typeof GadIdeHost } };
-window.GadIde = { component: GadIdeHost };
+// studio: the dock of the IDE for the editors of a text (vuetifyx's
+// vx-tiptap-editor, go-rvq/rvq#37) — the dockview with its groups' actions,
+// its state, the strips —, loaded on demand with this script
+declare const window: Window & {
+  GadIde?: { component: typeof GadIdeHost; studio: { DockShell: typeof DockShell; DockStrips: typeof DockStrips; createDockState: typeof createDockState } };
+};
+window.GadIde = { component: GadIdeHost, studio: { DockShell, DockStrips, createDockState } };

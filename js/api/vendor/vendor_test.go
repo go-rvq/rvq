@@ -18,7 +18,7 @@ import (
 func TestCopies(t *testing.T) {
 	h := Handler()
 	for _, a := range Assets {
-		b, err := fs.ReadFile(js.Vendor, "cdn/"+a.Local)
+		b, err := fileOf(a.Local)
 		if err != nil {
 			t.Errorf("%s: no copy: %v", a.Name, err)
 			continue

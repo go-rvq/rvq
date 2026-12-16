@@ -675,6 +675,16 @@ export interface VxMessages {
   mdkitBlocksCitationSuffix: string
   /** Editors of a text (mdkit), blocks: citationNone. */
   mdkitBlocksCitationNone: string
+  /** Editors of a text: the panel of the editor (the studio). */
+  editor: string
+  /** Editors of a text: the studio (the editor and its panels in a dock). */
+  studio: string
+  /** Editors of a text: the button that opens the studio. */
+  studioOpen: string
+  /** Editors of a text, the studio: a panel floated. */
+  studioFloat: string
+  /** Editors of a text: in its place, while it is in the studio. */
+  studioHere: string
   /** Editors of a text: the panel of the headings of the text (its structure). */
   editorStructure: string
   /** Editors of a text: the structure, no headings. */

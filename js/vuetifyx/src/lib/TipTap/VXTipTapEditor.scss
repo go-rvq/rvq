@@ -280,3 +280,13 @@
 .vx-ep__spacer { flex: 1 1 auto; }
 .vx-ep__body { flex: 1 1 auto; overflow: auto; min-height: 0; }
 .vx-ep__body > .mdkit-panel { height: auto !important; }
+
+/* The studio (EditorStudio, go-rvq/rvq#37): the whole screen, its bar, the
+   strips around the dock; the editor as tall as its panel. */
+.vx-studio { display: flex; flex-direction: column; height: 100vh; background: rgb(var(--v-theme-surface)); }
+.vx-studio__bar { display: flex; align-items: center; gap: 6px; padding: 2px 8px; min-height: 36px;
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.vx-studio__title { font-weight: 500; }
+.vx-studio .gad-dock { flex: 1 1 auto; min-height: 0; }
+.vx-studio__editor, .vx-studio__panel { height: 100%; overflow: auto; }
+.vx-studio__editor .vuetify-pro-tiptap { height: 100%; }

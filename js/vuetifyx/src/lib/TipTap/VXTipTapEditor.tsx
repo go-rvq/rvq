@@ -1,7 +1,7 @@
 import {genericComponent, type GenericProps, propsFactory, useRender} from 'vuetify/lib/util/index'
 
-import {computed, markRaw, ModelRef, PropType, ref, Ref, toValue, useId, useModel, useTemplateRef, watch} from 'vue'
-import {VAlert, VBtn, VCard, VCardText, VDivider, VIcon, VMessages, VToolbar, VToolbarTitle, VTooltip} from 'vuetify/components'
+import {computed, markRaw, ModelRef, PropType, ref, Ref, shallowRef, toValue, useId, useModel, watch} from 'vue'
+import {VAlert, VBtn, VCard, VCardText, VDialog, VDivider, VIcon, VMessages, VToolbar, VToolbarTitle, VTooltip} from 'vuetify/components'
 
 import {makeComponentProps} from 'vuetify/lib/composables/component'
 import {type DensityProps, makeDensityProps} from 'vuetify/lib/composables/density'
@@ -14,6 +14,8 @@ import type {AnnotationEvent, AnnotationsConfig} from './plugins/annotations/ext
 import AnnotationsPanel from './components/AnnotationsPanel.vue'
 import StructurePanel from './components/StructurePanel.vue'
 import {EditorPanels, type EditorPanelDef, type EditorPanelsApi} from './EditorPanels'
+import {EditorStudio} from './EditorStudio'
+import studio from './extensions/studio'
 
 import {Heading as TiptapHeading, Level as TiptapHeadingLevel} from '@tiptap/extension-heading'
 import {Blockquote as TiptapBlockquote} from '@tiptap/extension-blockquote'
@@ -33,7 +35,6 @@ import {
   Color,
   defaultBubbleList,
   FontSize,
-  Fullscreen,
   Highlight,
   History,
   HorizontalRule,
@@ -201,6 +202,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
   setup(props, { expose, slots, emit }) {
     // what the editor emitted last: as it was (lastRaw), as the field got it (lastOut)
     let lastRaw: any
+    // the cursor to restore in the editor of the other mode (switchStudio)
+    let caret: { from: number, to: number } | null = null
     let lastOut: any
     const { t, locale } = useI18n()
 
@@ -315,8 +318,9 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         // CodeBlock.configure({ divider: true }),
         History.configure({ divider: true }),
         preview.configure({ spacer: true, component: slots['preview'] }),
-        Fullscreen.configure({
-          useWindow: true
+        // ⛶: the editor in its studio (go-rvq/rvq#37)
+        studio.configure({
+          onOpen: () => switchStudio(true)
         }),
         ...(slots.help ? [help.configure({
           modelValue: helpVisible
@@ -349,7 +353,19 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         messagesId,
         density: props.density
       })),
-      vuetifyTiptap = useTemplateRef<any>('vuetifyTiptap'),
+      // the editor drawn: in its place, or in the studio (a panel of the dock
+      // draws it there: a ref of each)
+      studioOn = ref(false),
+      // switchStudio: into the studio (on) or back, the cursor kept (the
+      // other mode's editor is another)
+      switchStudio = (on: boolean) => {
+        const sel = editor.value?.state.selection
+        caret = sel ? {from: sel.from, to: sel.to} : null
+        studioOn.value = on
+      },
+      compactTiptap = shallowRef<any>(null),
+      studioTiptap = shallowRef<any>(null),
+      vuetifyTiptap = computed<any>(() => (studioOn.value ? studioTiptap.value : compactTiptap.value)),
       editor = computed(() => vuetifyTiptap.value?.editor),
       // the editor made: the panel of the annotations drawn
       editorReady = computed(() => !!vuetifyTiptap.value?.editor),
@@ -428,7 +444,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             </div>
           </>)
         ),
-        editorComp = (
+        makeEditor = (inStudio: boolean) => (
           <VuetifyTiptap
             class={props.label ? 'rounded-t-0' : (detailComp ? 'rounded-b-0' : undefined)}
             model-value={inner()}
@@ -439,17 +455,30 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             }}
             output={props.output}
             dense={props.dense}
-            max-height={props.maxHeight}
-            max-width={props.maxWidth}
+            max-height={inStudio ? undefined : props.maxHeight}
+            max-width={inStudio ? undefined : props.maxWidth}
             extensions={extensions}
             hide-toolbar={props.hideToolbar || annotateOnly}
-            ref="vuetifyTiptap"
+            ref={(el: any) => { if (inStudio) studioTiptap.value = el; else compactTiptap.value = el }}
             style="width:100%"
           />),
+        editorComp = studioOn.value ? null : makeEditor(false),
         // the editor in the host of its panels (go-rvq/rvq#37): the strips
         // around it, a panel each side — the structure, the annotations,
         // the windows of the tools
-        annotated = (
+        annotated = studioOn.value ? (
+          <div class="vx-studio-here pa-4 text-body-2 text-medium-emphasis d-flex align-center ga-2" data-vx-studio-here>
+            <VIcon icon="mdi-view-dashboard-edit-outline"/>{t('studioHere')}
+            <VBtn {...({size: 'small', variant: 'tonal', class: 'text-none', prependIcon: 'mdi-fullscreen-exit', text: t('close'),
+                  onClick: () => switchStudio(false)} as any)}/>
+            <VDialog modelValue fullscreen persistent noClickAnimation scrim={false} {...({'data-vx-studio-dialog': ''} as any)}>
+              <EditorStudio panels={panelDefs.value} title={props.label || t('studio')}
+                            renderEditor={() => (
+                              <div class={['vx-annotated', { 'vx-annotated--only': annotateOnly }]} data-vx-annotated>{makeEditor(true)}</div>)}
+                            onExit={() => switchStudio(false)}/>
+            </VDialog>
+          </div>
+        ) : (
           <EditorPanels ref={panelsHost} panels={panelDefs.value} storageKey="vx-tiptap.panels"
                         height={props.maxHeight ? props.maxHeight + 60 : 0}
                         onFocusEditor={() => editor.value?.commands.focus()}
@@ -538,6 +567,20 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           value: model.value, ...props.viewerProps
         }) : defaultComp(true)) : defaultComp(false)}
       </div>
+    })
+
+    // the editor of the other mode (the studio, back in its place): the
+    // cursor where it was
+    watch(editor, (ed) => {
+      if (!ed || !caret) return
+      const c = caret
+      caret = null
+      // once its content is in (given after it is made)
+      setTimeout(() => {
+        if (ed.isDestroyed) return
+        const size = ed.state.doc.content.size
+        ed.chain().focus().setTextSelection({from: Math.min(c.from, size), to: Math.min(c.to, size)}).scrollIntoView().run()
+      }, 300)
     })
 
     // the names of the citations again (the application's): the editor's

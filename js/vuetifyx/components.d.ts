@@ -83,6 +83,7 @@ declare module 'vue' {
     SourceCodeActionButton: typeof import('./src/lib/TipTap/components/SourceCodeActionButton.vue')['default']
     StringItem: typeof import('./src/lib/Filter/components/StringItem.vue')['default']
     StructurePanel: typeof import('./src/lib/TipTap/components/StructurePanel.vue')['default']
+    StudioActionButton: typeof import('./src/lib/TipTap/components/StudioActionButton.vue')['default']
     Swipe: typeof import('./src/lib/Swipe.vue')['default']
     TableAction: typeof import('./src/lib/TipTap/components/TableAction.vue')['default']
     TabsAction: typeof import('./src/lib/TipTap/components/TabsAction.vue')['default']

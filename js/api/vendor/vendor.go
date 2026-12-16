@@ -105,7 +105,27 @@ var (
 	// build.sh), no CDN, its address the version of its content
 	CodeMirror = &Asset{Name: "codemirror", Kind: Script, Defer: true, Global: "RvqCodeMirror",
 		Local: "codemirror/6/codemirror.min.js"}
+	// the gad IDE (js/gadide: its dockview, its strips and dock): the studio of
+	// the editors of a text (vuetifyx's vx-tiptap-editor, go-rvq/rvq#37)
+	// loads it on demand — no CDN, the app's, its address the version of its
+	// content
+	GadIDE      = &Asset{Name: "gadide", Kind: Script, Global: "GadIde", Local: "gadide/gadide.js"}
+	GadIDEStyle = &Asset{Name: "gadide-css", Kind: Style, Local: "gadide/gadide.css"}
 )
+
+// mounts are the copies of other folders than js.Vendor's cdn, by their
+// path under Prefix: the gad IDE's (js.GadIDE).
+var mounts = map[string]fs.FS{"gadide/": js.GadIDE()}
+
+// fileOf is the file of the copy at local (under Prefix).
+func fileOf(local string) ([]byte, error) {
+	for dir, fsys := range mounts {
+		if rest, ok := strings.CutPrefix(local, dir); ok {
+			return fs.ReadFile(fsys, rest)
+		}
+	}
+	return fs.ReadFile(js.Vendor, "cdn/"+local)
+}
 
 // Assets are the assets by name.
 var Assets = map[string]*Asset{}
@@ -120,12 +140,14 @@ func Register(a ...*Asset) {
 func init() {
 	Prism.Version = version(Prism.Local)
 	CodeMirror.Version = version(CodeMirror.Local)
-	Register(Vue, Tailwind, FontAwesome, Inter, KaTeX, KaTeXStyle, Mermaid, MDIStyle, Prism, CodeMirror)
+	GadIDE.Version = version(GadIDE.Local)
+	GadIDEStyle.Version = version(GadIDEStyle.Local)
+	Register(Vue, Tailwind, FontAwesome, Inter, KaTeX, KaTeXStyle, Mermaid, MDIStyle, Prism, CodeMirror, GadIDE, GadIDEStyle)
 }
 
 // version is the version of the copy at local: its hash, short.
 func version(local string) string {
-	b, err := fs.ReadFile(js.Vendor, "cdn/"+local)
+	b, err := fileOf(local)
 	if err != nil {
 		panic(err)
 	}
@@ -208,14 +230,23 @@ func Tags(names ...string) (string, error) {
 	return b.String(), nil
 }
 
-// Handler serves the copies (js.Vendor) at Prefix, cached a year: a new
-// version is another path.
+// Handler serves the copies (js.Vendor, and the mounts) at Prefix, cached a
+// year: a new version is another path.
 func Handler() http.Handler {
 	sub, err := fs.Sub(js.Vendor, "cdn")
 	if err != nil {
 		panic(err)
 	}
-	files := http.StripPrefix(strings.TrimSuffix(Prefix, "/"), http.FileServerFS(sub))
+	cdn := http.StripPrefix(strings.TrimSuffix(Prefix, "/"), http.FileServerFS(sub))
+	files := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for dir, fsys := range mounts {
+			if strings.HasPrefix(r.URL.Path, Prefix+dir) {
+				http.StripPrefix(Prefix+strings.TrimSuffix(dir, "/"), http.FileServerFS(fsys)).ServeHTTP(w, r)
+				return
+			}
+		}
+		cdn.ServeHTTP(w, r)
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(r.URL.Path, ".md") {
 			http.NotFound(w, r)
