@@ -132,6 +132,12 @@ type recordSelectionParams struct {
 // several (many: its tab of the marked put in order when orderable) or one.
 func NewRecordSelection(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) *RecordSelection {
 	ensureEvents(mb.Builder())
+	// the parents of mb (the outermost ones): a page deeper than it — a
+	// record of a project choosing one of its organization's — gives more,
+	// which the choice given back would not be read under (parseParents)
+	if n := len(mb.Parents()); len(parents) > n {
+		parents = parents[:n]
+	}
 	var ps []string
 	for _, p := range parents {
 		ps = append(ps, p.String())

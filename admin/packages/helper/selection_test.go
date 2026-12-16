@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-rvq/rvq/admin/model"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/admin/presets/gorm2op"
@@ -62,5 +63,52 @@ func TestRecordsChosen(t *testing.T) {
 	// a model none, or a config forged: nothing
 	if body = chosen(chosenConfig{Model: "nope", UID: "vxs1"}, url.Values{presets.ParamSelectedIds: {"1"}}); strings.Contains(body, "__vxSelects") {
 		t.Errorf("a model none: %s", body)
+	}
+}
+
+// selOrg and selCurrency: a model under a parent (a currency of an
+// organization), chosen from a page deeper (a record of a project of the
+// organization).
+type selOrg struct {
+	ID   uint `gorm:"primaryKey"`
+	Name string
+}
+
+type selCurrency struct {
+	ID       uint `gorm:"primaryKey"`
+	SelOrgID uint
+	Name     string
+}
+
+// The choice from a page deeper than the model chosen: its parents, not the
+// page's — the record chosen given back (it was not: the parents of the
+// page, more than the model's, were refused).
+func TestRecordsChosenFromDeeper(t *testing.T) {
+	db := newSelDB(t, &selOrg{}, &selCurrency{})
+	db.Create(&selOrg{ID: 7, Name: "acme"})
+	db.Create(&selCurrency{ID: 3, SelOrgID: 7, Name: "BRL"})
+	b := presets.New(i18n.New()).URIPrefix("/admin").DataOperator(gorm2op.DataOperator(db))
+	b.Permission(perm.New().AllowAll())
+	orgs := b.Model(&selOrg{}).URIName("orgs")
+	orgs.Listing("ID", "Name")
+	cur := presets.NewModelBuilder(b, &selCurrency{}, presets.ModelConfig().SetId("currencies"))
+	orgs.AddChild(cur)
+	cur.URIName("currencies")
+	cur.Listing("ID", "Name")
+	b.Build()
+
+	org, _ := orgs.ParseRecordID("7")
+	project, _ := orgs.ParseRecordID("9")
+	sel := NewRecordSelection(cur, []model.ID{org, project}, false, false)
+	if len(sel.Config.Parents) != 1 || sel.Config.Parents[0] != "7" {
+		t.Fatalf("the parents of the model: %v", sel.Config.Parents)
+	}
+	cfg, _ := json.Marshal(chosenConfig{Model: sel.Config.Model, Parents: sel.Config.Parents, UID: "vxs1", Replace: -1})
+	q := url.Values{presets.SelectedEventConfigParamName: {string(cfg)}, presets.ParamSelectedID: {"3"}}
+	r := multipartestutils.NewMultipartBuilder().PageURL("/admin/orgs/7/currencies?" + q.Encode()).EventFunc(EventRecordsChosen).BuildEventFuncRequest()
+	w := httptest.NewRecorder()
+	b.ServeHTTP(w, r)
+	if body := w.Body.String(); !strings.Contains(body, `\"ID\":\"3\"`) {
+		t.Errorf("chosen from deeper: %s", body)
 	}
 }
