@@ -605,8 +605,12 @@ func (lcb *ListingComponentBuilder) actionsComponent(
 		actionBtns h.HTMLComponents
 	)
 
-	// opened to choose several: the marked only (or all), add
+	// opened to choose several: the marked only (or all), add — and its New,
+	// one made there to be marked too
 	if IsListingSelectMany(ctx) {
+		if nb := lcb.newButton(ctx); nb != nil {
+			return h.HTMLComponents{lcb.selectionActions(ctx, msgr), nb}
+		}
 		return lcb.selectionActions(ctx, msgr)
 	}
 
@@ -696,28 +700,8 @@ func (lcb *ListingComponentBuilder) actionsComponent(
 		).OpenOnHover(true))
 	}
 
-	if !b.mb.creatingDisabled && b.CanCreate(ctx) {
-		if b.newBtnFunc != nil {
-			if btn := b.newBtnFunc(ctx); btn != nil {
-				// never in the bar's menu, as the default one
-				actionBtns = append(actionBtns, vx.VXActionBarItem(btn).Pinned(true))
-			}
-		} else if b.mb.permissioner.ReqCreator(ctx.R).Allowed() {
-			// The create form is hosted by the listing (see FormHost there): this
-			// button only turns the host's variable on, which mounts the guarded
-			// block and loads the form. Any other button under the same host can
-			// do the same.
-			openNew := GetItemFormHosts(ctx).OpenNewExpr()
-			if openNew == "" {
-				openNew = ListingNewScope + ".show = true"
-			}
-			// the new record: the action in evidence of the bar, its icon
-			// alone (its title the tooltip), never in the bar's menu
-			actionBtns = append(actionBtns, vx.VXActionBarItem(PageBarIconButton("mdi-plus", MustGetMessages(ctx.Context()).New, true).
-				Attr("data-event", "new").
-				Attr("@click", openNew)).Pinned(true))
-
-		}
+	if nb := lcb.newButton(ctx); nb != nil {
+		actionBtns = append(actionBtns, nb)
 	}
 
 	// Fora de um diálogo estas ações vão para a barra do layout, longe da
@@ -725,6 +709,39 @@ func (lcb *ListingComponentBuilder) actionsComponent(
 	// em `vars` (ver itemFormHosts), então o botão daqui e o bloco lá falam do
 	// mesmo objeto.
 	return actionBtns
+}
+
+// newButton is the New of the bar of the listing (its button, or the
+// model's newBtnFunc): never in the bar's menu; nil, none (creating off, not
+// allowed).
+func (lcb *ListingComponentBuilder) newButton(ctx *web.EventContext) h.HTMLComponent {
+	b := lcb.b
+	if b.mb.creatingDisabled || !b.CanCreate(ctx) {
+		return nil
+	}
+	if b.newBtnFunc != nil {
+		if btn := b.newBtnFunc(ctx); btn != nil {
+			// never in the bar's menu, as the default one
+			return vx.VXActionBarItem(btn).Pinned(true)
+		}
+		return nil
+	}
+	if !b.mb.permissioner.ReqCreator(ctx.R).Allowed() {
+		return nil
+	}
+	// The create form is hosted by the listing (see FormHost there): this
+	// button only turns the host's variable on, which mounts the guarded
+	// block and loads the form. Any other button under the same host can
+	// do the same.
+	openNew := GetItemFormHosts(ctx).OpenNewExpr()
+	if openNew == "" {
+		openNew = ListingNewScope + ".show = true"
+	}
+	// the new record: the action in evidence of the bar, its icon alone (its
+	// title the tooltip), never in the bar's menu
+	return vx.VXActionBarItem(PageBarIconButton("mdi-plus", MustGetMessages(ctx.Context()).New, true).
+		Attr("data-event", "new").
+		Attr("@click", openNew)).Pinned(true)
 }
 
 func (b *ListingBuilder) reloadURI(ctx *web.EventContext) string {

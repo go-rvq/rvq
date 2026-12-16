@@ -318,6 +318,7 @@ a.rvq-record-link {
   padding: 0 8px;
   border-radius: 12px;
   line-height: 22px;
+  white-space: nowrap;
   color: inherit;
   background: rgba(var(--v-theme-on-surface), 0.06);
   /* over the text-decoration-none of the link of a detail (!important) */

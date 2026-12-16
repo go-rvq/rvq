@@ -352,3 +352,29 @@ func TestModelSelector_ListingLink(t *testing.T) {
 		t.Errorf("RowClick: %s", js)
 	}
 }
+
+// Several records of a cell of a listing: each a chip (a link to its
+// detail), side by side; as their labels (SetListingLabels), their titles
+// only, a comma between — no chip, no link.
+func TestModelSelector_ListingLabels(t *testing.T) {
+	db := newSelDB(t, &selManyType{}, &selManyOwner{})
+	owner := &selManyOwner{ID: 10, Types: []*selManyType{{ID: 1, Name: "T1"}, {ID: 2, Name: "T2"}}}
+	draw := func(labels bool) string {
+		b := presets.New(i18n.New()).DataOperator(gorm2op.DataOperator(db))
+		tm := b.Model(&selManyType{})
+		tm.Detailing("ID")
+		mb := b.Model(&selManyOwner{})
+		sb := NewModelSelectorBuilder(mb, "Types").SetMany(true).SetForeignModel(tm).SetListingLabels(labels)
+		sb.Build()
+		ctx := &web.EventContext{R: postFormRequest(url.Values{})}
+		field := mb.Listing().Field("Types").NewContextBuilder(mb.Info(), ctx, nil, owner).Build()
+		field.Mode = presets.FieldModeStack{presets.LIST}
+		return h.MustString(sb.ReadonlyComponent(field, ctx), context.Background())
+	}
+	if out := draw(false); strings.Count(out, "rvq-record-link") != 2 || !strings.Contains(out, "data-listing-record-links") {
+		t.Errorf("chips: %s", out)
+	}
+	if out := draw(true); !strings.Contains(out, "Sel Many Type#1, Sel Many Type#2") || strings.Contains(out, "<a") || strings.Contains(out, "rvq-record-link") {
+		t.Errorf("labels: %s", out)
+	}
+}

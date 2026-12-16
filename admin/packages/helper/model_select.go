@@ -95,12 +95,15 @@ func SetRecordEncoderFactory(mb *presets.ModelBuilder, enc *RecordEncodeFactory)
 // the association is omitted so a stale loaded relation never overrides it (see
 // the package doc). Configure with the SetXxx methods, then call Build.
 type ModelSelectorBuilder struct {
-	Model               *presets.ModelBuilder
-	Field               string
-	foreignModel        *presets.ModelBuilder
-	parents             presets.ParentsModelIDResolver
-	listingDisabled     bool
-	detailingDisabled   bool
+	Model             *presets.ModelBuilder
+	Field             string
+	foreignModel      *presets.ModelBuilder
+	parents           presets.ParentsModelIDResolver
+	listingDisabled   bool
+	detailingDisabled bool
+	// listingLabels: in a cell of a listing, the titles only, a comma
+	// between (SetListingLabels)
+	listingLabels       bool
 	creatingDisabled    bool
 	itemsSearcher       ModelSelectorItemsSearcher
 	configureSelector   func(fctx *presets.FieldContext, input *vx.VXAdvancedSelectBuilder)
@@ -159,6 +162,20 @@ func (b *ModelSelectorBuilder) DetailingDisabled() bool {
 func (b *ModelSelectorBuilder) SetDetailingDisabled(v bool) *ModelSelectorBuilder {
 	b.detailingDisabled = v
 	return b
+}
+
+// SetListingLabels draws the records of a cell of a listing as their titles
+// only, a comma between (ListLabelsSeparator) — no chip, no link to their
+// detail: the tags of a record, say.
+func (b *ModelSelectorBuilder) SetListingLabels(v bool) *ModelSelectorBuilder {
+	b.listingLabels = v
+	return b
+}
+
+// ListingLabels says the records of a cell are drawn as their titles only
+// (SetListingLabels).
+func (b *ModelSelectorBuilder) ListingLabels() bool {
+	return b.listingLabels
 }
 
 func (b *ModelSelectorBuilder) CreatingDisabled() bool {
@@ -624,13 +641,10 @@ func (b *ModelSelectorBuilder) ReadonlyComponent(field *presets.FieldContext, ct
 	// place), each one a link to its detail — its click its own, not the
 	// row's (presets.RowClick)
 	inListing := field.Mode.Dot().Has(presets.LIST) && !presets.GetOverlay(ctx).IsDialog() &&
-		b.foreignModel.HasDetailing() && !b.detailingDisabled
+		b.foreignModel.HasDetailing() && !b.detailingDisabled && !b.listingLabels
 	if inListing {
 		var links h.HTMLComponents
 		add := func(record any, id model.ID) {
-			if len(links) > 0 {
-				links = append(links, h.Text(", "))
-			}
 			links = append(links, b.listingLink(ctx, record, id))
 		}
 		if b.many {
@@ -640,6 +654,10 @@ func (b *ModelSelectorBuilder) ReadonlyComponent(field *presets.FieldContext, ct
 		}
 		if len(links) == 0 {
 			return nil
+		}
+		// several: each a chip, side by side (wrapped when they do not fit)
+		if b.many {
+			return h.Div(links...).Class("d-inline-flex flex-wrap ga-1").Attr("data-listing-record-links", true)
 		}
 		return links
 	}
@@ -695,6 +713,10 @@ func (b *ModelSelectorBuilder) RecordToString(ctx *web.EventContext, record any,
 // ListSeparator is put between the titles of several records drawn as text
 // (a listing's cell).
 const ListSeparator = " \u2022 "
+
+// ListLabelsSeparator is put between the titles of several records of a cell
+// drawn as their labels (SetListingLabels).
+const ListLabelsSeparator = ", "
 
 func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []string, ctx *web.EventContext, link bool) h.HTMLComponent {
 	var (
@@ -752,7 +774,11 @@ func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []stri
 			if len(text) == 0 {
 				return nil
 			}
-			return h.Span(strings.Join(text, ListSeparator)).Attr("v-pre", true)
+			sep := ListSeparator
+			if b.listingLabels {
+				sep = ListLabelsSeparator
+			}
+			return h.Span(strings.Join(text, sep)).Attr("v-pre", true)
 		}
 		var (
 			comp    h.HTMLComponents
