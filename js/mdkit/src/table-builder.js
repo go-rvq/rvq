@@ -1,5 +1,6 @@
-// mdkit-table-builder: the table of a Markdown text, built as a sheet — a
-// Vue component, a dialog (open(table, done)) —: its cells written in place;
+// mdkit-table-builder: the table of a Markdown text, built as a sheet —
+// TableBuilderForm, the content (open(table, done)); TableBuilder, it in a
+// dialog; TableBuilderPanel, in a panel (shell.js) —: its cells written in place;
 // a range chosen by dragging (or Shift and a click; a column by its letter,
 // a row by its number), grown to the merges it touches; rows and columns put
 // before and after it, or taken out; its cells merged into one, or one
@@ -23,6 +24,7 @@
 // (the rich text editor's: bold, italic, …).
 import * as T from './table-model.js'
 import { config, wordsOf } from './config.js'
+import { dialogOf, formMixin, panelOf } from './shell.js'
 
 const letters = (n) => {
   let s = ''
@@ -62,8 +64,9 @@ function style() {
   document.head.append(st)
 }
 
-export default {
-  name: 'MdkitTableBuilder',
+export const TableBuilderForm = {
+  name: 'MdkitTableBuilderForm',
+  mixins: [formMixin],
   props: {
     // the words: by default the page's (config wordsOf)
     words: { type: Object, default: () => wordsOf('table') },
@@ -79,12 +82,29 @@ export default {
     render: { type: Function, default: null },
   },
   data: () => ({
-    show: false, editing: false, t: T.create(), sel: { r1: 0, c1: 0, r2: 0, c2: 0 },
-    anchor: { r: 0, c: 0 }, dragging: false, done: null, cell: null,
+    editing: false, t: T.create(), sel: { r1: 0, c1: 0, r2: 0, c2: 0 },
+    anchor: { r: 0, c: 0 }, dragging: false, cell: null,
     mode: 'sheet', previewHTML: '', following: null, unit: 'px', resizing: null, expanded: false,
     pasting: false, pasteText: '', pasteHTML: '', sep: '', sepOther: '', pasteMode: 'replace',
   }),
   computed: {
+    // the window's: its size (rows × columns), Expand (the dialog to the
+    // whole screen), Cancel, Insert or Update
+    panel() {
+      const w = this.words
+      return {
+        title: w.title || 'Table', subtitle: this.t.rows + ' × ' + this.t.cols, icon: 'mdi-table',
+        width: this.mode === 'split' ? 1400 : 960, fullscreen: this.expanded, closeTitle: w.cancel || 'Cancel',
+        actions: [
+          { id: 'expand', at: 'header', iconOnly: true, icon: this.expanded ? 'mdi-arrow-collapse' : 'mdi-arrow-expand',
+            title: this.expanded ? (w.shrink || 'Back to the dialog') : (w.expand || 'Expand to the whole screen'),
+            attrs: { 'data-table-op': 'expand' }, onClick: () => { this.expanded = !this.expanded } },
+          { id: 'cancel', title: w.cancel || 'Cancel', onClick: () => this.cancel() },
+          { id: 'done', primary: true, title: this.editing ? (w.update || 'Update') : (w.insert || 'Insert'),
+            attrs: { 'data-table-done': '' }, onClick: () => this.apply() },
+        ],
+      }
+    },
     // the class of a text shown (config: the page's)
     textClass: () => config.textClass,
     // the buttons of the text of a cell
@@ -169,13 +189,11 @@ export default {
     columns() { return this.sel.r1 === 0 && this.sel.r2 === this.t.rows - 1 && this.t.rows > 1 },
   },
   template: `
-<v-dialog v-model="show" :max-width="mode === 'split' ? 1400 : 960" :fullscreen="expanded" scrollable data-table-builder>
-  <v-card>
-    <v-card-title class="d-flex align-center flex-wrap ga-2 pb-1">
-      <v-icon icon="mdi-table"></v-icon>{{ words.title || 'Table' }}
-      <span class="text-caption text-medium-emphasis">{{ t.rows }} × {{ t.cols }}</span>
-      <v-spacer></v-spacer>
-      <v-menu v-if="render" location="bottom">
+<div data-table-form>
+  <!-- the table: rows, columns, merges, widths, layout, header -->
+  <div class="htb-bar" data-table-bar="table">
+    <div v-if="render" class="htb-group">
+      <v-menu location="bottom">
         <template #activator="{ props }">
           <v-btn v-bind="props" :prepend-icon="modes.find((m) => m.key === mode).icon" size="small" variant="tonal"
             :active="mode !== 'sheet'" :title="words.preview || 'Preview'" data-table-op="preview">{{ modes.find((m) => m.key === mode).title }}</v-btn>
@@ -185,156 +203,145 @@ export default {
             :data-table-mode="m.key" @click="setMode(m.key)"></v-list-item>
         </v-list>
       </v-menu>
-      <v-btn :icon="expanded ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'" size="small" variant="text" data-table-op="expand"
-        @click="expanded = !expanded"><v-icon :icon="expanded ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'"></v-icon><v-tooltip activator="parent" location="top"
-        :text="expanded ? (words.shrink || 'Back to the dialog') : (words.expand || 'Expand to the whole screen')"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn icon="mdi-content-paste" size="small" variant="text" data-table-op="paste" @click="openPaste"><v-icon icon="mdi-content-paste"></v-icon><v-tooltip
+        activator="parent" location="top" :text="words.paste || 'Paste CSV, Excel or HTML'"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn icon="mdi-table-row-plus-before" size="small" variant="text" data-table-op="row-above" @click="op('rowAbove')"><v-icon icon="mdi-table-row-plus-before"></v-icon><v-tooltip activator="parent" location="top" :text="words.rowAbove || 'Row above'"></v-tooltip></v-btn>
+      <v-btn icon="mdi-table-row-plus-after" size="small" variant="text" data-table-op="row-below" @click="op('rowBelow')"><v-icon icon="mdi-table-row-plus-after"></v-icon><v-tooltip activator="parent" location="top" :text="words.rowBelow || 'Row below'"></v-tooltip></v-btn>
+      <v-btn icon="mdi-table-row-remove" size="small" variant="text" :disabled="t.rows <= 1" data-table-op="row-remove" @click="op('rowRemove')"><v-icon icon="mdi-table-row-remove"></v-icon><v-tooltip activator="parent" location="top" :text="words.rowRemove || 'Remove rows'"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn icon="mdi-table-column-plus-before" size="small" variant="text" data-table-op="col-left" @click="op('colLeft')"><v-icon icon="mdi-table-column-plus-before"></v-icon><v-tooltip activator="parent" location="top" :text="words.colLeft || 'Column left'"></v-tooltip></v-btn>
+      <v-btn icon="mdi-table-column-plus-after" size="small" variant="text" data-table-op="col-right" @click="op('colRight')"><v-icon icon="mdi-table-column-plus-after"></v-icon><v-tooltip activator="parent" location="top" :text="words.colRight || 'Column right'"></v-tooltip></v-btn>
+      <v-btn icon="mdi-table-column-remove" size="small" variant="text" :disabled="t.cols <= 1" data-table-op="col-remove" @click="op('colRemove')"><v-icon icon="mdi-table-column-remove"></v-icon><v-tooltip activator="parent" location="top" :text="words.colRemove || 'Remove columns'"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn icon="mdi-table-merge-cells" size="small" variant="text" :disabled="!multi" data-table-op="merge" @click="op('merge')"><v-icon icon="mdi-table-merge-cells"></v-icon><v-tooltip activator="parent" location="top" :text="words.merge || 'Merge cells'"></v-tooltip></v-btn>
+      <v-btn icon="mdi-table-split-cell" size="small" variant="text" :disabled="!merged" data-table-op="unmerge" @click="op('unmerge')"><v-icon icon="mdi-table-split-cell"></v-icon><v-tooltip activator="parent" location="top" :text="words.unmerge || 'Unmerge cells'"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn-toggle :model-value="unit" density="compact" variant="text" mandatory @update:model-value="setUnit" data-table-unit>
+        <v-btn value="px" size="small"><v-tooltip activator="parent" location="top" :text="words.widthFixed || 'Widths in pixels'"></v-tooltip>px</v-btn>
+        <v-btn value="%" size="small"><v-tooltip activator="parent" location="top" :text="words.widthPercent || 'Widths in parts of the table'"></v-tooltip>%</v-btn>
+      </v-btn-toggle>
+      <v-btn icon="mdi-table-column-width" size="small" variant="text" :disabled="!sized" data-table-op="width-auto" @click="t.widths = t.widths.map(() => '')"><v-icon icon="mdi-table-column-width"></v-icon><v-tooltip activator="parent" location="top" :text="words.widthAuto || 'Automatic widths'"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn icon="mdi-arrow-expand-horizontal" size="small" variant="text" :active="t.fluid !== false" data-table-fluid @click="t.fluid = t.fluid === false"><v-icon icon="mdi-arrow-expand-horizontal"></v-icon><v-tooltip activator="parent" location="top" :text="words.fluid || 'Fluid'"></v-tooltip></v-btn>
+      <template v-if="!t.fluid">
+        <v-btn v-for="o in positions" :key="o.value" :icon="o.icon" size="small" variant="text" :active="t.position === o.value" :data-table-position="o.value" @click="t.position = o.value"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
+      </template>
+    </div>
+    <div class="htb-group">
+      <v-btn icon="mdi-page-layout-header" size="small" variant="text" :active="t.header" data-table-header @click="t.header = !t.header"><v-icon icon="mdi-page-layout-header"></v-icon><v-tooltip activator="parent" location="top" :text="words.header || 'Header row'"></v-tooltip></v-btn>
+    </div>
+  </div>
+  <!-- the cells chosen: their text formatted, their content placed -->
+  <div class="htb-bar" data-table-bar="cells">
+    <div class="htb-group">
+      <v-btn v-for="f in formats" :key="f.key" :icon="f.icon" size="small" variant="text"
+        :disabled="!cell" :data-table-format="f.key" @mousedown.prevent @click="format(f.key)"><v-icon :icon="f.icon"></v-icon><v-tooltip activator="parent" location="top" :text="(f.key === 'footnote' ? words.footnote : barWords[f.key]) || f.key"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn v-for="o in across" :key="o.value" :icon="o.icon" size="small" variant="text" :active="align === o.value" :data-table-align="o.value" @click="setAlign(align === o.value ? '' : o.value)"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
+    </div>
+    <div class="htb-group">
+      <v-btn v-for="o in upDown" :key="o.value" :icon="o.icon" size="small" variant="text" :active="valign === o.value" :data-table-valign="o.value" @click="setVAlign(valign === o.value ? '' : o.value)"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
+    </div>
+  </div>
+  <div class="pt-3">
+    <div class="d-flex" :class="mode === 'split' ? '' : 'flex-column ga-3'">
+    <div v-show="mode !== 'total'" ref="grid" class="htb-grid flex-grow-1" :style="[mode === 'split' ? 'flex-basis:0;min-width:0' : '', boxHeight]"
+      @scroll="follow('grid')" @mouseup="dragging = false" @mouseleave="dragging = false"
+      @dragstart.prevent @drop.prevent data-table-grid>
+      <table ref="sheet" :class="{ 'htb-sized': sized }" :style="sheetStyle">
+        <colgroup>
+          <col style="width:2.5rem">
+          <col v-for="c in t.cols" :key="c" :style="colStyle(c - 1)">
+        </colgroup>
+        <tr>
+          <th class="htb-ref"></th>
+          <th v-for="c in t.cols" :key="c" class="htb-ref htb-col" :class="{ 'htb-resizing': resizing === c - 1 }"
+            :data-col="c - 1" @mousedown.prevent="pick(0, c - 1, t.rows - 1, c - 1)">
+            {{ letter(c - 1) }}<span v-if="t.widths[c - 1]" class="htb-width">{{ widthLabel(t.widths[c - 1]) }}</span>
+            <div class="htb-resize" :title="words.resize || 'Drag to size the column; a double click: automatic'"
+              data-table-resize @mousedown.prevent.stop="startResize($event, c - 1)" @dblclick.stop="t.widths[c - 1] = ''"></div>
+          </th>
+        </tr>
+        <tr v-for="(row, r) in t.cells" :key="r">
+          <th class="htb-ref" @mousedown.prevent="pick(r, 0, r, t.cols - 1)">{{ r + 1 }}</th>
+          <template v-for="(cell, c) in row" :key="c">
+            <td v-if="!covered(r, c)" :colspan="spanOf(r, c).cs" :rowspan="spanOf(r, c).rs" :style="cellStyle(r, c)"
+              :class="{ 'htb-sel': inSel(r, c), 'htb-head': t.header && r === 0 }"
+              @mousedown="down($event, r, c)" @mouseenter="enter(r, c)" :data-cell="r + ',' + c">
+              <textarea rows="1" v-model="t.cells[r][c]" @paste="pasteCells($event, r, c)" :style="{ textAlign: cellAlign(r, c) || 'left' }"
+                @focus="focus(r, c, $event.target)" @input="grow($event.target)"
+                @keydown.enter.exact.prevent="move(r, c, 1)"
+                @keydown.ctrl.b.prevent="format('bold')" @keydown.meta.b.prevent="format('bold')"
+                @keydown.ctrl.i.prevent="format('italic')" @keydown.meta.i.prevent="format('italic')"></textarea>
+            </td>
+          </template>
+        </tr>
+      </table>
+    </div>
+    <div v-if="mode !== 'sheet'" class="flex-grow-1" :style="mode === 'split' ? 'flex-basis:0;min-width:0' : ''" data-table-preview>
+      <div v-if="mode === 'total'" class="text-caption text-medium-emphasis mb-1">{{ words.preview || 'Preview' }}</div>
+      <div ref="preview" class="pa-3" :class="[textClass, mode === 'split' ? 'htb-split' : 'border rounded']"
+        style="overflow:auto;max-height:60vh" :style="boxHeight" @scroll="follow('preview')" v-html="previewHTML"></div>
+    </div>
+    </div>
+    <div v-if="html" class="text-caption text-medium-emphasis mt-2" data-table-html>
+      <v-icon icon="mdi-information-outline" size="small"></v-icon>
+      {{ words.htmlNote || 'With merged cells, or no header row, the table is written as HTML.' }}
+    </div>
+  </div>
+<!-- a table pasted (a spreadsheet's cells, a page's table, a CSV) or a CSV file -->
+<v-dialog v-model="pasting" max-width="720" scrollable data-table-paste>
+  <v-card>
+    <v-card-title class="d-flex align-center ga-2">
+      <v-icon icon="mdi-content-paste"></v-icon>{{ words.pasteTitle || 'Paste a table' }}
     </v-card-title>
-    <!-- the table: rows, columns, merges, widths, layout, header -->
-    <div class="htb-bar" data-table-bar="table">
-      <div class="htb-group">
-        <v-btn icon="mdi-content-paste" size="small" variant="text" data-table-op="paste" @click="openPaste"><v-icon icon="mdi-content-paste"></v-icon><v-tooltip
-          activator="parent" location="top" :text="words.paste || 'Paste CSV, Excel or HTML'"></v-tooltip></v-btn>
+    <v-card-text>
+      <div class="text-body-2 text-medium-emphasis mb-2">{{ words.pasteHint || 'Paste here (Ctrl+V) the cells copied from a spreadsheet (Excel, LibreOffice) or a page, or a CSV text; or open a CSV file.' }}</div>
+      <v-textarea v-model="pasteText" rows="6" variant="outlined" density="compact" hide-details autofocus
+        :placeholder="words.pastePlaceholder || 'Ctrl+V'" style="font-family:monospace"
+        @paste="pasteArea" @update:model-value="pasteHTML = ''" data-table-paste-text></v-textarea>
+      <div class="d-flex flex-wrap align-center ga-3 mt-3">
+        <v-btn size="small" variant="tonal" prepend-icon="mdi-file-delimited-outline" data-table-paste-file
+          @click="$refs.csvFile.click()">{{ words.pasteFile || 'Open a CSV file' }}</v-btn>
+        <input ref="csvFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden @change="readCSV">
+        <v-select v-model="sep" :items="sepItems" item-title="title" item-value="value" density="compact" hide-details variant="outlined"
+          :label="words.separator || 'Column separator'" :disabled="!!pasteHTML" style="max-width:15rem" data-table-paste-sep></v-select>
+        <v-text-field v-if="sep === 'other'" v-model="sepOther" density="compact" hide-details variant="outlined"
+          :label="words.sepOtherChar || 'Separator'" style="max-width:8rem" data-table-paste-sep-other></v-text-field>
       </div>
-      <div class="htb-group">
-        <v-btn icon="mdi-table-row-plus-before" size="small" variant="text" data-table-op="row-above" @click="op('rowAbove')"><v-icon icon="mdi-table-row-plus-before"></v-icon><v-tooltip activator="parent" location="top" :text="words.rowAbove || 'Row above'"></v-tooltip></v-btn>
-        <v-btn icon="mdi-table-row-plus-after" size="small" variant="text" data-table-op="row-below" @click="op('rowBelow')"><v-icon icon="mdi-table-row-plus-after"></v-icon><v-tooltip activator="parent" location="top" :text="words.rowBelow || 'Row below'"></v-tooltip></v-btn>
-        <v-btn icon="mdi-table-row-remove" size="small" variant="text" :disabled="t.rows <= 1" data-table-op="row-remove" @click="op('rowRemove')"><v-icon icon="mdi-table-row-remove"></v-icon><v-tooltip activator="parent" location="top" :text="words.rowRemove || 'Remove rows'"></v-tooltip></v-btn>
-      </div>
-      <div class="htb-group">
-        <v-btn icon="mdi-table-column-plus-before" size="small" variant="text" data-table-op="col-left" @click="op('colLeft')"><v-icon icon="mdi-table-column-plus-before"></v-icon><v-tooltip activator="parent" location="top" :text="words.colLeft || 'Column left'"></v-tooltip></v-btn>
-        <v-btn icon="mdi-table-column-plus-after" size="small" variant="text" data-table-op="col-right" @click="op('colRight')"><v-icon icon="mdi-table-column-plus-after"></v-icon><v-tooltip activator="parent" location="top" :text="words.colRight || 'Column right'"></v-tooltip></v-btn>
-        <v-btn icon="mdi-table-column-remove" size="small" variant="text" :disabled="t.cols <= 1" data-table-op="col-remove" @click="op('colRemove')"><v-icon icon="mdi-table-column-remove"></v-icon><v-tooltip activator="parent" location="top" :text="words.colRemove || 'Remove columns'"></v-tooltip></v-btn>
-      </div>
-      <div class="htb-group">
-        <v-btn icon="mdi-table-merge-cells" size="small" variant="text" :disabled="!multi" data-table-op="merge" @click="op('merge')"><v-icon icon="mdi-table-merge-cells"></v-icon><v-tooltip activator="parent" location="top" :text="words.merge || 'Merge cells'"></v-tooltip></v-btn>
-        <v-btn icon="mdi-table-split-cell" size="small" variant="text" :disabled="!merged" data-table-op="unmerge" @click="op('unmerge')"><v-icon icon="mdi-table-split-cell"></v-icon><v-tooltip activator="parent" location="top" :text="words.unmerge || 'Unmerge cells'"></v-tooltip></v-btn>
-      </div>
-      <div class="htb-group">
-        <v-btn-toggle :model-value="unit" density="compact" variant="text" mandatory @update:model-value="setUnit" data-table-unit>
-          <v-btn value="px" size="small"><v-tooltip activator="parent" location="top" :text="words.widthFixed || 'Widths in pixels'"></v-tooltip>px</v-btn>
-          <v-btn value="%" size="small"><v-tooltip activator="parent" location="top" :text="words.widthPercent || 'Widths in parts of the table'"></v-tooltip>%</v-btn>
-        </v-btn-toggle>
-        <v-btn icon="mdi-table-column-width" size="small" variant="text" :disabled="!sized" data-table-op="width-auto" @click="t.widths = t.widths.map(() => '')"><v-icon icon="mdi-table-column-width"></v-icon><v-tooltip activator="parent" location="top" :text="words.widthAuto || 'Automatic widths'"></v-tooltip></v-btn>
-      </div>
-      <div class="htb-group">
-        <v-btn icon="mdi-arrow-expand-horizontal" size="small" variant="text" :active="t.fluid !== false" data-table-fluid @click="t.fluid = t.fluid === false"><v-icon icon="mdi-arrow-expand-horizontal"></v-icon><v-tooltip activator="parent" location="top" :text="words.fluid || 'Fluid'"></v-tooltip></v-btn>
-        <template v-if="!t.fluid">
-          <v-btn v-for="o in positions" :key="o.value" :icon="o.icon" size="small" variant="text" :active="t.position === o.value" :data-table-position="o.value" @click="t.position = o.value"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
-        </template>
-      </div>
-      <div class="htb-group">
-        <v-btn icon="mdi-page-layout-header" size="small" variant="text" :active="t.header" data-table-header @click="t.header = !t.header"><v-icon icon="mdi-page-layout-header"></v-icon><v-tooltip activator="parent" location="top" :text="words.header || 'Header row'"></v-tooltip></v-btn>
-      </div>
-    </div>
-    <!-- the cells chosen: their text formatted, their content placed -->
-    <div class="htb-bar" data-table-bar="cells">
-      <div class="htb-group">
-        <v-btn v-for="f in formats" :key="f.key" :icon="f.icon" size="small" variant="text"
-          :disabled="!cell" :data-table-format="f.key" @mousedown.prevent @click="format(f.key)"><v-icon :icon="f.icon"></v-icon><v-tooltip activator="parent" location="top" :text="(f.key === 'footnote' ? words.footnote : barWords[f.key]) || f.key"></v-tooltip></v-btn>
-      </div>
-      <div class="htb-group">
-        <v-btn v-for="o in across" :key="o.value" :icon="o.icon" size="small" variant="text" :active="align === o.value" :data-table-align="o.value" @click="setAlign(align === o.value ? '' : o.value)"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
-      </div>
-      <div class="htb-group">
-        <v-btn v-for="o in upDown" :key="o.value" :icon="o.icon" size="small" variant="text" :active="valign === o.value" :data-table-valign="o.value" @click="setVAlign(valign === o.value ? '' : o.value)"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
-      </div>
-    </div>
-    <v-card-text class="pt-3">
-      <div class="d-flex" :class="mode === 'split' ? '' : 'flex-column ga-3'">
-      <div v-show="mode !== 'total'" ref="grid" class="htb-grid flex-grow-1" :style="[mode === 'split' ? 'flex-basis:0;min-width:0' : '', boxHeight]"
-        @scroll="follow('grid')" @mouseup="dragging = false" @mouseleave="dragging = false"
-        @dragstart.prevent @drop.prevent data-table-grid>
-        <table ref="sheet" :class="{ 'htb-sized': sized }" :style="sheetStyle">
-          <colgroup>
-            <col style="width:2.5rem">
-            <col v-for="c in t.cols" :key="c" :style="colStyle(c - 1)">
-          </colgroup>
-          <tr>
-            <th class="htb-ref"></th>
-            <th v-for="c in t.cols" :key="c" class="htb-ref htb-col" :class="{ 'htb-resizing': resizing === c - 1 }"
-              :data-col="c - 1" @mousedown.prevent="pick(0, c - 1, t.rows - 1, c - 1)">
-              {{ letter(c - 1) }}<span v-if="t.widths[c - 1]" class="htb-width">{{ widthLabel(t.widths[c - 1]) }}</span>
-              <div class="htb-resize" :title="words.resize || 'Drag to size the column; a double click: automatic'"
-                data-table-resize @mousedown.prevent.stop="startResize($event, c - 1)" @dblclick.stop="t.widths[c - 1] = ''"></div>
-            </th>
-          </tr>
-          <tr v-for="(row, r) in t.cells" :key="r">
-            <th class="htb-ref" @mousedown.prevent="pick(r, 0, r, t.cols - 1)">{{ r + 1 }}</th>
-            <template v-for="(cell, c) in row" :key="c">
-              <td v-if="!covered(r, c)" :colspan="spanOf(r, c).cs" :rowspan="spanOf(r, c).rs" :style="cellStyle(r, c)"
-                :class="{ 'htb-sel': inSel(r, c), 'htb-head': t.header && r === 0 }"
-                @mousedown="down($event, r, c)" @mouseenter="enter(r, c)" :data-cell="r + ',' + c">
-                <textarea rows="1" v-model="t.cells[r][c]" @paste="pasteCells($event, r, c)" :style="{ textAlign: cellAlign(r, c) || 'left' }"
-                  @focus="focus(r, c, $event.target)" @input="grow($event.target)"
-                  @keydown.enter.exact.prevent="move(r, c, 1)"
-                  @keydown.ctrl.b.prevent="format('bold')" @keydown.meta.b.prevent="format('bold')"
-                  @keydown.ctrl.i.prevent="format('italic')" @keydown.meta.i.prevent="format('italic')"></textarea>
-              </td>
-            </template>
-          </tr>
-        </table>
-      </div>
-      <div v-if="mode !== 'sheet'" class="flex-grow-1" :style="mode === 'split' ? 'flex-basis:0;min-width:0' : ''" data-table-preview>
-        <div v-if="mode === 'total'" class="text-caption text-medium-emphasis mb-1">{{ words.preview || 'Preview' }}</div>
-        <div ref="preview" class="pa-3" :class="[textClass, mode === 'split' ? 'htb-split' : 'border rounded']"
-          style="overflow:auto;max-height:60vh" :style="boxHeight" @scroll="follow('preview')" v-html="previewHTML"></div>
-      </div>
-      </div>
-      <div v-if="html" class="text-caption text-medium-emphasis mt-2" data-table-html>
-        <v-icon icon="mdi-information-outline" size="small"></v-icon>
-        {{ words.htmlNote || 'With merged cells, or no header row, the table is written as HTML.' }}
+      <div v-if="pasteHTML" class="text-caption text-medium-emphasis mt-1">{{ words.pasteHTML || 'A table of HTML: its cells as they are (no separator).' }}</div>
+      <v-radio-group v-model="pasteMode" inline hide-details density="compact" class="mt-2" data-table-paste-mode>
+        <v-radio value="replace" :label="words.pasteReplace || 'Replace the table'"></v-radio>
+        <v-radio value="at" :label="(words.pasteAt || 'From the chosen cell') + ' (' + letter(sel.c1) + (sel.r1 + 1) + ')'"></v-radio>
+      </v-radio-group>
+      <div v-if="pasted" class="mt-2" data-table-paste-found>
+        <div class="text-caption text-medium-emphasis mb-1">{{ (words.pasteFound || '{rows} × {cols} cells').replace('{rows}', pasted.rows).replace('{cols}', pasted.cols) }}</div>
+        <div class="htb-grid" style="max-height:12rem">
+          <table class="htb-mini">
+            <tr v-for="(row, i) in pasted.cells.slice(0, 6)" :key="i">
+              <td v-for="(cell, j) in row.slice(0, 8)" :key="j">{{ cell }}</td>
+            </tr>
+          </table>
+        </div>
       </div>
     </v-card-text>
     <v-card-actions>
       <v-spacer></v-spacer>
-      <v-btn variant="text" @click="show = false">{{ words.cancel || 'Cancel' }}</v-btn>
-      <v-btn color="primary" variant="flat" data-table-done @click="finish">{{ editing ? (words.update || 'Update') : (words.insert || 'Insert') }}</v-btn>
+      <v-btn variant="text" @click="pasting = false">{{ words.cancel || 'Cancel' }}</v-btn>
+      <v-btn color="primary" variant="flat" :disabled="!pasted" data-table-paste-do @click="doPaste">{{ words.pasteDo || 'Paste' }}</v-btn>
     </v-card-actions>
   </v-card>
-  <!-- a table pasted (a spreadsheet's cells, a page's table, a CSV) or a CSV file -->
-  <v-dialog v-model="pasting" max-width="720" scrollable data-table-paste>
-    <v-card>
-      <v-card-title class="d-flex align-center ga-2">
-        <v-icon icon="mdi-content-paste"></v-icon>{{ words.pasteTitle || 'Paste a table' }}
-      </v-card-title>
-      <v-card-text>
-        <div class="text-body-2 text-medium-emphasis mb-2">{{ words.pasteHint || 'Paste here (Ctrl+V) the cells copied from a spreadsheet (Excel, LibreOffice) or a page, or a CSV text; or open a CSV file.' }}</div>
-        <v-textarea v-model="pasteText" rows="6" variant="outlined" density="compact" hide-details autofocus
-          :placeholder="words.pastePlaceholder || 'Ctrl+V'" style="font-family:monospace"
-          @paste="pasteArea" @update:model-value="pasteHTML = ''" data-table-paste-text></v-textarea>
-        <div class="d-flex flex-wrap align-center ga-3 mt-3">
-          <v-btn size="small" variant="tonal" prepend-icon="mdi-file-delimited-outline" data-table-paste-file
-            @click="$refs.csvFile.click()">{{ words.pasteFile || 'Open a CSV file' }}</v-btn>
-          <input ref="csvFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden @change="readCSV">
-          <v-select v-model="sep" :items="sepItems" item-title="title" item-value="value" density="compact" hide-details variant="outlined"
-            :label="words.separator || 'Column separator'" :disabled="!!pasteHTML" style="max-width:15rem" data-table-paste-sep></v-select>
-          <v-text-field v-if="sep === 'other'" v-model="sepOther" density="compact" hide-details variant="outlined"
-            :label="words.sepOtherChar || 'Separator'" style="max-width:8rem" data-table-paste-sep-other></v-text-field>
-        </div>
-        <div v-if="pasteHTML" class="text-caption text-medium-emphasis mt-1">{{ words.pasteHTML || 'A table of HTML: its cells as they are (no separator).' }}</div>
-        <v-radio-group v-model="pasteMode" inline hide-details density="compact" class="mt-2" data-table-paste-mode>
-          <v-radio value="replace" :label="words.pasteReplace || 'Replace the table'"></v-radio>
-          <v-radio value="at" :label="(words.pasteAt || 'From the chosen cell') + ' (' + letter(sel.c1) + (sel.r1 + 1) + ')'"></v-radio>
-        </v-radio-group>
-        <div v-if="pasted" class="mt-2" data-table-paste-found>
-          <div class="text-caption text-medium-emphasis mb-1">{{ (words.pasteFound || '{rows} × {cols} cells').replace('{rows}', pasted.rows).replace('{cols}', pasted.cols) }}</div>
-          <div class="htb-grid" style="max-height:12rem">
-            <table class="htb-mini">
-              <tr v-for="(row, i) in pasted.cells.slice(0, 6)" :key="i">
-                <td v-for="(cell, j) in row.slice(0, 8)" :key="j">{{ cell }}</td>
-              </tr>
-            </table>
-          </div>
-        </div>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer></v-spacer>
-        <v-btn variant="text" @click="pasting = false">{{ words.cancel || 'Cancel' }}</v-btn>
-        <v-btn color="primary" variant="flat" :disabled="!pasted" data-table-paste-do @click="doPaste">{{ words.pasteDo || 'Paste' }}</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
-</v-dialog>`,
+</v-dialog>
+</div>`,
   watch: {
     // the preview, a moment after the last change
     t: {
@@ -355,7 +362,7 @@ export default {
       this.done = done
       this.cell = null
       this.pick(0, 0, 0, 0)
-      this.show = true
+      this.formOpen = true
       // the boxes as tall as their texts, once drawn
       setTimeout(() => document.querySelectorAll('[data-table-grid] textarea').forEach((el) => this.grow(el)), 50)
     },
@@ -638,10 +645,13 @@ export default {
       this.pick(r, c, r + src.rows - 1, c + src.cols - 1)
       setTimeout(() => document.querySelectorAll('[data-table-grid] textarea').forEach((el) => this.grow(el)), 50)
     },
-    finish() {
-      const text = T.toMarkdown(this.t)
-      this.show = false
-      if (this.done) this.done(text)
+    // apply gives done the text of the table
+    apply() {
+      this.finish(T.toMarkdown(this.t))
     },
   },
 }
+
+export const TableBuilderPanel = panelOf(TableBuilderForm, { name: 'MdkitTableBuilderPanel', attrs: { 'data-table-panel': '' } })
+
+export default dialogOf(TableBuilderForm, { name: 'MdkitTableBuilder', attrs: { 'data-table-builder': '' } })

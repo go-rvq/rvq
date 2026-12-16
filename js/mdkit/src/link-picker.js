@@ -5,7 +5,9 @@
 //   - mdkit-link-form: the form (in a dialog of the page's: the admin's
 //     TipTap's), its events apply ({href, target}), remove, cancel;
 //   - mdkit-link-picker: it in a dialog of its own (open(attrs, done): done
-//     given {href, target}, or null to take it out) — the editors of mdkit.
+//     given {href, target}, or null to take it out) — the editors of mdkit;
+//     LinkPickerForm, its content (its buttons the window's), LinkPickerPanel,
+//     in a panel (shell.js).
 // A record (admin:…:) chosen is its address in the admin (the cards' answer:
 // its href).
 import { config, wordsOf } from './config.js'
@@ -13,6 +15,7 @@ import { metaResolver } from './link-cards.js'
 import { metaSearch } from './link-card-picker.js'
 import { searchMixin } from './link-search.js'
 import { iconInput, validIcon } from './link-icon.js'
+import { dialogOf, formMixin, panelOf } from './shell.js'
 
 // hrefOf is the address a link of target has: a path of the site as it is; a
 // record path, its address (resolve: the cards'); '', none.
@@ -81,6 +84,8 @@ export const LinkForm = {
     // link's: the icon before it) — a file chosen gives its own
     icon: { type: String, default: '' },
     icons: { type: Boolean, default: false },
+    // buttons: its own Remove, Cancel and Apply (none: the window's)
+    buttons: { type: Boolean, default: true },
   },
   emits: ['apply', 'remove', 'cancel'],
   data() {
@@ -118,7 +123,7 @@ export const LinkForm = {
   </div>
   <v-switch v-if="targets" v-model="blank" color="primary" density="compact" hide-details class="mt-2"
     :label="words.newTab || 'Open in a new tab'" data-link-blank></v-switch>
-  <div class="d-flex align-center ga-2 mt-3">
+  <div v-if="buttons" class="d-flex align-center ga-2 mt-3">
     <v-btn v-if="linked" variant="text" color="error" prepend-icon="mdi-link-variant-off" @click="$emit('remove')" data-link-remove>
       {{ words.remove || 'Remove the link' }}</v-btn>
     <v-spacer></v-spacer>
@@ -165,8 +170,9 @@ export const LinkForm = {
   },
 }
 
-export default {
-  name: 'MdkitLinkPicker',
+export const LinkPickerForm = {
+  name: 'MdkitLinkPickerForm',
+  mixins: [formMixin],
   components: { MdkitLinkForm: LinkForm },
   props: {
     words: { type: Object, default: () => wordsOf('link') },
@@ -174,20 +180,26 @@ export default {
     // icons: the icon of the link asked (a text link's)
     icons: { type: Boolean, default: false },
   },
-  data: () => ({ show: false, href: '', target: '', text: '', icon: '', linked: false, done: null, key: 0 }),
+  data: () => ({ href: '', target: '', text: '', icon: '', linked: false, key: 0 }),
+  computed: {
+    // the window's: Remove the link (one there), Cancel, Apply
+    panel() {
+      const w = this.words
+      return { title: w.title || 'Link', icon: 'mdi-link-variant', width: 560, closeTitle: w.cancel || 'Cancel',
+        actions: [
+          ...(this.linked ? [{ id: 'remove', at: 'start', title: w.remove || 'Remove the link', icon: 'mdi-link-variant-off', color: 'error',
+            attrs: { 'data-link-remove': '' }, onClick: () => this.finish(null) }] : []),
+          { id: 'cancel', title: w.cancel || 'Cancel', onClick: () => this.cancel() },
+          { id: 'apply', primary: true, title: w.apply || 'Apply', attrs: { 'data-link-apply': '' }, onClick: () => this.$refs.link && this.$refs.link.apply() },
+        ] }
+    },
+  },
   template: `
-<v-dialog v-model="show" max-width="560" scrollable data-link-picker>
-  <v-card>
-    <v-card-title class="d-flex align-center ga-2"><v-icon icon="mdi-link-variant"></v-icon>{{ words.title || 'Link' }}</v-card-title>
-    <v-card-text>
-      <mdkit-link-form :key="key" :href="href" :target="target" :text="text" :targets="targets" :linked="linked" :words="words"
-        :icon="icon" :icons="icons" @apply="finish" @remove="finish(null)" @cancel="show = false"></mdkit-link-form>
-    </v-card-text>
-  </v-card>
-</v-dialog>`,
+<mdkit-link-form ref="link" :key="key" :href="href" :target="target" :text="text" :targets="targets" :linked="linked" :words="words"
+  :icon="icon" :icons="icons" :buttons="false" @apply="finish" @remove="finish(null)" @cancel="cancel"></mdkit-link-form>`,
   methods: {
-    // open shows the picker with the link there (attrs: href, target), done
-    // given the one chosen ({href, target, title}), or null: taken out
+    // open fills it with the link there (attrs: href, target), done given
+    // the one chosen ({href, target, title}), or null: taken out
     open(attrs, done) {
       this.href = (attrs && attrs.href) || ''
       this.target = (attrs && attrs.target) || ''
@@ -196,11 +208,11 @@ export default {
       this.linked = !!this.href
       this.done = done
       this.key++
-      this.show = true
-    },
-    finish(link) {
-      this.show = false
-      if (this.done) this.done(link)
+      this.formOpen = true
     },
   },
 }
+
+export const LinkPickerPanel = panelOf(LinkPickerForm, { name: 'MdkitLinkPickerPanel', attrs: { 'data-link-panel': '' } })
+
+export default dialogOf(LinkPickerForm, { name: 'MdkitLinkPicker', attrs: { 'data-link-picker': '' } })

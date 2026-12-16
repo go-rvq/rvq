@@ -45,4 +45,27 @@ declare module '@rvq/mdkit' {
   export function linkCards(root: Element, resolve: (targets: string[]) => Promise<Record<string, any>>): Promise<void>
   export function watchLinkCards(root?: Element, resolve?: ((targets: string[]) => Promise<Record<string, any>>) | null): void
   export function metaResolver(doc?: Document): ((targets: string[]) => Promise<Record<string, any>>) | null
+  // the windows as content, dialog and panel (go-rvq/rvq#37): the shells
+  export const BlockDialog: any
+  export const BlockForm: any
+  export const BlockPanel: any
+  export const HelpView: any
+  export const HelpPanel: any
+  export const LinkCardPickerForm: any
+  export const LinkCardPickerPanel: any
+  export const LinkPickerForm: any
+  export const LinkPickerPanel: any
+  export const ButtonsForm: any
+  export const ButtonsPanel: any
+  export const TabsForm: any
+  export const TabsPanel: any
+  export const FootnoteBuilderForm: any
+  export const FootnoteBuilderPanel: any
+  export const TableBuilderForm: any
+  export const TableBuilderPanel: any
+  export function dialogOf(form: any, options?: { name?: string, attrs?: Record<string, string>, width?: number }): any
+  export function panelOf(form: any, options?: { name?: string, attrs?: Record<string, string> }): any
+  export const formMixin: any
+  export function actionsAt(panel: any, at: 'start' | 'end' | 'header' | 'lead'): any[]
+  export function primaryOf(panel: any): any
 }

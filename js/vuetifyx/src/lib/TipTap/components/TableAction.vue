@@ -37,7 +37,7 @@ function open() {
   // done: the table put in its place (the one found, still there), or at
   // the cursor
   builder.value?.open(table, () => {
-    const html = tables.toRichHTML(builder.value.t, inlineHTML)
+    const html = tables.toRichHTML(builder.value.form().t, inlineHTML)
     const now = found && tableAt()
     const chain = props.editor.chain().focus()
     if (now) chain.insertContentAt({from: now.pos, to: now.pos + now.node.nodeSize}, html).run()

@@ -1,5 +1,5 @@
-// mdkit-help-dialog: the guide of an editor in a dialog — a Vue component
-// (open(src)) —, the documentation's own: src is the page of the guide (rvq
+// mdkit-help-dialog: the guide of an editor — HelpView, the content
+// (open(src)); HelpDialog, it in a dialog; HelpPanel, in a panel —, the documentation's own: src is the page of the guide (rvq
 // userdocs DocHandler: the same files and edits as the documentation page,
 // so a change of the guide is a change here), loaded as the content of a
 // rvq-portal (?portal=1; js/portal: the app's, the admin's; else the page's
@@ -9,6 +9,7 @@
 // diagrams drawn by the page's blocks (blocks.js). Its button opens in a
 // new tab href (the admin's documentation), else the page of the guide.
 import { wordsOf } from './config.js'
+import { dialogOf, formMixin, panelOf } from './shell.js'
 
 // the language chosen, kept in the browser
 const chosenKey = 'mdkit.help.locale'
@@ -55,15 +56,16 @@ const keep = (l) => {
   try { localStorage.setItem(chosenKey, l) } catch (e) { /* none kept */ }
 }
 
-export default {
-  name: 'MdkitHelpDialog',
+export const HelpView = {
+  name: 'MdkitHelpView',
+  mixins: [formMixin],
   props: {
     words: { type: Object, default: () => wordsOf('help') },
     // href: the guide's page in the admin's documentation, opened in a new
     // tab (none: the page of the guide — a site's)
     href: { type: String, default: '' },
   },
-  data: () => ({ show: false, src: '', content: '', loading: false, failed: false, history: [] }),
+  data: () => ({ src: '', content: '', loading: false, failed: false, history: [] }),
   computed: {
     w() {
       const l = pageLang().slice(0, 2).toLowerCase()
@@ -81,34 +83,39 @@ export default {
       if (!this.src) return ''
       return this.href && !this.history.length ? this.href : this.src
     },
+    // the window's: Back (a guide followed), its title, Open in a new tab,
+    // Close
+    panel() {
+      return {
+        title: this.title,
+        titleAttrs: { 'data-help-title': '' },
+        icon: 'mdi-help-circle-outline',
+        iconColor: 'primary',
+        width: 920,
+        close: true,
+        closeTitle: this.w.close,
+        actions: [
+          ...(this.history.length ? [{ id: 'back', at: 'lead', iconOnly: true, icon: 'mdi-arrow-left', title: this.w.back,
+            attrs: { 'data-help-back': '' }, onClick: () => this.back() }] : []),
+          ...(this.tabHref ? [{ id: 'open', at: 'header', iconOnly: true, icon: 'mdi-open-in-new', title: this.w.open,
+            href: this.tabHref, attrs: { 'data-help-open': '' } }] : []),
+        ],
+      }
+    },
   },
   template: `
-<v-dialog v-model="show" max-width="920" scrollable data-help-dialog>
-  <v-card>
-    <v-card-title class="d-flex align-center ga-2">
-      <v-btn v-if="history.length" icon="mdi-arrow-left" size="small" variant="text" :title="w.back" @click="back" data-help-back></v-btn>
-      <v-icon icon="mdi-help-circle-outline" color="primary"></v-icon>
-      <span class="text-truncate" data-help-title>{{ title }}</span>
-      <v-spacer></v-spacer>
-      <v-btn v-if="tabHref" icon="mdi-open-in-new" size="small" variant="text" :href="tabHref" target="_blank" rel="noopener"
-        :title="w.open" data-help-open></v-btn>
-      <v-btn icon="mdi-close" size="small" variant="text" :title="w.close" @click="show = false"></v-btn>
-    </v-card-title>
-    <v-progress-linear v-if="loading" indeterminate color="primary" height="2"></v-progress-linear>
-    <v-divider></v-divider>
-    <v-card-text style="max-height: 75vh">
-      <v-alert v-if="failed" type="warning" variant="tonal" density="compact" data-help-failed>{{ w.failed }}</v-alert>
-      <div v-if="content && portal" @click="follow" data-help-doc>
-        <component :is="portal" tag="div" :model-value="content"></component>
-      </div>
-    </v-card-text>
-  </v-card>
-</v-dialog>`,
+<div data-help-view>
+  <v-progress-linear v-if="loading" indeterminate color="primary" height="2"></v-progress-linear>
+  <v-alert v-if="failed" type="warning" variant="tonal" density="compact" data-help-failed>{{ w.failed }}</v-alert>
+  <div v-if="content && portal" @click="follow" data-help-doc>
+    <component :is="portal" tag="div" :model-value="content"></component>
+  </div>
+</div>`,
   methods: {
     // open shows the guide whose page is src
     open(src) {
       this.history = []
-      this.show = true
+      this.formOpen = true
       this.load(withParams(src, { locale: read() || pageLang() }, true))
     },
     // load puts the guide whose page is src in the portal
@@ -150,3 +157,7 @@ export default {
     },
   },
 }
+
+export const HelpPanel = panelOf(HelpView, { name: 'MdkitHelpPanel', attrs: { 'data-help-panel': '' } })
+
+export default dialogOf(HelpView, { name: 'MdkitHelpDialog', attrs: { 'data-help-dialog': '' } })
