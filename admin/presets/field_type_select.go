@@ -1,6 +1,7 @@
 package presets
 
 import (
+	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 	"net/url"
 	"strings"
 
@@ -180,6 +181,55 @@ func SelectWriteComponentFunc(field *FieldContext, _ *web.EventContext) (comp h.
 	}
 
 	return vue.FormField(sel).Value(field.FormKey, val)
+}
+
+// SelectChipGroupComponentFunc is the field of a choice (its SelectConfigor,
+// as SelectWriteComponentFunc's) as a group of chips (vx-advanced-select's
+// ChipGroup): each option a chip, the chosen marked — several of a choice of
+// many; required and chosen, one marked always (none at first: its
+// validation says it). In a detail or a listing, as the select's.
+// AsChipGroup.
+func SelectChipGroupComponentFunc(field *FieldContext, ctx *web.EventContext) h.HTMLComponent {
+	if field.Mode.Dot().HasAny(DETAIL, LIST) {
+		return SelectReadComponentFunc(field, ctx)
+	}
+	var (
+		cfg     = SelectorConfigorFromFieldContext(field)
+		keys    = cfg.AvailableKeys(field)
+		many    = cfg.Many(field)
+		options = make([]map[string]string, len(keys))
+		val     any
+		chosen  bool
+	)
+	for i, lh := range cfg.KeyLabelsAndHints(field, keys) {
+		options[i] = map[string]string{"value": keys[i], "title": lh[0]}
+	}
+	if many {
+		ks := cfg.SelectedKeys(field)
+		val, chosen = ks, len(ks) > 0
+	} else {
+		k := cfg.SelectedKey(field)
+		val, chosen = k, k != ""
+	}
+	sel := vx.VXAdvancedSelect().Label(field.InputLabel()).Items(options).ItemValue("value").ItemText("title").
+		ChipGroup(true).Many(many).Mandatory(field.Field.required && chosen && !many).
+		ErrorMessages(field.Errors...).
+		Attr("v-model", "fieldValue.value")
+	if field.Field.hint {
+		sel.Hint(field.HintLoader())
+	}
+	if field.Required {
+		// " *" after its label (assets/fix-layout.css)
+		sel.Attr("aria-required", "true")
+	}
+	return vue.FormField(sel).Value(field.FormKey, val)
+}
+
+// AsChipGroup draws the field — of a type of a choice (RegisterSelectType,
+// ConfigureSelectField) — as a group of chips (SelectChipGroupComponentFunc)
+// instead of a select.
+func (f *FieldBuilder) AsChipGroup() *FieldBuilder {
+	return f.ComponentFunc(SelectChipGroupComponentFunc)
 }
 
 func SelectReadComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLComponent {

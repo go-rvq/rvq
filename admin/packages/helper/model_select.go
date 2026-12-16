@@ -620,6 +620,30 @@ func (b *ModelSelectorBuilder) ReadonlyComponent(field *presets.FieldContext, ct
 		return nil
 	}
 
+	// in a listing (not in a dialog: its detail would take the dialog's
+	// place), each one a link to its detail — its click its own, not the
+	// row's (presets.RowClick)
+	inListing := field.Mode.Dot().Has(presets.LIST) && !presets.GetOverlay(ctx).IsDialog() &&
+		b.foreignModel.HasDetailing() && !b.detailingDisabled
+	if inListing {
+		var links h.HTMLComponents
+		add := func(record any, id model.ID) {
+			if len(links) > 0 {
+				links = append(links, h.Text(", "))
+			}
+			links = append(links, b.listingLink(ctx, record, id))
+		}
+		if b.many {
+			reflectutils.ForEach(value, func(item any) { add(item, b.foreignModel.MustRecordID(item)) })
+		} else if id := b.listingID(field, value); !id.IsZero() {
+			add(value, id)
+		}
+		if len(links) == 0 {
+			return nil
+		}
+		return links
+	}
+
 	if b.many {
 		reflectutils.ForEach(value, func(item any) {
 			texts = append(texts, b.RecordToString(ctx, item, b.foreignModel.MustRecordID(item)))
@@ -810,4 +834,27 @@ func asStrings(v any) []string {
 		return t
 	}
 	return nil
+}
+
+// listingID is the id of the record of a field of one in a listing: of its
+// record, else of its foreign key.
+func (b *ModelSelectorBuilder) listingID(field *presets.FieldContext, value any) model.ID {
+	id := b.foreignModel.MustRecordID(value)
+	if id.IsZero() {
+		if v := reflectutils.MustGet(field.Obj, b.Field+"ID"); v != nil {
+			id = b.foreignModel.MustParseRecordID(fmt.Sprint(v))
+		}
+	}
+	return id
+}
+
+// listingLink is the record chosen in a cell of a listing: its title, a
+// link to its detail (in a dialog; its address, a new tab).
+func (b *ModelSelectorBuilder) listingLink(ctx *web.EventContext, record any, id model.ID) h.HTMLComponent {
+	parents := presets.ParentsModelID(ctx.R)
+	if n := len(b.foreignModel.Parents()); n < len(parents) {
+		parents = parents[:n]
+	}
+	return b.foreignModel.DetailingLink(ctx, id.String(), parents, "", nil, h.Text(b.RecordToString(ctx, record, id))).
+		Attr("data-listing-record-link", true)
 }

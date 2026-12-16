@@ -54,6 +54,10 @@ func SamplesHandler(mux examples.Muxer, prefix string) {
 		FilterDemoPB.Wrap(examples_vuetify.DemoVuetifyLayout),
 	)
 	mux.Handle(
+		VuetifyxAdvancedSelectPath,
+		VuetifyxAdvancedSelectPB.Wrap(examples_vuetify.DemoVuetifyLayout),
+	)
+	mux.Handle(
 		DatePickersPath,
 		DatePickersPB.Wrap(examples_vuetify.DemoVuetifyLayout),
 	)

@@ -131,7 +131,7 @@ func (lcb *ListingComponentBuilder) BuildTable(ctx *web.EventContext, sr *Search
 		}
 	} else if selection {
 		cellWrapperFunc = func(cell h.MutableAttrHTMLComponent, _, id string, obj interface{}, dataTableID string, ctx *web.EventContext) h.HTMLComponent {
-			cell.SetAttr("@click.self", pickExpr(ctx, id))
+			cell.SetAttr("@click", RowClick(pickExpr(ctx, id)))
 			return cell
 		}
 	} else {
@@ -143,10 +143,10 @@ func (lcb *ListingComponentBuilder) BuildTable(ctx *web.EventContext, sr *Search
 			if !ok {
 				return
 			}
-			cell.SetAttr("@click.self",
-				open+fmt.Sprintf(`; locals.currEditingListItemID="%s-%s"`, dataTableID, id))
+			cell.SetAttr("@click",
+				RowClick(open+fmt.Sprintf(`; locals.currEditingListItemID="%s-%s"`, dataTableID, id)))
 			cell.SetAttr("@click.middle",
-				fmt.Sprintf(`(e) => e.view.window.open(%q, "_blank")`, b.mb.detailing.mb.Info().DetailingHrefCtx(ctx, id)))
+				RowClick(fmt.Sprintf(`$event.view.window.open(%q, "_blank")`, b.mb.detailing.mb.Info().DetailingHrefCtx(ctx, id))))
 			return
 		}
 	}
@@ -765,4 +765,20 @@ func (b *ListingBuilder) selectionActions(ctx *web.EventContext) (out []h.HTMLCo
 		}
 	}
 	return
+}
+
+// RowClickIgnore are the elements of a cell of a listing whose click is
+// theirs, not the row's (RowClick): links, buttons, inputs, chips, and
+// whatever is marked data-row-click-ignore.
+const RowClickIgnore = `a, button, input, textarea, select, label, [role="button"], .v-chip, .v-btn, [data-row-click-ignore]`
+
+// RowClick is the handler of the click of a cell of a listing: js, unless
+// the click was on an element of the cell that has a click of its own
+// (RowClickIgnore) — any other content of the cell (an icon, a text in a
+// span) is the row's.
+func RowClick(js string) string {
+	// an expression (a statement — if — is not taken where a cell's handler
+	// is compiled): the condition, then js in a function of its own
+	return fmt.Sprintf(`(!$event.target.closest(%s) || $event.target.closest(%s) === $event.currentTarget) && (() => { %s })()`,
+		h.JSONString(RowClickIgnore), h.JSONString(RowClickIgnore), js)
 }

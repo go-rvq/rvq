@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 
@@ -320,5 +321,34 @@ func TestModelSelector_RefusesUnreachable(t *testing.T) {
 	}
 	if owner.TypeID != 1 {
 		t.Errorf("the foreign key changed: %d", owner.TypeID)
+	}
+}
+
+// In a listing (not in a dialog), the record chosen is a link to its detail —
+// its click its own (presets.RowClick ignores it), not the row's.
+func TestModelSelector_ListingLink(t *testing.T) {
+	db := newSelDB(t, &selSimpleType{}, &selSimpleOwner{})
+	b := presets.New(i18n.New()).DataOperator(gorm2op.DataOperator(db))
+	mb := b.Model(&selSimpleOwner{})
+	tm := b.Model(&selSimpleType{})
+	tm.Detailing("Name")
+	sb := NewModelSelectorBuilder(mb, "Type").SetForeignModel(tm)
+	sb.Build()
+	db.Create(&selSimpleType{ID: 2, Name: "Two"})
+
+	ctx := &web.EventContext{R: postFormRequest(url.Values{})}
+	owner := &selSimpleOwner{ID: 10, TypeID: 2, Type: &selSimpleType{ID: 2, Name: "Two"}}
+	field := mb.Listing().Field("Type").NewContextBuilder(mb.Info(), ctx, nil, owner).Build()
+	field.Mode = presets.FieldModeStack{presets.LIST}
+	out := h.MustString(sb.ReadonlyComponent(field, ctx), context.Background())
+	for _, want := range []string{"<a", "data-listing-record-link", tm.Info().DetailingHref("2"), "@click.prevent.stop"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %s in %s", want, out)
+		}
+	}
+	// the row's click: not of a link in its cell
+	if js := presets.RowClick("open()"); !strings.Contains(js, "closest(") || !strings.Contains(js, "open()") ||
+		!strings.Contains(presets.RowClickIgnore, "a,") {
+		t.Errorf("RowClick: %s", js)
 	}
 }

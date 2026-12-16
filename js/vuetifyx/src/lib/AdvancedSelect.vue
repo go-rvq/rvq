@@ -8,189 +8,30 @@
       :style="errorMessages.length ? 'color: rgb(var(--v-theme-error));opacity: inherit;' : ''"
     ></label>
     <p v-if="hint" v-html="hint"></p>
-    <v-card
-      :color="errorMessages.length ? 'error' : ''"
-      v-if="internalSelectedItems.length > 0"
-      variant="flat"
-      class="mb-2 vx-advanced-select"
-    >
-      <template v-if="chips">
-        <!-- many: a chip group (column); one: the chip alone -->
-        <component
-          :is="many ? 'v-chip-group' : 'div'"
-          v-bind="many ? { column: true } : {}"
-          class="d-flex flex-wrap ga-2 pa-1"
-          :class="many ? 'vx-advanced-select__chips' : ''"
-        >
-          <!-- the chips put in order by dragging them by their handle
-               (orderable: dragChips). The text of the one chosen: clicked,
-               the choice again (its dialog; of many, of it: replaced in its
-               place); its open (itemHref) and its removal on its right. Its
-               color the base one (a group colors only the chip toggled).
-               (No comment in the item's slot: one child only) -->
-          <draggable
-            v-model="internalSelectedItems"
-            :item-key="itemValue"
-            :disabled="!dragChips"
-            handle=".vx-advanced-select__chip-handle"
-            ghost-class="vx-advanced-select__chip--ghost"
-            tag="div"
-            class="d-flex flex-wrap ga-2"
-            @start="startDragItems = internalSelectedItems"
-            @change="changeOrder"
-          >
-            <template #item="{ element: item, index }">
-              <v-chip
-                :base-color="chipColor"
-                variant="tonal"
-                class="vx-advanced-select__chip"
-                :class="{ 'cursor-pointer': canChange || openByChip }"
-                :href="openByChip ? hrefOf(item) : undefined"
-                @click="openByChip && chipOpen($event, item)"
-              >
-                <!-- its handle, before its text: the chip dragged by it -->
-                <template v-if="dragChips" v-slot:prepend>
-                  <v-icon
-                    icon="mdi-drag"
-                    size="small"
-                    class="vx-advanced-select__chip-handle cursor-grab me-1"
-                    @click.stop.prevent
-                  />
-                </template>
-                <!-- read only, the chip itself opens it (its link: the middle
-                 click in a new tab) -->
-                <span
-                  class="vx-advanced-select__item-text"
-                  :class="{ 'me-2': !readonly }"
-                  @click="canChange && ($event.stopPropagation(), openDialog(many ? index : -1))"
-                  >{{ item[itemText] }}</span
-                >
-                <template v-slot:append>
-                  <v-btn
-                    v-if="itemHref && !readonly"
-                    density="compact"
-                    variant="text"
-                    icon
-                    size="small"
-                    :href="hrefOf(item)"
-                    :aria-label="openText"
-                    class="vx-advanced-select__item-link"
-                    @click.prevent.stop="openItem(item)"
-                  >
-                    <v-icon icon="mdi-open-in-new" />
-                    <v-tooltip activator="parent" location="top">{{ openText }}</v-tooltip>
-                  </v-btn>
-                  <v-btn
-                    v-else-if="canChange && !many"
-                    density="compact"
-                    variant="text"
-                    icon
-                    class="vx-advanced-select__change"
-                    @click="openDialog"
-                    :aria-label="changeText"
-                  >
-                    <v-icon icon="mdi-swap-horizontal" />
-                    <v-tooltip activator="parent" location="top">{{ changeText }}</v-tooltip>
-                  </v-btn>
-                  <v-btn
-                    v-if="!readonly"
-                    density="compact"
-                    variant="text"
-                    icon
-                    class="vx-advanced-select__remove"
-                    @click="removeItem(item[itemValue])"
-                    :aria-label="removeText"
-                  >
-                    <v-icon icon="mdi-close" color="error" />
-                    <v-tooltip activator="parent" location="top">{{ removeText }}</v-tooltip>
-                  </v-btn>
-                </template>
-              </v-chip>
-            </template>
-          </draggable>
-        </component>
-      </template>
-
-      <v-list v-else density="compact" style="padding: 0">
-        <draggable
-          v-model="internalSelectedItems"
-          :item-key="itemValue"
-          @dragstart="startDragItems = internalSelectedItems"
-          @change="changeOrder"
-          handle=".handle"
-        >
-          <template #item="{ element }">
-            <v-list-item :prepend-avatar="element[itemImage]" animation="300">
-              <!-- its text: clicked, the choice again (its dialog) -->
-              <v-list-item-title
-                class="vx-advanced-select__item-text"
-                :class="{ 'cursor-pointer': canChange }"
-                @click="canChange && openDialog()"
-                >{{ element[itemText] }}</v-list-item-title
-              >
-              <!-- on its right: its open (itemHref) — else its change —
-                   beside its removal -->
-              <template v-slot:append>
-                <v-btn
-                  v-if="itemHref"
-                  variant="text"
-                  icon
-                  density="compact"
-                  size="small"
-                  :href="hrefOf(element)"
-                  :aria-label="openText"
-                  class="vx-advanced-select__item-link"
-                  @click.prevent.stop="openItem(element)"
-                >
-                  <v-icon icon="mdi-open-in-new" />
-                  <v-tooltip activator="parent" location="top">{{ openText }}</v-tooltip>
-                </v-btn>
-                <v-btn
-                  v-else-if="canChange && !many"
-                  variant="text"
-                  icon
-                  density="compact"
-                  class="vx-advanced-select__change"
-                  @click="openDialog"
-                  :aria-label="changeText"
-                >
-                  <v-icon icon="mdi-swap-horizontal" />
-                  <v-tooltip activator="parent" location="top">{{ changeText }}</v-tooltip>
-                </v-btn>
-                <v-btn
-                  v-if="!readonly"
-                  @click="removeItem(element[itemValue])"
-                  variant="text"
-                  icon
-                  density="compact"
-                  class="vx-advanced-select__remove"
-                  :aria-label="removeText"
-                >
-                  <v-icon icon="mdi-close" color="error" />
-                  <v-tooltip activator="parent" location="top">{{ removeText }}</v-tooltip>
-                </v-btn>
-              </template>
-              <template v-if="many && !readonly" v-slot:prepend>
-                <v-icon density="compact" icon="mdi-drag" class="handle mx-2 cursor-grab"></v-icon>
-              </template>
-            </v-list-item>
-          </template>
-        </draggable>
-      </v-list>
-    </v-card>
-
-    <template v-if="dialog">
-      <!-- the selector in a dialog: the search, the list, the pages -->
-      <v-chip
-        v-if="!readonly && (many || !internalSelectedItems.length)"
-        class="vx-advanced-select__open mb-2"
-        prepend-icon="mdi-magnify"
-        variant="outlined"
-        size="small"
-        :color="errorMessages.length ? 'error' : undefined"
-        @click="openDialog"
-        >{{ selectText }}</v-chip
+    <!-- chipGroup: every item a chip of a group, the choice the chips marked
+         (several, many; mandatory, one marked always) -->
+    <template v-if="chipGroup">
+      <v-chip-group
+        class="vx-advanced-select__chip-group"
+        :model-value="chipGroupValue"
+        :multiple="many"
+        :mandatory="mandatory"
+        :disabled="readonly"
+        column
+        @update:model-value="setChipGroup"
       >
+        <v-chip
+          v-for="item in internalItems"
+          :key="item[itemValue]"
+          :value="item[itemValue]"
+          :prepend-avatar="item[itemImage]"
+          :color="errorMessages.length ? 'error' : chipMarked(item) ? chipColor : undefined"
+          :data-chip-value="item[itemValue]"
+          filter
+          :variant="chipMarked(item) ? 'flat' : 'outlined'"
+          >{{ item[itemText] }}</v-chip
+        >
+      </v-chip-group>
       <div
         v-if="errorMessages.length"
         class="v-messages"
@@ -200,117 +41,319 @@
           {{ item }}
         </div>
       </div>
-      <vx-dialog
-        v-model="dialogOpen"
-        :title="dialogTitle || label"
-        :container-props="{ maxWidth: 600 }"
-        density="compact"
-        expandable
-        closable
-        :class="['vx-advanced-select__dialog', { 'vx-advanced-select__dialog--top': dialogOnTop }]"
-      >
-        <template v-slot:body>
-          <v-text-field
-            v-model="dialogKeyword"
-            prepend-inner-icon="mdi-magnify"
-            :label="searchText"
-            variant="outlined"
-            density="compact"
-            hide-details
-            clearable
-            autofocus
-            autocomplete="off"
-            class="mb-2"
-            @update:model-value="dialogSearch"
-          />
-          <v-progress-linear v-if="isLoading" indeterminate />
-          <!-- a tree (itemParent): each under its parent, when it is there -->
-          <v-treeview
-            v-if="itemParent && dialogItems.length"
-            :items="dialogTree"
-            item-title="title"
-            item-value="value"
-            item-children="children"
-            open-all
-            activatable
-            active-strategy="single-independent"
-            :activated="selectedValues"
-            density="compact"
-            color="primary"
-            class="vx-advanced-select__tree"
-            @update:activated="pickValue"
-          />
-          <v-list v-else density="compact">
-            <v-list-item
-              v-for="item in dialogItems"
-              :key="item[itemValue]"
-              :title="item[itemText]"
-              :prepend-avatar="item[itemImage]"
-              :active="isSelected(item)"
-              color="primary"
-              @click="pick(item)"
-            >
-              <template v-if="many && !readonly" v-slot:prepend>
-                <v-checkbox-btn :model-value="isSelected(item)" density="compact" />
-              </template>
-            </v-list-item>
-            <v-list-item v-if="!isLoading && !dialogItems.length" :title="noItemsText" disabled />
-          </v-list>
-          <v-pagination
-            v-if="dialogPages > 1"
-            v-model="dialogPage"
-            :length="dialogPages"
-            :total-visible="7"
-            density="compact"
-            @update:model-value="loadDialog"
-          />
-        </template>
-      </vx-dialog>
     </template>
-
-    <v-autocomplete
-      v-else-if="selecting && !readonly"
-      :item-value="itemValue"
-      :item-title="itemText"
-      :items="internalItems"
-      :label="addItemLabel"
-      v-model="autocompleteValue"
-      @update:modelValue="addItem"
-      @update:search="setSearchTerm"
-      @update:focused="focused"
-      @keyup.enter="entered"
-      :loading="isLoading"
-      :no-filter="noFilter"
-      :error-messages="errorMessages"
-      return-object
-      variant="underlined"
-      density="compact"
-      autocomplete="off"
-      :style="autoComplete?.style"
-      :class="autoComplete?.class"
-    >
-      <template v-slot:item="{ props, item }">
-        <v-list-item
-          v-bind="props"
-          :prepend-avatar="item.raw[itemImage]"
-          :title="item.raw[itemText]"
-        ></v-list-item>
-      </template>
-    </v-autocomplete>
-
-    <div v-if="!hideDetails" class="v-input__details" role="alert" aria-live="polite">
-      <div
-        class="v-messages mb-3"
-        v-if="!selecting && errorMessages.length"
-        aria-live="polite"
-        style="opacity: 1; color: rgb(var(--v-theme-error))"
+    <template v-else>
+      <v-card
+        :color="errorMessages.length ? 'error' : ''"
+        v-if="internalSelectedItems.length > 0"
+        variant="flat"
+        class="mb-2 vx-advanced-select"
       >
-        <div style="height: 5px; border-top: 1px solid rgb(var(--v-theme-error))"></div>
-        <div role="alert" v-for="(item, i) in errorMessages" class="v-messages__message">
-          {{ item }}
+        <template v-if="chips">
+          <!-- many: a chip group (column); one: the chip alone -->
+          <component
+            :is="many ? 'v-chip-group' : 'div'"
+            v-bind="many ? { column: true } : {}"
+            class="d-flex flex-wrap ga-2 pa-1"
+            :class="many ? 'vx-advanced-select__chips' : ''"
+          >
+            <!-- the chips put in order by dragging them by their handle
+               (orderable: dragChips). The text of the one chosen: clicked,
+               the choice again (its dialog; of many, of it: replaced in its
+               place); its open (itemHref) and its removal on its right. Its
+               color the base one (a group colors only the chip toggled).
+               (No comment in the item's slot: one child only) -->
+            <draggable
+              v-model="internalSelectedItems"
+              :item-key="itemValue"
+              :disabled="!dragChips"
+              handle=".vx-advanced-select__chip-handle"
+              ghost-class="vx-advanced-select__chip--ghost"
+              tag="div"
+              class="d-flex flex-wrap ga-2"
+              @start="startDragItems = internalSelectedItems"
+              @change="changeOrder"
+            >
+              <template #item="{ element: item, index }">
+                <v-chip
+                  :base-color="chipColor"
+                  variant="tonal"
+                  class="vx-advanced-select__chip"
+                  :class="{ 'cursor-pointer': canChange || openByChip }"
+                  :href="openByChip ? hrefOf(item) : undefined"
+                  @click="openByChip && chipOpen($event, item)"
+                >
+                  <!-- its handle, before its text: the chip dragged by it -->
+                  <template v-if="dragChips" v-slot:prepend>
+                    <v-icon
+                      icon="mdi-drag"
+                      size="small"
+                      class="vx-advanced-select__chip-handle cursor-grab me-1"
+                      @click.stop.prevent
+                    />
+                  </template>
+                  <!-- read only, the chip itself opens it (its link: the middle
+                 click in a new tab) -->
+                  <span
+                    class="vx-advanced-select__item-text"
+                    :class="{ 'me-2': !readonly }"
+                    @click="canChange && ($event.stopPropagation(), openDialog(many ? index : -1))"
+                    >{{ item[itemText] }}</span
+                  >
+                  <template v-slot:append>
+                    <v-btn
+                      v-if="itemHref && !readonly"
+                      density="compact"
+                      variant="text"
+                      icon
+                      size="small"
+                      :href="hrefOf(item)"
+                      :aria-label="openText"
+                      class="vx-advanced-select__item-link"
+                      @click.prevent.stop="openItem(item)"
+                    >
+                      <v-icon icon="mdi-open-in-new" />
+                      <v-tooltip activator="parent" location="top">{{ openText }}</v-tooltip>
+                    </v-btn>
+                    <v-btn
+                      v-else-if="canChange && !many"
+                      density="compact"
+                      variant="text"
+                      icon
+                      class="vx-advanced-select__change"
+                      @click="openDialog"
+                      :aria-label="changeText"
+                    >
+                      <v-icon icon="mdi-swap-horizontal" />
+                      <v-tooltip activator="parent" location="top">{{ changeText }}</v-tooltip>
+                    </v-btn>
+                    <v-btn
+                      v-if="!readonly"
+                      density="compact"
+                      variant="text"
+                      icon
+                      class="vx-advanced-select__remove"
+                      @click="removeItem(item[itemValue])"
+                      :aria-label="removeText"
+                    >
+                      <v-icon icon="mdi-close" color="error" />
+                      <v-tooltip activator="parent" location="top">{{ removeText }}</v-tooltip>
+                    </v-btn>
+                  </template>
+                </v-chip>
+              </template>
+            </draggable>
+          </component>
+        </template>
+
+        <v-list v-else density="compact" style="padding: 0">
+          <draggable
+            v-model="internalSelectedItems"
+            :item-key="itemValue"
+            @dragstart="startDragItems = internalSelectedItems"
+            @change="changeOrder"
+            handle=".handle"
+          >
+            <template #item="{ element }">
+              <v-list-item :prepend-avatar="element[itemImage]" animation="300">
+                <!-- its text: clicked, the choice again (its dialog) -->
+                <v-list-item-title
+                  class="vx-advanced-select__item-text"
+                  :class="{ 'cursor-pointer': canChange }"
+                  @click="canChange && openDialog()"
+                  >{{ element[itemText] }}</v-list-item-title
+                >
+                <!-- on its right: its open (itemHref) — else its change —
+                   beside its removal -->
+                <template v-slot:append>
+                  <v-btn
+                    v-if="itemHref"
+                    variant="text"
+                    icon
+                    density="compact"
+                    size="small"
+                    :href="hrefOf(element)"
+                    :aria-label="openText"
+                    class="vx-advanced-select__item-link"
+                    @click.prevent.stop="openItem(element)"
+                  >
+                    <v-icon icon="mdi-open-in-new" />
+                    <v-tooltip activator="parent" location="top">{{ openText }}</v-tooltip>
+                  </v-btn>
+                  <v-btn
+                    v-else-if="canChange && !many"
+                    variant="text"
+                    icon
+                    density="compact"
+                    class="vx-advanced-select__change"
+                    @click="openDialog"
+                    :aria-label="changeText"
+                  >
+                    <v-icon icon="mdi-swap-horizontal" />
+                    <v-tooltip activator="parent" location="top">{{ changeText }}</v-tooltip>
+                  </v-btn>
+                  <v-btn
+                    v-if="!readonly"
+                    @click="removeItem(element[itemValue])"
+                    variant="text"
+                    icon
+                    density="compact"
+                    class="vx-advanced-select__remove"
+                    :aria-label="removeText"
+                  >
+                    <v-icon icon="mdi-close" color="error" />
+                    <v-tooltip activator="parent" location="top">{{ removeText }}</v-tooltip>
+                  </v-btn>
+                </template>
+                <template v-if="many && !readonly" v-slot:prepend>
+                  <v-icon
+                    density="compact"
+                    icon="mdi-drag"
+                    class="handle mx-2 cursor-grab"
+                  ></v-icon>
+                </template>
+              </v-list-item>
+            </template>
+          </draggable>
+        </v-list>
+      </v-card>
+
+      <template v-if="dialog">
+        <!-- the selector in a dialog: the search, the list, the pages -->
+        <v-chip
+          v-if="!readonly && (many || !internalSelectedItems.length)"
+          class="vx-advanced-select__open mb-2"
+          prepend-icon="mdi-magnify"
+          variant="outlined"
+          size="small"
+          :color="errorMessages.length ? 'error' : undefined"
+          @click="openDialog"
+          >{{ selectText }}</v-chip
+        >
+        <div
+          v-if="errorMessages.length"
+          class="v-messages"
+          style="opacity: 1; color: rgb(var(--v-theme-error))"
+        >
+          <div role="alert" v-for="(item, i) in errorMessages" class="v-messages__message">
+            {{ item }}
+          </div>
+        </div>
+        <vx-dialog
+          v-model="dialogOpen"
+          :title="dialogTitle || label"
+          :container-props="{ maxWidth: 600 }"
+          density="compact"
+          expandable
+          closable
+          :class="[
+            'vx-advanced-select__dialog',
+            { 'vx-advanced-select__dialog--top': dialogOnTop }
+          ]"
+        >
+          <template v-slot:body>
+            <v-text-field
+              v-model="dialogKeyword"
+              prepend-inner-icon="mdi-magnify"
+              :label="searchText"
+              variant="outlined"
+              density="compact"
+              hide-details
+              clearable
+              autofocus
+              autocomplete="off"
+              class="mb-2"
+              @update:model-value="dialogSearch"
+            />
+            <v-progress-linear v-if="isLoading" indeterminate />
+            <!-- a tree (itemParent): each under its parent, when it is there -->
+            <v-treeview
+              v-if="itemParent && dialogItems.length"
+              :items="dialogTree"
+              item-title="title"
+              item-value="value"
+              item-children="children"
+              open-all
+              activatable
+              active-strategy="single-independent"
+              :activated="selectedValues"
+              density="compact"
+              color="primary"
+              class="vx-advanced-select__tree"
+              @update:activated="pickValue"
+            />
+            <v-list v-else density="compact">
+              <v-list-item
+                v-for="item in dialogItems"
+                :key="item[itemValue]"
+                :title="item[itemText]"
+                :prepend-avatar="item[itemImage]"
+                :active="isSelected(item)"
+                color="primary"
+                @click="pick(item)"
+              >
+                <template v-if="many && !readonly" v-slot:prepend>
+                  <v-checkbox-btn :model-value="isSelected(item)" density="compact" />
+                </template>
+              </v-list-item>
+              <v-list-item v-if="!isLoading && !dialogItems.length" :title="noItemsText" disabled />
+            </v-list>
+            <v-pagination
+              v-if="dialogPages > 1"
+              v-model="dialogPage"
+              :length="dialogPages"
+              :total-visible="7"
+              density="compact"
+              @update:model-value="loadDialog"
+            />
+          </template>
+        </vx-dialog>
+      </template>
+
+      <v-autocomplete
+        v-else-if="selecting && !readonly"
+        :item-value="itemValue"
+        :item-title="itemText"
+        :items="internalItems"
+        :label="addItemLabel"
+        v-model="autocompleteValue"
+        @update:modelValue="addItem"
+        @update:search="setSearchTerm"
+        @update:focused="focused"
+        @keyup.enter="entered"
+        :loading="isLoading"
+        :no-filter="noFilter"
+        :error-messages="errorMessages"
+        return-object
+        variant="underlined"
+        density="compact"
+        autocomplete="off"
+        :style="autoComplete?.style"
+        :class="autoComplete?.class"
+      >
+        <template v-slot:item="{ props, item }">
+          <v-list-item
+            v-bind="props"
+            :prepend-avatar="item.raw[itemImage]"
+            :title="item.raw[itemText]"
+          ></v-list-item>
+        </template>
+      </v-autocomplete>
+
+      <div v-if="!hideDetails" class="v-input__details" role="alert" aria-live="polite">
+        <div
+          class="v-messages mb-3"
+          v-if="!selecting && errorMessages.length"
+          aria-live="polite"
+          style="opacity: 1; color: rgb(var(--v-theme-error))"
+        >
+          <div style="height: 5px; border-top: 1px solid rgb(var(--v-theme-error))"></div>
+          <div role="alert" v-for="(item, i) in errorMessages" class="v-messages__message">
+            {{ item }}
+          </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 <script setup lang="ts">
@@ -424,7 +467,11 @@ const props = defineProps({
   chipColor: { type: String, default: 'primary' },
   // orderable: the ones chosen (many) put in order by dragging their chips
   orderable: { type: Boolean, default: false },
-  removeText: { type: String, default: 'Remove' }
+  removeText: { type: String, default: 'Remove' },
+  // chipGroup: the items as a group of chips, the choice the ones marked;
+  // mandatory: one marked always
+  chipGroup: { type: Boolean, default: false },
+  mandatory: { type: Boolean, default: false }
 })
 
 const modelValue = defineModel()
@@ -558,6 +605,31 @@ const addItem = (event: any) => {
     internalSelectedItems.value = [item]
   }
 
+  setValue(oldItems)
+}
+
+// chipGroupValue is the value of the group of chips (chipGroup): the ids
+// chosen (many), or the one
+const chipGroupValue = computed(() => {
+  const ids = internalSelectedItems.value.map((item) => item && item[props.itemValue])
+  return many ? ids : ids.length ? ids[0] : null
+})
+
+// chipMarked says the item is marked in the group of chips (its chip filled)
+const chipMarked = (item: any) =>
+  internalSelectedItems.value.some(
+    (s: any) => s && String(s[props.itemValue]) === String(item[props.itemValue])
+  )
+
+// setChipGroup takes the chips marked of the group as the ones chosen
+const setChipGroup = (value: any) => {
+  const oldItems = internalSelectedItems.value
+  const ids = many ? value || [] : value === null || value === undefined ? [] : [value]
+  internalSelectedItems.value = ids
+    .map((id: any) =>
+      internalItems.value.find((item: any) => String(item[props.itemValue]) === String(id))
+    )
+    .filter((item: any) => !!item)
   setValue(oldItems)
 }
 

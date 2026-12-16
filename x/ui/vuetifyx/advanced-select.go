@@ -8,6 +8,17 @@ import (
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 )
 
+// VXAdvancedSelectBuilder is vx-advanced-select: the choice of one or several
+// (Many) records or options, the ones chosen shown; its value their values
+// (ItemValue), bound to a field of the form (web.VField). Its options: given
+// (Items; ItemText, ItemImage) or searched (ItemsSearcher, SearchItemsFunc).
+// Its modes: an autocomplete (the default; Chips, the chosen as chips;
+// Orderable, dragged in order); Dialog (the search, the list, the pages in a
+// dialog; DialogTexts), OpenSelectionFunc (another dialog of choice);
+// ChipGroup (every option a chip of a group, the choice the ones marked;
+// Mandatory); Readonly (ItemHref, ItemTexts). The docs: "Advanced Select"
+// (admin/docs/docsrc/content/basics/advanced-select.go), its example
+// VuetifyxAdvancedSelect.
 type VXAdvancedSelectBuilder struct {
 	v.VTagBuilder[*VXAdvancedSelectBuilder]
 	items           interface{}
@@ -91,6 +102,18 @@ func (b *VXAdvancedSelectBuilder) OpenSelectionFunc(js string) *VXAdvancedSelect
 // Readonly shows the ones chosen alone: no change, no removal, no choice.
 func (b *VXAdvancedSelectBuilder) Readonly(v bool) *VXAdvancedSelectBuilder {
 	return b.Attr(":readonly", h.JSONString(v))
+}
+
+// ChipGroup draws the items as a group of chips: the choice the chips marked
+// — several, of a choice of many (Many) —, no search, no dialog (the items
+// given: Items).
+func (b *VXAdvancedSelectBuilder) ChipGroup(v bool) *VXAdvancedSelectBuilder {
+	return b.Attr(":chip-group", h.JSONString(v))
+}
+
+// Mandatory: of a group of chips (ChipGroup), one marked always.
+func (b *VXAdvancedSelectBuilder) Mandatory(v bool) *VXAdvancedSelectBuilder {
+	return b.Attr(":mandatory", h.JSONString(v))
 }
 
 // Orderable: the ones chosen (many) put in order by dragging their chips
