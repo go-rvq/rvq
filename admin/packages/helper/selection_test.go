@@ -29,7 +29,7 @@ func TestRecordsChosen(t *testing.T) {
 	mb := b.Model(&selSimpleType{}).URIName("types")
 	mb.Listing("ID", "Name")
 
-	fn := selectionFunc(mb, nil, true, true)
+	fn := selectionFunc(mb, nil, true, true, "Label")
 	for _, want := range []string{"window.vxOpenRecordSelection(plaid(), ", `"/admin/types"`, `"` + actions.OpenListingDialogForSelection + `"`, `"` + EventRecordsChosen + `"`,
 		presets.ParamSelectOrderable, presets.ParamSelectedDisabledIds} {
 		if !strings.Contains(fn, want) {
@@ -59,6 +59,15 @@ func TestRecordsChosen(t *testing.T) {
 	body = chosen(chosenConfig{Model: mb.MenuID(), UID: "vxs1", Replace: 1}, url.Values{presets.ParamSelectedID: {"1"}})
 	if !strings.Contains(body, item("1")) || !strings.Contains(body, "], 1)") {
 		t.Errorf("one replacing the second: %s", body)
+	}
+	// the key of the title configured (the select's item-text): there too —
+	// and in the function that opens the listing
+	if !strings.Contains(fn, `"t":"Label"`) {
+		t.Errorf("the key of the text not in the selection: %s", fn)
+	}
+	body = chosen(chosenConfig{Model: mb.MenuID(), UID: "vxs1", Replace: -1, TextKey: "Label"}, url.Values{presets.ParamSelectedID: {"1"}})
+	if !strings.Contains(body, `\"Label\":\"`) || !strings.Contains(body, `\"Text\":\"`) {
+		t.Errorf("the title in the key configured: %s", body)
 	}
 	// a model none, or a config forged: nothing
 	if body = chosen(chosenConfig{Model: "nope", UID: "vxs1"}, url.Values{presets.ParamSelectedIds: {"1"}}); strings.Contains(body, "__vxSelects") {

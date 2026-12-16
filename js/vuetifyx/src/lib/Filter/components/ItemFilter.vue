@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import {FilterItem} from '@/lib/Filter/Model'
 import FilterButton from '@/lib/Filter/components/FilterButton.vue'
-import {ref} from 'vue'
+import {computed, inject, onBeforeUnmount, ref} from 'vue'
 import {fmt} from '@/lib/locale'
 import VxDialog from '@/lib/Dialog.vue'
+import {openRecordSelection} from '@/lib/record-selection'
 
 interface WithBeforeDoneHandler {
   beforeDoneHandler: (cb:(empty:boolean)=>void)=>void
@@ -56,10 +57,53 @@ const clickDone = () => {
   }
 }
 
+// a filter by records chosen by the listing of their model (config.selection,
+// go-rvq/rvq#42): its chip opens the choice at once — no menu —, what is
+// chosen (its Done; one, its click) applied; config.menu, the menu as the
+// others
+const plaid = inject<(() => any) | null>('plaid', null)
+const direct = computed(() =>
+  props.modelValue.itemType === 'RecordPickerItem' && !!props.config?.selection && !props.config?.menu && !!plaid)
+const uid = 'vxf' + Math.random().toString(36).slice(2)
+const w = window as any
+
+// chosen are the records given back (window.__vxSelects[uid]): their keys,
+// their titles (in the key of its text: config.itemText)
+const chosen = (items: any[]) => {
+  const iv = props.config?.itemValue || 'ID'
+  const it = props.config?.itemText || 'Text'
+  const recs = (items || []).filter((r: any) => r)
+  value.value.modifier = 'in'
+  value.value.valuesAre = recs.map((r: any) => String(r[iv]))
+  value.value.options = recs.map((r: any) => ({ value: String(r[iv]), text: String(r[it] ?? r.Text ?? r.Title ?? r[iv]) }))
+  if (!value.value.valuesAre.length) {
+    clear(new Event('save'))
+    return
+  }
+  save(false)
+}
+
+// justCleared: the click of the × of the chip, which goes on to the chip —
+// not an opening
+let justCleared = false
+const openDirect = () => {
+  if (justCleared) {
+    justCleared = false
+    return
+  }
+  w.__vxSelects = w.__vxSelects || {}
+  w.__vxSelects[uid] = chosen
+  openRecordSelection(plaid!(), props.config.selection, { uid, replace: -1, selected: (value.value.valuesAre || []).map(String) })
+}
+onBeforeUnmount(() => {
+  if (w.__vxSelects) delete w.__vxSelects[uid]
+})
+
 const clear = (e: any) => {
   if (!value.value.selected) {
     return
   }
+  justCleared = direct.value && e?.type === 'click'
   value.value.valueIs = ''
   value.value.valuesAre = []
   value.value.valueFrom = ''
@@ -72,8 +116,18 @@ const clear = (e: any) => {
 </script>
 
 <template>
+  <!-- a filter by records, at once: its chip opens their choice -->
+  <filter-button
+    v-if="direct"
+    :comp-translations="compTranslations"
+    :op="value"
+    :is-folded-item="isFoldedItem"
+    :slotProps="{ onClick: openDirect, 'data-filter-direct': modelValue.key }"
+    @clear="clear"
+  />
   <!-- the dialog of a filter: its item's component, "Apply" in its actions -->
   <vx-dialog
+    v-else
     v-model="menu"
     :title="modelValue.translations?.filterBy || fmt(translations.filterBy, { filter: modelValue.label ?? '' })"
     :container-props="{ maxWidth: 560 }"

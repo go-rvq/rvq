@@ -46,7 +46,9 @@ func ModelFilterItem(mb *presets.ModelBuilder, ctx *web.EventContext, key, label
 	if n := len(mb.Parents()); len(parents) > n {
 		parents = parents[:n]
 	}
-	if sel, err := json.Marshal(NewRecordSelection(mb, parents, many, false)); err == nil {
+	// the records chosen given back with their title in the key the filter
+	// reads (its ItemText)
+	if sel, err := json.Marshal(NewRecordSelection(mb, parents, many, false).SetTextKey(cfg.ItemText)); err == nil {
 		cfg.Selection = sel
 	}
 

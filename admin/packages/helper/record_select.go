@@ -239,7 +239,13 @@ func (b *RecordSelectBuilder) chosenMany(ctx *web.EventContext, sel *vx.VXAdvanc
 // (selectionFunc: its views, its filters; several, many — their order,
 // orderable —; the one of a chip replaced in its place).
 func chipsOf(sel *vx.VXAdvancedSelectBuilder, mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) {
-	sel.Chips(true).OpenSelectionFunc(selectionFunc(mb, parents, many, orderable))
+	// the records chosen given back with their title in the key the select
+	// reads (its item-text: set before)
+	textKey := ""
+	if a := sel.GetAttr("item-text"); a != nil {
+		textKey, _ = a.Value.(string)
+	}
+	sel.Chips(true).OpenSelectionFunc(selectionFunc(mb, parents, many, orderable, textKey))
 	if many && orderable {
 		// the chips dragged in the form too
 		sel.Orderable(true)

@@ -65,6 +65,12 @@ export default defineComponent({
       default: false
     },
     modelValue: {},
+    // its body a column of its height, filled by what is in it
+    // (presets EditingBuilder.Fill, go-rvq/rvq#41)
+    fill: {
+      type: Boolean,
+      default: false
+    },
     // opened expanded (fullscreen); the expand button still turns it
     expanded: {
       type: Boolean,
@@ -306,7 +312,7 @@ export default defineComponent({
       <div v-if="$slots.top">
         <slot name="top" />
       </div>
-      <v-card-text v-if="$slots.body" style="background-color: rgba(var(--v-theme-background))">
+      <v-card-text v-if="$slots.body" :class="{ 'vx-fill-body': fill }" style="background-color: rgba(var(--v-theme-background))">
         <slot name="body" v-bind="activatorScope()"></slot>
       </v-card-text>
       <slot v-else></slot>

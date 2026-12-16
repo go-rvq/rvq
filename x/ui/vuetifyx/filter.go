@@ -177,6 +177,10 @@ type RecordPickerConfig struct {
 	// helper RecordSelection, its JSON) in place of the dialog of the
 	// search: its views, its filters, the tab of the ones chosen.
 	Selection json.RawMessage `json:"selection,omitempty"`
+	// Menu: the chip of the filter opens its menu (the picker, Apply) —
+	// with a Selection, by default, it opens the choice at once: what is
+	// chosen applied (go-rvq/rvq#42).
+	Menu bool `json:"menu,omitempty"`
 }
 
 // RecordPickerTexts are the texts of the dialog of a record picker.

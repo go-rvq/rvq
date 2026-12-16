@@ -34,6 +34,10 @@ type chosenConfig struct {
 	Parents []string `json:"p,omitempty"`
 	UID     string   `json:"u"`
 	Replace int      `json:"r"`
+	// TextKey is the key of the title of each record given back, besides
+	// Text and Title: the select's item-text (an encoder's, say) — none,
+	// Text
+	TextKey string `json:"t,omitempty"`
 }
 
 var (
@@ -75,7 +79,12 @@ func ensureEvents(pb *presets.Builder) {
 			// read again, as the select reads its value: one not reached, out
 			if cid, rec := RecordSelect(mb).Parents(parents...).Value(id).Chosen(ctx); cid != "" {
 				title := mb.RecordTitle(rec, ctx)
-				items = append(items, map[string]string{"ID": cid, "Text": title, "Title": title})
+				item := map[string]string{"ID": cid, "Text": title, "Title": title}
+				// its title where the select reads it too (its item-text)
+				if cfg.TextKey != "" {
+					item[cfg.TextKey] = title
+				}
+				items = append(items, item)
 			}
 		}
 		web.AppendRunScripts(&r, fmt.Sprintf("window.__vxSelects && window.__vxSelects[%s] && window.__vxSelects[%s](%s, %d)",
@@ -161,11 +170,20 @@ func NewRecordSelection(mb *presets.ModelBuilder, parents []model.ID, many, orde
 	}
 }
 
+// SetTextKey sets the key the title of each record chosen is given back in
+// (besides Text and Title): the item-text of the select or the filter that
+// reads it — "Title" for a model whose titles come so, any other when
+// needed. Empty, Text.
+func (s *RecordSelection) SetTextKey(key string) *RecordSelection {
+	s.Config.TextKey = key
+	return s
+}
+
 // selectionFunc is the open-selection-func of a select of the records of mb
 // under the parents (NewRecordSelection): the listing opened to choose, the
 // ones chosen marked (of one, the one replaced: the others fixed); what it
 // gives back goes to the select (EventRecordsChosen).
-func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) string {
+func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool, textKey string) string {
 	return fmt.Sprintf("function(o){ return window.vxOpenRecordSelection(plaid(), %s, o) }",
-		h.JSONString(NewRecordSelection(mb, parents, many, orderable)))
+		h.JSONString(NewRecordSelection(mb, parents, many, orderable).SetTextKey(textKey)))
 }

@@ -528,14 +528,18 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 			selector.Dialog(true).DialogTexts(field.Label, msgs.SelectorSelect, msgs.SelectorChange,
 				msgs.SelectorSearch, msgs.SelectorNoItems, msgs.SelectorClose).
 				ItemTexts(msgs.SelectorOpen, msgs.SelectorRemove)
-			// a chip each, chosen by the listing of the records
-			chipsOf(selector, b.foreignModel, parents, b.many, b.orderable)
 		}
 
 		configureSelector(field, selector)
 
 		if configuror != nil {
 			configuror(selector)
+		}
+
+		if b.selectMode == SelectDialog {
+			// a chip each, chosen by the listing of the records — after its
+			// configuration: the records chosen given back in its item-text
+			chipsOf(selector, b.foreignModel, parents, b.many, b.orderable)
 		}
 
 		itemText := selector.GetAttr("item-text")

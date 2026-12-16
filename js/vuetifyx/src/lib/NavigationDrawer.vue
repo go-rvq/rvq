@@ -27,6 +27,12 @@ export default defineComponent({
   name: 'NavigationDrawer',
   components: { TempVar },
   props: {
+    // its body a column of its height, filled by what is in it
+    // (presets EditingBuilder.Fill, go-rvq/rvq#41)
+    fill: {
+      type: Boolean,
+      default: false
+    },
     setup: {
       type: Function,
       default: () => {
@@ -414,7 +420,7 @@ export default defineComponent({
     <div class="vx-navigation-drawer__content" v-if="$slots.default">
       <slot></slot>
     </div>
-    <v-card-text class="vx-navigation-drawer__content" v-else-if="$slots.body">
+    <v-card-text :class="['vx-navigation-drawer__content', { 'vx-fill-body': fill }]" v-else-if="$slots.body">
       <slot name="body"></slot>
     </v-card-text>
     <div v-if="$slots.bottom" class="vx-navigation-drawer__bottom">

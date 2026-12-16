@@ -70,7 +70,7 @@ const value = computed({
 const selected = (records: any[]) => {
   model.value.options = (records || [])
     .filter((r: any) => r)
-    .map((r: any) => ({ value: String(r[itemValue]), text: String(r[itemText] ?? r[itemValue]) }))
+    .map((r: any) => ({ value: String(r[itemValue]), text: String(r[itemText] ?? r.Text ?? r.Title ?? r[itemValue]) }))
 }
 
 // the builder of the page (go-plaid): the listing opened by it
