@@ -317,5 +317,6 @@ a.rvq-record-link {
   text-decoration: none;
 }
 a.rvq-record-link:hover, a.rvq-record-link:focus-visible {
-  text-decoration: underline;
+  /* over the text-decoration-none of the link of a detail (!important) */
+  text-decoration: underline !important;
 }
