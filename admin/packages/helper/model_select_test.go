@@ -341,7 +341,7 @@ func TestModelSelector_ListingLink(t *testing.T) {
 	field := mb.Listing().Field("Type").NewContextBuilder(mb.Info(), ctx, nil, owner).Build()
 	field.Mode = presets.FieldModeStack{presets.LIST}
 	out := h.MustString(sb.ReadonlyComponent(field, ctx), context.Background())
-	for _, want := range []string{"<a", "data-listing-record-link", tm.Info().DetailingHref("2"), "@click.prevent.stop"} {
+	for _, want := range []string{"<a", "data-listing-record-link", "rvq-record-link", tm.Info().DetailingHref("2"), "@click.prevent.stop"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %s in %s", want, out)
 		}

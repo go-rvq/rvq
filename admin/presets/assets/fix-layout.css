@@ -308,3 +308,14 @@
     color: rgb(var(--v-theme-primary));
     background: rgba(var(--v-theme-primary), 0.12);
 }
+
+/* The record chosen in a cell of a listing, a link to its detail
+   (helper.ModelSelectorBuilder): the color of the text of the cell,
+   underlined while the pointer is on it. */
+a.rvq-record-link {
+  color: inherit;
+  text-decoration: none;
+}
+a.rvq-record-link:hover, a.rvq-record-link:focus-visible {
+  text-decoration: underline;
+}
