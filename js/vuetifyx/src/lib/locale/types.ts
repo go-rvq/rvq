@@ -675,6 +675,10 @@ export interface VxMessages {
   mdkitBlocksCitationSuffix: string
   /** Editors of a text (mdkit), blocks: citationNone. */
   mdkitBlocksCitationNone: string
+  /** Editors of a text: the panel of the headings of the text (its structure). */
+  editorStructure: string
+  /** Editors of a text: the structure, no headings. */
+  editorStructureNone: string
   /** Editors of a text, annotations: the title of the panel. */
   annotTitle: string
   /** Editors of a text, annotations: a note at a point. */

@@ -4,7 +4,10 @@
 // note —, filtered by state and author, the loose ones apart; one clicked,
 // its passage selected and its mark lit. The bar over the selection (Note,
 // Highlight) and the box of the note; the actions the reader may do
-// (reply, resolve, reopen, delete their own), told to the application.
+// (reply, resolve, reopen, delete their own), told to the application. In
+// the editor's host (EditorPanels, go-rvq/rvq#37): its count of the open
+// ones (count) on its strip button; a mark clicked or a note begun, it asks
+// to be shown (reveal), the draft written in it.
 import type {Editor} from '@tiptap/vue-3'
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import VXFilter from '@/lib/Filter/index.vue'
@@ -14,6 +17,7 @@ import {useI18n} from '@/lib/locale'
 import {type Annotation, type AnnotationKind, type AnnotationsStorage, atPoint, safeColor, suggests} from '../plugins/annotations/extension'
 
 const props = defineProps<{ editor: Editor }>()
+const emits = defineEmits<{ (e: 'count', n: number): void, (e: 'reveal'): void }>()
 const {t} = useI18n()
 
 const storage = computed(() => (props.editor.storage as any).vxAnnotations as AnnotationsStorage)
@@ -57,6 +61,10 @@ const loose = computed(() => {
   return config.value.items.filter((a) => shown(a) && !storage.value.places.get(a.id))
 })
 
+// the open ones: the count on the strip's button
+const openCount = computed(() => { version.value; return config.value.items.filter((a) => a.status === 'open').length })
+watch(openCount, (n) => emits('count', n), {immediate: true})
+
 // one chosen: its passage selected, seen, its mark lit
 function choose(a: Annotation) {
   const r = storage.value.places.get(a.id)
@@ -80,6 +88,7 @@ function follow() {
   bar.value = {top: Math.max(4, c.top - 42), left: c.left, range: from !== to}
 }
 function start(kind: AnnotationKind) {
+  emits('reveal')
   draft.value = {kind}
   text.value = ''
   suggestion.value = ''
@@ -101,7 +110,10 @@ function save() {
 onMounted(() => {
   storage.value.onSelect = (id) => {
     const a = config.value.items.find((x) => x.id === id)
-    if (a) choose(a)
+    if (a) {
+      emits('reveal')
+      choose(a)
+    }
   }
   props.editor.on('selectionUpdate', follow)
   props.editor.on('transaction', () => version.value++)
@@ -115,7 +127,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="vx-annotations d-flex flex-column" data-vx-annotations>
-    <div class="px-3 pt-2 text-subtitle-2">{{ t('annotTitle') }}</div>
+    <!-- the draft of a note, a suggestion: here, the text beside -->
+    <v-card v-if="draft" variant="tonal" class="ma-2" data-annot-draft>
+      <v-card-title class="text-subtitle-1">{{ kindName(draft.kind) }}</v-card-title>
+      <v-card-text>
+        <v-textarea v-if="draft.kind === 'insert' || draft.kind === 'replace'" v-model="suggestion" :label="t('annotSuggestion')"
+                    auto-grow rows="2" autofocus class="mb-3" hide-details data-annot-suggestion/>
+        <v-textarea v-model="text" :label="t('annotWrite')" auto-grow rows="3" :autofocus="!(draft.kind === 'insert' || draft.kind === 'replace')"
+                    hide-details data-annot-text @keydown.esc.stop="draft = null" @keydown.ctrl.enter="ready && save()"/>
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer/>
+        <v-btn variant="text" @click="draft = null">{{ t('annotCancel') }}</v-btn>
+        <v-btn color="primary" variant="flat" :disabled="!ready" @click="save" data-annot-save>{{ t('annotSave') }}</v-btn>
+      </v-card-actions>
+    </v-card>
     <!-- the filter bar of a listing: state, author, kind, period, text… -->
     <div class="px-2 py-1 vx-annot-filters" data-annot-filters>
       <VXFilter :internal-value="filters" @data="(d: any) => pairs = d"/>
@@ -166,22 +192,6 @@ onBeforeUnmount(() => {
                :title="kindName(k)" @click="start(k)" :data-annot-new="k"/>
       </div>
     </Teleport>
-    <v-dialog :model-value="!!draft" max-width="480" @update:model-value="(v: boolean) => { if (!v) draft = null }">
-      <v-card v-if="draft">
-        <v-card-title class="text-subtitle-1">{{ kindName(draft.kind) }}</v-card-title>
-        <v-card-text>
-          <v-textarea v-if="draft.kind === 'insert' || draft.kind === 'replace'" v-model="suggestion" :label="t('annotSuggestion')"
-                      auto-grow rows="2" autofocus class="mb-3" hide-details data-annot-suggestion/>
-          <v-textarea v-model="text" :label="t('annotWrite')" auto-grow rows="3" :autofocus="!(draft.kind === 'insert' || draft.kind === 'replace')"
-                      hide-details data-annot-text/>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer/>
-          <v-btn variant="text" @click="draft = null">{{ t('annotCancel') }}</v-btn>
-          <v-btn color="primary" variant="flat" :disabled="!ready" @click="save" data-annot-save>{{ t('annotSave') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 

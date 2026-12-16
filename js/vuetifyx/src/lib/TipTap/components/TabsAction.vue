@@ -7,9 +7,10 @@ import type {Editor} from '@tiptap/vue-3'
 import {mdiTab} from '@mdi/js'
 import {ActionButton} from 'vuetify-pro-tiptap'
 import {computed, onBeforeUnmount, onMounted, ref, resolveComponent} from 'vue'
-import {TabsDialog} from '@rvq/mdkit'
+import {TabsDialog, TabsPanel} from '@rvq/mdkit'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
+import {useToolWindow} from './toolWindow'
 
 const props = defineProps<{ editor: Editor, disabled?: boolean, plugins?: string[] }>()
 const {t} = useI18n()
@@ -18,9 +19,12 @@ const dialog = ref<any>(null)
 // the editor of a tab's content: this one (registered as vx-tiptap-editor)
 const editorComp = resolveComponent('vx-tiptap-editor')
 const editorProps = computed(() => ({plugins: props.plugins || [], output: 'html'}))
+// its window: a panel of the editor's host, else the dialog
+const win = useToolWindow(dialog, () => ({id: 'tabs', label: words.widgets.tabs, icon: 'mdi-tab',
+  component: TabsPanel, props: {words: words.widgets, editor: editorComp, editorProps: editorProps.value}}))
 
 function open(value: any = null, pos: number | null = null) {
-  dialog.value?.open(value, (v: any) => {
+  win(value, (v: any) => {
     const c: any = props.editor.chain().focus()
     if (pos !== null) c.updateMdkitTabs(pos, v).run()
     else if (v) c.insertMdkitTabs(v).run()

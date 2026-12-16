@@ -24,6 +24,9 @@ const gadDiff = resolve(gadDir, 'web/git-vuetify/src/diff/index.ts')
 const gadStructure = resolve(gadDir, 'web/ide-vuetify/src/structure/index.ts')
 // the edges panes are resized by (<vx-gad-code>, <vx-codemirror>'s help)
 const gadResize = resolve(gadDir, 'web/git-vuetify/src/resize/index.ts')
+// the strips of fixed buttons around the editors (vx-tiptap-editor's panels,
+// go-rvq/rvq#37): the IDE's, without its dockview
+const gadDock = resolve(gadDir, 'web/ide-vuetify/src/dock/strips-index.ts')
 // the one tiptap (its core, its ProseMirror) of the bundle: vuetifyx's own
 const tiptapCore = realpathSync(resolve(__dirname, 'node_modules/@tiptap/core/dist/index.js'))
 const tiptapPm = realpathSync(resolve(__dirname, 'node_modules/@tiptap/pm'))
@@ -115,6 +118,7 @@ export default ({command, mode}) => {
         {find: '@gad-lang/git-vuetify/diff', replacement: gadDiff},
         {find: '@gad-lang/ide-vuetify/structure', replacement: gadStructure},
         {find: '@gad-lang/git-vuetify/resize', replacement: gadResize},
+        {find: '@gad-lang/ide-vuetify/dock', replacement: gadDock},
         // <rvq-portal> and the compilation of templates: the portal package's
         // source (js/portal)
         {find: '@rvq/portal', replacement: resolve(__dirname, '../portal/src/index.ts')},

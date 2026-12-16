@@ -345,6 +345,8 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   mdkitBlocksCitationPrefix: "Antes (ver)",
   mdkitBlocksCitationSuffix: "Depois (grifo nosso)",
   mdkitBlocksCitationNone: "Nenhuma referência para citar: cadastre-as antes.",
+  editorStructure: "Estrutura",
+  editorStructureNone: "Nenhum título ainda.",
   annotTitle: "Anotações",
   annotNote: "Nota",
   annotHighlight: "Destaque",

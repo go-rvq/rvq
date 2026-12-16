@@ -10,9 +10,10 @@ import {ActionButton} from 'vuetify-pro-tiptap'
 import {ref} from 'vue'
 import {getHTMLFromFragment} from '@tiptap/core'
 import {Fragment} from '@tiptap/pm/model'
-import {TableBuilder, configure, inlineHTML, tables, textStyle} from '@rvq/mdkit'
+import {TableBuilder, TableBuilderPanel, configure, inlineHTML, tables, textStyle} from '@rvq/mdkit'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
+import {useToolWindow} from './toolWindow'
 
 const props = defineProps<{ editor: Editor, disabled?: boolean }>()
 const {t} = useI18n()
@@ -20,6 +21,9 @@ const words = mdkitWords(t)
 configure({words})
 textStyle()
 const builder = ref<any>(null)
+// its window: a panel of the editor's host, else the dialog
+const win = useToolWindow(builder, () => ({id: 'table', label: words.markdown.table, icon: 'mdi-table',
+  component: TableBuilderPanel, props: {words: words.table, barWords: words.rich}}))
 
 // tableAt is the table the cursor is in: its node and place; null, none
 function tableAt() {
@@ -31,13 +35,14 @@ function tableAt() {
   return null
 }
 
-function open() {
+async function open() {
   const found = tableAt()
   const table = found ? tables.fromHTML(getHTMLFromFragment(Fragment.from(found.node), props.editor.schema)) : null
   // done: the table put in its place (the one found, still there), or at
   // the cursor
-  builder.value?.open(table, () => {
-    const html = tables.toRichHTML(builder.value.form().t, inlineHTML)
+  let shell: any = null
+  shell = await win(table, () => {
+    const html = tables.toRichHTML(shell.form().t, inlineHTML)
     const now = found && tableAt()
     const chain = props.editor.chain().focus()
     if (now) chain.insertContentAt({from: now.pos, to: now.pos + now.node.nodeSize}, html).run()

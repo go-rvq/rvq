@@ -257,3 +257,26 @@
     background: rgba(var(--v-theme-error), 0.08);
   }
 }
+
+/* The host of the panels of the editor (EditorPanels, go-rvq/rvq#37): the
+   strips around it, a panel each side, ⤢ over the editor, the whole screen
+   on a phone. */
+.vx-tiptap-editor .gad-dock { min-height: 0; }
+.vx-ep { display: flex; flex-direction: column; min-width: 0; height: 100%; }
+.vx-ep__row { display: flex; min-height: 0; flex: 1 1 auto; }
+.vx-ep__editor { flex: 1 1 auto; min-width: 0; }
+.vx-ep__host { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  background: rgb(var(--v-theme-surface)); }
+.vx-ep__host--left { flex: 0 0 auto; border-right: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.vx-ep__host--right { flex: 0 0 auto; border-left: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.vx-ep__host--bottom { flex: 0 0 auto; border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.vx-ep--max .vx-ep__host:not([style*="display: none"]) { flex: 1 1 auto; width: auto !important; max-height: none !important; }
+.vx-ep--max .vx-ep__row:not(:has(.vx-ep__host:not([style*="display: none"]))) { display: none; }
+.vx-ep__host--full { position: fixed; inset: 0; z-index: 2400; width: auto !important; height: auto !important; max-height: none !important; }
+.vx-ep__panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.vx-ep__header { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; min-height: 32px;
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.vx-ep__title { font-size: .875rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vx-ep__spacer { flex: 1 1 auto; }
+.vx-ep__body { flex: 1 1 auto; overflow: auto; min-height: 0; }
+.vx-ep__body > .mdkit-panel { height: auto !important; }

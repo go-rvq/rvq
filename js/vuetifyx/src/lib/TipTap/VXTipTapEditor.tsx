@@ -8,10 +8,12 @@ import {type DensityProps, makeDensityProps} from 'vuetify/lib/composables/densi
 import {makeThemeProps} from 'vuetify/lib/composables/theme'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
-import {HelpDialog, LinkIcon, withCodeMirror} from '@rvq/mdkit'
+import {HelpDialog, HelpPanel, LinkIcon, withCodeMirror} from '@rvq/mdkit'
 import {tiptapPlugins} from './plugins'
 import type {AnnotationEvent, AnnotationsConfig} from './plugins/annotations/extension'
 import AnnotationsPanel from './components/AnnotationsPanel.vue'
+import StructurePanel from './components/StructurePanel.vue'
+import {EditorPanels, type EditorPanelDef, type EditorPanelsApi} from './EditorPanels'
 
 import {Heading as TiptapHeading, Level as TiptapHeadingLevel} from '@tiptap/extension-heading'
 import {Blockquote as TiptapBlockquote} from '@tiptap/extension-blockquote'
@@ -351,6 +353,25 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
       editor = computed(() => vuetifyTiptap.value?.editor),
       // the editor made: the panel of the annotations drawn
       editorReady = computed(() => !!vuetifyTiptap.value?.editor),
+      // the host of its panels (go-rvq/rvq#37): the annotations open (their
+      // count on the strip), the panels
+      panelsHost = ref<EditorPanelsApi | null>(null),
+      annotCount = ref(0),
+      panelDefs = computed<EditorPanelDef[]>(() => [
+        {id: 'structure', label: t('editorStructure'), icon: 'mdi-format-list-bulleted-type', side: 'left',
+          render: () => editorReady.value ? <StructurePanel editor={editor.value} /> : null},
+        ...(props.annotations ? [{id: 'annotations', label: t('annotTitle'), icon: 'mdi-comment-text-multiple-outline',
+          side: 'right' as const, open: true, badge: () => annotCount.value,
+          render: () => editorReady.value ? <AnnotationsPanel editor={editor.value}
+            onCount={(n: number) => (annotCount.value = n)} onReveal={() => panelsHost.value?.open('annotations')} /> : null}] : [])
+      ]),
+      // openHelp: the guide of the editor — in a panel of the host, else its
+      // dialog
+      openHelp = () => {
+        if (panelsHost.value) panelsHost.value.tool({id: 'help', label: mdkitWords(t).blocks.editorGuide, icon: 'mdi-help-circle-outline',
+          component: HelpPanel, props: {href: props.helpHref, words: mdkitWords(t).help}}, props.helpDoc)
+        else helpDialog.value?.open(props.helpDoc)
+      },
       editorHeight = ref(0)
 
     useResizeObserver(vuetifyTiptap, (entries) => {
@@ -425,16 +446,15 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             ref="vuetifyTiptap"
             style="width:100%"
           />),
-        // the annotations: their panel beside the editor
-        annotated = props.annotations ? (
-          <div class={['vx-annotated', { 'vx-annotated--only': annotateOnly }]} data-vx-annotated>
-            <div class="vx-annotated__body">
-              <div class="vx-annotated__editor">{editorComp}</div>
-              <div class="vx-annotated__panel" style={{ maxHeight: toSize(props.maxHeight + 60) }}>
-                {editorReady.value && <AnnotationsPanel editor={editor.value} />}
-              </div>
-            </div>
-          </div>) : editorComp,
+        // the editor in the host of its panels (go-rvq/rvq#37): the strips
+        // around it, a panel each side — the structure, the annotations,
+        // the windows of the tools
+        annotated = (
+          <EditorPanels ref={panelsHost} panels={panelDefs.value} storageKey="vx-tiptap.panels"
+                        height={props.maxHeight ? props.maxHeight + 60 : 0}
+                        onFocusEditor={() => editor.value?.commands.focus()}
+                        v-slots={{default: () => (
+            <div class={['vx-annotated', { 'vx-annotated--only': annotateOnly }]} data-vx-annotated>{editorComp}</div>)}}/>),
         helpBtn = (title:string, icon:string, action:()=>void) => <VXBtn class="rounded me-1 ms-0" density="comfortable" size="small" icon={'mdi-'+icon} title={t(title)} variant="text" {...{onClick:action}} />
 
       const defaultComp = (ro: boolean) => {
@@ -446,7 +466,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
                 <VToolbarTitle style="margin-inline-start: 0" class="px-3">{props.label}</VToolbarTitle>
                 {props.helpDoc && !ro && (
                   <VBtn icon="mdi-help-circle-outline" size="small" variant="text" density="comfortable" class="me-1"
-                        {...({'data-tiptap-help': ''} as any)} onClick={() => helpDialog.value?.open(props.helpDoc)}>
+                        {...({'data-tiptap-help': ''} as any)} onClick={openHelp}>
                     <VIcon icon="mdi-help-circle-outline"/>
                     <VTooltip activator="parent" location="top" text={mdkitWords(t).blocks.editorGuide}/>
                     <HelpDialog ref={helpDialog} href={props.helpHref} words={mdkitWords(t).help}/>

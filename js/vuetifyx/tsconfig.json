@@ -31,6 +31,9 @@
       ],
       "@gad-lang/git-vuetify/resize": [
        "../../../../../../../gade/src/github.com/gad-lang/gad/web/git-vuetify/src/resize/index.ts"
+      ],
+      "@gad-lang/ide-vuetify/dock": [
+       "../../../../../../../gade/src/github.com/gad-lang/gad/web/ide-vuetify/src/dock/strips-index.ts"
       ]
      }
   },

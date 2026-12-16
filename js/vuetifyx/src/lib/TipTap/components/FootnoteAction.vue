@@ -7,9 +7,10 @@ import type {Editor} from '@tiptap/vue-3'
 import {mdiFormatSuperscript} from '@mdi/js'
 import {ActionButton} from 'vuetify-pro-tiptap'
 import {markRaw, onBeforeUnmount, onMounted, ref} from 'vue'
-import {FootnoteBuilder, RichEditor, configure, textStyle, tiptapFootnoteAdapter} from '@rvq/mdkit'
+import {FootnoteBuilder, FootnoteBuilderPanel, RichEditor, configure, textStyle, tiptapFootnoteAdapter} from '@rvq/mdkit'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
+import {useToolWindow} from './toolWindow'
 
 const props = defineProps<{ editor: Editor, disabled?: boolean }>()
 const {t} = useI18n()
@@ -20,9 +21,12 @@ textStyle()
 const builder = ref<any>(null)
 // the editor of the text of a note: mdkit's rich text editor
 const noteEditor = markRaw(RichEditor)
+// its window: a panel of the editor's host, else the dialog
+const win = useToolWindow(builder, () => ({id: 'footnotes', label: words.rich.footnote, icon: 'mdi-format-superscript',
+  component: FootnoteBuilderPanel, props: {words: words.footnote, barWords: words.rich, noteEditor}}))
 
 function open(label?: string, pos: number | null = null) {
-  builder.value?.open(tiptapFootnoteAdapter(props.editor as any, pos), {label, ref: pos != null})
+  win(tiptapFootnoteAdapter(props.editor as any, pos), {label, ref: pos != null})
 }
 
 onMounted(() => {
