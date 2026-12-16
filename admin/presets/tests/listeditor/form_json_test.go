@@ -42,21 +42,6 @@ func jsonApp(t *testing.T) (*presets.Builder, *gorm.DB) {
 	return NewApp(db), db
 }
 
-func productOf(t *testing.T, app *presets.Builder, id string) any {
-	t.Helper()
-	mb := app.GetModel(&Product{})
-	mid, err := mb.ParseRecordID(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	obj := mb.NewModel()
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	if err = mb.Editing().Fetcher(obj, mid, &web.EventContext{R: r}); err != nil {
-		t.Fatal(err)
-	}
-	return obj
-}
-
 func decodeJSON(t *testing.T, s string) map[string]any {
 	t.Helper()
 	v, err := presets.DecodeFormJSON([]byte(s))

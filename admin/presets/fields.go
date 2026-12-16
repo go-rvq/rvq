@@ -1242,31 +1242,26 @@ func (b *FieldsBuilder) setPatchChildFromObjs(
 			continue
 		}
 		final = append(final[:from], final[from+1:]...)
-		to := len(final)
+		var to int
 		switch where {
 		case ListEditorAtStart:
 			to = 0
 		case ListEditorAtEnd:
+			to = len(final)
 		case ListEditorMoveAfter, ListEditorMoveBefore:
 			var parts []string
 			for _, pk := range pks {
 				parts = append(parts, vals.Get(ik+"."+ListEditorMoveRefField+"."+pk))
 			}
 			ref := strings.Join(parts, "\x00")
-			to = -1
-			for at, q := range final {
-				if q.key == ref {
-					to = at
-					if where == ListEditorMoveAfter {
-						to++
-					}
-					break
-				}
-			}
+			to = slices.IndexFunc(final, func(q placed) bool { return q.key == ref })
 			if to < 0 {
 				verr.FieldError(ik, "the item to move it by is not in the list")
 				final = append(final[:from], append([]placed{p}, final[from:]...)...)
 				continue
+			}
+			if where == ListEditorMoveAfter {
+				to++
 			}
 		default:
 			verr.FieldError(ik, "not a move: "+where)
