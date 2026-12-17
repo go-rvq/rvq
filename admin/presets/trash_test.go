@@ -258,3 +258,25 @@ func TestSelectionActions(t *testing.T) {
 		t.Error("AllowEmpty")
 	}
 }
+
+// An action of a record disabled by its id (SetEnabled) is not offered in
+// the menu of the record, as one disabled by the record (SetEnabledObj): its
+// click would run the action with none of its own (the dialog of an action
+// with no component, the portal of a page that has none).
+func TestActionsEnabledInMenu(t *testing.T) {
+	_, mb, records := trashApp()
+	d := mb.Detailing()
+	d.Action("by-id").SetEnabled(func(id string, ctx *web.EventContext) (bool, error) { return id == "1", nil })
+	d.Action("by-obj").SetEnabledObj(func(obj any, id string, ctx *web.EventContext) (bool, error) { return id == "1", nil })
+	count := func(id string) int {
+		items, _ := BuildMenuItemCompomentsOfActions("p", trashCtx("/admin/trash-records/"+id), mb, id, records[1],
+			getAction(d.GetActions(), "by-id"), getAction(d.GetActions(), "by-obj"))
+		return len(items)
+	}
+	if n := count("1"); n != 2 {
+		t.Errorf("enabled: %d items", n)
+	}
+	if n := count("3"); n != 0 {
+		t.Errorf("disabled by the id or the record: %d items", n)
+	}
+}

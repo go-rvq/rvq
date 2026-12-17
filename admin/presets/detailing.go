@@ -733,7 +733,7 @@ func (b *DetailingBuilder) toolbarActionButton(a *ActionBuilder, id string, obj 
 	if b.mb.permissioner.ReqObjectActioner(ctx.R, obj, a.PermName()).Denied() || !a.trash.Available(inTrash) {
 		return nil
 	}
-	if ok, err := a.IsEnabledObj(obj, id, ctx); err != nil || !ok {
+	if ok, err := a.enabledFor(obj, id, ctx); err != nil || !ok {
 		return nil
 	}
 	icon, title := a.icon, a.RequestTitle(b.mb, ctx.Context())

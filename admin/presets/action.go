@@ -339,6 +339,16 @@ func (b *ActionBuilder) IsEnabledObj(obj any, id string, ctx *web.EventContext) 
 	return b.enabledObjFunc(obj, id, ctx)
 }
 
+// enabledFor says the action is enabled for the record obj (its id): by
+// its id (SetEnabled) and by the record (SetEnabledObj) — what a menu or a
+// button of the record offers it by.
+func (b *ActionBuilder) enabledFor(obj any, id string, ctx *web.EventContext) (bool, error) {
+	if ok, err := b.IsEnabled(id, ctx); err != nil || !ok {
+		return ok, err
+	}
+	return b.IsEnabledObj(obj, id, ctx)
+}
+
 func (b *ActionBuilder) RequestTitle(mb *ModelBuilder, ctx context.Context) (label string) {
 	label = b.labelKey
 	if label == "" {
@@ -782,8 +792,8 @@ func forEachActionOf(sharedPortal string, ctx *web.EventContext, mb *ModelBuilde
 			continue
 		}
 
-		if ok, err := action.IsEnabledObj(obj, id, ctx); err != nil {
-			errors = append(errors, VAlert(h.Text(fmt.Sprintf("Action %q: IsEnabledObj: %v", action.RequestTitle(mb, ctx.Context()), err))).Color("error"))
+		if ok, err := action.enabledFor(obj, id, ctx); err != nil {
+			errors = append(errors, VAlert(h.Text(fmt.Sprintf("Action %q: enabled: %v", action.RequestTitle(mb, ctx.Context()), err))).Color("error"))
 		} else if !ok {
 			continue
 		}
