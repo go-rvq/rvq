@@ -157,8 +157,20 @@ const (
 	ItemTypeRecordPicker FilterItemType = "RecordPickerItem"
 )
 
-// the Config of a record picker survives a FilterData.Clone (gob)
-func init() { gob.Register(&RecordPickerConfig{}) }
+// the Config of a record picker (of a select) survives a FilterData.Clone
+// (gob)
+func init() {
+	gob.Register(&RecordPickerConfig{})
+	gob.Register(&SelectItemConfig{})
+}
+
+// SelectItemConfig is the Config of an ItemTypeSelect or an
+// ItemTypeMultipleSelect filter item.
+type SelectItemConfig struct {
+	// Chips: its options as chips (one, or several marked), not a select —
+	// a few values fixed (a state, a type)
+	Chips bool `json:"chips,omitempty"`
+}
 
 // RecordPickerConfig is the Config of an ItemTypeRecordPicker filter item.
 type RecordPickerConfig struct {
@@ -296,6 +308,54 @@ func (fd FilterData) getSQLCondition(key string, val, mod string) (rawQuery bool
 	return false, it.SQLCondition, nil
 }
 
+// multipleOptionsCondition is the condition of the options vals (a, b) of a
+// select of several (ItemTypeMultipleSelect) when one of them has a
+// condition of its own (SelectItem.SQLCondition, SQLConditionFunc: a type
+// by the sign of a value, say): one of them — their conditions joined by OR
+// (in), none of them (notIn); an option of none, the item's with its value.
+// ok false: none has one (the item's condition, of the list of values).
+func multipleOptionsCondition(it *FilterItem, val, mod string) (cond string, args []any, ok bool) {
+	if it.ItemType != ItemTypeMultipleSelect || (mod != "in" && mod != "notIn") || val == "" {
+		return
+	}
+	options := map[string]*SelectItem{}
+	own := false
+	for _, o := range it.Options {
+		options[o.Value] = o
+		if o.SQLCondition != "" || o.SQLConditionFunc != nil {
+			own = true
+		}
+	}
+	if !own {
+		return
+	}
+	var parts []string
+	for _, v := range strings.Split(val, ",") {
+		o := options[v]
+		switch {
+		case o == nil:
+			continue
+		case o.SQLCondition != "":
+			parts = append(parts, "("+o.SQLCondition+")")
+		case o.SQLConditionFunc != nil:
+			_, q, a := o.SQLConditionFunc(v, "")
+			parts = append(parts, "("+q+")")
+			args = append(args, a...)
+		case it.SQLCondition != "":
+			parts = append(parts, "("+sqlcToCond(it.SQLCondition, "")+")")
+			args = append(args, v)
+		}
+	}
+	if len(parts) == 0 {
+		return
+	}
+	cond = "(" + strings.Join(parts, " OR ") + ")"
+	if mod == "notIn" {
+		cond = "NOT " + cond
+	}
+	return cond, args, true
+}
+
 func (fd FilterData) getFilterItem(key string) *FilterItem {
 	for _, it := range fd {
 		if it.Key == key {
@@ -373,6 +433,10 @@ func (fd FilterData) SetByQueryStringIn(qs string, loc *time.Location) (sqlCondi
 					sqlArgs = append(sqlArgs, v)
 				}
 			}
+		} else if cond, args, ok := multipleOptionsCondition(it, val, mod); ok {
+			// several options of a select, of conditions of their own
+			conds = append(conds, cond)
+			sqlArgs = append(sqlArgs, args...)
 		} else {
 			rawQuery, sqlc, args := fd.getSQLCondition(key, v[0], mod)
 

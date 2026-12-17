@@ -22,6 +22,9 @@ interface CompArgs {
 
 interface Config {
   component?: ((scope: CompArgs) => void)
+  // chips: the options as chips, the ones marked the values (a few values
+  // fixed); one of them (in) only
+  chips?: boolean
 }
 
 const props = defineProps<{
@@ -42,7 +45,7 @@ if (!model.value.options) {
   model.value.options = []
 }
 
-if (!model.value.modifier) {
+if (!model.value.modifier || config.chips) {
   model.value.modifier = 'in'
 }
 
@@ -59,7 +62,24 @@ const itemSelectorComp = config.component?.({
 </script>
 
 <template>
-  <div>
+  <v-chip-group
+    v-if="config.chips"
+    v-model="(model as Model).valuesAre"
+    multiple
+    column
+    selected-class="bg-primary"
+    data-filter-chips
+  >
+    <v-chip
+      v-for="o in (model as Model).options"
+      :key="o.value"
+      :value="o.value"
+      variant="tonal"
+      filter
+      :data-filter-chip="o.value"
+    >{{ o.text }}</v-chip>
+  </v-chip-group>
+  <div v-else>
     <div>
       <v-select
         class="d-inline-block"

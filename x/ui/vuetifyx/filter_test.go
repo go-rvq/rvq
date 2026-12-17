@@ -479,3 +479,32 @@ func TestSetByQueryStringRecordPicker(t *testing.T) {
 		t.Fatalf("one: %q %#v", cond, args)
 	}
 }
+
+// A select of several whose options have conditions of their own (a type by
+// the sign of a value): one of them, their conditions joined by OR; none of
+// them (notIn); an option of none, the item's with its value. With none of
+// its own, the list of values, as ever.
+func TestSetByQueryStringMultipleOwnConditions(t *testing.T) {
+	fd := func() FilterData {
+		return FilterData{{Key: "tipo", ItemType: ItemTypeMultipleSelect, SQLCondition: "kind {op} ?", Options: []*SelectItem{
+			{Value: "pag", SQLCondition: "valor < 0"},
+			{Value: "rec", SQLCondition: "valor > 0"},
+			{Value: "zero"},
+		}}}
+	}
+	f := fd()
+	cond, args := f.SetByQueryString("tipo.in=pag,rec")
+	if cond != "((valor < 0) OR (valor > 0))" || len(args) != 0 {
+		t.Fatalf("in: %q %#v", cond, args)
+	}
+	if !f[0].Selected || len(f[0].ValuesAre) != 2 {
+		t.Fatalf("item %+v", f[0])
+	}
+	if cond, args = fd().SetByQueryString("tipo.notIn=pag,zero"); cond != "NOT ((valor < 0) OR (kind = ?))" || len(args) != 1 || args[0] != "zero" {
+		t.Fatalf("notIn: %q %#v", cond, args)
+	}
+	plain := FilterData{{Key: "sit", ItemType: ItemTypeMultipleSelect, SQLCondition: "sit {op} ?", Options: []*SelectItem{{Value: "a"}, {Value: "b"}}}}
+	if cond, args = plain.SetByQueryString("sit.in=a,b"); cond != "sit IN ?" || len(args[0].([]string)) != 2 {
+		t.Fatalf("plain: %q %#v", cond, args)
+	}
+}

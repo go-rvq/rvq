@@ -110,7 +110,10 @@ const fullValueComputed = computed(() => {
           props.op.valuesAre &&
           props.op.valuesAre.length > 0
         ) {
-          showValue = ` ${props.compTranslations[mod]} [ ${textsAre.join(', ')} ]`
+          // as chips (one of them): their names; else the modifier too
+          showValue = (props.op as any).config?.chips && mod === 'in'
+            ? textsAre.join(', ')
+            : ` ${props.compTranslations[mod]} [ ${textsAre.join(', ')} ]`
         }
         break
       }
