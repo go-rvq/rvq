@@ -279,6 +279,11 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 					// key sat on the related table (`Pages.site_script_id`), so a
 					// list of records is PRELOADED — its own query, through the
 					// link table.
+					// A field that is no relation of gorm (`gorm:"-"`: loaded and
+					// saved by the application) is neither.
+					if !isGormRelation(db, b.Model.Model(), b.Field) {
+						return db
+					}
 					if b.many {
 						return db.Preload(b.Field)
 					}
@@ -889,4 +894,15 @@ func (b *ModelSelectorBuilder) listingLink(ctx *web.EventContext, record any, id
 	}
 	return b.foreignModel.DetailingLink(ctx, id.String(), parents, "", nil, h.Text(b.RecordToString(ctx, record, id))).
 		Attr("data-listing-record-link", true).Class("rvq-record-link")
+}
+
+// isGormRelation tells whether the field of the model is one of its gorm
+// relations.
+func isGormRelation(db *gorm.DB, model any, field string) bool {
+	stmt := &gorm.Statement{DB: db}
+	if err := stmt.Parse(model); err != nil {
+		return true
+	}
+	_, ok := stmt.Schema.Relationships.Relations[field]
+	return ok
 }

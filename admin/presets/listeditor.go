@@ -414,10 +414,16 @@ func (b *ListEditorBuilder) SortListItemsEvent(v string) (r *ListEditorBuilder) 
 }
 
 // itemLabel is the display label of an item, from the configured sorter field
-// when set, otherwise a positional fallback.
+// when set, otherwise — or the field still empty (a nil record of a new item)
+// — a positional fallback.
 func (b *ListEditorBuilder) itemLabel(obj any, i int) string {
 	if b.displayFieldInSorter != "" {
-		return fmt.Sprint(reflectutils.MustGet(obj, b.displayFieldInSorter))
+		v := reflectutils.MustGet(obj, b.displayFieldInSorter)
+		if rv := reflect.ValueOf(v); v != nil && !(rv.Kind() == reflect.Pointer && rv.IsNil()) {
+			if l := fmt.Sprint(v); l != "" {
+				return l
+			}
+		}
 	}
 	return fmt.Sprintf("Item %d", i+1)
 }

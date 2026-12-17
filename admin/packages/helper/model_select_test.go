@@ -378,3 +378,37 @@ func TestModelSelector_ListingLabels(t *testing.T) {
 		t.Errorf("labels: %s", out)
 	}
 }
+
+// selFreeOwner has a list of records that is no relation of gorm
+// (`gorm:"-"`): the application loads and saves it.
+type selFreeOwner struct {
+	ID    uint `gorm:"primaryKey"`
+	Name  string
+	Types []*selManyType `gorm:"-"`
+}
+
+// TestModelSelector_ManyNotARelation: a selector of many on a field that is no
+// relation of gorm does not preload it — the record is read and saved.
+func TestModelSelector_ManyNotARelation(t *testing.T) {
+	db := newSelDB(t, &selManyType{}, &selFreeOwner{})
+	db.Create(&selManyType{ID: 1, Name: "one"})
+	db.Create(&selFreeOwner{ID: 10, Name: "owner"})
+
+	b := presets.New(i18n.New()).DataOperator(gorm2op.DataOperator(db))
+	mb := b.Model(&selFreeOwner{})
+	NewModelSelectorBuilder(mb, "Types").SetMany(true).
+		SetForeignModel(b.Model(&selManyType{})).Build()
+
+	owner := &selFreeOwner{ID: 10}
+	if err := mb.Editing().Fetcher(owner, mb.MustRecordID(owner), selEventContext()); err != nil || owner.Name != "owner" {
+		t.Fatalf("fetch: %v %+v", err, owner)
+	}
+	owner.Name = "renamed"
+	if err := mb.Editing().Saver(owner, mb.MustRecordID(owner), selEventContext()); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	var stored selFreeOwner
+	if db.First(&stored, 10); stored.Name != "renamed" {
+		t.Fatalf("stored %q", stored.Name)
+	}
+}
