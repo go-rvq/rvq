@@ -30,6 +30,13 @@ type Result struct {
 	Errors map[[2]int]string
 }
 
+// maxChain is how many cells wait for one another at most (A1 of A2 of A3…).
+const maxChain = 10000
+
+// MaxCells is the most cells a table calculates: a larger one, its formulas
+// #VALUE! (its literals read).
+const MaxCells = 250000
+
 // cell states while calculating
 const (
 	stNew uint8 = iota
@@ -50,6 +57,8 @@ type evaluator struct {
 	first  int // the first row of the data
 	now    time.Time
 	nowSet bool
+	// tooLarge: more than MaxCells, no formula calculated
+	tooLarge bool
 }
 
 // Evaluate calculates the cells of t: a literal its value (ParseLiteral),
@@ -87,6 +96,7 @@ func Evaluate(t *Table) Result {
 		e.vals[r] = make([]Value, e.width)
 		e.state[r] = make([]uint8, e.width)
 	}
+	e.tooLarge = len(t.Cells)*e.width > MaxCells
 	for r := range t.Cells {
 		for c := 0; c < e.width; c++ {
 			e.cell(r, c)
@@ -126,11 +136,18 @@ func (e *evaluator) cell(r, c int) Value {
 		}
 		return ErrorOf(ErrCirc)
 	}
+	// a chain of cells too deep (each one waits for the next): #VALUE!, the
+	// stack of the program kept
+	if len(e.stack) >= maxChain {
+		return ErrorOf(ErrValue)
+	}
 	e.state[r][c] = stBusy
 	e.stack = append(e.stack, [2]int{r, c})
 	src := e.raw(r, c)
 	var v Value
-	if IsFormula(src) {
+	if IsFormula(src) && e.tooLarge {
+		v = ErrorOf(ErrValue)
+	} else if IsFormula(src) {
 		tree, err := parse(src)
 		if err != nil {
 			e.errs[[2]int{r, c}] = err.Error()
@@ -215,9 +232,16 @@ func (e *evaluator) cellValue(ref cellRef) Value {
 	return e.cell(ref.row, ref.col)
 }
 
+// rangeValue is the values of the range a:b — of the cells of the table:
+// what is beyond them is empty, and left out (a range of the whole sheet
+// is the table's cells, no more).
 func (e *evaluator) rangeValue(a, b cellRef) Value {
 	r0, r1 := min(a.row, b.row), max(a.row, b.row)
 	c0, c1 := min(a.col, b.col), max(a.col, b.col)
+	r1, c1 = min(r1, len(e.t.Cells)-1), min(c1, e.width-1)
+	if r1 < r0 || c1 < c0 {
+		return Value{}
+	}
 	rows := make([][]Value, 0, r1-r0+1)
 	for r := r0; r <= r1; r++ {
 		row := make([]Value, 0, c1-c0+1)

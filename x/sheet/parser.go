@@ -65,11 +65,21 @@ func parseCell(s string) (cellRef, bool) {
 		col = col*26 + int(r-'A'+1)
 	}
 	row, err := strconv.Atoi(m[4])
-	if err != nil || row < 1 {
+	// Excel's limits: 1048576 rows, 16384 columns (XFD)
+	if err != nil || row < 1 || row > MaxRows || col > MaxCols {
 		return cellRef{}, false
 	}
 	return cellRef{row: row - 1, col: col - 1, absCol: m[1] == "$", absRow: m[3] == "$"}, true
 }
+
+// MaxRows and MaxCols are the largest row and column a reference has (Excel's).
+const (
+	MaxRows = 1048576
+	MaxCols = 16384
+)
+
+// maxDepth is how deep a formula nests (Excel's is 64).
+const maxDepth = 100
 
 // ColName is the letters of the column c (0-based): A, …, Z, AA…
 func ColName(c int) string {
@@ -98,6 +108,7 @@ type parser struct {
 	toks     []token
 	i        int
 	decComma bool
+	depth    int
 }
 
 // Parse is the tree of the formula src (with or without its =).
@@ -189,6 +200,11 @@ func (p *parser) binary(ops []string, sub func() (node, error)) (node, error) {
 }
 
 func (p *parser) unary() (node, error) {
+	// every nesting passes here: (…), f(…), - -
+	if p.depth++; p.depth > maxDepth {
+		return nil, fmt.Errorf("sheet: a formula nested more than %d levels", maxDepth)
+	}
+	defer func() { p.depth-- }()
 	if op, ok := p.isOp("-", "+"); ok {
 		p.next()
 		x, err := p.unary()

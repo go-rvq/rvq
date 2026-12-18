@@ -1,6 +1,7 @@
 package sheet
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -245,5 +246,56 @@ func TestStructuredForms(t *testing.T) {
 	}
 	if s := res.Values[3][1].String(); s != "2" {
 		t.Errorf("#Headers: %q", s)
+	}
+}
+
+// The limits: what a table of a user may hold never exhausts the server —
+// a range of the whole sheet is the table's cells, a formula nested or
+// long refused, a wildcard linear, a chain of cells cut.
+func TestLimits(t *testing.T) {
+	tb := &Table{Cells: [][]string{{"1", "2", "=SUM(A1:XFD1048576)"}, {"=SUM(A1:ZZZ9999999)", "=COUNT(C1:C1048576)", ""}}}
+	res := Evaluate(tb)
+	if s := res.Values[0][2].String(); s != ErrCirc {
+		// the range holds itself
+		t.Errorf("SUM of the whole sheet: %q", s)
+	}
+	if s := res.Values[1][0].String(); s != ErrName {
+		t.Errorf("a range beyond Excel's: %q", s)
+	}
+	deep := "=" + strings.Repeat("(", 200) + "1" + strings.Repeat(")", 200)
+	long := "=" + strings.Repeat("1+", MaxFormula) + "1"
+	minus := "=" + strings.Repeat("-", 500) + "1"
+	res = Evaluate(&Table{Cells: [][]string{{deep, long, minus, "=" + strings.Repeat("#", 5000)}}})
+	for c := 0; c < 4; c++ {
+		if s := res.Values[0][c].String(); s != ErrName {
+			t.Errorf("column %d: %q", c, s)
+		}
+	}
+	// a wildcard of many *: linear
+	pat := strings.Repeat("*a", 30) + "b"
+	start := time.Now()
+	if wildcard(pat, strings.Repeat("a", 5000)) {
+		t.Errorf("matched")
+	}
+	if !wildcard("a*b?d", "axxbcd") || wildcard("a*b?d", "axxbd") || !wildcard("*", "") {
+		t.Errorf("wildcard")
+	}
+	if time.Since(start) > time.Second {
+		t.Errorf("the wildcard took %v", time.Since(start))
+	}
+	// a chain of 20000 cells: cut, no crash
+	chain := make([][]string, 20000)
+	for i := range chain {
+		chain[i] = []string{"=A" + strconv.Itoa(i+2) + "+1"}
+	}
+	chain[len(chain)-1] = []string{"1"}
+	res = Evaluate(&Table{Cells: chain})
+	// the first cells wait for more than the limit: #VALUE!; the last ones
+	// are calculated
+	if s := res.Values[0][0].String(); s != ErrValue {
+		t.Errorf("the head of the chain: %q", s)
+	}
+	if s := res.Values[len(chain)-2][0].String(); s != "2" {
+		t.Errorf("the tail of the chain: %q", s)
 	}
 }

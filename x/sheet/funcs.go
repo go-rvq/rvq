@@ -362,35 +362,31 @@ func criterion(c Value) func(Value) bool {
 	}
 }
 
-// wildcard matches s against pat (* any runes, ? one).
+// wildcard matches s against pat (* any runes, ? one): greedy, going back
+// only to the last * (linear in the lengths, whatever the pattern).
 func wildcard(pat, s string) bool {
 	p, t := []rune(pat), []rune(s)
-	var match func(i, j int) bool
-	match = func(i, j int) bool {
-		for i < len(p) {
-			switch p[i] {
-			case '*':
-				for k := j; k <= len(t); k++ {
-					if match(i+1, k) {
-						return true
-					}
-				}
-				return false
-			case '?':
-				if j >= len(t) {
-					return false
-				}
-			default:
-				if j >= len(t) || t[j] != p[i] {
-					return false
-				}
-			}
+	i, j, star, mark := 0, 0, -1, 0
+	for j < len(t) {
+		switch {
+		case i < len(p) && (p[i] == '?' || p[i] == t[j]):
 			i++
 			j++
+		case i < len(p) && p[i] == '*':
+			star, mark = i, j
+			i++
+		case star >= 0:
+			i = star + 1
+			mark++
+			j = mark
+		default:
+			return false
 		}
-		return j == len(t)
 	}
-	return match(0, 0)
+	for i < len(p) && p[i] == '*' {
+		i++
+	}
+	return i == len(p)
 }
 
 // excelEpoch is the day 0 of Excel's dates (its serial numbers).

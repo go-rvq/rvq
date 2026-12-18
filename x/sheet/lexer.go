@@ -62,8 +62,14 @@ func isNameRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '.' || r == '$' || r == '\\'
 }
 
+// MaxFormula is the longest formula read (bytes); longer: an error.
+const MaxFormula = 8192
+
 // lex is the tokens of the formula src (no =).
 func lex(src string) ([]token, error) {
+	if len(src) > MaxFormula {
+		return nil, fmt.Errorf("sheet: a formula longer than %d bytes", MaxFormula)
+	}
 	decComma := semicolons(src)
 	var out []token
 	rs := []rune(src)
@@ -121,9 +127,10 @@ func lex(src string) ([]token, error) {
 			add(tString, i, j+1)
 			i = j + 1
 		case r == '#':
-			m := errorRe.FindString(strings.ToUpper(string(rs[i:])))
+			// the longest error is 7 runes: a window of them, not the rest
+			m := errorRe.FindString(strings.ToUpper(string(rs[i:min(i+8, len(rs))])))
 			if m == "" {
-				return nil, fmt.Errorf("sheet: %q at %d", string(rs[i:]), off[i])
+				return nil, fmt.Errorf("sheet: %q at %d", string(rs[i:min(i+8, len(rs))]), off[i])
 			}
 			n := len([]rune(m))
 			add(tError, i, i+n)
