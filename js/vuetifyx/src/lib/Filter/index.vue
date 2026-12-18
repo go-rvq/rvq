@@ -118,8 +118,9 @@ const clickDone = () => {
 }
 
 const clearAll = (e: any) => {
+  // the ones fixed by the URL (locked) stay
   props.internalValue.map((op: any) => {
-    op.selected = false
+    if (!op.locked) op.selected = false
   })
   selectedIndexs.value = getSelectedIndexes(props.internalValue)
   clickDone()
@@ -205,7 +206,7 @@ onMounted(() => {
         size="small"
         icon
         :aria-label="t.clearAll"
-        :disabled="internalValue.findIndex((item) => item.selected) < 0"
+        :disabled="internalValue.findIndex((item) => item.selected && !item.locked) < 0"
       >
         <v-icon icon="mdi-filter-remove-outline"></v-icon>
         <v-tooltip activator="parent" location="top" :text="t.clearAll" />

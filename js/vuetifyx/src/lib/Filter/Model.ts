@@ -22,6 +22,8 @@ export interface FilterItem {
   valueIs: string
   valuesAre: string[]
   selected?: boolean
+  // locked: fixed by the URL (f_!key): shown, never cleared nor changed
+  locked?: boolean
   valueFrom?: string
   valueTo?: string
   inTheLastValue?: string

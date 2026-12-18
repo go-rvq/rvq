@@ -55,6 +55,53 @@ types** all work, and **composite keys (two or more columns)** are supported.
     listing of the foreign model, at the parents of the request.
   - The chosen record shows with its change as an icon on its right.
   - `SetSelectMode(SelectAutocomplete)` goes back to the autocomplete.
+- **The searcher of the select** (`SetItemsSearcher`; else the foreign model's
+  `SetDetaultItemsSearch`) is the request of both the search and the dialog:
+  the dialog opens the listing from it — its URL, its queries, its parents.
+  - Its URL has the places of the parents (`{parent_N_id}`), each given by
+    `parent(N, …)` from the page's. The searcher may give another: a child
+    model of a record the page does not have, for example
+    `tb.Parent(0, report.TbPesoID)` for the relations of a table.
+  - The choice given back reads its records under those parents (the
+    searcher's over the page's).
+  - Its queries filter the listing of the dialog. Fix them so the user can
+    neither clear nor change them: `presets.FixFilter(tb, key, v, hidden)`,
+    `presets.FixFilterTab(tb, id, hidden)`
+    ([listing filters](../../presets/docs/listing-filters.md)). The save still
+    validates the choice.
+
+  ```go
+  // the collections of the report's table, consolidated: the tab alone, the
+  // table's filter hidden
+  helper.NewModelSelectorBuilder(mb, "PrecoAnterior").
+  	SetItemsSearcher(func(field *presets.FieldContext, tb *web.VueEventTagBuilder) *web.VueEventTagBuilder {
+  		rel := presets.GetParentsRecord(field.EventContext).First().(*models.Relatorio)
+  		presets.FixFilterTab(tb, "consolidado", false)          // active_filter_tab=!consolidado
+  		return presets.FixFilter(tb, "tb_peso", rel.TbPesoID, true) // f_!!tb_peso=…
+  	}).
+  	Build()
+
+  // a child model of a record the page has not: its parent given (rewritten)
+  // — the listing /tabelas-de-pesos/{parent_0_id}/relacoes of the report's table
+  helper.NewModelSelectorBuilder(mb, "RelPesos").
+  	SetForeignModel(tbPesos.GetChildByID("Relacoes")).
+  	SetItemsSearcher(func(field *presets.FieldContext, tb *web.VueEventTagBuilder) *web.VueEventTagBuilder {
+  		rel := presets.GetParentsRecord(field.EventContext).First().(*models.Relatorio)
+  		return tb.Parent(0, rel.TbPesoID)
+  	}).
+  	Build()
+
+  // a parent from the form: the value chosen in another field
+  tb.Parent(0, web.Var("form.TbPeso"))
+  ```
+
+  The request of the dialog, then:
+
+  ```text
+  POST /admin/coletas?__execute_event__=presets_OpenListingDialogForSelection
+       &active_filter_tab=!consolidado&f_!!tb_peso=4&selectedEvent=helper_recordsChosen&…
+  POST /admin/tabelas-de-pesos/4/relacoes?__execute_event__=presets_OpenListingDialogForSelection&…
+  ```
 - **`ModelFilterItem(mb, ctx, key, label, column, many)`** is the filter item of
   a listing by records of `mb`, chosen in the same dialog
   (`vx.ItemTypeRecordPicker`).

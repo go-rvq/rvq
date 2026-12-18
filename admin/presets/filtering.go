@@ -25,7 +25,8 @@ func FilterQueryValue(ctx *web.EventContext, key string, mod ...string) string {
 	if len(mod) > 0 && mod[0] != "" {
 		k += "." + mod[0]
 	}
-	return ctx.R.URL.Query().Get(k)
+	q, _, _, _ := listingQuery(ctx)
+	return q.Get(k)
 }
 
 func (b *ListingBuilder) FilterDataFunc(v FilterDataFunc) *ListingBuilder {

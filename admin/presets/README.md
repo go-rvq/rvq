@@ -49,6 +49,7 @@ Detailed docs live under [`docs/`](docs/):
 - [List editor & tables](docs/list-editor.md) — nested slices, the client-side list editor, and the table renderer.
 - [Record IDs](docs/record-id.md) — how primary keys are encoded/parsed.
 - [Record paths](docs/record-path.md) — a record, page or action as text, its admin address, and the page of an action.
+- [Listing filters](docs/listing-filters.md) — filter items, tabs, and filters fixed by the URL (`f_!key` locked, `f_!!key` hidden; `FixFilter`, `FixFilterTab`).
 - [Field views and filling forms](docs/field-view.md) — a field edited apart with the field's permissions (`FieldView`), and a form that fills its area (`Fill`).
 
 ## Feature map

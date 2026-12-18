@@ -248,24 +248,27 @@ type ItemTypeStringConfig struct {
 }
 
 type FilterItem struct {
-	Key                    string                                                          `json:"key,omitempty"`
-	Label                  string                                                          `json:"label,omitempty"`
-	Folded                 bool                                                            `json:"folded,omitempty"`
-	ItemType               FilterItemType                                                  `json:"itemType,omitempty"`
-	Selected               bool                                                            `json:"selected,omitempty"`
-	Modifier               FilterItemModifier                                              `json:"modifier,omitempty"`
-	ValueIs                string                                                          `json:"valueIs,omitempty"`
-	ValuesAre              []string                                                        `json:"valuesAre"`
-	ValueFrom              string                                                          `json:"valueFrom,omitempty"`
-	ValueTo                string                                                          `json:"valueTo,omitempty"`
-	SQLCondition           string                                                          `json:"-"`
-	SQLConditionFunc       func(val, mod string) (rawQuery bool, query string, args []any) `json:"-"`
-	Options                []*SelectItem                                                   `json:"options,omitempty"`
-	LinkageSelectData      FilterLinkageSelectData                                         `json:"linkageSelectData,omitempty"`
-	Invisible              bool                                                            `json:"invisible,omitempty"`
-	AutocompleteDataSource *AutocompleteDataSource                                         `json:"autocompleteDataSource,omitempty"`
-	Translations           FilterIndependentTranslations                                   `json:"translations,omitempty"`
-	Config                 any                                                             `json:"config,omitempty"`
+	Key               string                                                          `json:"key,omitempty"`
+	Label             string                                                          `json:"label,omitempty"`
+	Folded            bool                                                            `json:"folded,omitempty"`
+	ItemType          FilterItemType                                                  `json:"itemType,omitempty"`
+	Selected          bool                                                            `json:"selected,omitempty"`
+	Modifier          FilterItemModifier                                              `json:"modifier,omitempty"`
+	ValueIs           string                                                          `json:"valueIs,omitempty"`
+	ValuesAre         []string                                                        `json:"valuesAre"`
+	ValueFrom         string                                                          `json:"valueFrom,omitempty"`
+	ValueTo           string                                                          `json:"valueTo,omitempty"`
+	SQLCondition      string                                                          `json:"-"`
+	SQLConditionFunc  func(val, mod string) (rawQuery bool, query string, args []any) `json:"-"`
+	Options           []*SelectItem                                                   `json:"options,omitempty"`
+	LinkageSelectData FilterLinkageSelectData                                         `json:"linkageSelectData,omitempty"`
+	Invisible         bool                                                            `json:"invisible,omitempty"`
+	// Locked: fixed (by the URL of the listing, presets f_!key): shown, never
+	// cleared nor changed
+	Locked                 bool                          `json:"locked,omitempty"`
+	AutocompleteDataSource *AutocompleteDataSource       `json:"autocompleteDataSource,omitempty"`
+	Translations           FilterIndependentTranslations `json:"translations,omitempty"`
+	Config                 any                           `json:"config,omitempty"`
 }
 
 func (fd FilterData) Clone() (r FilterData) {

@@ -18,6 +18,10 @@ Reference notes for the `presets` admin package. See the package
 - [List editor & tables](list-editor.md) — nested slices, the client-side list
   editor (`__pos`/`__new`/`__deleted`), and the table renderer
   (`ListEditorTableBuilder`).
+- [Listing filters](listing-filters.md) — the filter items (`f_<key>`, their
+  modifiers), the tabs (`active_filter_tab`), and the filters fixed by the URL
+  (`f_!key` locked, `f_!!key` hidden; a tab `!id`/`!!id`; `FixFilter`,
+  `FixFilterTab`).
 - [Field views and filling forms](field-view.md) — `FieldView` (a field of a
   record edited apart: the field's permissions, the parent's save) and `Fill`
   (a dialog, a drawer or a page whose form fills it, a field taking the room).

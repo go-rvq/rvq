@@ -910,7 +910,8 @@ const ActiveFilterTabQueryKey = "active_filter_tab"
 // names; else the Default one, when the query carries no filter of any tab
 // either. nil otherwise.
 func activeFilterTab(ctx *web.EventContext, tabs []*FilterTab) *FilterTab {
-	if id := ctx.R.URL.Query().Get(ActiveFilterTabQueryKey); id != "" {
+	qs, _, _, _ := listingQuery(ctx)
+	if id := qs.Get(ActiveFilterTabQueryKey); id != "" {
 		for _, tab := range tabs {
 			if tab.ID == id {
 				return tab
@@ -925,7 +926,7 @@ func activeFilterTab(ctx *web.EventContext, tabs []*FilterTab) *FilterTab {
 // one, when the query carries neither a tab (active_filter_tab) nor a filter
 // of any tab. nil otherwise.
 func defaultFilterTab(ctx *web.EventContext, tabs []*FilterTab) *FilterTab {
-	qs := ctx.R.URL.Query()
+	qs, _, _, _ := listingQuery(ctx)
 	if qs.Has(ActiveFilterTabQueryKey) {
 		return nil
 	}
@@ -947,16 +948,25 @@ func defaultFilterTab(ctx *web.EventContext, tabs []*FilterTab) *FilterTab {
 // the filters of the tab it is in (activeFilterTab) — a tab with an ID goes
 // in the URL by its name alone (active_filter_tab=<ID>), its filters applied
 // here, never written in the URL.
+//
+// A filter fixed by the URL (f_!key, f_!!key: filter_fixed.go) is applied
+// over the request's and the tab's values of its key.
 func (b *ListingBuilder) filterQuery(ctx *web.EventContext) string {
+	q, fixed, _, _ := listingQuery(ctx)
 	tab := activeFilterTab(ctx, b.allFilterTabs(ctx))
 	if tab == nil {
-		return ctx.R.URL.RawQuery
+		return q.Encode()
 	}
-	q := ctx.R.URL.Query()
+	out := url.Values{}
+	for k, v := range q {
+		out[k] = v
+	}
 	for k, v := range tab.Query {
-		q[k] = v
+		if _, ok := fixed[strings.SplitN(k, ".", 2)[0]]; !ok {
+			out[k] = v
+		}
 	}
-	return q.Encode()
+	return out.Encode()
 }
 
 func (b *ListingBuilder) filterTabs(portals *ListingPortals,
@@ -982,6 +992,14 @@ func (b *ListingBuilder) filterTabs(portals *ListingPortals,
 		return VAlert(h.RawHTML("Many filter tabs with <b>Default</b> flag.")).Color("error")
 	}
 	activeTab := activeFilterTab(ctx, tabsData)
+	// fixed by the URL (active_filter_tab=!id): its tab alone, not clicked;
+	// hidden (!!id), none
+	if _, _, tabFixed, tabHidden := listingQuery(ctx); tabHidden && activeTab != nil {
+		return nil
+	} else if tabFixed && activeTab != nil {
+		tabsData = []*FilterTab{activeTab}
+	}
+	tabFixed := func() bool { _, _, f, _ := listingQuery(ctx); return f && activeTab != nil }()
 	value := -1
 	// the tabs of the end (FilterTab.End), apart
 	type endTab struct {
@@ -1035,9 +1053,11 @@ func (b *ListingBuilder) filterTabs(portals *ListingPortals,
 			endTabs = append(endTabs, endTab{i, tabContent, onclick.Go()})
 			continue
 		}
-		tabs.AppendChild(VTab(tabContent).
-			Value(i).
-			Attr("@click", onclick.Go()))
+		tab := VTab(tabContent).Value(i)
+		if !tabFixed {
+			tab.Attr("@click", onclick.Go())
+		}
+		tabs.AppendChild(tab)
 	}
 
 	if value == -1 {

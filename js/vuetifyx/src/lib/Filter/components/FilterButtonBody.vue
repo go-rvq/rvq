@@ -195,8 +195,11 @@ const clear = (e: any) => {
 
 <template>
   <!-- its icon centered on the line of its text -->
-  <span class="cursor-pointer d-inline-flex align-center">
+  <span class="d-inline-flex align-center" :class="op.locked ? 'cursor-default' : 'cursor-pointer'">
+    <!-- fixed by the URL: a lock, no clearing -->
+    <v-icon v-if="op.locked" start icon="mdi-lock-outline" data-filter-lock></v-icon>
     <v-icon
+      v-else
       start
       @click="clear"
       :icon="op.selected ? 'mdi-close-circle' : 'mdi-plus-circle'"

@@ -169,6 +169,14 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 	if !lcb.FilterDisabled && b.filterDataFunc != nil {
 		fd := b.selectionFilterData(ctx, b.filterDataFunc(ctx))
 		fd.SetByQueryStringIn(b.filterQuery(ctx), TimeLocationOf(ctx))
+		// the ones fixed by the URL: locked, or hidden
+		_, fixed, _, _ := listingQuery(ctx)
+		for _, it := range fd {
+			if hidden, ok := fixed[it.Key]; ok {
+				it.Locked = true
+				it.Invisible = it.Invisible || hidden
+			}
+		}
 		filterBar = b.filterBar(ctx, msgr, fd, inDialog)
 	}
 

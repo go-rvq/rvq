@@ -116,9 +116,17 @@ const clear = (e: any) => {
 </script>
 
 <template>
+  <!-- fixed by the URL (f_!key): its chip alone — no menu, no clearing -->
+  <filter-button
+    v-if="modelValue.locked"
+    :comp-translations="compTranslations"
+    :op="value"
+    :is-folded-item="false"
+    :slotProps="{ 'data-filter-locked': modelValue.key }"
+  />
   <!-- a filter by records, at once: its chip opens their choice -->
   <filter-button
-    v-if="direct"
+    v-else-if="direct"
     :comp-translations="compTranslations"
     :op="value"
     :is-folded-item="isFoldedItem"

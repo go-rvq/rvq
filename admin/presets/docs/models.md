@@ -17,7 +17,8 @@ l.BulkAction("approve").UpdateFunc(func(ids []string, ctx *web.EventContext) err
 ```
 
 Highlights: `SearchFunc` / `WrapSearchFunc`, `OrderableFields`,
-`SelectableColumns`, `CellWrapperFunc`, filter menu/tabs, bulk actions
+`SelectableColumns`, `CellWrapperFunc`, filter menu/tabs (and the filters
+fixed by the URL: [listing filters](listing-filters.md)), bulk actions
 (`UpdateForm` / `UpdateFunc`). Columns are built from the fields layout (with
 nested/grouped headers when the layout has sections).
 
