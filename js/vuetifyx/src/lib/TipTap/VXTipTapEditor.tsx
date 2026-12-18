@@ -68,6 +68,7 @@ import help from './extensions/help'
 import sourcecode from './extensions/sourcecode'
 import {Iframe} from './extensions/iframe'
 import LinkDialog from './components/LinkDialog.vue'
+import {imageOpener, linkOpener, toolDialog, videoOpener} from './components/toolDialogs'
 import {default as ImageTab} from './components/Image'
 
 import 'vuetify-pro-tiptap/style.css'
@@ -163,6 +164,12 @@ export type VXTipTapEditorSlots<T> = {
   details: Object
   'select-image': Object
 }
+
+// the windows of Link, Image, Video (go-rvq/rvq#37): in the panel of the
+// editor's host, else pro-tiptap's dialogs (Image's and Video's own)
+const linkDialog = toolDialog(LinkDialog, linkOpener)
+const imageDialog = toolDialog((Image as any).options.dialogComponent(), imageOpener)
+const videoDialog = toolDialog((Video as any).options.dialogComponent(), videoOpener)
 
 const printScript = `this.classList.remove('overflow-y-auto');this.style.maxHeight='inherit'`
 
@@ -302,8 +309,10 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         Indent.configure({
           divider: true
         }),
+        // Link, Image, Video: in the panel of the host (go-rvq/rvq#37), else
+        // their dialogs
         Link.configure({
-          dialogComponent: () => LinkDialog
+          dialogComponent: () => linkDialog
         }),
         // the icon of a link (data-icon: rvq mdkit's)
         LinkIcon,
@@ -315,9 +324,12 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           upload(file: File) {
             const url = URL.createObjectURL(file)
             return Promise.resolve(url)
-          }
+          },
+          dialogComponent: () => imageDialog
         }),
-        Video,
+        Video.configure({
+          dialogComponent: () => videoDialog
+        }),
         Iframe,
         Table.configure({
           divider: true,
