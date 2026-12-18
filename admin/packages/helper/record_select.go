@@ -144,7 +144,7 @@ func (b *RecordSelectBuilder) Component(ctx *web.EventContext) *vx.VXAdvancedSel
 	if b.readonly {
 		sel.Readonly(true)
 	}
-	chipsOf(sel, b.mb, b.parents, b.many, false)
+	chipsOf(sel, b.mb, b.parents, b.many, false, searcher)
 	// the attributes given (a form's v-model, say) before the value: of the
 	// two the last binds the select's, and the form's is not set yet when it
 	// is drawn
@@ -237,15 +237,17 @@ func (b *RecordSelectBuilder) chosenMany(ctx *web.EventContext, sel *vx.VXAdvanc
 // it, its open (the detail: in a dialog, a new tab by the middle button)
 // and its removal on its right —, the choice by the listing of the records
 // (selectionFunc: its views, its filters; several, many — their order,
-// orderable —; the one of a chip replaced in its place).
-func chipsOf(sel *vx.VXAdvancedSelectBuilder, mb *presets.ModelBuilder, parents []model.ID, many, orderable bool) {
+// orderable —; the one of a chip replaced in its place) — opened by the
+// searcher of the select (its URL, its queries, its parents; nil, mb's
+// listing under the parents).
+func chipsOf(sel *vx.VXAdvancedSelectBuilder, mb *presets.ModelBuilder, parents []model.ID, many, orderable bool, searcher *web.VueEventTagBuilder) {
 	// the records chosen given back with their title in the key the select
 	// reads (its item-text: set before)
 	textKey := ""
 	if a := sel.GetAttr("item-text"); a != nil {
 		textKey, _ = a.Value.(string)
 	}
-	sel.Chips(true).OpenSelectionFunc(selectionFunc(mb, parents, many, orderable, textKey))
+	sel.Chips(true).OpenSelectionFunc(selectionFunc(mb, parents, many, orderable, textKey, searcher))
 	if many && orderable {
 		// the chips dragged in the form too
 		sel.Orderable(true)

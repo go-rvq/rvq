@@ -11,6 +11,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/admin/presets/gorm2op"
+	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/web/multipartestutils"
 	"github.com/go-rvq/rvq/x/i18n"
 	"github.com/go-rvq/rvq/x/perm"
@@ -29,12 +30,29 @@ func TestRecordsChosen(t *testing.T) {
 	mb := b.Model(&selSimpleType{}).URIName("types")
 	mb.Listing("ID", "Name")
 
-	fn := selectionFunc(mb, nil, true, true, "Label")
+	fn := selectionFunc(mb, nil, true, true, "Label", nil)
 	for _, want := range []string{"window.vxOpenRecordSelection(plaid(), ", `"/admin/types"`, `"` + actions.OpenListingDialogForSelection + `"`, `"` + EventRecordsChosen + `"`,
 		presets.ParamSelectOrderable, presets.ParamSelectedDisabledIds} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("the function that opens the listing: no %s", want)
 		}
+	}
+	// by the searcher of a select: its URL, its queries and its parents (a
+	// filter, a parent of the field's own), opened by POST; no URL of the
+	// selection
+	searcher := web.GET().EventFunc(actions.ListData).URL("/admin/{parent_0_id}/types").
+		Parent(0, "7").Query("f_kind", "x")
+	byS := selectionFunc(mb, nil, false, false, "", searcher)
+	for _, want := range []string{`url("/admin/{parent_0_id}/types")`, `parent(0, "7")`, `query("f_kind", "x")`, `method("POST")`, `"url":""`} {
+		if !strings.Contains(byS, want) {
+			t.Errorf("the function by a searcher: no %s: %s", want, byS)
+		}
+	}
+	if strings.Contains(byS, `"p":[`) {
+		t.Errorf("the function by a searcher: the parents of the page in its config: %s", byS)
+	}
+	if strings.Contains(byS, "vxOpenRecordSelection(plaid(), ") {
+		t.Errorf("the function by a searcher: a bare plaid: %s", byS)
 	}
 	b.Build()
 

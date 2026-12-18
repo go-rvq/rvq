@@ -42,8 +42,9 @@ export function openRecordSelection(plaid: any, sel: RecordSelection, o: OpenSel
   const others = o.replace >= 0 ? o.selected.filter((_, i) => i !== o.replace) : []
   const replaced = o.replace >= 0 ? String(o.selected[o.replace] ?? '') : ''
   const p = sel.params
-  return plaid
-    .url(sel.url)
+  // its URL: the selection's, or the one plaid has (the select's searcher)
+  const b = sel.url ? plaid.url(sel.url) : plaid
+  return b
     .eventFunc(sel.event)
     .query(p.event, sel.chosenEvent)
     .query(p.config, JSON.stringify(cfg))

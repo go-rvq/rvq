@@ -179,11 +179,40 @@ func (s *RecordSelection) SetTextKey(key string) *RecordSelection {
 	return s
 }
 
+// searcherParents are the parents ps (their strings) with the ones searcher
+// gives (its parent(N, value) calls, the last of each N) in their places — n
+// of them, mb's.
+func searcherParents(ps []string, searcher *web.VueEventTagBuilder, n int) []string {
+	out := make([]string, n)
+	copy(out, ps)
+	for _, c := range searcher.Calls {
+		if c.Method != "parent" || len(c.Args) != 2 {
+			continue
+		}
+		if i, ok := c.Args[0].(int); ok && i >= 0 && i < n {
+			out[i] = fmt.Sprint(c.Args[1])
+		}
+	}
+	return out
+}
+
 // selectionFunc is the open-selection-func of a select of the records of mb
 // under the parents (NewRecordSelection): the listing opened to choose, the
 // ones chosen marked (of one, the one replaced: the others fixed); what it
-// gives back goes to the select (EventRecordsChosen).
-func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool, textKey string) string {
-	return fmt.Sprintf("function(o){ return window.vxOpenRecordSelection(plaid(), %s, o) }",
-		h.JSONString(NewRecordSelection(mb, parents, many, orderable).SetTextKey(textKey)))
+// gives back goes to the select (EventRecordsChosen). Opened by searcher —
+// the select's: its URL, its queries and its parents, which may differ from
+// the page's (a filter of the field's, a parent of its own) —; nil, by mb's
+// listing under the parents.
+func selectionFunc(mb *presets.ModelBuilder, parents []model.ID, many, orderable bool, textKey string, searcher *web.VueEventTagBuilder) string {
+	sel := NewRecordSelection(mb, parents, many, orderable).SetTextKey(textKey)
+	base := "plaid()"
+	if searcher != nil {
+		// its URL the searcher's; a POST, as the opening of the listing; the
+		// parents of the choice given back its own (parent(N, …)), over the
+		// page's
+		sel.URL = ""
+		sel.Config.Parents = searcherParents(sel.Config.Parents, searcher, len(mb.Parents()))
+		base = searcher.Clone().Method("POST").String()
+	}
+	return fmt.Sprintf("function(o){ return window.vxOpenRecordSelection(%s, %s, o) }", base, h.JSONString(sel))
 }

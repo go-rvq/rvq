@@ -442,8 +442,15 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 		// model mounted under another — an organization, say — has them in
 		// its URL: {parent_0_id})
 		parents, _ := presets.ResolveParentsModelID(b.parents, ctx.R)
+		// its URL with the places of the parents ({parent_N_id}), each given
+		// by parent(N, …): the ItemsSearcher may give another (a parent of
+		// its own) — the search of the select and the listing of its dialog
+		// the same
 		searcher := searcher.Clone().
-			URL(b.foreignModel.Info().ListingHref(parents...))
+			URL(b.foreignModel.Info().ListingHref())
+		for i, p := range parents {
+			searcher.Parent(i, p.String())
+		}
 
 		val := field.Value()
 		var (
@@ -544,7 +551,7 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 		if b.selectMode == SelectDialog {
 			// a chip each, chosen by the listing of the records — after its
 			// configuration: the records chosen given back in its item-text
-			chipsOf(selector, b.foreignModel, parents, b.many, b.orderable)
+			chipsOf(selector, b.foreignModel, parents, b.many, b.orderable, is)
 		}
 
 		itemText := selector.GetAttr("item-text")
