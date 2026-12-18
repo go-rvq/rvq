@@ -21,7 +21,86 @@ type Table struct {
 	Cells   [][]string
 	// Now is the clock (TODAY): time.Now when nil.
 	Now func() time.Time
+	// Engine calculates the formulas of another style (gad's: sheetgad);
+	// nil, Excel's.
+	Engine Engine
 }
+
+// Engine calculates a formula of a style other than Excel's: src without
+// its =, in the cell of cx — the other cells asked of cx (calculated once,
+// a cycle #CIRC!).
+type Engine interface {
+	Formula(src string, cx *Context) Value
+}
+
+// Context is the cell a formula of an Engine is in, and what it may ask of
+// its table.
+type Context struct {
+	e *evaluator
+	// Row and Col are the cell's (0-based).
+	Row, Col int
+}
+
+// Cell is the value of the cell (r, c) (out of the table: empty; the work
+// of the table spent: #VALUE!).
+func (cx *Context) Cell(r, c int) Value {
+	if !cx.e.spend(1) {
+		return ErrorOf(ErrValue)
+	}
+	return cx.e.cell(r, c)
+}
+
+// Ref is the value of the reference ref: a cell (B2: its value) or a range
+// (B2:C10: an array of its rows); false, not one.
+func (cx *Context) Ref(ref string) (Value, bool) {
+	ref = strings.TrimSpace(ref)
+	if a, b, ok := strings.Cut(ref, ":"); ok {
+		ca, ok1 := parseCell(strings.TrimSpace(a))
+		cb, ok2 := parseCell(strings.TrimSpace(b))
+		if !ok1 || !ok2 {
+			return Value{}, false
+		}
+		v := cx.e.rangeValue(ca, cb)
+		if v.Kind != Array {
+			v = Value{Kind: Array, Rows: [][]Value{{v}}}
+		}
+		return v, true
+	}
+	c, ok := parseCell(ref)
+	if !ok {
+		return Value{}, false
+	}
+	return cx.e.cellValue(c), true
+}
+
+// Column is the index of the column of name (the header's or the internal
+// one, regardless of case).
+func (cx *Context) Column(name string) (int, bool) {
+	c, ok := cx.e.cols[strings.ToLower(strings.TrimSpace(name))]
+	return c, ok
+}
+
+// Names are the names of the columns, by their indexes ("" for one with
+// none).
+func (cx *Context) Names() []string {
+	out := make([]string, cx.e.width)
+	for name, c := range cx.e.cols {
+		if out[c] == "" {
+			out[c] = name
+		}
+	}
+	return out
+}
+
+// DataRows are the first and the last rows of the data (the header's out);
+// last < first: none.
+func (cx *Context) DataRows() (first, last int) { return cx.e.first, len(cx.e.t.Cells) - 1 }
+
+// Width is the number of columns.
+func (cx *Context) Width() int { return cx.e.width }
+
+// Fail records why the formula failed (Result.Errors).
+func (cx *Context) Fail(reason string) { cx.e.errs[[2]int{cx.Row, cx.Col}] = reason }
 
 // Result is the values of the cells of a table, as its cells (rows of
 // columns); Errors, the formulas that could not be read (row, column: why).
@@ -32,6 +111,10 @@ type Result struct {
 
 // maxChain is how many cells wait for one another at most (A1 of A2 of A3…).
 const maxChain = 10000
+
+// MaxWork is the work a table's calculation may do: the values of ranges
+// and arrays made, the cells an Engine reads; spent, what is left #VALUE!.
+const MaxWork = 20_000_000
 
 // MaxCells is the most cells a table calculates: a larger one, its formulas
 // #VALUE! (its literals read).
@@ -59,6 +142,18 @@ type evaluator struct {
 	nowSet bool
 	// tooLarge: more than MaxCells, no formula calculated
 	tooLarge bool
+	// work left (MaxWork)
+	work int
+}
+
+// spend takes n of the work left; false, none left.
+func (e *evaluator) spend(n int) bool {
+	if e.work < n {
+		e.work = 0
+		return false
+	}
+	e.work -= n
+	return true
 }
 
 // Evaluate calculates the cells of t: a literal its value (ParseLiteral),
@@ -97,6 +192,7 @@ func Evaluate(t *Table) Result {
 		e.state[r] = make([]uint8, e.width)
 	}
 	e.tooLarge = len(t.Cells)*e.width > MaxCells
+	e.work = MaxWork
 	for r := range t.Cells {
 		for c := 0; c < e.width; c++ {
 			e.cell(r, c)
@@ -147,6 +243,11 @@ func (e *evaluator) cell(r, c int) Value {
 	var v Value
 	if IsFormula(src) && e.tooLarge {
 		v = ErrorOf(ErrValue)
+	} else if IsFormula(src) && e.t.Engine != nil {
+		v = scalar(e.t.Engine.Formula(strings.TrimPrefix(strings.TrimSpace(src), "="), &Context{e: e, Row: r, Col: c}))
+		if v.Kind == Empty {
+			v = NumberOf(0)
+		}
 	} else if IsFormula(src) {
 		tree, err := parse(src)
 		if err != nil {
@@ -204,6 +305,9 @@ func (e *evaluator) eval(n node, r, c int) Value {
 		return e.structValue(n, r)
 	case unaryNode:
 		x := e.eval(n.x, r, c)
+		if x.Kind == Array && !e.spend(len(x.Rows)*len(x.Rows[0])) {
+			return ErrorOf(ErrValue)
+		}
 		return mapValue(x, func(v Value) Value {
 			f, err := toNumber(v)
 			if err != nil {
@@ -218,7 +322,13 @@ func (e *evaluator) eval(n node, r, c int) Value {
 			return NumberOf(f)
 		})
 	case binaryNode:
-		return binary(n.op, e.eval(n.l, r, c), e.eval(n.r, r, c))
+		l, rv := e.eval(n.l, r, c), e.eval(n.r, r, c)
+		for _, x := range []Value{l, rv} {
+			if x.Kind == Array && !e.spend(len(x.Rows)*len(x.Rows[0])) {
+				return ErrorOf(ErrValue)
+			}
+		}
+		return binary(n.op, l, rv)
 	case callNode:
 		return e.call(n, r, c)
 	}
@@ -241,6 +351,9 @@ func (e *evaluator) rangeValue(a, b cellRef) Value {
 	r1, c1 = min(r1, len(e.t.Cells)-1), min(c1, e.width-1)
 	if r1 < r0 || c1 < c0 {
 		return Value{}
+	}
+	if !e.spend((r1 - r0 + 1) * (c1 - c0 + 1)) {
+		return ErrorOf(ErrValue)
 	}
 	rows := make([][]Value, 0, r1-r0+1)
 	for r := r0; r <= r1; r++ {

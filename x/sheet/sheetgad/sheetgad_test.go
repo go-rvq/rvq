@@ -1,0 +1,97 @@
+package sheetgad
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-rvq/rvq/x/sheet"
+)
+
+func eval(t *testing.T, rows ...string) [][]string {
+	t.Helper()
+	tb := &sheet.Table{Header: true, Engine: New()}
+	for _, r := range rows {
+		tb.Cells = append(tb.Cells, strings.Split(r, "|"))
+	}
+	res := sheet.Evaluate(tb)
+	out := make([][]string, len(res.Values))
+	for i, r := range res.Values {
+		for _, v := range r {
+			out[i] = append(out[i], v.String())
+		}
+	}
+	return out
+}
+
+// The formulas of gad's style: rows, row, col, cell, range and the
+// aggregates; a row read when asked (a calculated column no cycle); the
+// errors.
+func TestFormulas(t *testing.T) {
+	g := eval(t,
+		"item|valor|quantidade|total|resumo",
+		"a|10|2|=row.valor * row.quantidade|=sum([r.valor * r.quantidade for r in rows])",
+		`b|5|4|=row["valor"] * row.quantidade|=avg(range("B2:B3")) + cell("C2")`,
+		`c|1|1|=row.total + 0|=count(col("valor"))`,
+	)
+	want := [][]string{
+		{"item", "valor", "quantidade", "total", "resumo"},
+		{"a", "10", "2", "20", "41"},
+		{"b", "5", "4", "20", "9.5"},
+		// a row that reads its own cell: a cycle
+		{"c", "1", "1", sheet.ErrCirc, "3"},
+	}
+	for r := range want {
+		for c := range want[r] {
+			if g[r][c] != want[r][c] {
+				t.Errorf("%s%d: %q, want %q", sheet.ColName(c), r+1, g[r][c], want[r][c])
+			}
+		}
+	}
+	// the totals in a column of their own, of the other columns
+	g = eval(t, "valor|resumo", "10|=sum(col(\"valor\"))", "5|=max(col(\"valor\")) - min(col(\"valor\"))")
+	if g[1][1] != "15" || g[2][1] != "5" {
+		t.Errorf("the totals: %v", g)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	g := eval(t,
+		"a|b",
+		`=1/0|=row.b`,
+		`=nope(|=row.zz`,
+		`=[1, 2]|=cell("A2") + 1`,
+		`=print(1)|=gad.parseFile("/etc/passwd")`,
+		`=time.sleep(1)|="x" + str(1)`,
+	)
+	for _, c := range []struct {
+		r, c int
+		want string
+	}{
+		{1, 0, sheet.ErrDiv0}, {1, 1, sheet.ErrCirc},
+		{2, 0, sheet.ErrName}, {2, 1, sheet.ErrValue},
+		{3, 0, sheet.ErrValue}, {3, 1, sheet.ErrDiv0},
+		// what is not given is unknown: no output, no files, no sleep
+		{4, 0, sheet.ErrName}, {4, 1, sheet.ErrName},
+		{5, 0, sheet.ErrName}, {5, 1, "x1"},
+	} {
+		if s := g[c.r][c.c]; s != c.want {
+			t.Errorf("%s%d: %q, want %q", sheet.ColName(c.c), c.r+1, s, c.want)
+		}
+	}
+}
+
+// A formula that runs forever is killed at its deadline.
+func TestTimeout(t *testing.T) {
+	e := New()
+	e.Timeout = 50 * time.Millisecond
+	tb := &sheet.Table{Engine: e, Cells: [][]string{{`=(func() { for { } })()`}}}
+	start := time.Now()
+	res := sheet.Evaluate(tb)
+	if s := res.Values[0][0].String(); s != sheet.ErrValue && s != sheet.ErrName {
+		t.Errorf("a loop: %q", s)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Errorf("took %v", time.Since(start))
+	}
+}

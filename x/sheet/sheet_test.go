@@ -299,3 +299,25 @@ func TestLimits(t *testing.T) {
 		t.Errorf("the tail of the chain: %q", s)
 	}
 }
+
+// The work of a table is bounded: many formulas over large ranges stop
+// at MaxWork (#VALUE!), in time.
+func TestWork(t *testing.T) {
+	const n = 400
+	cells := make([][]string, n)
+	for r := range cells {
+		cells[r] = []string{"1", "=SUM(A1:A400*A1:A400)"}
+	}
+	start := time.Now()
+	res := Evaluate(&Table{Cells: cells})
+	if s := res.Values[0][1].String(); s != "400" {
+		t.Errorf("the first: %q", s)
+	}
+	if time.Since(start) > 5*time.Second {
+		t.Errorf("took %v", time.Since(start))
+	}
+	e := &evaluator{work: 10}
+	if !e.spend(10) || e.spend(1) {
+		t.Errorf("spend")
+	}
+}
