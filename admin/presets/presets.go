@@ -555,26 +555,20 @@ func (b *Builder) GetModel(typ any) *ModelBuilder {
 		t = reflect.TypeOf(typ)
 	}
 
-	for _, model := range b.models {
-		if found := findModelByType(model, t); found != nil {
-			return found
+	// its children too (AddChild: a resource mounted under another, an
+	// organization say, still found by the selectors of the fields), breadth
+	// first: the shallowest model of the type — a resource before a copy of
+	// it nested in another (the cards of a wallet, say)
+	level := b.models
+	for len(level) > 0 {
+		var next []*ModelBuilder
+		for _, model := range level {
+			if model.modelType == t {
+				return model
+			}
+			next = append(next, model.children...)
 		}
-	}
-	return nil
-}
-
-// findModelByType returns mb or the first of its (recursive) children whose
-// modelType matches t. This lets GetModel resolve nested resources (added via
-// AddChild), so cross-model references such as field selectors keep working when
-// resources are mounted under a parent (e.g. under an organization).
-func findModelByType(mb *ModelBuilder, t reflect.Type) *ModelBuilder {
-	if mb.modelType == t {
-		return mb
-	}
-	for _, child := range mb.children {
-		if found := findModelByType(child, t); found != nil {
-			return found
-		}
+		level = next
 	}
 	return nil
 }

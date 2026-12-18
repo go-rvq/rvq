@@ -280,3 +280,22 @@ func TestActionsEnabledInMenu(t *testing.T) {
 		t.Errorf("disabled by the id or the record: %d items", n)
 	}
 }
+
+type gmParent struct{ ID uint }
+type gmItem struct{ ID uint }
+
+// GetModel finds a model nested (AddChild) by its type, the shallowest one:
+// a resource before a copy of it nested in another.
+func TestGetModelShallowest(t *testing.T) {
+	b := New(i18n.New()).URIPrefix("/admin")
+	parent := b.Model(&gmParent{})
+	nested := NewModelBuilder(b, &gmItem{}, ModelWithID("items-of-parent"))
+	parent.AddChild(nested)
+	if got := b.GetModel(&gmItem{}); got != nested {
+		t.Fatalf("a nested model: %v", got)
+	}
+	own := b.Model(&gmItem{}, ModelWithID("items"))
+	if got := b.GetModel(&gmItem{}); got != own {
+		t.Fatalf("the shallowest: %v", got.Info().URIName())
+	}
+}
