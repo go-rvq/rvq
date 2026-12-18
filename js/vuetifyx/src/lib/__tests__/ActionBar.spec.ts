@@ -11,6 +11,15 @@ import { ActionBarItem as Item, split } from '@/lib/action-bar'
 
 global.ResizeObserver = require('resize-observer-polyfill')
 
+// settle waits for the layout of the bar: its promises, the frame it lays out
+// in (requestAnimationFrame) and the ticks after it — flushPromises alone
+// does not wait for the frame (a loaded machine: the frame still to come)
+const settle = async () => {
+  await flushPromises()
+  await new Promise((r) => requestAnimationFrame(() => r(null)))
+  await flushPromises()
+}
+
 const item = (seq: number, width: number, pinned = false, priority = 0): Item => ({
   seq,
   width,
@@ -107,7 +116,7 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
     }),
     { attachTo: document.body, global: { plugins: [vuetify] } }
   )
-  await flushPromises()
+  await settle()
   const bar = () => document.querySelector('.vx-action-bar')!
   const panel = () => document.querySelector('.vx-action-bar__overflow')!
   const inBar = () => [...bar().querySelectorAll('[data-id]')].map((e) => e.getAttribute('data-id'))
@@ -123,7 +132,7 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
   barWidth = 260
   const vm = w.findComponent(ActionBar).vm as any
   vm.layout()
-  await flushPromises()
+  await settle()
   expect(inBar()).toEqual(['a', 'b', 'c'])
   expect(bar().classList.contains('vx-action-bar--tight')).toBe(true)
 
@@ -131,7 +140,7 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
   // out
   barWidth = 200
   vm.layout()
-  await flushPromises()
+  await settle()
   expect(inBar()).toEqual(['a', 'c'])
   expect(inMenu()).toEqual(['b'])
   expect(panel().querySelector('[data-id=b]')!.textContent).toBe('b:1')
@@ -139,13 +148,13 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
   // opened: an action of an icon alone named by its label; one with a text,
   // not again
   ;(bar().querySelector('.vx-action-bar__more') as HTMLElement).click()
-  await flushPromises()
+  await settle()
   expect(panel().querySelector('[data-id=b]')!.parentElement!.querySelector('.vx-action-bar__label')).toBeNull()
   expect(bar().classList.contains('vx-action-bar--tight')).toBe(true)
 
   barWidth = 400
   vm.layout()
-  await flushPromises()
+  await settle()
   expect(inBar()).toEqual(['a', 'b', 'c'])
   expect(bar().querySelector('[data-id=b]')!.textContent).toBe('b:1')
   expect(bar().classList.contains('vx-action-bar--tight')).toBe(false)
@@ -154,11 +163,11 @@ it('vx-action-bar: the items out in its menu, the same ones', async () => {
   // the bar when they are, back
   widths.b = 300
   vm.layout()
-  await flushPromises()
+  await settle()
   expect(inMenu()).toEqual(['b'])
   widths.b = 100
   vm.layout()
-  await flushPromises()
+  await settle()
   expect(inBar()).toEqual(['a', 'b', 'c'])
   w.unmount()
 })
@@ -180,16 +189,16 @@ it('vx-action-bar: the name of an icon in its menu', async () => {
     }),
     { attachTo: document.body, global: { plugins: [vuetify] } }
   )
-  await flushPromises()
+  await settle()
   const panel = () => document.querySelector('.vx-action-bar__overflow')!
   expect(panel().querySelector('[data-id=y]')).not.toBeNull()
   ;(document.querySelector('.vx-action-bar__more') as HTMLElement).click()
-  await flushPromises()
+  await settle()
   expect(panel().querySelector('[data-id=y] + .vx-action-bar__label, [data-id=y] .vx-action-bar__label, .vx-action-bar__label')!.textContent).toBe('Ajuda')
 
   barWidth = 700
   ;(w.findComponent(ActionBar).vm as any).layout()
-  await flushPromises()
+  await settle()
   expect(document.querySelector('.vx-action-bar__label')).toBeNull()
   w.unmount()
 })
