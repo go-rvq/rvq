@@ -12,7 +12,7 @@ import type {Editor} from '@tiptap/vue-3'
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import VXFilter from '@/lib/Filter/index.vue'
 import {filterData} from '@/lib/Filter/FilterData'
-import {filterItems, matches, type Pair} from '../plugins/annotations/filters'
+import {filterItems, matches, statePairs, states, type Pair, type State} from '../plugins/annotations/filters'
 import {useI18n} from '@/lib/locale'
 import {type Annotation, type AnnotationKind, type AnnotationsStorage, atPoint, safeColor, suggests} from '../plugins/annotations/extension'
 
@@ -49,7 +49,41 @@ watch(() => config.value.items.map((a) => a.author.id + a.kind).join(), () => {
     if (n && n.options) f.options = n.options
   }
 })
-const shown = (a: Annotation) => matches(a, pairs.value, {placed: !!storage.value.places.get(a.id), me: config.value.user.id})
+// the tabs of the states (open by default, kept in the browser): each its
+// count, the other filters applied
+const stateKey = 'vx-annotations.state'
+const readState = (): State => {
+  try {
+    const v = localStorage.getItem(stateKey) as State
+    return states.includes(v) ? v : 'open'
+  } catch (e) {
+    return 'open'
+  }
+}
+const state = ref<State>(readState())
+watch(state, (v) => {
+  try { localStorage.setItem(stateKey, v) } catch (e) { /* not kept */ }
+})
+const stateLabel = (st: State) => t(({open: 'annotStateOpen', resolved: 'annotStateResolved', rejected: 'annotStateRejected',
+  all: 'annotStateAll'} as const)[st])
+const shownIn = (a: Annotation, st: State) => matches(a, [...pairs.value, ...statePairs(st)],
+  {placed: !!storage.value.places.get(a.id), me: config.value.user.id})
+const shown = (a: Annotation) => shownIn(a, state.value)
+const stateCounts = computed(() => {
+  version.value
+  const out = {} as Record<State, number>
+  for (const st of states) out[st] = config.value.items.filter((a) => shownIn(a, st)).length
+  return out
+})
+// the bar of the filters, as a listing's: opened and closed by its button,
+// open when a filter is applied; closed, the count of the applied ones on
+// its button
+const applied = computed(() => new Set(pairs.value.map(([k]) => k.split('.')[0])).size)
+const filtersOpen = ref(applied.value > 0)
+const onFilters = (d: Pair[]) => {
+  pairs.value = d
+  if (d.length) filtersOpen.value = true
+}
 // placed: in the order of the text; loose: not found in it
 const placed = computed(() => {
   version.value
@@ -127,6 +161,8 @@ onMounted(() => {
     const a = config.value.items.find((x) => x.id === id)
     if (a) {
       emits('reveal')
+      // of another tab: its state's (all, the other filters hiding it there)
+      if (!shownIn(a, state.value)) state.value = shownIn(a, a.status as State) ? a.status as State : 'all'
       choose(a)
       spot(a.id)
     }
@@ -159,9 +195,22 @@ onBeforeUnmount(() => {
         <v-btn color="primary" variant="flat" :disabled="!ready" @click="save" data-annot-save>{{ t('annotSave') }}</v-btn>
       </v-card-actions>
     </v-card>
-    <!-- the filter bar of a listing: state, author, kind, period, text… -->
-    <div class="px-2 py-1 vx-annot-filters" data-annot-filters>
-      <VXFilter :internal-value="filters" @data="(d: any) => pairs = d"/>
+    <!-- the tabs of the states, their counts; beside them, the button of the
+         bar of the filters (closed: the count of the applied ones) -->
+    <div class="d-flex align-center pe-1 vx-annot-states" data-annot-states>
+      <v-tabs v-model="state" density="compact" show-arrows color="primary" class="flex-grow-1" style="min-width: 0">
+        <v-tab v-for="st in states" :key="st" :value="st" class="text-none px-2" :data-annot-state="st">
+          {{ stateLabel(st) }}<v-chip size="x-small" variant="tonal" class="ms-1" :data-annot-state-count="st">{{ stateCounts[st] }}</v-chip>
+        </v-tab>
+      </v-tabs>
+      <v-badge :model-value="!filtersOpen && applied > 0" :content="applied" color="primary" location="top end" data-annot-filters-count>
+        <v-btn icon="mdi-filter-variant" size="small" variant="text" :color="filtersOpen ? 'primary' : undefined"
+               :title="t('annotFilters')" :aria-label="t('annotFilters')" @click="filtersOpen = !filtersOpen" data-annot-filters-toggle/>
+      </v-badge>
+    </div>
+    <!-- the filter bar of a listing: author, kind, period, text… -->
+    <div v-show="filtersOpen" class="px-2 py-1 vx-annot-filters" data-annot-filters>
+      <VXFilter :internal-value="filters" @data="onFilters"/>
     </div>
     <div class="px-3 pb-2 text-caption text-medium-emphasis" v-if="can.annotate">{{ t('annotHint') }}</div>
     <v-divider/>

@@ -741,6 +741,16 @@ export interface VxMessages {
   annotReject: string
   /** Editors of a text, annotations: the state of one rejected. */
   annotStatusRejected: string
+  /** Annotations, the tabs of their states: the open ones. */
+  annotStateOpen: string
+  /** Annotations, the tabs of their states: the resolved ones. */
+  annotStateResolved: string
+  /** Annotations, the tabs of their states: the rejected ones. */
+  annotStateRejected: string
+  /** Annotations, the tabs of their states: all. */
+  annotStateAll: string
+  /** Annotations: the button of the bar of their filters. */
+  annotFilters: string
   /** Editors of a text, citations: the tab of the references. */
   citeTabReference: string
   /** Editors of a text, citations: the search of a source. */

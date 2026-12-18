@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {filterData} from '@/lib/Filter/FilterData'
-import {filterItems, matches} from './filters'
+import {filterItems, statePairs, states, matches} from './filters'
 import type {Annotation} from './extension'
 
 const ann = (o: Partial<Annotation>): Annotation => ({
@@ -21,13 +21,19 @@ describe('annotation filters', () => {
   const config = {items, user: {id: 'ana', name: 'Ana', color: ''}, can: {}}
   const t = (k: string) => k
 
-  it('its items: the state open applied, the authors and kinds there are', () => {
+  it('its items: no state (the tabs\'), none applied, the authors and kinds there are', () => {
     const f = filterItems(config, t)
-    expect(f.map((i) => i.key)).toEqual(['status', 'author', 'kind', 'created', 'text', 'replies', 'place', 'mine'])
-    expect(filterData(f)).toEqual([['status.in', 'open']])
-    expect(f[1].options.map((o: any) => o.value)).toEqual(['ana', 'bob'])
-    expect(f[1].itemType).toBe('MultipleSelectItem')
-    expect(filterItems(config, t, {url: '/users'})[1].itemType).toBe('RecordPickerItem')
+    expect(f.map((i) => i.key)).toEqual(['author', 'kind', 'created', 'text', 'replies', 'place', 'mine'])
+    expect(filterData(f)).toEqual([])
+    expect(f[0].options.map((o: any) => o.value)).toEqual(['ana', 'bob'])
+    expect(f[0].itemType).toBe('MultipleSelectItem')
+    expect(filterItems(config, t, {url: '/users'})[0].itemType).toBe('RecordPickerItem')
+  })
+
+  it('the conditions of the tabs of state', () => {
+    expect(statePairs('open')).toEqual([['status.in', 'open']])
+    expect(statePairs('all')).toEqual([])
+    expect(states).toEqual(['open', 'resolved', 'rejected', 'all'])
   })
 
   it('keeps what each condition says', () => {

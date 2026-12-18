@@ -166,6 +166,9 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 	}
 
 	var filterBar h.HTMLComponent
+	// filtersApplied: the filters applied the bar shows (its button's count,
+	// the bar closed)
+	var filtersApplied int
 	if !lcb.FilterDisabled && b.filterDataFunc != nil {
 		fd := b.selectionFilterData(ctx, b.filterDataFunc(ctx))
 		fd.SetByQueryStringIn(b.filterQuery(ctx), TimeLocationOf(ctx))
@@ -175,6 +178,11 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 			if hidden, ok := fixed[it.Key]; ok {
 				it.Locked = true
 				it.Invisible = it.Invisible || hidden
+			}
+		}
+		for _, it := range fd {
+			if it.Selected && !it.Invisible {
+				filtersApplied++
 			}
 		}
 		filterBar = b.filterBar(ctx, msgr, fd, inDialog)
@@ -217,11 +225,20 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 						Attr("@click", web.Plaid().
 							PushState(true).
 							Go()),
-					h.If(filterBar != nil,
-						PageBarIconButton("mdi-filter-variant", msgr.Filter, false).
+					// the bar of the filters opened and closed; closed, the count
+					// of the filters applied on its top right
+					h.If(filterBar != nil, func() h.HTMLComponent {
+						btn := PageBarIconButton("mdi-filter-variant", msgr.Filter, false).
 							Attr("@click", "filterBarVisible.value = !filterBarVisible.value").
-							Attr(":color", `filterBarVisible.value ? "primary": ""`),
-					),
+							Attr(":color", `filterBarVisible.value ? "primary": ""`).
+							Attr("data-listing-filters-toggle", true)
+						if filtersApplied == 0 {
+							return btn
+						}
+						return VBadge(btn).Content(filtersApplied).Color("primary").Location("top end").
+							Attr(":model-value", "!filterBarVisible.value").
+							Attr("data-listing-filters-count", filtersApplied)
+					}()),
 				).Class("d-flex align-center ga-1 rvq-listing-search"),
 			).Slot("{ locals }").LocalsInit(`{isFocus: false}`),
 		)

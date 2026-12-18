@@ -62,7 +62,7 @@ func TestFilterFixed(t *testing.T) {
 			t.Fatalf("GET %s: %d", query, w.Code)
 		}
 		// the page in a JSON string: its quotes escaped
-		return strings.NewReplacer("&#34;", `"`, `\"`, `"`).Replace(w.Body.String())
+		return strings.NewReplacer("&#34;", `"`, `\"`, `"`, "&#39;", "'").Replace(w.Body.String())
 	}
 	only := func(body, name string) bool {
 		return strings.Contains(body, name) && !strings.Contains(body, map[string]string{"zz-text-note": "zz-system-note", "zz-system-note": "zz-text-note"}[name])
@@ -92,6 +92,17 @@ func TestFilterFixed(t *testing.T) {
 	body = get(url.Values{"active_filter_tab": {"!texts"}}.Encode())
 	if !only(body, "zz-text-note") || !strings.Contains(body, "TextsTab") || strings.Contains(body, "AllTab") {
 		t.Error("the tab fixed: not its tab alone")
+	}
+	// the button of the bar: the count of the filters it shows applied (the
+	// bar closed) — a hidden one not counted, none no count
+	if body = get(url.Values{"f_kind": {"system"}}.Encode()); !strings.Contains(body, `data-listing-filters-count='1'`) {
+		t.Error("a filter applied: no count on the button")
+	}
+	if body = get(""); strings.Contains(body, "data-listing-filters-count") || !strings.Contains(body, "data-listing-filters-toggle") {
+		t.Error("no filter: a count, or no button")
+	}
+	if body = get(url.Values{"f_!!kind": {"system"}}.Encode()); strings.Contains(body, "data-listing-filters-count") {
+		t.Error("a hidden filter counted")
 	}
 	// hidden: no tabs
 	body = get(url.Values{"active_filter_tab": {"!!texts"}}.Encode())

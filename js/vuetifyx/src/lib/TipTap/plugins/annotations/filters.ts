@@ -1,6 +1,7 @@
 // The filter bar of the annotations of vx-tiptap-editor (go-rvq/rvq#30):
-// the items of the bar of a listing (rvq vuetifyx Filter) — state, author,
-// kind, period, text, replies, place, mine —, and what they keep of the
+// the items of the bar of a listing (rvq vuetifyx Filter) — author, kind,
+// period, text, replies, place, mine; the state the tabs of the panel
+// (states, statePairs) —, and what they keep of the
 // annotations (filterData's pairs, key.modifier = value: the semantics of
 // a listing's, applied here).
 import type {Annotation, AnnotationsConfig} from './extension'
@@ -15,17 +16,23 @@ export type AuthorPicker = Record<string, any>
 
 const option = (value: string, text: string) => ({value, text})
 
+/** The states of the tabs of the panel: one, or all. */
+export const states = ['open', 'resolved', 'rejected', 'all'] as const
+export type State = typeof states[number]
+
+/** statePairs are the conditions of the tab of state st (all: none). */
+export function statePairs(st: State): Pair[] {
+  return st === 'all' ? [] : [['status.in', st]]
+}
+
 /** filterItems are the items of the bar for config (its authors, its
- * kinds): the state open applied at first. */
+ * kinds); the state is the panel's tabs'. */
 export function filterItems(config: AnnotationsConfig, t: Words, picker?: AuthorPicker): any[] {
   const authors = new Map<string, string>()
   for (const a of config.items) authors.set(a.author.id, a.author.name)
   const kinds = [...new Set(config.items.map((a) => a.kind))]
   const base = {folded: false, modifier: '', valueIs: '', valuesAre: [] as string[], selected: false}
   return [
-    {...base, key: 'status', label: t('annotFilterState'), itemType: 'MultipleSelectItem', modifier: 'in',
-      valuesAre: ['open'], selected: true,
-      options: [option('open', t('annotStatusOpen')), option('resolved', t('annotStatusResolved')), option('rejected', t('annotStatusRejected'))]},
     picker
       ? {...base, key: 'author', label: t('annotFilterAuthor'), itemType: 'RecordPickerItem', modifier: 'in', config: picker,
         options: [...authors].map(([v, n]) => option(v, n))}
