@@ -220,6 +220,11 @@ func (b *Builder) uploadEvent(ctx *web.EventContext) (r web.EventResponse, err e
 // Editor is the editor of the field: its preview and its pictures (when it
 // has a Storer) by the events of the builder (Install).
 func (b *Builder) Editor(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
+	return b.EditorWith(field, ctx, nil)
+}
+
+// EditorWith is Editor, its component changed by f (nil: none) — Fill, …
+func (b *Builder) EditorWith(field *presets.FieldContext, ctx *web.EventContext, f func(*vx.VXMarkdownEditorBuilder)) h.HTMLComponent {
 	field.LoadHint()
 	var (
 		url  = h.JSONString(b.mb.Info().ListingHrefCtx(ctx))
@@ -247,6 +252,9 @@ func (b *Builder) Editor(field *presets.FieldContext, ctx *web.EventContext) h.H
 	}
 	if b.wrapEditor != nil {
 		b.wrapEditor(field, comp)
+	}
+	if f != nil {
+		f(comp)
 	}
 	var r h.HTMLComponent = vue.FormField(comp).Value(field.FormKey, field.Value()).Bind()
 	if b.wrapComp != nil {

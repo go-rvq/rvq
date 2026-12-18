@@ -36,6 +36,10 @@ export interface VxMessages {
   expand: string
   /** Button that collapses. */
   collapse: string
+  /** Button that fixes a floating panel in its place. */
+  dockPanel: string
+  /** Button that makes a panel float over the editor again. */
+  floatPanel: string
   /** Title of the settings of a table. */
   settings: string
   /** Title of the columns of a table. */
@@ -689,6 +693,10 @@ export interface VxMessages {
   editorStructure: string
   /** Editors of a text: the structure, no headings. */
   editorStructureNone: string
+  /** The words of the text, in the footer of the editor. */
+  editorWords: string
+  /** The characters of the text, in the footer of the editor. */
+  editorCharacters: string
   /** Editors of a text, annotations: the title of the panel. */
   annotTitle: string
   /** Editors of a text, annotations: a note at a point. */

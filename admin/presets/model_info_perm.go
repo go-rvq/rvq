@@ -24,6 +24,9 @@ func (i *ModelInfo) Permissioner() *ModelPermissioner {
 }
 
 func (p *ModelPermissioner) Verifier(id ID, parentID ...ID) (v *perm.Verifier) {
+	if v = p.fieldViewVerifier(parentID); v != nil {
+		return
+	}
 	switch {
 	case p.parent == nil && p.mb.underSelf(parentID):
 		// under a record of itself (Recursive): that record's
@@ -51,6 +54,18 @@ func (p *ModelPermissioner) Verifier(id ID, parentID ...ID) (v *perm.Verifier) {
 	return
 }
 
+// fieldViewVerifier is the verifier of a view of a field (FieldView): the
+// field of its parent's record ("…:<id>:#Body"), no part of its own; nil, the
+// model is none.
+func (p *ModelPermissioner) fieldViewVerifier(parentID []ID) *perm.Verifier {
+	if p.mb.fieldView == nil || p.mb.parent == nil {
+		return nil
+	}
+	pid, rest := p.parentOf(parentID)
+	pp := p.mb.parent.Info().Permissioner()
+	return pp.Verifier(pid, rest...).On(pp.FieldPermParts(p.mb.fieldView.field)...)
+}
+
 // rootVerifier is the verifier of a model of the menu: its resource by the
 // chain of its groups ("site/:seo/") and its id, and the one by its unique
 // name (its id, UniquePermName), which decides before (perm.Verifier.Prefer).
@@ -66,6 +81,9 @@ func (p *ModelPermissioner) rootVerifier() *perm.Verifier {
 }
 
 func (p *ModelPermissioner) ListVerifier(parentID ...ID) (v *perm.Verifier) {
+	if v = p.fieldViewVerifier(parentID); v != nil {
+		return
+	}
 	if p.mb.underSelf(parentID) {
 		// under a record of itself (Recursive): that record's
 		n := len(parentID)
@@ -115,6 +133,10 @@ func (p *ModelPermissioner) ReqObjectFielder(r *http.Request, obj any, field str
 // in place "&Config", its fields under it ("&Config", "#Title"); a field of
 // a nested struct under it too ("#Gmail", "#User").
 func (p *ModelPermissioner) FieldPermParts(field string) (parts []string) {
+	// a view of a field: its field is its resource already
+	if p.mb.fieldView != nil && field == p.mb.fieldView.field {
+		return nil
+	}
 	fbs := []*FieldsBuilder{&p.mb.editing.FieldsBuilder, &p.mb.detailing.FieldsBuilder}
 	segs := strings.Split(field, ".")
 	for i, seg := range segs {

@@ -217,6 +217,8 @@ type FieldBuilder struct {
 	mode        FieldMode
 	structField *reflect_utils.IndexableStructField
 	compFunc    FieldComponentFunc
+	// fill: the field takes the room of a form that fills its area (Fill)
+	fill bool
 	// compWraps are the wraps given while the field had no component
 	// (WrapComponentFunc): applied, in order, to the one it gets. Until then the
 	// field has none, and is skipped.
@@ -596,6 +598,9 @@ func (b *FieldBuilder) ToComponent(ctx *FieldContext) (comp h.HTMLComponent) {
 	if ctx.Required {
 		markRequired(comp)
 	}
+	if b.fill && comp != nil {
+		comp = h.Div(comp).Class(FieldFillClass)
+	}
 	for _, f := range ctx.ComponentHandlers {
 		comp = f(ctx, comp)
 	}
@@ -668,6 +673,18 @@ func markRequired(comp h.HTMLComponent) {
 // its input with aria-required="true" (Attr("aria-required", "true") on a
 // VTextField, a VSelect…), never Required(true) of the tag (the attribute
 // required: the browser's own check, in the form of the page).
+// FieldFillClass is the class of the field that takes the room of a form that
+// fills its area (FieldBuilder.Fill, EditingBuilder.Fill).
+const FieldFillClass = "rvq-field-fill"
+
+// Fill makes the field take the room of its form when the form fills its
+// area (EditingBuilder.Fill, DetailingBuilder.Fill): the rest of the height
+// of the dialog, the drawer, the page — a text editor's, say.
+func (b *FieldBuilder) Fill(v bool) *FieldBuilder {
+	b.fill = v
+	return b
+}
+
 func (b *FieldBuilder) Required(v bool) *FieldBuilder {
 	b.required = v
 	return b

@@ -28,6 +28,11 @@ func (b *ListingBuilder) doDelete(ctx *web.EventContext) (r web.EventResponse, e
 	ctx.Resp = &r
 	defer func() { ctx.Resp = prev }()
 
+	if b.mb.deletingDisabled {
+		err = perm.PermissionDenied
+		return
+	}
+
 	pk := ctx.R.FormValue(ParamID)
 
 	if pk == "" {

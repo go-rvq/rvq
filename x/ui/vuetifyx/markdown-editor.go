@@ -1,6 +1,8 @@
 package vuetifyx
 
 import (
+	"fmt"
+
 	h "github.com/go-rvq/htmlgo"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 )
@@ -42,6 +44,11 @@ func (b *VXMarkdownEditorBuilder) Placeholder(v string) *VXMarkdownEditorBuilder
 
 func (b *VXMarkdownEditorBuilder) Rows(v int) *VXMarkdownEditorBuilder {
 	return b.Attr(":rows", v)
+}
+
+// Fill makes the editor the height of its area, its text scrolled in it.
+func (b *VXMarkdownEditorBuilder) Fill(v bool) *VXMarkdownEditorBuilder {
+	return b.Attr(":fill", fmt.Sprint(v))
 }
 
 func (b *VXMarkdownEditorBuilder) Disabled(v bool) *VXMarkdownEditorBuilder {

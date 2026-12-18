@@ -21,7 +21,9 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   preview?: string | ((text: string) => Promise<string>)
   upload?: string | ((body: FormData) => Promise<any>)
-}>(), {modelValue: '', label: '', helpHref: '', helpDoc: '', hint: '', errorMessages: () => [], rows: 8, disabled: false, placeholder: '', preview: '', upload: ''})
+  // fill: the height of its area, its text scrolled in it (go-rvq/rvq#41)
+  fill?: boolean
+}>(), {fill: false, modelValue: '', label: '', helpHref: '', helpDoc: '', hint: '', errorMessages: () => [], rows: 8, disabled: false, placeholder: '', preview: '', upload: ''})
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 const {t} = useI18n()
@@ -36,7 +38,7 @@ const errors = computed(() => (Array.isArray(props.errorMessages) ? props.errorM
 </script>
 
 <template>
-  <div class="vx-markdown-editor mb-4" :class="{'vx-markdown-editor--error': errors.length}" data-vx-markdown-editor>
+  <div class="vx-markdown-editor" :class="{'vx-markdown-editor--error': errors.length, 'vx-markdown-editor--fill': fill, 'mb-4': !fill}" data-vx-markdown-editor>
     <div v-if="label || helpHref || helpDoc" class="d-flex align-center text-caption text-medium-emphasis mb-1">
       <span>{{ label }}</span>
       <VBtn v-if="helpDoc" icon="mdi-help-circle-outline" size="x-small" variant="text" density="comfortable" class="ms-1"
@@ -57,3 +59,13 @@ const errors = computed(() => (Array.isArray(props.errorMessages) ? props.errorM
     <div v-if="hint && !errors.length" class="text-caption text-medium-emphasis mt-1">{{ hint }}</div>
   </div>
 </template>
+
+<style>
+/* fill (go-rvq/rvq#41): the editor the height of its area — mdkit's EasyMDE
+   (toolbar, text, status bar) a column, its text the rest, scrolled */
+.vx-markdown-editor--fill { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.vx-markdown-editor--fill > .mdkit-markdown-editor,
+.vx-markdown-editor--fill .EasyMDEContainer { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.vx-markdown-editor--fill .EasyMDEContainer .CodeMirror { flex: 1 1 0; min-height: 0; height: auto; }
+.vx-markdown-editor--fill .EasyMDEContainer .CodeMirror-scroll { min-height: 0 !important; }
+</style>

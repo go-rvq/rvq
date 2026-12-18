@@ -18,6 +18,9 @@ Reference notes for the `presets` admin package. See the package
 - [List editor & tables](list-editor.md) — nested slices, the client-side list
   editor (`__pos`/`__new`/`__deleted`), and the table renderer
   (`ListEditorTableBuilder`).
+- [Field views and filling forms](field-view.md) — `FieldView` (a field of a
+  record edited apart: the field's permissions, the parent's save) and `Fill`
+  (a dialog, a drawer or a page whose form fills it, a field taking the room).
 - [Form host](form-host.md) — how a page opens and destroys its edit/create
   overlays with a single variable (`VAR.show = true|false`): the NEW / row
   DETAIL-EDIT / detailing EDIT flows, the dialog & drawer closer, the re-renders

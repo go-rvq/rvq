@@ -48,11 +48,11 @@ func TestFieldsTabsKeptByTheForm(t *testing.T) {
 		b.ServeHTTP(w, mb.BuildEventFuncRequest())
 		return w.Body.String()
 	}
-	if body := form("b"); !strings.Contains(body, "{tab: 1}") {
+	if body := form("b"); !strings.Contains(body, "{tab: 1, last: 1}") {
 		t.Errorf("the tab of the form not open: %.300s", body)
 	}
 	body := form("")
-	if !strings.Contains(body, "{tab: 0}") {
+	if !strings.Contains(body, "{tab: 0, last: 0}") {
 		t.Errorf("no tab in the form, not the first: %.300s", body)
 	}
 	// the tab chosen goes with the form
@@ -130,5 +130,43 @@ func TestFieldContextHiddenLabel(t *testing.T) {
 	b.ServeHTTP(w, multipartestutils.NewMultipartBuilder().PageURL("/admin/things").EventFunc(actions.New).BuildEventFuncRequest())
 	if !strings.Contains(w.Body.String(), "[true||]") {
 		t.Errorf("hidden label: %.600s", w.Body.String())
+	}
+}
+
+// A tab of a click of its own (OnClick): drawn, its click the JavaScript
+// given, no window of its own; choosing it chooses again the tab before it.
+// Its click "": the tab as any.
+func TestFieldsTabClick(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&tabbedThing{}); err != nil {
+		t.Fatal(err)
+	}
+	b := presets.New(i18n.New()).URIPrefix("/admin").DataOperator(gorm2op.DataOperator(db))
+	clicked := "openIt()"
+	b.Model(&tabbedThing{}).URIName("things").Editing(presets.NewFieldsTabs("abas",
+		&presets.FieldsGroup{Name: "a", Items: presets.FieldsLayout{"Name"}},
+		presets.FieldTab("Note").OnClick(func(any, *web.EventContext) string { return clicked }),
+	))
+	b.Build()
+	form := func() string {
+		w := httptest.NewRecorder()
+		b.ServeHTTP(w, multipartestutils.NewMultipartBuilder().PageURL("/admin/things").EventFunc(actions.New).BuildEventFuncRequest())
+		return w.Body.String()
+	}
+	body := form()
+	for _, want := range []string{"data-fields-tab-click", "openIt()", "[1].includes($event)", "locals.tab = locals.last"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the tab of a click: no %q", want)
+		}
+	}
+	if strings.Count(body, "v-window-item ") != 1 {
+		t.Errorf("the tab of a click with a window of its own: %d windows", strings.Count(body, "v-window-item "))
+	}
+	clicked = ""
+	if body = form(); strings.Contains(body, "data-fields-tab-click") || strings.Count(body, "v-window-item ") != 2 {
+		t.Error("a tab of no click: not as any")
 	}
 }

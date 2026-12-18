@@ -12,7 +12,9 @@ import (
 )
 
 type EditingBuilder struct {
-	mb                  *ModelBuilder
+	mb *ModelBuilder
+	// fill: its form fills its area (Fill)
+	fill                bool
 	Fetcher             FetchFunc
 	Setter              SetterFunc
 	PostSetter          SetterFunc
@@ -582,5 +584,14 @@ func (b *EditingBuilder) SetPageFunc(pageFunc web.PageFunc) *EditingBuilder {
 
 func (b *EditingBuilder) HiddenField(f ...string) *EditingBuilder {
 	b.FieldsBuilder.HiddenField(f...)
+	return b
+}
+
+// Fill makes the form fill its area (go-rvq/rvq#41): the dialog opened
+// expanded, the drawer, the page — the body of each a column the height of
+// it, where its fields marked (FieldBuilder.Fill) take the room left; the
+// others as tall as they are.
+func (b *EditingBuilder) Fill(v bool) *EditingBuilder {
+	b.fill = v
 	return b
 }

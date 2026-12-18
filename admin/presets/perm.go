@@ -430,6 +430,10 @@ func (b *Builder) modelPermNode(mb *ModelBuilder) *PermNode {
 		}
 	}
 	for _, child := range mb.children {
+		// a view of a field (FieldView): the field's permissions, none of its own
+		if child.fieldView != nil {
+			continue
+		}
 		record.AddChildren(b.modelPermNode(child))
 	}
 

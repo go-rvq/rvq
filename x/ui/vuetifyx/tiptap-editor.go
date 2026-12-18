@@ -1,6 +1,8 @@
 package vuetifyx
 
 import (
+	"fmt"
+
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
@@ -80,6 +82,20 @@ func (b *VXTipTapEditorBuilder) MaxWidth(v int) *VXTipTapEditorBuilder {
 
 func (b *VXTipTapEditorBuilder) MaxHeight(v int) *VXTipTapEditorBuilder {
 	return b.Attr("max-height", v)
+}
+
+// Fill makes the editor take the height of its area (a form that fills it:
+// presets EditingBuilder.Fill, FieldBuilder.Fill — go-rvq/rvq#41): no max
+// height, the scroll in the text.
+func (b *VXTipTapEditorBuilder) Fill(v bool) *VXTipTapEditorBuilder {
+	return b.Attr(":fill", fmt.Sprint(v))
+}
+
+// PanelsFloatWide says its panels (the structure, the annotations) float
+// over the text in a wide area too (the default); false, beside it — in a
+// narrow area they are folded, floating when opened, always.
+func (b *VXTipTapEditorBuilder) PanelsFloatWide(v bool) *VXTipTapEditorBuilder {
+	return b.Attr(":panels-float-wide", fmt.Sprint(v))
 }
 
 func (b *VXTipTapEditorBuilder) Translator(v any) *VXTipTapEditorBuilder {

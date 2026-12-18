@@ -10,9 +10,21 @@
 //     panel of mdkit (panelOf), its header the host's (chrome false: its
 //     title and actions given by its event panel);
 //   - on a phone, the strips are a bar below and a panel takes the screen;
+//   - in an area too narrow for the panels beside the editor (a dialog not
+//     expanded: its own width, not the window's), the panels are folded —
+//     the editor alone, the strips at its sides —; opened again, a panel
+//     floats over the editor (one at a time; ✕ folds it again) — or, fixed
+//     by the pin of its header (kept, each panel's), in its place —, and
+//     wide again, the panels open are back in their places; a bit narrow,
+//     the panels open shrink (their sizes kept) so the editor keeps its room;
+//   - in a wide area too, a panel open floats over the editor, unless
+//     floatWide is false (fixed beside it); fixed by its pin, in its place;
+//     ✕ closes it;
+//   - its footer (the slot footer: the words of the text…) below the whole
+//     dock, its strips included;
 //   - Esc closes a panel, and the focus goes back to the editor.
 // The panels open (fixed ones) are kept by storageKey.
-import {computed, defineComponent, h, InjectionKey, nextTick, PropType, provide, reactive, ref, shallowRef, type VNode} from 'vue'
+import {computed, defineComponent, h, InjectionKey, nextTick, onBeforeUnmount, onMounted, PropType, provide, reactive, ref, shallowRef, watch, type VNode} from 'vue'
 import {useDisplay} from 'vuetify'
 import {VBtn, VIcon} from 'vuetify/components'
 import {DockStrips, type StripButton, type StripSide} from '@gad-lang/ide-vuetify/dock'
@@ -70,6 +82,11 @@ export interface EditorPanelsApi {
 
 export const EditorPanelsKey: InjectionKey<EditorPanelsApi> = Symbol('vx-editor-panels')
 
+// compactWidth: an area narrower, the phone's layout; minEditor: the room
+// the editor keeps beside the panels open
+const compactWidth = 720
+const minEditor = 320
+
 // the panels open, kept in the browser by key
 function readOpen(key: string): Record<string, string> {
   if (!key) return {}
@@ -78,6 +95,15 @@ function readOpen(key: string): Record<string, string> {
 function keepOpen(key: string, v: Record<string, string>) {
   if (!key) return
   try { localStorage.setItem(key, JSON.stringify(v)) } catch (e) { /* not kept */ }
+}
+// the panels fixed in an area narrow (not floating), kept by key
+function readDocked(key: string): Record<string, boolean> {
+  if (!key) return {}
+  try { return JSON.parse(localStorage.getItem(key + '.docked') || '{}') || {} } catch (e) { return {} }
+}
+function keepDocked(key: string, v: Record<string, boolean>) {
+  if (!key) return
+  try { localStorage.setItem(key + '.docked', JSON.stringify(v)) } catch (e) { /* not kept */ }
 }
 
 export const EditorPanels = defineComponent({
@@ -88,6 +114,9 @@ export const EditorPanels = defineComponent({
     storageKey: {type: String, default: ''},
     /** the height of the middle (the editor's): the side panels' */
     height: {type: Number, default: 0},
+    /** in a wide area too, the panels float over the editor (false: beside
+     *  it; a narrow area, floating always) */
+    floatWide: {type: Boolean, default: true},
     /** the focus back to the editor (a panel closed) */
     onFocusEditor: {type: Function as PropType<() => void>, default: undefined},
   },
@@ -115,12 +144,77 @@ export const EditorPanels = defineComponent({
     }
     const heightB = useStoredSize('vx-editor-panels.bottom', 220, 100, 1200)
 
+    // the width of its area (the editor's and its side panels'): narrow, the
+    // panels folded, floating when opened (with a margin, not to swing at
+    // the edge); else the panels open shrink to leave the editor minEditor
+    const root = ref<HTMLElement | null>(null)
+    const areaW = ref(0)
+    const narrowArea = ref(false)
+    let ro: ResizeObserver | null = null
+    onMounted(() => {
+      if (!root.value || typeof ResizeObserver === 'undefined') return
+      ro = new ResizeObserver(([e]) => {
+        const w = Math.round(e.contentRect.width)
+        if (!w) return
+        areaW.value = w
+        if (w < compactWidth) narrowArea.value = true
+        else if (w > compactWidth + 60) narrowArea.value = false
+      })
+      ro.observe(root.value)
+    })
+    onBeforeUnmount(() => ro?.disconnect())
+    // narrow: the phone's layout; floating: the area narrow, the panels
+    // folded (suppressed: of each side, not shown though open), a panel
+    // opened over the editor
+    const narrow = computed(() => smAndDown.value)
+    const floating = computed(() => !smAndDown.value && (narrowArea.value || props.floatWide))
+    const suppressed = reactive<Record<StripSide, boolean>>({left: false, right: false, bottom: false})
+    // docked: the panels fixed in their places in an area narrow (by
+    // default, floating)
+    const docked = reactive<Record<string, boolean>>(readDocked(props.storageKey))
+    const isDocked = (side: StripSide) => !!open[side] && !!docked[open[side]]
+    // floats says the panel of side floats: the area narrow, not fixed
+    const floats = (side: StripSide) => floating.value && !isDocked(side)
+    // the area narrow: the floating ones folded; wide again, none
+    watch(narrowArea, (v) => {
+      for (const sd of ['left', 'right', 'bottom'] as StripSide[]) suppressed[sd] = v && !smAndDown.value && !isDocked(sd)
+    })
+    // shownId is the panel shown of side: the one open, unless folded
+    const shownId = (side: StripSide) => (floating.value && suppressed[side] ? '' : open[side])
+    // floatOnly shows side alone of the floating ones (the other floating
+    // ones folded; the fixed ones stay)
+    const floatOnly = (side: StripSide) => {
+      if (!floats(side) || !narrowArea.value) {
+        suppressed[side] = false
+        return
+      }
+      for (const sd of ['left', 'right', 'bottom'] as StripSide[]) suppressed[sd] = sd !== side && floats(sd)
+    }
+    // toggleDock fixes the panel id in its place, or makes it float again
+    const toggleDock = (id: string) => {
+      docked[id] = !docked[id]
+      keepDocked(props.storageKey, {...docked})
+      const s = sideOf(id)
+      if (s) floatOnly(s)
+    }
+    const minWidths = {left: 180, right: 220}
+    // sideWidth is the width of the panel of side: its size, shrunk with
+    // the other's when both and the editor do not fit
+    const sideWidth = (side: 'left' | 'right') => {
+      const size = widths[side].size.value
+      const shown = (s: 'left' | 'right') => !!shownId(s) && !maximized.value && !floats(s)
+      const sum = (shown('left') ? widths.left.size.value : 0) + (shown('right') ? widths.right.size.value : 0)
+      const room = areaW.value - minEditor
+      if (!areaW.value || sum <= room) return size
+      return Math.max(minWidths[side], Math.floor(size * room / sum))
+    }
+
     const fixed = (id: string) => props.panels.find((p) => p.id === id)
     const sideOf = (id: string): StripSide | '' =>
       fixed(id)?.side || (tool.value && tool.value.w.id === id ? 'right' : '')
     const isOpen = (id: string) => {
       const s = sideOf(id)
-      return !!s && open[s] === id
+      return !!s && shownId(s) === id
     }
     const save = () => {
       // a tool is not kept: the fixed panel it took the place of
@@ -136,6 +230,8 @@ export const EditorPanels = defineComponent({
       if (!s) return
       // a fixed panel in the tool's place: the tool cancelled
       if (s === 'right' && tool.value && open.right === tool.value.w.id && id !== tool.value.w.id) closeTool()
+      floatOnly(s)
+      if (open[s] === id) return
       open[s] = id
       save()
     }
@@ -143,6 +239,14 @@ export const EditorPanels = defineComponent({
       const s = sideOf(id)
       if (!s || open[s] !== id) return
       if (tool.value && tool.value.w.id === id) return closeTool()
+      // floating in an area narrow: folded again, still open (wide again,
+      // in its place)
+      if (floats(s) && narrowArea.value) {
+        suppressed[s] = true
+        if (maximized.value === id) maximized.value = ''
+        props.onFocusEditor?.()
+        return
+      }
       open[s] = ''
       if (maximized.value === id) maximized.value = ''
       save()
@@ -165,6 +269,7 @@ export const EditorPanels = defineComponent({
       if (tool.value) closeTool()
       tool.value = {w, args, seq: ++seq}
       open.right = w.id
+      floatOnly('right')
       await nextTick()
       for (let i = 0; i < 5 && !toolShell.value; i++) await nextTick()
       const shell = toolShell.value
@@ -184,7 +289,7 @@ export const EditorPanels = defineComponent({
       const bs: StripButton[] = props.panels.map((p) => ({
         id: p.id, label: p.label, icon: p.icon, side: p.side, badge: p.badge?.()}))
       if (tool.value) bs.push({id: tool.value.w.id, label: tool.value.w.label, icon: tool.value.w.icon, side: 'right', temporary: true})
-      return smAndDown.value ? bs.map((b) => ({...b, side: 'bottom' as StripSide})) : bs
+      return narrow.value ? bs.map((b) => ({...b, side: 'bottom' as StripSide})) : bs
     })
 
     // an action's button: the main one with its title; the others with an
@@ -207,6 +312,9 @@ export const EditorPanels = defineComponent({
         {subtitle && <span class="text-caption text-medium-emphasis text-no-wrap">{subtitle}</span>}
         <span class="vx-ep__spacer"/>
         {actions.map(actionBtn)}
+        {floating.value && sideOf(id) && <VBtn icon={docked[id] ? 'mdi-pin-off-outline' : 'mdi-pin-outline'} size="x-small"
+              variant="text" title={docked[id] ? t('floatPanel') : t('dockPanel')} {...({'data-ep-dock': id} as any)}
+              onClick={() => toggleDock(id)}/>}
         <VBtn icon={max ? 'mdi-arrow-collapse' : 'mdi-arrow-expand'} size="x-small" variant="text"
               title={max ? t('collapse') : t('expand')} {...({'data-ep-expand': id} as any)} onClick={() => toggleMax(id)}/>
         <VBtn icon="mdi-close" size="x-small" variant="text" title={t('close')} {...({'data-ep-close': id} as any)}
@@ -220,22 +328,24 @@ export const EditorPanels = defineComponent({
 
     // a side's host: its fixed panels (shown the one open) and the tool
     const hostOf = (side: StripSide) => {
-      const id = open[side]
+      const id = shownId(side)
       const fixedHere = props.panels.filter((p) => p.side === side)
       const toolHere = side === 'right' && tool.value
       if (!id && !fixedHere.length) return null
-      const full = smAndDown.value || (!!maximized.value && maximized.value === id)
+      const full = narrow.value || (!!maximized.value && maximized.value === id)
       const hidden = !id || (!!maximized.value && maximized.value !== id)
+      const float = floats(side) && !full
       const style: Record<string, string> = {}
-      if (!full && side !== 'bottom') style.width = widths[side as 'left' | 'right'].size.value + 'px'
+      if (float && side !== 'bottom') style.width = Math.min(widths[side as 'left' | 'right'].size.value, Math.max(areaW.value - 48, 160)) + 'px'
+      else if (!full && side !== 'bottom') style.width = sideWidth(side as 'left' | 'right') + 'px'
       if (!full && side === 'bottom') style.height = heightB.size.value + 'px'
       if (!full && side !== 'bottom' && props.height) style.maxHeight = props.height + 'px'
-      const resize = !full && !hidden && (side === 'bottom'
+      const resize = !full && !float && !hidden && (side === 'bottom'
         ? h(ResizeHandle, {direction: 'row', onStart: heightB.begin, onDrag: (d: number) => heightB.drag(d, -1), onReset: heightB.reset})
         : h(ResizeHandle, {onStart: widths[side as 'left' | 'right'].begin,
           onDrag: (d: number) => widths[side as 'left' | 'right'].drag(d, side === 'left' ? 1 : -1),
           onReset: widths[side as 'left' | 'right'].reset}))
-      const box = <div class={['vx-ep__host', 'vx-ep__host--' + side, {'vx-ep__host--full': full}]} style={style}
+      const box = <div class={['vx-ep__host', 'vx-ep__host--' + side, {'vx-ep__host--full': full, 'vx-ep__host--float': float}]} style={style}
                        v-show={!hidden} data-ep-host={side} data-ep-open={id || undefined}
                        onKeydown={(e: KeyboardEvent) => { if (e.key === 'Escape' && id) { e.stopPropagation(); close(id) } }}>
         {fixedHere.map((p) => <div key={p.id} class="vx-ep__panel" v-show={id === p.id} data-ep-panel={p.id}>
@@ -262,11 +372,11 @@ export const EditorPanels = defineComponent({
 
     return () => {
       const max = maximized.value
-      return <DockStrips buttons={buttons.value} isOpen={isOpen} maximized={max}
+      const dock = <DockStrips buttons={buttons.value} isOpen={isOpen} maximized={max}
                          titles={{expand: t('expand'), restore: t('collapse'), close: t('close')}}
                          onToggle={onToggle} onExpand={toggleMax} onClose={(id: string) => close(id)}
                          v-slots={{default: () => (
-        <div class={['vx-ep', {'vx-ep--max': !!max}]} data-vx-editor-panels>
+        <div ref={root} class={['vx-ep', {'vx-ep--max': !!max, 'vx-ep--floating': floating.value}]} data-vx-editor-panels>
           <div class="vx-ep__row">
             {hostOf('left')}
             <div class="vx-ep__editor" v-show={!max}>{slots.default?.()}</div>
@@ -274,6 +384,11 @@ export const EditorPanels = defineComponent({
           </div>
           {hostOf('bottom')}
         </div>)}}/>
+      if (!slots.footer) return dock
+      return <div class="vx-ep-frame">
+        {dock}
+        <div class="vx-ep__footer" data-ep-footer>{slots.footer()}</div>
+      </div>
     }
   },
 })

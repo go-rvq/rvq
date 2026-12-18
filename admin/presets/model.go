@@ -53,6 +53,9 @@ type ModelBuilder struct {
 	parent *ModelBuilder
 	// recursion makes it the child of itself too (Recursive)
 	recursion *recursion
+	// fieldView makes it the view of a field of its parent's record
+	// (FieldView): the field's permissions
+	fieldView *fieldView
 	// guards check each request of its pages (Guard)
 	guards []func(r *http.Request) error
 	model  interface{}

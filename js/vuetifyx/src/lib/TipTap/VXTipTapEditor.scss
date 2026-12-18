@@ -272,6 +272,25 @@
 .vx-ep__host--bottom { flex: 0 0 auto; border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
 .vx-ep--max .vx-ep__host:not([style*="display: none"]) { flex: 1 1 auto; width: auto !important; max-height: none !important; }
 .vx-ep--max .vx-ep__row:not(:has(.vx-ep__host:not([style*="display: none"]))) { display: none; }
+/* in the dock, the text focused draws no outline (the browser's focus ring
+   of the editable element) */
+.vx-ep .vuetify-pro-tiptap-editor__content .ProseMirror:focus,
+.vx-ep .vuetify-pro-tiptap-editor__content .ProseMirror:focus-visible { outline: none; }
+
+/* the footer of the dock (the words of the text): below it all */
+.vx-ep-frame { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.vx-ep-frame > .gad-dock { flex: 1 1 auto; min-height: 0; }
+.vx-ep__footer { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 28px;
+  padding: 0 12px; background: rgb(var(--v-theme-surface));
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+.vx-tiptap-editor--fill .vx-ep-frame { flex: 1 1 auto; }
+/* the area narrow: a panel opened floats over the editor, at its side */
+.vx-ep--floating, .vx-ep--floating .vx-ep__row { position: relative; }
+.vx-ep__host--float { position: absolute; z-index: 5; max-height: none !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+.vx-ep__host--left.vx-ep__host--float { top: 0; bottom: 0; left: 0; }
+.vx-ep__host--right.vx-ep__host--float { top: 0; bottom: 0; right: 0; }
+.vx-ep__host--bottom.vx-ep__host--float { left: 0; right: 0; bottom: 0; }
 .vx-ep__host--full { position: fixed; inset: 0; z-index: 2400; width: auto !important; height: auto !important; max-height: none !important; }
 .vx-ep__panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .vx-ep__header { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; min-height: 32px;
@@ -290,3 +309,18 @@
 .vx-studio .gad-dock { flex: 1 1 auto; min-height: 0; }
 .vx-studio__editor, .vx-studio__panel { height: 100%; overflow: auto; }
 .vx-studio__editor .vuetify-pro-tiptap { height: 100%; }
+
+/* fill (go-rvq/rvq#41): the editor the height of its area — its card, its
+   panels, the pro-tiptap's columns down to the text, which scrolls */
+.vx-tiptap-editor--fill { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.vx-tiptap-editor--fill > .v-card { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.vx-tiptap-editor--fill .vx-ep { flex: 1 1 auto; min-height: 0; }
+.vx-tiptap-editor--fill .vx-annotated,
+.vx-tiptap-editor--fill .vuetify-pro-tiptap,
+.vx-tiptap-editor--fill .vuetify-pro-tiptap > .v-theme-provider,
+.vx-tiptap-editor--fill .vuetify-pro-tiptap .v-input,
+.vx-tiptap-editor--fill .vuetify-pro-tiptap .v-input__control,
+.vx-tiptap-editor--fill .vuetify-pro-tiptap-editor {
+  display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0;
+}
+.vx-tiptap-editor--fill .vuetify-pro-tiptap-editor__content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }

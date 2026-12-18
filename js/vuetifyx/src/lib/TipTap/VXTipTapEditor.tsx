@@ -114,8 +114,17 @@ export const makeProps = propsFactory({
   dense: { type: Boolean, default: false },
   hideToolbar: { type: Boolean, default: false },
   disableToolbar: { type: Boolean, default: false },
+  /** maxWidth: no longer of the text — in the host of its panels (its IDE
+   * mode) the text takes the whole width, no margin */
   maxWidth: { type: Number, default: 900 },
   maxHeight: { type: Number, default: 500 },
+  /** fill: the editor takes the height of its area (a form that fills it,
+   * go-rvq/rvq#41) — no max height, the scroll in the text */
+  fill: { type: Boolean, default: false },
+  /** panelsFloatWide: in a wide area too, its panels (the structure, the
+   * annotations) float over the text — false: beside it (EditorPanels
+   * floatWide) */
+  panelsFloatWide: { type: Boolean, default: true },
   readonlyClass: { type: String, default: '' },
   headings: { type: Array<TiptapHeadingLevel>, default: [1, 2, 3, 4, 5, 6] },
   viewerProps: { type: Object, default: () => ({}) },
@@ -455,13 +464,28 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             }}
             output={props.output}
             dense={props.dense}
-            max-height={inStudio ? undefined : props.maxHeight}
-            max-width={inStudio ? undefined : props.maxWidth}
+            max-height={inStudio || props.fill ? undefined : props.maxHeight}
+            max-width={undefined}
             extensions={extensions}
             hide-toolbar={props.hideToolbar || annotateOnly}
             ref={(el: any) => { if (inStudio) studioTiptap.value = el; else compactTiptap.value = el }}
             style="width:100%"
+            v-slots={inStudio ? undefined : {bottom: noBottom}}
           />),
+        // its bar below (the words), not drawn: in the footer of the host of
+        // its panels (an element: an empty slot would draw the default)
+        noBottom = () => <span style="display:none" data-vx-no-bottom/>,
+        // the words of the text: the footer of the host of its panels (its
+        // counter's, when it has one)
+        counter = () => {
+          const ed: any = editor.value
+          const cc = ed?.storage?.characterCount
+          if (!cc) return null
+          return <>
+            <span class="text-overline" data-vx-words>{cc.words()} {t('editorWords')}</span>
+            <span class="text-overline" data-vx-characters>{cc.characters()} {t('editorCharacters')}</span>
+          </>
+        },
         editorComp = studioOn.value ? null : makeEditor(false),
         // the editor in the host of its panels (go-rvq/rvq#37): the strips
         // around it, a panel each side — the structure, the annotations,
@@ -479,11 +503,12 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             </VDialog>
           </div>
         ) : (
-          <EditorPanels ref={panelsHost} panels={panelDefs.value} storageKey="vx-tiptap.panels"
-                        height={props.maxHeight ? props.maxHeight + 60 : 0}
+          <EditorPanels ref={panelsHost} panels={panelDefs.value} storageKey="vx-tiptap.panels" floatWide={props.panelsFloatWide}
+                        height={props.maxHeight && !props.fill ? props.maxHeight + 60 : 0}
                         onFocusEditor={() => editor.value?.commands.focus()}
                         v-slots={{default: () => (
-            <div class={['vx-annotated', { 'vx-annotated--only': annotateOnly }]} data-vx-annotated>{editorComp}</div>)}}/>),
+            <div class={['vx-annotated', { 'vx-annotated--only': annotateOnly }]} data-vx-annotated>{editorComp}</div>),
+                          footer: counter}}/>),
         helpBtn = (title:string, icon:string, action:()=>void) => <VXBtn class="rounded me-1 ms-0" density="comfortable" size="small" icon={'mdi-'+icon} title={t(title)} variant="text" {...{onClick:action}} />
 
       const defaultComp = (ro: boolean) => {
@@ -516,7 +541,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             </>}
             {ro ? <VCardText data-print-script={printScript}
                              class={['overflow-y-auto', props.readonlyClass, { 'bg-white': isError }]}
-                             style={props.maxHeight ? { maxHeight: toSize(props.maxHeight) } : {}}>
+                             style={props.maxHeight && !props.fill ? { maxHeight: toSize(props.maxHeight) } : {}}>
                 <Portal model-value={model.value} />
               </VCardText>
               : slots.help ? (
@@ -561,7 +586,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         </>
       }
 
-      return <div class={[props.class, 'vx-tiptap-editor', { 'vx-tiptap-editor--error': isError }]} style={props.style}>
+      return <div class={[props.class, 'vx-tiptap-editor', { 'vx-tiptap-editor--error': isError, 'vx-tiptap-editor--fill': props.fill }]}
+                  style={props.style} data-vx-fill={props.fill ? '' : undefined}>
         {props.readonly ? (slots.viewer ? slots.viewer({
           maxHeight: props.maxHeight,
           value: model.value, ...props.viewerProps

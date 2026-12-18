@@ -50,7 +50,7 @@ func TestFieldsTabs(t *testing.T) {
 	for _, want := range []string{
 		"<v-tabs", "Envio", "Respostas", "<v-window", "data-fields-tabs='Settings'",
 		`form["Sender"]`, `form["Prefix"]`, `form["Server"]`, `form["Mailbox"]`, "imap.example.com",
-		"{tab: 0}",
+		"{tab: 0, last: 0}",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tabs have no %q:\n%s", want, got)
@@ -70,17 +70,17 @@ func TestFieldsTabs(t *testing.T) {
 	vErr := &web.ValidationErrors{}
 	vErr.FieldError("Server", "required")
 	got = render(vErr)
-	if !strings.Contains(got, "mdi-alert-circle") || !strings.Contains(got, "{tab: 1}") {
+	if !strings.Contains(got, "mdi-alert-circle") || !strings.Contains(got, "{tab: 1, last: 1}") {
 		t.Errorf("the tab in error is not marked and open:\n%s", got)
 	}
 
 	// the address opens a tab (FieldsTabParam); a tab in error before it
-	if got = render(nil, FieldsTabParam("Settings")+"=Answers"); !strings.Contains(got, "{tab: 1}") {
+	if got = render(nil, FieldsTabParam("Settings")+"=Answers"); !strings.Contains(got, "{tab: 1, last: 1}") {
 		t.Errorf("the tab of the address is not open:\n%s", got)
 	}
 	vErr = &web.ValidationErrors{}
 	vErr.FieldError("Sender", "required")
-	if got = render(vErr, FieldsTabParam("Settings")+"=Answers"); !strings.Contains(got, "{tab: 0}") {
+	if got = render(vErr, FieldsTabParam("Settings")+"=Answers"); !strings.Contains(got, "{tab: 0, last: 0}") {
 		t.Errorf("the tab in error is not the one open:\n%s", got)
 	}
 }
@@ -111,7 +111,7 @@ func TestFieldsTabsLayouts(t *testing.T) {
 
 	// the default: a row, as before; the sections dividers, the count
 	got := render(group(TabsHorizontal, false))
-	for _, want := range []string{"{tab: 0}", "border-b", "data-fields-tabs-section='Out'", "data-fields-tabs-section='In'",
+	for _, want := range []string{"{tab: 0, last: 0}", "border-b", "data-fields-tabs-section='Out'", "data-fields-tabs-section='In'",
 		"title='Saída'", "data-fields-tab-badge='3'", "warning"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("horizontal: no %q:\n%s", want, got)
@@ -128,7 +128,7 @@ func TestFieldsTabsLayouts(t *testing.T) {
 
 	// vertical: from md up, the column; the sections titles there
 	got = render(group(TabsVertical, false))
-	for _, want := range []string{"{tab: 0, vertical: true}", `:direction='(locals.vertical && $vuetify.display.mdAndUp) ? &#39;vertical&#39; : &#39;horizontal&#39;'`,
+	for _, want := range []string{"{tab: 0, last: 0, vertical: true}", `:direction='(locals.vertical && $vuetify.display.mdAndUp) ? &#39;vertical&#39; : &#39;horizontal&#39;'`,
 		"border-e", "text-overline", ">Saída<", "data-fields-tabs-head"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("vertical: no %q:\n%s", want, got)
@@ -149,7 +149,7 @@ func TestFieldsTabsLayouts(t *testing.T) {
 
 	// in lines
 	got = render(group(TabsWrap, false))
-	for _, want := range []string{"data-fields-tabs-wrap", "flex-wrap: wrap", "{tab: 0}"} {
+	for _, want := range []string{"data-fields-tabs-wrap", "flex-wrap: wrap", "{tab: 0, last: 0}"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("wrap: no %q:\n%s", want, got)
 		}

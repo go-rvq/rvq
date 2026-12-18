@@ -86,6 +86,18 @@ func (g *FieldsGroup) Badge(f TabBadgeFunc) *FieldsGroup {
 	return g
 }
 
+// TabClickFunc is the click of a tab (OnClick) of the record obj: JavaScript;
+// "" the tab as any (its fields).
+type TabClickFunc func(obj any, ctx *web.EventContext) string
+
+// OnClick makes the tab of the group run the JavaScript f gives instead of
+// showing its fields — open a dialog, say —, the tab before it left open; f
+// giving "", the tab as any. A tab of a click is drawn though it has no field.
+func (g *FieldsGroup) OnClick(f TabClickFunc) *FieldsGroup {
+	g.onClick = f
+	return g
+}
+
 // FieldTab is the field name as a tab of a group of tabs (NewFieldsTabs):
 // the tab its field alone, titled by the field's label — as the field
 // translates it (FieldBuilder.ContextLabel) —, the field drawn with no label

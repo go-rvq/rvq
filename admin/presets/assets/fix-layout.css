@@ -329,3 +329,48 @@ a.rvq-record-link:hover, a.rvq-record-link:focus-visible {
   background: rgba(var(--v-theme-primary), 0.16);
   color: rgb(var(--v-theme-primary));
 }
+
+/* A form (a page of a record) that fills its area (EditingBuilder.Fill,
+   go-rvq/rvq#41): the body of the dialog, the drawer, the page a column of
+   its height; between it and the field marked (FieldBuilder.Fill), columns
+   too, that field taking the room left — the others as tall as they are. */
+.vx-fill-body, .rvq-page--fill {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.vx-fill-body { flex: 1 1 auto; overflow: hidden; }
+.rvq-page--fill {
+  height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
+  overflow: hidden;
+}
+/* in the page of the admin: the page the height of the window, a column
+   down to the form — what is above it (its bar, its breadcrumbs) as tall as
+   it is, the form the rest */
+.rvq-page:has(.rvq-page--fill) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rvq-page:has(.rvq-page--fill) *:has(.rvq-page--fill) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rvq-page .rvq-page--fill { flex: 1 1 auto; height: auto; }
+.vx-fill-body *:has(.rvq-field-fill), .rvq-page--fill *:has(.rvq-field-fill) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.rvq-field-fill {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.rvq-field-fill > * { flex: 1 1 auto; min-height: 0; }

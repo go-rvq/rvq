@@ -1,21 +1,28 @@
 // The host of the panels of an editor (go-rvq/rvq#37): the strips around it,
 // a fixed panel by its button (open by default, its count, kept closed), a
 // tool's window in the right panel — its header the host's, its actions the
-// form's —, ⤢ over the editor, Esc and ✕ closing.
+// form's —, ⤢ over the editor, Esc and ✕ closing; in an area too narrow,
+// folded, floating when opened.
 import {beforeAll, beforeEach, describe, expect, it} from 'vitest'
 import {h, nextTick} from 'vue'
 import {BlockPanel} from '@rvq/mdkit'
 import {EditorPanels} from '@/lib/TipTap/EditorPanels'
 import {mountTemplate} from '@/lib/__tests__/testutils'
 
+// shown says the element of sel is not hidden (v-show), it and its host
+const shown = (w: any, sel: string) => {
+  const el = w.find(sel)
+  const hidden = (e: any) => (e.attributes('style') || '').includes('display: none')
+  return !hidden(el) && !hidden(w.find('[data-ep-host="' + (sel.includes('structure') ? 'left' : 'right') + '"]'))
+}
 const ticks = async (n = 4) => { for (let i = 0; i < n; i++) await nextTick() }
 const panels: any[] = [
   {id: 'structure', label: 'Structure', icon: 'mdi-list', side: 'left', render: () => h('div', {'data-x': 'structure'}, 'headings')},
   {id: 'notes', label: 'Notes', icon: 'mdi-comment', side: 'right', open: true, badge: () => 3,
     render: () => h('div', {'data-x': 'notes'}, 'the notes')},
 ]
-const mountIt = () => mountTemplate({
-  render: () => h(EditorPanels, {panels, storageKey: 'test.panels', ref: 'host'}, {default: () => h('div', {'data-x': 'editor'}, 'text')}),
+const mountIt = (floatWide = true) => mountTemplate({
+  render: () => h(EditorPanels, {panels, storageKey: 'test.panels', floatWide, ref: 'host'}, {default: () => h('div', {'data-x': 'editor'}, 'text')}),
 } as any, {})
 
 // a localStorage of the test's (the page of jsdom here has no origin: none)
@@ -98,5 +105,140 @@ describe('EditorPanels', () => {
     await ticks()
     expect(got.length).toBe(1)
     expect(w.find('[data-ep-tool]').exists()).toBe(false)
+  })
+
+  it('an area too narrow: folded; opened, floating; wide again, in place', async () => {
+    // the area's width told by the test (jsdom has no ResizeObserver)
+    let resize: (w: number) => void = () => {}
+    const prev = (globalThis as any).ResizeObserver
+    ;(globalThis as any).ResizeObserver = class {
+      constructor(cb: any) { resize = (w) => cb([{contentRect: {width: w}}]) }
+      observe() {}
+      disconnect() {}
+    }
+    try {
+      const w = mountIt(false)
+      await ticks()
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(true)
+      resize(500)
+      await ticks()
+      // folded: the editor alone, the notes still kept open
+      expect(w.find('[data-extra-open="notes"]').attributes('data-open')).toBe('false')
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(false)
+      // opened: floating; the other side folded
+      await w.find('[data-extra-open="notes"]').trigger('click')
+      await ticks()
+      expect(w.find('[data-ep-host="right"]').classes()).toContain('vx-ep__host--float')
+      await w.find('[data-extra-open="structure"]').trigger('click')
+      await ticks()
+      expect(w.find('[data-ep-host="left"]').classes()).toContain('vx-ep__host--float')
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(false)
+      // ✕: folded again, still kept open
+      await w.find('[data-ep-close="structure"]').trigger('click')
+      await ticks()
+      expect(shown(w, '[data-ep-panel="structure"]')).toBe(false)
+      expect(JSON.parse(window.localStorage.getItem('test.panels')!)).toEqual({left: 'structure', right: 'notes'})
+      // wide again: both in their places
+      resize(1200)
+      await ticks()
+      expect(shown(w, '[data-ep-panel="structure"]')).toBe(true)
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(true)
+      expect(w.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--float')
+      // wide: no pin
+      expect(w.find('[data-ep-dock="notes"]').exists()).toBe(false)
+
+      // narrow, the notes fixed by their pin: in place, kept so
+      resize(500)
+      await ticks()
+      await w.find('[data-extra-open="notes"]').trigger('click')
+      await ticks()
+      await w.find('[data-ep-dock="notes"]').trigger('click')
+      await ticks()
+      expect(w.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--float')
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(true)
+      expect(JSON.parse(window.localStorage.getItem('test.panels.docked')!)).toEqual({notes: true})
+      // a floating one opened: the fixed one stays
+      await w.find('[data-extra-open="structure"]').trigger('click')
+      await ticks()
+      expect(w.find('[data-ep-host="left"]').classes()).toContain('vx-ep__host--float')
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(true)
+      w.unmount()
+      // again, narrow: the notes in place at once, the structure folded
+      const again = mountIt(false)
+      await ticks()
+      resize(500)
+      await ticks()
+      expect(shown(again, '[data-ep-panel="notes"]')).toBe(true)
+      expect(again.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--float')
+      expect(shown(again, '[data-ep-panel="structure"]')).toBe(false)
+      // the pin again: floating (folded once another opens)
+      await again.find('[data-ep-dock="notes"]').trigger('click')
+      await ticks()
+      expect(again.find('[data-ep-host="right"]').classes()).toContain('vx-ep__host--float')
+    } finally {
+      (globalThis as any).ResizeObserver = prev
+    }
+  })
+
+  it('a wide area: floating by default (fixed by its pin); floatWide false, beside', async () => {
+    let resize: (w: number) => void = () => {}
+    const prev = (globalThis as any).ResizeObserver
+    ;(globalThis as any).ResizeObserver = class {
+      constructor(cb: any) { resize = (w) => cb([{contentRect: {width: w}}]) }
+      observe() {}
+      disconnect() {}
+    }
+    try {
+      const w = mountIt()
+      await ticks()
+      resize(1200)
+      await ticks()
+      // open, floating; both sides at once
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(true)
+      expect(w.find('[data-ep-host="right"]').classes()).toContain('vx-ep__host--float')
+      await w.find('[data-extra-open="structure"]').trigger('click')
+      await ticks()
+      expect(w.find('[data-ep-host="left"]').classes()).toContain('vx-ep__host--float')
+      expect(shown(w, '[data-ep-panel="notes"]')).toBe(true)
+      // its pin: beside the editor
+      await w.find('[data-ep-dock="notes"]').trigger('click')
+      await ticks()
+      expect(w.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--float')
+      // ✕ closes (kept closed)
+      await w.find('[data-ep-close="structure"]').trigger('click')
+      await ticks()
+      expect(JSON.parse(window.localStorage.getItem('test.panels')!).left).toBe('')
+      w.unmount()
+
+      window.localStorage.clear()
+      const beside = mountIt(false)
+      await ticks()
+      resize(1200)
+      await ticks()
+      expect(beside.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--float')
+      expect(beside.find('[data-ep-dock="notes"]').exists()).toBe(false)
+    } finally {
+      (globalThis as any).ResizeObserver = prev
+    }
+  })
+
+  it('its footer below the whole dock; none, the dock alone', async () => {
+    const w = mountTemplate({
+      render: () => h(EditorPanels, {panels, storageKey: 'test.panels'},
+        {default: () => h('div', 'text'), footer: () => h('span', {'data-x': 'words'}, '3 words')}),
+    } as any, {})
+    await ticks()
+    const frame = w.find('.vx-ep-frame')
+    expect(frame.exists()).toBe(true)
+    // the dock, then the footer — the strips inside the dock
+    const kids = frame.element.children
+    expect(kids[0].classList.contains('gad-dock')).toBe(true)
+    expect(kids[1].getAttribute('data-ep-footer')).not.toBeNull()
+    expect(w.find('[data-ep-footer] [data-x="words"]').text()).toBe('3 words')
+    expect(w.find('.gad-dock [data-ep-footer]').exists()).toBe(false)
+    const alone = mountIt()
+    await ticks()
+    expect(alone.find('.vx-ep-frame').exists()).toBe(false)
+    expect(alone.find('[data-ep-footer]').exists()).toBe(false)
   })
 })

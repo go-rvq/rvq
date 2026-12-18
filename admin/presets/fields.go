@@ -494,6 +494,8 @@ type FieldsGroup struct {
 	section bool
 	// badge is the count of its tab (Badge)
 	badge TabBadgeFunc
+	// onClick is the click of its tab (OnClick)
+	onClick TabClickFunc
 }
 
 // FieldsCondition says, on the server, whether a group of fields is of the
@@ -1968,7 +1970,9 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 	capable := g.tabsLayout == TabsVertical || g.tabsSwitchable
 	vertical := "(locals.vertical && $vuetify.display.mdAndUp)"
 	var (
-		heads   []h.HTMLComponent
+		heads []h.HTMLComponent
+		// clicks: the tabs of a click of their own (OnClick)
+		clicks  []int
 		windows []h.HTMLComponent
 		drawn   []int
 		open    = -1
@@ -1987,8 +1991,13 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		if t.section != "" {
 			carry, carryTitle = t.section, t.sectionTitle
 		}
+		// a tab of a click of its own (OnClick): its head alone
+		var click string
+		if t.group != nil && t.group.onClick != nil {
+			click = t.group.onClick(obj, ctx)
+		}
 		content := doLayout(t.group, t.layout)
-		if len(content) == 0 {
+		if len(content) == 0 && click == "" {
 			continue
 		}
 		if carry != "" {
@@ -2015,6 +2024,12 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 			if open < 0 {
 				open = i
 			}
+		}
+		if click != "" {
+			head.Attr("@click", click).Attr("data-fields-tab-click", true)
+			clicks = append(clicks, i)
+			heads = append(heads, head)
+			continue
 		}
 		window := v.VWindowItem(content...).Value(i).Eager(true).Class("pt-4")
 		// a tab on a condition: its head and its window
@@ -2059,6 +2074,9 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		// broken into lines (tabsWrapStyle): no arrows
 		tabsHead.Attr("data-fields-tabs-wrap", true).Attr(":show-arrows", "false")
 	}
+	// the tab chosen: kept (locals.last); one of a click of its own
+	// (OnClick) runs it, the tab before it chosen again
+	chosen := "locals.last = $event"
 	if inForm {
 		// the tab chosen goes with the form: drawn again by the server, it
 		// stays the open one
@@ -2066,8 +2084,14 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		for i, t := range tabs {
 			names[i] = t.name
 		}
-		tabsHead.Attr("@update:model-value", fmt.Sprintf(`(typeof form !== "undefined") && (form[%q] = %s[$event])`,
-			FieldsTabFormKey(g.Name), h.JSONString(names)))
+		chosen += fmt.Sprintf(`, (typeof form !== "undefined") && (form[%q] = %s[$event])`,
+			FieldsTabFormKey(g.Name), h.JSONString(names))
+	}
+	if len(clicks) > 0 {
+		tabsHead.Attr("@update:model-value", fmt.Sprintf(`%s.includes($event) ? $nextTick(() => { locals.tab = locals.last }) : (%s)`,
+			h.JSONString(clicks), chosen))
+	} else if inForm {
+		tabsHead.Attr("@update:model-value", chosen)
 	}
 	window := v.VWindow(windows...).Attr("v-model", "locals.tab")
 	if !capable {
@@ -2075,7 +2099,7 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 		if g.tabsLayout == TabsWrap {
 			body.AppendChildren(h.RawHTML(tabsWrapStyle))
 		}
-		return web.Scope(body).LocalsInit(fmt.Sprintf(`{tab: %d}`, open)).Slot("{ locals }")
+		return web.Scope(body).LocalsInit(fmt.Sprintf(`{tab: %d, last: %d}`, open, open)).Slot("{ locals }")
 	}
 	// the tabs at the side, or on top: a column (sticky) and the content
 	// beside it, or a row above it; the button that switches them
@@ -2095,11 +2119,11 @@ func (b *FieldsBuilder) tabsComponent(g *FieldsGroup, info *ModelInfo, obj any, 
 			Attr("data-fields-tabs-switch", true))
 	}
 	start := h.JSONString(g.tabsLayout == TabsVertical)
-	init := fmt.Sprintf(`{tab: %d, vertical: %s}`, open, start)
+	init := fmt.Sprintf(`{tab: %d, last: %d, vertical: %s}`, open, open, start)
 	if g.tabsSwitchable {
 		// the choice kept ($storage: corejs's, the browser's localStorage)
-		init = fmt.Sprintf(`{tab: %d, vertical: ((v) => v ? v === "v" : %s)($storage.get(%s))}`,
-			open, start, h.JSONString(TabsStorageKey(g.Name)))
+		init = fmt.Sprintf(`{tab: %d, last: %d, vertical: ((v) => v ? v === "v" : %s)($storage.get(%s))}`,
+			open, open, start, h.JSONString(TabsStorageKey(g.Name)))
 	}
 	return web.Scope(h.Div(
 		headBox,

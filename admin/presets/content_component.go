@@ -55,8 +55,10 @@ func CloseBtn() h.HTMLComponent {
 }
 
 type ContentComponentBuilderOverlay struct {
-	Mode               actions.OverlayMode
-	Width              string
+	Mode  actions.OverlayMode
+	Width string
+	// Fill: the body fills the overlay, opened expanded (a dialog)
+	Fill               bool
 	FullscreenDisabled bool
 	CloseDisabled      bool
 }
@@ -80,8 +82,10 @@ type ContentComponentBuilder struct {
 	Menu            h.HTMLComponents
 	Body            h.HTMLComponent
 	Scope           *web.ScopeBuilder
-	MainPortals     h.HTMLComponents
-	Notices         h.HTMLComponents
+	// Fill: the content fills its area (EditingBuilder.Fill): of the page too
+	Fill        bool
+	MainPortals h.HTMLComponents
+	Notices     h.HTMLComponents
 }
 
 func (b *ContentComponentBuilder) AddMenu(com ...h.HTMLComponent) *ContentComponentBuilder {
@@ -173,6 +177,14 @@ func (b *ContentComponentBuilder) BuildOverlay() h.HTMLComponent {
 
 	if !b.Overlay.CloseDisabled {
 		tag.Closable(true)
+	}
+
+	// filling it: its body a column of its height; a dialog opened expanded
+	if b.Fill || b.Overlay.Fill {
+		tag.Attr("fill", true)
+		if dialog {
+			tag.Attr(":expanded", "true")
+		}
 	}
 
 	if b.TopBar != nil {
@@ -287,6 +299,10 @@ func (b *ContentComponentBuilder) BuildPage() (comp h.HTMLComponent) {
 	}
 
 	page := VContainer(b.build(body)).Fluid(true)
+	if b.Fill {
+		// the height of the page's main area, its body a column
+		page.Class(PageFillClass)
+	}
 	if inContent {
 		// its title and its top actions — not the primary one (save): a form
 		// in a portal of the page is saved by who shows it (the page builder's
@@ -350,3 +366,7 @@ func (b *ContentComponentBuilder) Notice(v any) *ContentComponentBuilder {
 	}
 	return b
 }
+
+// PageFillClass is the class of the content of a page that fills its area
+// (EditingBuilder.Fill, DetailingBuilder.Fill).
+const PageFillClass = "rvq-page--fill"

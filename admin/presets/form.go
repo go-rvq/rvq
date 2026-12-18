@@ -168,6 +168,7 @@ func (f *Form) Component() (comp h.HTMLComponent) {
 		TopLeftActions:  f.TopLeftActions,
 		TopRightActions: f.TopRightActions,
 		MainPortals:     f.MainPortals,
+		Fill:            f.fills(),
 
 		Overlay: &ContentComponentBuilderOverlay{
 			Mode: f.b.overlayMode,
@@ -304,4 +305,13 @@ func (f *Form) RespondToPortal(portal string, r *web.EventResponse) {
 			r.UpdatePortal(portal, comp)
 		}
 	}
+}
+
+// fills says the form fills its area: a form of a new record or of an edit
+// by its editing's Fill, a detail by its detailing's.
+func (f *Form) fills() bool {
+	if f.b.mode == NEW || f.b.mode == EDIT {
+		return f.MB.Editing().fill
+	}
+	return f.MB.Detailing().fill
 }

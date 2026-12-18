@@ -17,7 +17,9 @@ import (
 )
 
 type DetailingBuilder struct {
-	mb                 *ModelBuilder
+	mb *ModelBuilder
+	// fill: its page fills its area (Fill)
+	fill               bool
 	actions            []*ActionBuilder
 	pageFunc           web.PageFunc
 	fetcher            FetchFunc
@@ -1182,5 +1184,12 @@ func (b *DetailingBuilder) CreateDetailListField(ctx *web.EventContext) (r web.E
 
 func (b *DetailingBuilder) HiddenField(f ...string) *DetailingBuilder {
 	b.FieldsBuilder.HiddenField(f...)
+	return b
+}
+
+// Fill makes the page of a record fill its area, as EditingBuilder.Fill
+// does a form: its fields marked (FieldBuilder.Fill) take the room left.
+func (b *DetailingBuilder) Fill(v bool) *DetailingBuilder {
+	b.fill = v
 	return b
 }
