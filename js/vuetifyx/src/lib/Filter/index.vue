@@ -200,13 +200,15 @@ onMounted(() => {
       ></item-filter>
     </div>
     <div class="vx-filter-actions">
+      <!-- clear the filters: only when one shown is applied (not a locked one) -->
       <v-btn
+        v-if="internalValue.some((item) => item.selected && !item.locked)"
         @click="clearAll"
         variant="text"
         size="small"
         icon
         :aria-label="t.clearAll"
-        :disabled="internalValue.findIndex((item) => item.selected && !item.locked) < 0"
+        data-filter-clear-all
       >
         <v-icon icon="mdi-filter-remove-outline"></v-icon>
         <v-tooltip activator="parent" location="top" :text="t.clearAll" />

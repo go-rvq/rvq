@@ -409,10 +409,13 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 		cb.PreBody = append(cb.PreBody,
 			// the bar of the filters: the whole width, a shade of the theme's
 			// (light or dark), rounded
-			h.Div(filterBar.(*vx.VXFilterBuilder).Attr("@data", `data => filterBarVisible.value = true`)).
-				Class("d-flex px-2 py-1 mb-2 rounded-lg").
-				Style("background: rgba(var(--v-theme-on-surface), 0.04)").
-				Attr(":style", `filterBarVisible.value ? "" : "display:none"`),
+			// (hidden by a box of its own: the d-flex of the bar, display flex
+			// !important, would win over a display none on it)
+			h.Div(
+				h.Div(filterBar.(*vx.VXFilterBuilder).Attr("@data", `data => filterBarVisible.value = true`)).
+					Class("d-flex px-2 py-1 mb-2 rounded-lg").
+					Style("background: rgba(var(--v-theme-on-surface), 0.04)"),
+			).Attr("v-show", "filterBarVisible.value").Attr("data-listing-filter-bar", true),
 		)
 	}
 
