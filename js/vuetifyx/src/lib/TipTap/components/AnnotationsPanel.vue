@@ -209,10 +209,10 @@ onBeforeUnmount(() => {
       </v-badge>
     </div>
     <!-- the filter bar of a listing: author, kind, period, text… -->
-    <div v-show="filtersOpen" class="px-2 py-1 vx-annot-filters" data-annot-filters>
+    <div v-show="filtersOpen" class="px-2 py-1 vx-annot-filters vx-annot-filters--box" data-annot-filters>
       <VXFilter :internal-value="filters" @data="onFilters"/>
     </div>
-    <div class="px-3 pb-2 text-caption text-medium-emphasis" v-if="can.annotate">{{ t('annotHint') }}</div>
+    <div class="px-3 pt-2 pb-2 text-caption text-medium-emphasis" v-if="can.annotate">{{ t('annotHint') }}</div>
     <v-divider/>
     <div class="overflow-y-auto flex-grow-1 pa-2">
       <div v-if="!placed.length && !loose.length" class="text-body-2 text-medium-emphasis pa-2">{{ t('annotNone') }}</div>
@@ -290,6 +290,10 @@ onBeforeUnmount(() => {
   .vx-annotated__panel { flex: 1 1 auto; width: 100%; max-height: 360px !important; border-left: 0; border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
 }
 .vx-annot-card { border-left: 4px solid var(--vx-annot-color) !important; cursor: pointer; }
+/* the bar of the filters in its box: a shade, a border under it — apart from
+   the annotations of the tab */
+.vx-annot-filters--box { background: rgba(var(--v-theme-on-surface), .04);
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
 .vx-annot-card--active { background: color-mix(in srgb, var(--vx-annot-color) 16%, transparent);
   border-color: var(--vx-annot-color) !important; box-shadow: 0 0 0 1px var(--vx-annot-color); }
 /* chosen by its mark: lit a moment */

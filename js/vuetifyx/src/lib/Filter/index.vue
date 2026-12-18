@@ -234,9 +234,11 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* its actions on the top, by the first line of the chips (not in the middle
+   of the lines they wrap in) */
 .vx-filter-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   width: 100%;
   min-width: 0;
@@ -252,6 +254,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
+  margin-top: 4px;
 }
 /* a phone: the chips in a line that scrolls (by the finger) */
 @media (max-width: 599.98px) {
