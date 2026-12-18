@@ -43,7 +43,7 @@ export function toolDialog(fallback: Component, setupOpener: () => Opener) {
 // keepSelection: the selection of editor now, put back by the function
 // returned (the text changed meanwhile: what is left of it) — a panel is not
 // modal, the cursor may move while it is open
-function keepSelection(editor: Editor) {
+export function keepSelection(editor: Editor) {
   const sel = editor.state.selection
   const node = sel instanceof NodeSelection
   const {from, to} = sel

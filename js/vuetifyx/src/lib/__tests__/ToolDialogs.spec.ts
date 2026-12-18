@@ -13,6 +13,8 @@ import Link from '@tiptap/extension-link'
 import {EditorPanels} from '@/lib/TipTap/EditorPanels'
 import {linkOpener, PreviewPanel, toolDialog} from '@/lib/TipTap/components/toolDialogs'
 import {mountTemplate} from '@/lib/__tests__/testutils'
+import {tiptapPlugins} from '@/lib/TipTap/plugins'
+import CitationAction from '@/lib/TipTap/components/CitationAction.vue'
 
 const ticks = async (n = 6) => { for (let i = 0; i < n; i++) await nextTick() }
 
@@ -93,5 +95,40 @@ describe('tool dialogs', () => {
     await w.find('[data-ep-close="preview"]').trigger('click')
     await ticks()
     expect(w.find('[data-x="preview"]').exists()).toBe(false)
+  })
+
+  it('the citation in the panel: inserted where the cursor was; changed, removed', async () => {
+    const exts = tiptapPlugins(['citations']).flatMap((p) => p.extensions!({t: (k: string) => k,
+      citations: [{key: 'silva2020', title: 'História'}]} as any))
+    const ed = editor = new Editor({element: document.createElement('div'), extensions: [Document, Paragraph, Text, ...exts],
+      content: '<p>Como diz o autor.</p>'})
+    const w = mountTemplate({
+      render: () => h(EditorPanels, {panels: [], storageKey: 'test.tools'}, {default: () => h(CitationAction, {editor: ed as any})})
+    } as any, {})
+    await ticks()
+    const open = (ed.storage as any).citations.open
+    ed.commands.setTextSelection(9)
+    open({key: 'silva2020', locator: 'p. 2'})
+    await ticks()
+    expect(w.find('[data-extra-open="citation"]').attributes('data-open')).toBe('true')
+    expect((w.find('[data-citation-panel] [data-citation-locator] input').element as HTMLInputElement).value).toBe('p. 2')
+    // the cursor moved meanwhile: inserted where it was
+    ed.commands.setTextSelection(1)
+    await w.find('[data-ep-header="citation"] [data-citation-apply]').trigger('click')
+    await ticks()
+    expect(ed.getHTML()).toBe('<p>Como diz<span data-key="silva2020" data-locator="p. 2" data-type="citation" class="citation">[@silva2020, p. 2]</span> o autor.</p>')
+
+    // the one there: changed, then removed
+    open({key: 'silva2020', locator: 'p. 2'}, 9)
+    await ticks()
+    await w.find('[data-citation-panel] [data-citation-locator] input').setValue('p. 9')
+    await w.find('[data-ep-header="citation"] [data-citation-apply]').trigger('click')
+    await ticks()
+    expect(ed.getHTML()).toContain('data-locator="p. 9"')
+    open({key: 'silva2020', locator: 'p. 9'}, 9)
+    await ticks()
+    await w.find('[data-ep-header="citation"] [data-citation-remove]').trigger('click')
+    await ticks()
+    expect(ed.getHTML()).toBe('<p>Como diz o autor.</p>')
   })
 })
