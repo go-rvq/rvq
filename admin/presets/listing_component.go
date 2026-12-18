@@ -241,7 +241,8 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 					}()),
 				).Class("d-flex align-center ga-1 rvq-listing-search"),
 			).Slot("{ locals }").LocalsInit(`{isFocus: false}`),
-		)
+			// the count on the button of the filters over its edge: not cut
+		).Style("overflow: visible")
 	}
 
 	var (
