@@ -14,7 +14,11 @@
 // e.g. =sum([r.valor * r.quantidade for r in rows]). A number is a float,
 // an empty cell nil. The builtins of gad given are a few — no files, no
 // standard input or output, no eval, no sleep —, and a formula is killed at
-// its deadline (Timeout).
+// its deadline (Timeout), all of a table's at theirs (Budget).
+//
+// gad has no limit of the memory of a VM: a formula that makes a huge
+// array may take memory until it is killed. Give this style to who may
+// edit the content only.
 package sheetgad
 
 import (
@@ -31,6 +35,10 @@ import (
 // Timeout is how long a formula runs at most (killed after it: #VALUE!).
 const Timeout = 250 * time.Millisecond
 
+// Budget is how long the formulas of a table run, all of them: once it is
+// spent, the formulas left are #VALUE!, not run.
+const Budget = 2 * time.Second
+
 // params are the names the table gives a formula, in the order they are
 // passed.
 var params = []string{"rows", "row", "col", "cell", "range", "sum", "avg", "min", "max", "count"}
@@ -46,13 +54,22 @@ var allowed = []string{
 	"strings.equalFold", "strings.trunc",
 }
 
-// Engine is the gad style of a table's formulas (sheet.Table.Engine).
+// Engine is the gad style of a table's formulas (sheet.Table.Engine): one
+// for each calculation of a table (its Budget counted from its first
+// formula).
 type Engine struct {
 	// Timeout of each formula; 0, Timeout.
 	Timeout time.Duration
+	// Budget of all of them; 0, Budget.
+	Budget time.Duration
 	// compiled, by source
 	cache map[string]*gad.Bytecode
 	errs  map[string]error
+	// deadline of the budget (set at the first formula)
+	deadline time.Time
+	// rows of the data, made once (their reads by cur, the formula running)
+	rows gad.Array
+	cur  *host
 }
 
 // New is an Engine.
@@ -109,12 +126,31 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 		cx.Fail(err.Error())
 		return sheet.ErrorOf(sheet.ErrName)
 	}
-	h := &host{cx: cx}
-	vm := gad.NewVM(builtins, bc)
+	now := time.Now()
+	if g.deadline.IsZero() {
+		budget := g.Budget
+		if budget <= 0 {
+			budget = Budget
+		}
+		g.deadline = now.Add(budget)
+	}
 	timeout := g.Timeout
 	if timeout <= 0 {
 		timeout = Timeout
 	}
+	left := g.deadline.Sub(now)
+	if left <= 0 {
+		cx.Fail("sheetgad: the time of the table's formulas spent")
+		return sheet.ErrorOf(sheet.ErrValue)
+	}
+	timeout = min(timeout, left)
+	h := &host{cx: cx, g: g}
+	// the formula running reads the rows: back to the one before after it
+	// (a formula runs inside another's read of a cell)
+	prev := g.cur
+	g.cur = h
+	defer func() { g.cur = prev }()
+	vm := gad.NewVM(builtins, bc)
 	timer := time.AfterFunc(timeout, vm.Kill)
 	ret, err := vm.RunOpts(&gad.RunOpts{
 		Args:     h.args(),
@@ -146,6 +182,7 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 // cell it read (the formula's value then).
 type host struct {
 	cx  *sheet.Context
+	g   *Engine
 	err *sheet.Value
 }
 
@@ -187,15 +224,19 @@ func (h *host) object(v sheet.Value) gad.Object {
 }
 
 // rowOf is the row r: its cells by the names of the columns, read when
-// asked (a row holds the cell of the formula too: read, a cycle).
-func (h *host) rowOf(r int) gad.Object {
+// asked by the formula running (a row holds the cell of the formula too:
+// read, a cycle).
+func (g *Engine) rowOf(r int) gad.Object {
 	return &gad.IndexGetProxy{
 		GetIndexFunc: func(_ *gad.VM, index gad.Object) (gad.Object, error) {
+			h := g.cur
 			c, ok := h.cx.Column(index.ToString())
 			if !ok {
 				return nil, fmt.Errorf("sheetgad: no column %q", index.ToString())
 			}
-			return h.object(h.cx.Cell(r, c)), nil
+			v := h.cx.Cell(r, c)
+			// the read of the cell may have run other formulas: this one's again
+			return g.cur.object(v), nil
 		},
 		ToStrFunc: func() string { return fmt.Sprintf("row %d", r+1) },
 	}
@@ -203,13 +244,17 @@ func (h *host) rowOf(r int) gad.Object {
 
 func (h *host) args() gad.Args {
 	first, last := h.cx.DataRows()
-	rows := gad.Array{}
-	for r := first; r <= last; r++ {
-		rows = append(rows, h.rowOf(r))
+	// the rows, once for the table (shared by its formulas: read only)
+	if h.g.rows == nil {
+		h.g.rows = gad.Array{}
+		for r := first; r <= last; r++ {
+			h.g.rows = append(h.g.rows, h.g.rowOf(r))
+		}
 	}
+	rows := h.g.rows
 	var row gad.Object = gad.Nil
-	if h.cx.Row >= first {
-		row = h.rowOf(h.cx.Row)
+	if h.cx.Row >= first && h.cx.Row-first < len(rows) {
+		row = rows[h.cx.Row-first]
 	}
 	fn := func(name string, f func(c gad.Call) (gad.Object, error)) gad.Object { return gad.NewFunction(name, f) }
 	col := fn("col", func(c gad.Call) (gad.Object, error) {

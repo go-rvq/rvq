@@ -95,3 +95,18 @@ func TestTimeout(t *testing.T) {
 		t.Errorf("took %v", time.Since(start))
 	}
 }
+
+// The budget of the table: once spent, the formulas left are not run.
+func TestBudget(t *testing.T) {
+	e := New()
+	e.Timeout, e.Budget = 40*time.Millisecond, 100*time.Millisecond
+	cells := make([][]string, 20)
+	for i := range cells {
+		cells[i] = []string{`=(func() { for { } })()`}
+	}
+	start := time.Now()
+	sheet.Evaluate(&sheet.Table{Engine: e, Cells: cells})
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("20 loops took %v (budget 100ms)", d)
+	}
+}
