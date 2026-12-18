@@ -17,8 +17,10 @@ type fieldView struct {
 //   - it has no permission of its own: it is not in the permissions, and
 //     reading it, editing it… is asked of the field of mb's record (#field);
 //   - its record is mb's of the path, fetched by mb's fetchers, and it is
-//     saved by mb's Saver — as a POST of mb's Save with that field alone:
-//     the same validation, record stamp, revisions, activity;
+//     saved by mb's Saver, under mb's rules of the save — its validators
+//     and the field's, its restriction of the edit, CanSave, its hooks
+//     (pre-save, pre- and post-validate) and its setters, asked at each
+//     save —: the same validation, revisions, activity;
 //   - its field is mb's (its component, its setter), until changed;
 //   - it neither makes nor deletes a record (its record is mb's);
 //   - it is in the menu of mb's detail and of mb's rows to whoever reads the
@@ -63,6 +65,52 @@ func (mb *ModelBuilder) FieldView(field, uri string, opts ...ModelBuilderOption)
 			dt.Field(field).ComponentFunc(c)
 		}
 	}
+
+	// mb's rules of the save, asked at each save (configured after this
+	// too): its validators and the field's, its restriction of the edit,
+	// what it saves (CanSave), its hooks and its setters
+	pe := mb.Editing()
+	ed.EditingRestriction.Insert(pe.EditingRestriction)
+	dt.EditingRestriction.Insert(mb.Detailing().EditingRestriction)
+	ed.Validators.AppendFunc(func(obj any, mode FieldModeStack, ctx *web.EventContext) web.ValidationErrors {
+		return pe.Validators.Validate(obj, mode, ctx)
+	})
+	ed.Field(field).Validators.AppendFunc(func(fc *FieldContext) (err web.ValidationErrors) {
+		if pf := pe.GetField(field); pf != nil {
+			return pf.Validate(fc)
+		}
+		return
+	})
+	ed.CanSaveFunc(func(obj any, mode FieldMode, ctx *web.EventContext) bool { return pe.CanSave(obj, mode, ctx) })
+	ed.CanSaveHintFunc(func(obj any, mode FieldMode, ctx *web.EventContext) string { return pe.canSaveHint(obj, mode, ctx) })
+	ed.PreValidate(func(ctx *web.EventContext, obj any) error {
+		if pe.preValidate != nil {
+			return pe.preValidate(ctx, obj)
+		}
+		return nil
+	})
+	ed.PostValidate(func(ctx *web.EventContext, obj any) error {
+		if pe.postValidate != nil {
+			return pe.postValidate(ctx, obj)
+		}
+		return nil
+	})
+	ed.PreSaveCallback(func(ctx *web.EventContext, obj any) (func(success bool) error, error) {
+		if pe.preSaveCallback != nil {
+			return pe.preSaveCallback(ctx, obj)
+		}
+		return nil, nil
+	})
+	ed.SetterFunc(func(obj any, ctx *web.EventContext) {
+		if pe.Setter != nil {
+			pe.Setter(obj, ctx)
+		}
+	})
+	ed.PostSetterFunc(func(obj any, ctx *web.EventContext) {
+		if pe.PostSetter != nil {
+			pe.PostSetter(obj, ctx)
+		}
+	})
 
 	mb.AddChild(child)
 	return child
