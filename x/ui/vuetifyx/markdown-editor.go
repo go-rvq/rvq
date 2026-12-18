@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	h "github.com/go-rvq/htmlgo"
+	"github.com/go-rvq/rvq/web"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 )
 
@@ -12,6 +13,17 @@ import (
 // —, its words vx's (Mdkit…).
 type VXMarkdownEditorBuilder struct {
 	v.VTagBuilder[*VXMarkdownEditorBuilder]
+	tabs []MarkdownEditorTab
+}
+
+// MarkdownEditorTab is a tab beside the editor's in the middle of its dock
+// (VXMarkdownEditorBuilder.Tab).
+type MarkdownEditorTab struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Icon  string `json:"icon,omitempty"`
+	// Count: a number on its label (none, 0)
+	Count int `json:"count,omitempty"`
 }
 
 func VXMarkdownEditor(children ...h.HTMLComponent) *VXMarkdownEditorBuilder {
@@ -44,6 +56,27 @@ func (b *VXMarkdownEditorBuilder) Placeholder(v string) *VXMarkdownEditorBuilder
 
 func (b *VXMarkdownEditorBuilder) Rows(v int) *VXMarkdownEditorBuilder {
 	return b.Attr(":rows", v)
+}
+
+// Tab puts a tab beside the editor's (its source) in the middle of its dock,
+// comp drawn in it: a review of the text, say. The editor stays while it is
+// shown.
+func (b *VXMarkdownEditorBuilder) Tab(t MarkdownEditorTab, comp h.HTMLComponent) *VXMarkdownEditorBuilder {
+	b.tabs = append(b.tabs, t)
+	b.Attr(":main-tabs", b.tabs)
+	return b.AppendChild(web.Slot(comp).Name("tab-" + t.ID))
+}
+
+// TabsKey is where the tab chosen is kept (the browser's), by editor; none,
+// not kept.
+func (b *VXMarkdownEditorBuilder) TabsKey(key string) *VXMarkdownEditorBuilder {
+	return b.Attr("tabs-key", key)
+}
+
+// PanelsFloatWide says its panels (the structure, the preview) float over the
+// text in a wide area too (the default); false, beside it.
+func (b *VXMarkdownEditorBuilder) PanelsFloatWide(v bool) *VXMarkdownEditorBuilder {
+	return b.Attr(":panels-float-wide", fmt.Sprint(v))
 }
 
 // Fill makes the editor the height of its area, its text scrolled in it.

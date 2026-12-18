@@ -117,6 +117,7 @@ declare module 'vue' {
     VTextField: typeof import('vuetify/components')['VTextField']
     VToolbar: typeof import('vuetify/components')['VToolbar']
     VToolbarTitle: typeof import('vuetify/components')['VToolbarTitle']
+    VXContentEditor: typeof import('./src/lib/ContentEditor/VXContentEditor.vue')['default']
     VXMarkdownEditor: typeof import('./src/lib/MarkdownEditor/VXMarkdownEditor.vue')['default']
     Wc: typeof import('./src/lib/ImageTools/webcam/wc.vue')['default']
     WebCam: typeof import('./src/lib/ImageTools/webcam/WebCam.vue')['default']

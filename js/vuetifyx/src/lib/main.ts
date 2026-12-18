@@ -34,8 +34,9 @@ import Dialog from '@/lib/Dialog.vue'
 import Card from '@/lib/Card.vue'
 import VXTipTapEditor from '@/lib/TipTap/VXTipTapEditor'
 import VXMarkdownEditor from '@/lib/MarkdownEditor/VXMarkdownEditor.vue'
+import VXContentEditor from '@/lib/ContentEditor/VXContentEditor.vue'
 import {registerTiptapPlugin} from '@/lib/TipTap/plugins'
-import {install as installMdKit, watchLinkCards, watchBlocks} from '@rvq/mdkit'
+import {install as installMdKit, watchLinkCards, watchBlocks, footnoteBalloons} from '@rvq/mdkit'
 import {VuetifyViewer} from 'vuetify-pro-tiptap'
 import {VXBtn} from '@/lib/VXBtn'
 import VXIconInput from '@/lib/VXIconInput'
@@ -102,6 +103,7 @@ const vuetifyx = {
     // a text in Markdown (rvq mdkit's editor, its words vx's): the
     // MarkdownBuilder's
     app.component('vx-markdown-editor', VXMarkdownEditor)
+    app.component('vx-content-editor', VXContentEditor)
     app.component('vx-tiptap-viewer', VuetifyViewer)
     app.component('vx-btn', VXBtn)
     // an icon chosen: a dialog that searches the font's icons by name
@@ -128,6 +130,9 @@ const vuetifyx = {
     // the editors of a text of rvq mdkit (mdkit-markdown-editor, …: the
     // MarkdownBuilder's)
     installMdKit(app)
+    // the notes of the references of footnotes in balloons: of a text drawn,
+    // and of an editor drawn to be read (annotated only, read only)
+    if (typeof window !== 'undefined') footnoteBalloons()
     // the link cards of the texts of the page, where its meta says
     // (mdkit-link-cards: the admin's presets_LinkCards)
     if (typeof document !== 'undefined') {

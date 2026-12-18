@@ -697,6 +697,8 @@ export interface VxMessages {
   editorWords: string
   /** The characters of the text, in the footer of the editor. */
   editorCharacters: string
+  /** The tab of the source of a text of Markdown, beside the editor's others. */
+  editorSource: string
   /** Editors of a text, annotations: the title of the panel. */
   annotTitle: string
   /** Editors of a text, annotations: a note at a point. */

@@ -514,7 +514,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
       const defaultComp = (ro: boolean) => {
         return <>
           <VCard color={isError ? 'error' : undefined} class={['border v-input']}
-                 density={props.density} {...(ro ? props.viewerProps : {})}>
+                 density={props.density} {...(ro ? props.viewerProps : {})}
+                 {...((ro || annotateOnly) ? {'data-fn-balloons': ''} : {})}>
             {props.label && <>
               <VToolbar color={color} density={props.density} height="36">
                 <VToolbarTitle style="margin-inline-start: 0" class="px-3">{props.label}</VToolbarTitle>

@@ -9,7 +9,7 @@
 // ones (count) on its strip button; a mark clicked or a note begun, it asks
 // to be shown (reveal), the draft written in it.
 import type {Editor} from '@tiptap/vue-3'
-import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import VXFilter from '@/lib/Filter/index.vue'
 import {filterData} from '@/lib/Filter/FilterData'
 import {filterItems, matches, type Pair} from '../plugins/annotations/filters'
@@ -65,6 +65,21 @@ const loose = computed(() => {
 const openCount = computed(() => { version.value; return config.value.items.filter((a) => a.status === 'open').length })
 watch(openCount, (n) => emits('count', n), {immediate: true})
 
+// spot shows the card of the annotation id chosen by its mark: scrolled to,
+// lit a moment
+const root = ref<HTMLElement | null>(null)
+const flash = ref('')
+let flashTimer: any = null
+function spot(id: string) {
+  nextTick(() => {
+    const card = root.value?.querySelector(`[data-annot-card="${id.replace(/["\\]/g, '\\$&')}"]`) as HTMLElement | null
+    card?.scrollIntoView({block: 'nearest', behavior: 'smooth'})
+    flash.value = id
+    clearTimeout(flashTimer)
+    flashTimer = setTimeout(() => (flash.value = ''), 1200)
+  })
+}
+
 // one chosen: its passage selected, seen, its mark lit
 function choose(a: Annotation) {
   const r = storage.value.places.get(a.id)
@@ -113,6 +128,7 @@ onMounted(() => {
     if (a) {
       emits('reveal')
       choose(a)
+      spot(a.id)
     }
   }
   props.editor.on('selectionUpdate', follow)
@@ -122,11 +138,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
   props.editor.off('selectionUpdate', follow)
   storage.value.onSelect = null
+  clearTimeout(flashTimer)
 })
 </script>
 
 <template>
-  <div class="vx-annotations d-flex flex-column" data-vx-annotations>
+  <div ref="root" class="vx-annotations d-flex flex-column" data-vx-annotations>
     <!-- the draft of a note, a suggestion: here, the text beside -->
     <v-card v-if="draft" variant="tonal" class="ma-2" data-annot-draft>
       <v-card-title class="text-subtitle-1">{{ kindName(draft.kind) }}</v-card-title>
@@ -153,7 +170,7 @@ onBeforeUnmount(() => {
       <template v-for="group in [{items: placed, title: ''}, {items: loose, title: t('annotLoose')}]" :key="group.title">
         <div v-if="group.title && group.items.length" class="text-caption font-weight-bold mt-3 mb-1 px-1">{{ group.title }}</div>
         <v-card v-for="a in group.items" :key="a.id" variant="outlined" class="vx-annot-card mb-2"
-                :class="{'vx-annot-card--active': storage.active === a.id, 'vx-annot-card--loose': !!group.title}"
+                :class="{'vx-annot-card--active': storage.active === a.id, 'vx-annot-card--flash': flash === a.id, 'vx-annot-card--loose': !!group.title}"
                 :style="{'--vx-annot-color': safeColor(a.author.color)}" :data-annot-card="a.id"
                 @click="choose(a)" @mouseenter="editor.commands.activateAnnotation(a.id)">
           <div class="d-flex align-center px-2 pt-2 ga-1">
@@ -224,7 +241,11 @@ onBeforeUnmount(() => {
   .vx-annotated__panel { flex: 1 1 auto; width: 100%; max-height: 360px !important; border-left: 0; border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity)); }
 }
 .vx-annot-card { border-left: 4px solid var(--vx-annot-color) !important; cursor: pointer; }
-.vx-annot-card--active { background: color-mix(in srgb, var(--vx-annot-color) 10%, transparent); }
+.vx-annot-card--active { background: color-mix(in srgb, var(--vx-annot-color) 16%, transparent);
+  border-color: var(--vx-annot-color) !important; box-shadow: 0 0 0 1px var(--vx-annot-color); }
+/* chosen by its mark: lit a moment */
+.vx-annot-card--flash { animation: vx-annot-flash 1.2s ease-out; }
+@keyframes vx-annot-flash { 0%, 30% { background: color-mix(in srgb, var(--vx-annot-color) 40%, transparent); } }
 .vx-annot-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--vx-annot-color); display: inline-block; }
 .vx-annot-quote { font-style: italic; opacity: .8; }
 .vx-annot-bar { position: fixed; z-index: 3000; display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: rgb(var(--v-theme-surface)); }

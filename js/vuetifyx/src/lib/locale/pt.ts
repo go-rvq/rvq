@@ -356,6 +356,7 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   editorStructureNone: "Nenhum título ainda.",
   editorWords: "palavras",
   editorCharacters: "caracteres",
+  editorSource: "Fonte",
   annotTitle: "Anotações",
   annotNote: "Nota",
   annotHighlight: "Destaque",

@@ -23,16 +23,16 @@
 import EasyMDE from 'easymde'
 import { iconLinkHTML, iconLinkOf } from './link-icon.js'
 import css from './vendor/easymde-css.js'
-import TableBuilder from './table-builder.js'
-import FootnoteBuilder from './footnote-builder.js'
+import TableBuilder, { TableBuilderPanel } from './table-builder.js'
+import FootnoteBuilder, { FootnoteBuilderPanel } from './footnote-builder.js'
 import { tableAt } from './table-model.js'
-import LinkCardPicker from './link-card-picker.js'
-import LinkPicker from './link-picker.js'
+import LinkCardPicker, { LinkCardPickerPanel } from './link-card-picker.js'
+import LinkPicker, { LinkPickerPanel } from './link-picker.js'
 import { cardTarget } from './link-cards.js'
 import * as F from './footnote-model.js'
 import { config, wordsOf } from './config.js'
-import HelpDialog, { helpOf } from './help-dialog.js'
-import { ButtonsDialog, TabsDialog } from './widgets-dialog.js'
+import HelpDialog, { HelpPanel, helpOf } from './help-dialog.js'
+import { ButtonsDialog, TabsDialog, ButtonsPanel, TabsPanel } from './widgets-dialog.js'
 import { blockAt, buttonsHTML, tabsMarkdown } from './widgets-model.js'
 
 // cursorMark is the place of the cursor in the copy of the text the
@@ -161,6 +161,12 @@ const MarkdownEditor = {
     // the editor of a tab's content)
     widgetWords: { type: Object, default: () => wordsOf('widgets') },
     tabs: { type: Boolean, default: true },
+    // openTool: the windows of its tools (the table, the footnotes, the
+    // link, the card, the buttons, the tabs, the guide) in the panels of a
+    // host (vuetifyx EditorPanels, go-rvq/rvq#37): openTool({id, label,
+    // icon, component, props}, …args) opens the panel (component: the
+    // tool's …Panel) as its dialog would be (…args); none, its dialogs
+    openTool: { type: Function, default: null },
   },
   emits: ['update:modelValue', 'input', 'file'],
   data: () => ({ notice: '', helping: false }),
@@ -412,11 +418,56 @@ const MarkdownEditor = {
     },
   },
   methods: {
+    // win opens the window of the tool ref (its dialog's ref) with args: in
+    // a panel of the host (openTool), else its dialog
+    win(ref, ...args) {
+      const t = this.openTool && this.toolOf(ref)
+      if (t) return this.openTool(t, ...args)
+      return this.$refs[ref].open(...args)
+    },
+    // toolOf is the tool of the dialog ref as a panel of the host: its id,
+    // label, icon, the …Panel of its form and the props of its dialog
+    toolOf(ref) {
+      const w = this.words
+      const render = this.preview ? this.renderHTML : null
+      switch (ref) {
+        case 'tables':
+          return { id: 'md-table', label: w.table || 'Table', icon: 'mdi-table', component: TableBuilderPanel,
+            props: { image: this.canImage ? this.imageText : null, render, footnote: this.footnotePick } }
+        case 'footnotes':
+          return { id: 'md-footnotes', label: w.footnote || 'Footnotes', icon: 'mdi-format-superscript',
+            component: FootnoteBuilderPanel, props: { render } }
+        case 'links':
+          return { id: 'md-link', label: this.barWords.link || 'Link', icon: 'mdi-link-variant', component: LinkPickerPanel,
+            props: { words: this.linkWords, targets: false, icons: true } }
+        case 'cards':
+          return { id: 'md-card', label: this.cardWords.button || 'Card', icon: 'mdi-card-text-outline',
+            component: LinkCardPickerPanel, props: { words: this.cardWords } }
+        case 'help':
+          return { id: 'md-help', label: this.blockWords.editorGuide || 'Guide', icon: 'mdi-help-circle-outline',
+            component: HelpPanel, props: { href: this.helpHref, words: this.helpWords } }
+        case 'buttons':
+          return { id: 'md-buttons', label: this.widgetWords.buttons || 'Buttons', icon: 'mdi-gesture-tap-button',
+            component: ButtonsPanel, props: { words: this.widgetWords, linkWords: this.linkWords } }
+        case 'tabs':
+          return { id: 'md-tabs', label: this.widgetWords.tabs || 'Tabs', icon: 'mdi-tab',
+            component: TabsPanel, props: { words: this.widgetWords, editor: this.selfEditor, editorProps: this.tabEditorProps } }
+      }
+      return null
+    },
+    // goToLine puts the cursor at the start of the line n (from 0), in view
+    goToLine(n) {
+      if (!this.mde) return
+      const cm = this.mde.codemirror
+      cm.setCursor({ line: n, ch: 0 })
+      cm.scrollIntoView({ line: n, ch: 0 }, 80)
+      cm.focus()
+    },
     // openHelp shows the guide of the editor in its dialog; none, the
     // shortcuts
     openHelp() {
       const src = this.helpDoc || helpOf('markdown')
-      if (src) this.$refs.help.open(src)
+      if (src) this.win('help', src)
       else this.helping = true
     },
     // openTable opens the table builder: with the table selected, or under
@@ -440,7 +491,7 @@ const MarkdownEditor = {
       const mark = found && cm.markText({ line: found.from, ch: 0 }, { line: found.to, ch: lines[found.to].length },
         { inclusiveLeft: true, inclusiveRight: true })
       this.tableMark = mark
-      this.$refs.tables.open(found && found.table, (text) => {
+      this.win('tables', found && found.table, (text) => {
         const at = mark && mark.find()
         if (mark) mark.clear()
         this.tableMark = null
@@ -521,7 +572,7 @@ const MarkdownEditor = {
     // openFootnotes opens the footnotes builder on the text (label: the note
     // chosen)
     openFootnotes(editor, label, refAt = null) {
-      this.$refs.footnotes.open(this.footnoteAdapter(editor, false, refAt), { label, ref: refAt != null })
+      this.win('footnotes', this.footnoteAdapter(editor, false, refAt), { label, ref: refAt != null })
     },
     // footnotePick is the label of a note chosen or made (a cell of a table:
     // the table builder's)
@@ -601,7 +652,7 @@ const MarkdownEditor = {
       const text = cm.getValue()
       const at = blockAt(text, cm.indexFromPos(cm.getCursor('from')))
       const there = at && at.kind === kind ? at : null
-      this.$refs[kind].open(there ? there.value : null, (v) => {
+      this.win(kind, there ? there.value : null, (v) => {
         const md = v ? (kind === 'tabs' ? tabsMarkdown(v) : buttonsHTML(v)) : ''
         if (there) {
           cm.replaceRange(md, cm.posFromIndex(there.from), cm.posFromIndex(there.to))
@@ -667,7 +718,7 @@ const MarkdownEditor = {
       const m = /^\[([^\]]*)\]\(([^)\s]*)\)$/.exec(text)
       const h = iconLinkOf(text)
       const attrs = h ? { href: h.href, text: h.text, icon: h.icon } : { href: m ? m[2] : '', text: m ? m[1] : text }
-      this.$refs.links.open(attrs, (link) => {
+      this.win('links', attrs, (link) => {
         if (!link) return
         const label = link.text || link.title || link.href
         const html = iconLinkHTML(link.href, label, link.icon)
@@ -680,7 +731,7 @@ const MarkdownEditor = {
       const cm = this.mde.codemirror
       const from = cm.getCursor('from')
       const to = cm.getCursor('to')
-      this.$refs.cards.open((target) => {
+      this.win('cards', (target) => {
         cm.replaceRange(this.cardLine(cm, from, target), from, to)
         cm.focus()
       })
