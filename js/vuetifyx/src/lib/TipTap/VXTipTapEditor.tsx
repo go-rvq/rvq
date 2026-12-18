@@ -13,6 +13,8 @@ import {tiptapPlugins} from './plugins'
 import type {AnnotationEvent, AnnotationsConfig} from './plugins/annotations/extension'
 import AnnotationsPanel from './components/AnnotationsPanel.vue'
 import StructurePanel from './components/StructurePanel.vue'
+import NotesPanel from './components/NotesPanel.vue'
+import CitationsPanel from './components/CitationsPanel.vue'
 import {EditorPanels, type EditorPanelDef, type EditorPanelsApi} from './EditorPanels'
 import {EditorStudio} from './EditorStudio'
 import studio from './extensions/studio'
@@ -394,13 +396,23 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
       // count on the strip), the panels
       panelsHost = ref<EditorPanelsApi | null>(null),
       annotCount = ref(0),
+      hasPlugin = (name: string) => !annotateOnly && ((props.plugins || []) as string[]).includes(name),
       panelDefs = computed<EditorPanelDef[]>(() => [
         {id: 'structure', label: t('editorStructure'), icon: 'mdi-format-list-bulleted-type', side: 'left',
           render: () => editorReady.value ? <StructurePanel editor={editor.value} /> : null},
         ...(props.annotations ? [{id: 'annotations', label: t('annotTitle'), icon: 'mdi-comment-text-multiple-outline',
           side: 'right' as const, open: true, badge: () => annotCount.value,
           render: () => editorReady.value ? <AnnotationsPanel editor={editor.value}
-            onCount={(n: number) => (annotCount.value = n)} onReveal={() => panelsHost.value?.open('annotations')} /> : null}] : [])
+            onCount={(n: number) => (annotCount.value = n)} onReveal={() => panelsHost.value?.open('annotations')} /> : null}] : []),
+        // below: the footnotes, the citations of the text (their plugins on)
+        ...(hasPlugin('footnotes') ? [{id: 'notes', label: t('editorNotes'), icon: 'mdi-format-superscript', side: 'bottom' as const,
+          render: () => editorReady.value ? <NotesPanel editor={editor.value} /> : null,
+          actions: () => [{id: 'new', title: t('editorNoteNew'), icon: 'mdi-plus', iconOnly: true, attrs: {'data-notes-new': ''},
+            onClick: () => (editor.value?.storage as any)?.mdkitFootnotes?.open?.()}]}] : []),
+        ...(hasPlugin('citations') ? [{id: 'citations', label: t('editorCitations'), icon: 'mdi-format-quote-open', side: 'bottom' as const,
+          render: () => editorReady.value ? <CitationsPanel editor={editor.value} /> : null,
+          actions: () => [{id: 'new', title: t('editorCitationNew'), icon: 'mdi-plus', iconOnly: true, attrs: {'data-citations-new': ''},
+            onClick: () => (editor.value?.storage as any)?.citations?.open?.()}]}] : [])
       ]),
       // openHelp: the guide of the editor — in a panel of the host, else its
       // dialog

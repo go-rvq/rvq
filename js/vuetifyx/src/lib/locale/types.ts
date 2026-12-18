@@ -693,6 +693,26 @@ export interface VxMessages {
   editorStructure: string
   /** Editors of a text: the structure, no headings. */
   editorStructureNone: string
+  /** Editors of a text: the panel of the footnotes of the text. */
+  editorNotes: string
+  /** Editors of a text: the panel of the notes, none. */
+  editorNotesNone: string
+  /** Editors of a text: the panel of the notes, a new note. */
+  editorNoteNew: string
+  /** Editors of a text: a note, edited. */
+  editorNoteEdit: string
+  /** Editors of a text: a reference to a note that has no text. */
+  editorNoteNoText: string
+  /** Editors of a text: a note no reference in the text points at. */
+  editorNoteNoRef: string
+  /** Editors of a text: the panel of the citations of the text. */
+  editorCitations: string
+  /** Editors of a text: the panel of the citations, none. */
+  editorCitationsNone: string
+  /** Editors of a text: the panel of the citations, a new citation. */
+  editorCitationNew: string
+  /** Editors of a text: a citation, edited. */
+  editorCitationEdit: string
   /** The words of the text, in the footer of the editor. */
   editorWords: string
   /** The characters of the text, in the footer of the editor. */
