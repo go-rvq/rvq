@@ -110,3 +110,19 @@ func TestBudget(t *testing.T) {
 		t.Errorf("20 loops took %v (budget 100ms)", d)
 	}
 }
+
+// A formula that allocates beyond its quota is aborted: #VALUE!, at once.
+func TestAlloc(t *testing.T) {
+	start := time.Now()
+	res := sheet.Evaluate(&sheet.Table{Engine: New(), Cells: [][]string{
+		{`=len([0 for i in 0..1000000000])`, `=len(strings.join(["x" for i in 0..100000000], ""))`, `=len([i for i in 0..100])`},
+	}})
+	for c, want := range []string{sheet.ErrValue, sheet.ErrValue, "101"} {
+		if s := res.Values[0][c].String(); s != want {
+			t.Errorf("column %d: %q, want %q (%s)", c, s, want, res.Errors[[2]int{0, c}])
+		}
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
+}

@@ -14,11 +14,9 @@
 // e.g. =sum([r.valor * r.quantidade for r in rows]). A number is a float,
 // an empty cell nil. The builtins of gad given are a few — no files, no
 // standard input or output, no eval, no sleep —, and a formula is killed at
-// its deadline (Timeout), all of a table's at theirs (Budget).
-//
-// gad has no limit of the memory of a VM: a formula that makes a huge
-// array may take memory until it is killed. Give this style to who may
-// edit the content only.
+// its deadline (Timeout), all of a table's at theirs (Budget), and aborted
+// when it allocates more than its quota (MaxAlloc: gad's RunOpts.MaxAlloc,
+// gad-lang/gad#33).
 package sheetgad
 
 import (
@@ -35,6 +33,10 @@ import (
 // Timeout is how long a formula runs at most (killed after it: #VALUE!).
 const Timeout = 250 * time.Millisecond
 
+// MaxAlloc is the bytes a formula may allocate (gad's quota of allocation):
+// more, the formula aborted, #VALUE!.
+const MaxAlloc = 32 << 20
+
 // Budget is how long the formulas of a table run, all of them: once it is
 // spent, the formulas left are #VALUE!, not run.
 const Budget = 2 * time.Second
@@ -48,6 +50,9 @@ var allowed = []string{
 	"len", "int", "float", "str", "bool", "decimal", "number", "nil", "isNil", "isInt", "isFloat", "isStr",
 	"isBool", "isArray", "isDict", "isError", "contains", "keys", "values", "items", "map", "filter", "reduce",
 	"each", "sort", "sortReverse", "enumerate", "zip", "toArray", "typeName", "array", "dict", "copy",
+	// the ranges (0..n) and the namespace of the texts — no input nor
+	// output in them; their builtins of a size charged by the quota
+	"Range", "strings",
 	"strings.contains", "strings.hasPrefix", "strings.hasSuffix", "strings.index", "strings.join",
 	"strings.replace", "strings.split", "strings.title", "strings.toLower", "strings.toUpper", "strings.trim",
 	"strings.trimSpace", "strings.trimPrefix", "strings.trimSuffix", "strings.fields", "strings.count",
@@ -154,6 +159,7 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	timer := time.AfterFunc(timeout, vm.Kill)
 	ret, err := vm.RunOpts(&gad.RunOpts{
 		Args:     h.args(),
+		MaxAlloc: MaxAlloc,
 		StdIn:    strings.NewReader(""),
 		StdOut:   discard{},
 		StdErr:   discard{},
@@ -164,6 +170,10 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 		return *h.err
 	}
 	if err != nil {
+		if err == gad.ErrAllocLimit {
+			cx.Fail(fmt.Sprintf("sheetgad: the formula allocates more than %d bytes", MaxAlloc))
+			return sheet.ErrorOf(sheet.ErrValue)
+		}
 		cx.Fail(err.Error())
 		var ge *gad.Error
 		if errors.As(err, &ge) && ge.Name == gad.ErrZeroDivision.Name {
@@ -265,6 +275,10 @@ func (h *host) args() gad.Args {
 		if !ok {
 			return nil, fmt.Errorf("sheetgad: no column %q", c.Args.Get(0).ToString())
 		}
+		// the array of the column, charged before it is made
+		if !c.VM.Charge(int64(last-first+1) * 16) {
+			return nil, gad.ErrAllocLimit
+		}
 		out := gad.Array{}
 		for r := first; r <= last; r++ {
 			out = append(out, h.object(h.cx.Cell(r, ci)))
@@ -277,6 +291,9 @@ func (h *host) args() gad.Args {
 				return nil, fmt.Errorf("sheetgad: %s(ref)", name)
 			}
 			v, ok := h.cx.Ref(c.Args.Get(0).ToString())
+			if ok && v.Kind == sheet.Array && len(v.Rows) > 0 && !c.VM.Charge(int64(len(v.Rows)*len(v.Rows[0]))*16) {
+				return nil, gad.ErrAllocLimit
+			}
 			if !ok || name == "cell" && v.Kind == sheet.Array || name == "range" && v.Kind != sheet.Array {
 				return nil, fmt.Errorf("sheetgad: %s(%q)", name, c.Args.Get(0).ToString())
 			}
