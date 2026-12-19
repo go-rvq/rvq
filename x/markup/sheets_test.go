@@ -72,4 +72,17 @@ func TestSheets(t *testing.T) {
 	if out := Render(Rich, huge); !strings.Contains(out, "<p>7</p>") {
 		t.Errorf("huge: %s", out)
 	}
+	// a ragged grid: one row very wide, many narrow — its rectangle beyond
+	// the limit, not calculated
+	wide := `<table><tbody><tr>` + strings.Repeat(`<td colspan="1000">w</td>`, 200) + `</tr>` +
+		strings.Repeat(`<tr><td>n</td></tr>`, 300) + `<tr><td data-formula="=1+1"><p>9</p></td></tr></tbody></table>`
+	if out := Render(Rich, wide); !strings.Contains(out, "<p>9</p>") {
+		t.Errorf("ragged: not as written")
+	}
+	// more Sheets than MaxSheets: the others as written
+	one := "| a | b |\n| --- | --- |\n| 1 | <!--=A2+1--> |\n\n"
+	out = Render(Markdown, strings.Repeat(one, MaxSheets+2))
+	if n := strings.Count(out, "<td>2</td>"); n != MaxSheets {
+		t.Errorf("calculated %d Sheets, want %d", n, MaxSheets)
+	}
 }

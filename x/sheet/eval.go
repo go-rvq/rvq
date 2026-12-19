@@ -185,16 +185,22 @@ func Evaluate(t *Table) Result {
 			}
 		}
 	}
+	// the rectangle rows × width before anything is made of it: larger than
+	// MaxCells, each row only as wide as it is written, no formula calculated
+	e.tooLarge = len(t.Cells) > 0 && e.width > MaxCells/len(t.Cells)
 	e.vals = make([][]Value, len(t.Cells))
 	e.state = make([][]uint8, len(t.Cells))
 	for r := range t.Cells {
-		e.vals[r] = make([]Value, e.width)
-		e.state[r] = make([]uint8, e.width)
+		w := e.width
+		if e.tooLarge {
+			w = len(t.Cells[r])
+		}
+		e.vals[r] = make([]Value, w)
+		e.state[r] = make([]uint8, w)
 	}
-	e.tooLarge = len(t.Cells)*e.width > MaxCells
 	e.work = MaxWork
 	for r := range t.Cells {
-		for c := 0; c < e.width; c++ {
+		for c := 0; c < len(e.vals[r]); c++ {
 			e.cell(r, c)
 		}
 	}
@@ -216,7 +222,7 @@ func (e *evaluator) raw(r, c int) string {
 
 // cell is the value of the cell (r, c), calculated once.
 func (e *evaluator) cell(r, c int) Value {
-	if r < 0 || c < 0 || r >= len(e.t.Cells) || c >= e.width {
+	if r < 0 || c < 0 || r >= len(e.t.Cells) || c >= len(e.vals[r]) {
 		return Value{}
 	}
 	switch e.state[r][c] {

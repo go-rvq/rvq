@@ -52,11 +52,19 @@ var sheetNow = time.Now
 // they must be; the formulas and options out. HTML with none, as it is.
 func Sheets(html string) string { return sheets(html) }
 
+// MaxSheets is the most Sheets of a text calculated here, and SheetsTime
+// the time they take, all of them: the others drawn as written.
+const (
+	MaxSheets  = 16
+	SheetsTime = 3 * time.Second
+)
+
 // sheets draws the Sheets of html (made of a text, before the policy).
 func sheets(html string) string {
 	if !strings.Contains(html, "<!--=") && !strings.Contains(html, "data-formula") {
 		return html
 	}
+	calculated, deadline := 0, time.Now().Add(SheetsTime)
 	return sheetTableRe.ReplaceAllStringFunc(html, func(m string) string {
 		g := sheetTableRe.FindStringSubmatch(m)
 		opts, tableAttrs, inner := g[2]+" "+g[3], g[3], g[4]
@@ -71,7 +79,8 @@ func sheets(html string) string {
 			return m
 		}
 		o := sheetOptions(opts)
-		if !o.pinned && sheetMustCalc(formulas) {
+		if !o.pinned && sheetMustCalc(formulas) && calculated < MaxSheets && time.Now().Before(deadline) {
+			calculated++
 			sheetCalc(cells, grid, header, o)
 		}
 		// the values in place of the cells' texts (from the end: the indexes
@@ -187,6 +196,15 @@ func sheetGrid(inner string) (cells []*sheetCell, grid [][]string, header bool) 
 		if r == 0 {
 			header = any && allTh
 		}
+	}
+	// the rectangle calculated (rows × the widest), not only the positions
+	// taken: larger than sheet.MaxCells, not a Sheet calculated here
+	width := 0
+	for _, row := range grid {
+		width = max(width, len(row))
+	}
+	if len(grid) > 0 && width > sheet.MaxCells/len(grid) {
+		return nil, nil, false
 	}
 	return
 }

@@ -321,3 +321,16 @@ func TestWork(t *testing.T) {
 		t.Errorf("spend")
 	}
 }
+
+// A ragged table whose rectangle is beyond MaxCells: each row only as wide
+// as written, no formula calculated (nothing of the rectangle made).
+func TestRagged(t *testing.T) {
+	cells := [][]string{make([]string, MaxCells/2)}
+	for i := 0; i < 100; i++ {
+		cells = append(cells, []string{"=1+1"})
+	}
+	res := Evaluate(&Table{Cells: cells})
+	if len(res.Values[1]) != 1 || res.Values[1][0].String() != ErrValue {
+		t.Errorf("ragged: %d %q", len(res.Values[1]), res.Values[1][0].String())
+	}
+}
