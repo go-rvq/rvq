@@ -47,6 +47,11 @@ type sheetCell struct {
 // sheetNow is the clock of the Sheets calculated here (TODAY): tests set it.
 var sheetNow = time.Now
 
+// Sheets draws the Sheets of html — a page drawn of rich texts by other
+// means than Render (a site's templates) —: their values, calculated when
+// they must be; the formulas and options out. HTML with none, as it is.
+func Sheets(html string) string { return sheets(html) }
+
 // sheets draws the Sheets of html (made of a text, before the policy).
 func sheets(html string) string {
 	if !strings.Contains(html, "<!--=") && !strings.Contains(html, "data-formula") {
