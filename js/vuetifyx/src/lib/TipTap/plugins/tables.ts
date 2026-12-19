@@ -10,6 +10,21 @@ import type {TiptapPlugin} from './index'
 // oneOf is v when it is one of values, else null.
 const oneOf = (v: string | null, values: string[]) => (v && values.includes(v.toLowerCase()) ? v.toLowerCase() : null)
 
+// dataAttrs are the attributes data-<name> kept by a node as they are (a
+// name with no value: '').
+function dataAttrs(names: string[]) {
+  const out: Record<string, any> = {}
+  for (const n of names) {
+    const key = 'sheet' + n[0].toUpperCase() + n.slice(1)
+    out[key] = {
+      default: null,
+      parseHTML: (el: HTMLElement) => el.getAttribute('data-' + n),
+      renderHTML: (attrs: any) => (attrs[key] == null ? {} : {['data-' + n]: attrs[key]})
+    }
+  }
+  return out
+}
+
 export const TableBuilderButton = Extension.create({
   name: 'mdkitTables',
   // the layout of a table (the builder's): fluid, or not and placed — its
@@ -22,8 +37,15 @@ export const TableBuilderButton = Extension.create({
           default: null,
           parseHTML: (el: HTMLElement) => (el.getAttribute('class') || '').split(/\s+/).filter((c) => /^mdkit-(fit|left|center|right)$/.test(c)).join(' ') || null,
           renderHTML: (attrs: any) => (attrs.mdkitLayout ? {class: attrs.mdkitLayout} : {})
-        }
+        },
+        // a Sheet's options (go-rvq/rvq#37): the style of its formulas, its
+        // name, the internal names of its columns, its data fixed
+        ...dataAttrs(['formulas', 'name', 'cols', 'pinned'])
       }
+    }, {
+      // a Sheet's formula: on its cell, its value the cell's text
+      types: ['tableCell', 'tableHeader'],
+      attributes: dataAttrs(['formula'])
     }, {
       // where the content of a cell goes: across (align) and up and down
       // (valign) — the attributes of the HTML the server keeps; a style

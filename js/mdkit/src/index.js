@@ -63,3 +63,4 @@ export function install(app, { prefix = 'mdkit' } = {}) {
 }
 export { inlineHTML } from './rich-cells.js'
 export { notify } from './notify.js'
+export { loadSheet } from './sheet-engine.js'

@@ -226,3 +226,65 @@ test('clipboard: a spreadsheet\'s HTML (Excel) or its text; pasted from a cell, 
   expect(t.halign.length).toBe(3)
   expect(t.widths.length).toBe(4)
 })
+
+// The formulas (go-rvq/rvq#37): a cell of = is one, its value apart; in GFM
+// <!--=formula-->value and the options in a comment before the table; in
+// HTML and in the rich text editor's, data-formula and the table's data-*.
+const withFormulas = () => {
+  const t = T.create(3, 2)
+  t.cells = [['valor', 'qtd'], ['10', '2'], ['=SUM(T[valor])', '=B2*2']]
+  t.values[2] = ['10', '4']
+  return t
+}
+
+test('formulas in GFM: the comment, the value; read back', () => {
+  const t = withFormulas()
+  const md = T.toMarkdown(t)
+  expect(md).toBe('| valor | qtd |\n| --- | --- |\n| 10 | 2 |\n| <!--=SUM(T[valor])-->10 | <!--=B2*2-->4 |')
+  const back = T.fromMarkdown(md.split('\n'))
+  expect(back.cells).toEqual(t.cells)
+  expect(back.values[2]).toEqual(['10', '4'])
+  expect(T.hasFormulas(back)).toBe(true)
+  expect(T.valueAt(back, 2, 1)).toBe('4')
+})
+
+test('formulas: the options in the comment before the table; tableAt reads them', () => {
+  const t = withFormulas()
+  Object.assign(t, { formulas: 'gad', name: 'Vendas', colNames: ['v', 'q'], pinned: true })
+  t.cells[2][1] = '=x-->y'
+  const md = T.toMarkdown(t)
+  const lines = ('texto\n\n' + md + '\n\nfim').split('\n')
+  expect(lines[2]).toBe('<!--table formulas=gad name=Vendas cols=v,q pinned-->')
+  const at = T.tableAt(lines, 5)
+  expect(at.from).toBe(2)
+  expect(at.table).toMatchObject({ formulas: 'gad', name: 'Vendas', colNames: ['v', 'q'], pinned: true })
+  expect(at.table.cells[2][1]).toBe('=x-->y')
+})
+
+test('formulas in HTML and in the rich text editor: data-formula, the table data-*', () => {
+  const t = withFormulas()
+  t.merges = [{ r: 0, c: 0, rs: 1, cs: 2 }] // HTML: a merge
+  t.name = 'T2'
+  const html = T.toHTML(t)
+  expect(html).toContain('<table data-name="T2">')
+  expect(html).toContain('<td data-formula="=SUM(T[valor])">10</td>')
+  const back = T.fromHTML(html)
+  expect(back.cells[2]).toEqual(['=SUM(T[valor])', '=B2*2'])
+  expect(back.values[2]).toEqual(['10', '4'])
+  expect(back.name).toBe('T2')
+  const rich = T.toRichHTML(withFormulas(), (s) => s)
+  expect(rich).toContain('data-formula="=B2*2"><p>4</p>')
+})
+
+test('formulas: rows and columns put or taken out keep their values; mapFormulas', () => {
+  const t = withFormulas()
+  T.insertRow(t, 1)
+  expect(t.values[3]).toEqual(['10', '4'])
+  T.insertCol(t, 0)
+  expect(t.values[3]).toEqual(['', '10', '4'])
+  expect(t.colNames.length).toBe(3)
+  T.mapFormulas(t, (s) => s.replace('B2', 'C3'))
+  expect(t.cells[3][2]).toBe('=C3*2')
+  expect(T.isFormula('=')).toBe(false)
+  expect(T.isFormula(' =A1')).toBe(true)
+})

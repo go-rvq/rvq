@@ -1,6 +1,7 @@
 package vendor
 
 import (
+	"bytes"
 	"crypto/sha512"
 	"encoding/base64"
 	"io/fs"
@@ -30,7 +31,10 @@ func TestCopies(t *testing.T) {
 			}
 		}
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, a.URL(), nil))
+		// as a browser asks (a copy kept gzip served as it is)
+		req := httptest.NewRequest(http.MethodGet, a.URL(), nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		h.ServeHTTP(w, req)
 		if w.Code != 200 || w.Body.Len() != len(b) {
 			t.Errorf("%s: served %d (%d bytes)", a.Name, w.Code, w.Body.Len())
 		}
@@ -92,5 +96,38 @@ func TestTags(t *testing.T) {
 	}
 	if !strings.HasPrefix(Bootstrap, "<script>") || !strings.Contains(Bootstrap, "when:function") {
 		t.Error("the bootstrap")
+	}
+}
+
+// The wasm of the Sheets: kept gzip, served so to a client that takes it
+// (application/wasm), decompressed to one that does not; wasm_exec.js as
+// it is; their versions of their content.
+func TestSheetWasm(t *testing.T) {
+	h := Handler()
+	get := func(path, enc string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		if enc != "" {
+			r.Header.Set("Accept-Encoding", enc)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	w := get(SheetWasm.URL(), "gzip, br")
+	if w.Code != 200 || w.Header().Get("Content-Encoding") != "gzip" || w.Header().Get("Content-Type") != "application/wasm" {
+		t.Fatalf("gzip: %d %v", w.Code, w.Header())
+	}
+	gz := w.Body.Len()
+	w = get(SheetWasm.URL(), "")
+	if w.Code != 200 || w.Header().Get("Content-Encoding") != "" || w.Body.Len() <= gz || !bytes.HasPrefix(w.Body.Bytes(), []byte("\x00asm")) {
+		t.Fatalf("plain: %d %v %d", w.Code, w.Header(), w.Body.Len())
+	}
+	if w := get(SheetExec.URL(), ""); w.Code != 200 || !strings.Contains(w.Body.String(), "Go") {
+		t.Fatalf("wasm_exec.js: %d", w.Code)
+	}
+	for _, a := range []*Asset{SheetExec, SheetWasm, SheetGadWasm} {
+		if a.Version == "" || !strings.Contains(a.URL(), "?v=") {
+			t.Errorf("%s: no version", a.Name)
+		}
 	}
 }

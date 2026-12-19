@@ -15,7 +15,18 @@
 // align) and up and down (valign: top, middle, bottom); with any, HTML (align,
 // valign on the cell).
 //
-//	{ rows, cols, cells: [[text]], merges: [{ r, c, rs, cs }], header, aligns: ['' | 'left' | 'center' | 'right'], widths: ['' | '120' | '25%'], fluid, position: 'left' | 'center' | 'right', halign: [['' | 'left' | 'center' | 'right']], valign: [['' | 'top' | 'middle' | 'bottom']] }
+// Its formulas (go-rvq/rvq#37): a cell whose text begins with = is one (the
+// style of all of them, formulas: 'sheet' — Excel's — or 'gad'), its value
+// calculated in values (the text the cell shows, kept beside the formula:
+// the page drawn of it); name the table's (T when empty), colNames the
+// internal names of the columns (over the header's), pinned its values fixed
+// (never calculated again). In GFM a formula cell is <!--=formula-->value, the
+// options not the defaults a comment on the line before the table
+// (<!--table formulas=gad name=Vendas cols=valor,qtd pinned-->); in HTML,
+// data-formula on the cell, data-formulas, data-name, data-cols, data-pinned
+// on the table.
+//
+//	{ rows, cols, cells: [[text]], merges: [{ r, c, rs, cs }], header, aligns: ['' | 'left' | 'center' | 'right'], widths: ['' | '120' | '25%'], fluid, position: 'left' | 'center' | 'right', halign: [['' | 'left' | 'center' | 'right']], valign: [['' | 'top' | 'middle' | 'bottom']], formulas: 'sheet' | 'gad', name, colNames: [name], pinned, values: [[text]] }
 
 // create is a table of rows × cols, empty, its first row the header.
 export function create(rows = 3, cols = 3) {
@@ -24,6 +35,7 @@ export function create(rows = 3, cols = 3) {
     cells: Array.from({ length: rows }, () => Array(cols).fill('')),
     merges: [], header: true, aligns: Array(cols).fill(''), widths: Array(cols).fill(''),
     fluid: true, position: 'left', halign: grid(rows, cols), valign: grid(rows, cols),
+    formulas: 'sheet', name: '', colNames: Array(cols).fill(''), pinned: false, values: grid(rows, cols),
   }
 }
 
@@ -53,6 +65,11 @@ export function normalize(t) {
   const fitGrid = (g) => Array.from({ length: t.rows }, (_, r) => fit(g && g[r]))
   t.halign = fitGrid(t.halign)
   t.valign = fitGrid(t.valign)
+  t.values = fitGrid(t.values)
+  t.colNames = fit(t.colNames)
+  if (t.formulas !== 'gad') t.formulas = 'sheet'
+  t.name = t.name || ''
+  t.pinned = !!t.pinned
   if (t.fluid === undefined) t.fluid = true
   if (!positions.includes(t.position)) t.position = 'left'
   return t
@@ -83,6 +100,7 @@ export function insertRow(t, at) {
   t.cells.splice(at, 0, Array(t.cols).fill(''))
   t.halign.splice(at, 0, Array(t.cols).fill(''))
   t.valign.splice(at, 0, Array(t.cols).fill(''))
+  if (t.values) t.values.splice(at, 0, Array(t.cols).fill(''))
   for (const m of t.merges) {
     if (m.r >= at) m.r++
     else if (at < m.r + m.rs) m.rs++
@@ -102,6 +120,7 @@ export function removeRow(t, at) {
   t.cells.splice(at, 1)
   t.halign.splice(at, 1)
   t.valign.splice(at, 1)
+  if (t.values) t.values.splice(at, 1)
   for (const m of t.merges) {
     if (m.r > at) m.r--
     else if (at < m.r + m.rs) m.rs--
@@ -112,7 +131,8 @@ export function removeRow(t, at) {
 
 // insertCol puts an empty column at the index at (0..cols).
 export function insertCol(t, at) {
-  for (const row of [...t.cells, ...t.halign, ...t.valign]) row.splice(at, 0, '')
+  for (const row of [...t.cells, ...t.halign, ...t.valign, ...(t.values || [])]) row.splice(at, 0, '')
+  if (t.colNames) t.colNames.splice(at, 0, '')
   t.aligns.splice(at, 0, '')
   t.widths.splice(at, 0, '')
   for (const m of t.merges) {
@@ -130,7 +150,8 @@ export function removeCol(t, at) {
       for (const g of [t.cells, t.halign, t.valign]) g[m.r][at + 1] = g[m.r][at]
     }
   }
-  for (const row of [...t.cells, ...t.halign, ...t.valign]) row.splice(at, 1)
+  for (const row of [...t.cells, ...t.halign, ...t.valign, ...(t.values || [])]) row.splice(at, 1)
+  if (t.colNames) t.colNames.splice(at, 1)
   t.aligns.splice(at, 1)
   t.widths.splice(at, 1)
   for (const m of t.merges) {
@@ -204,6 +225,68 @@ export const cellAlign = (t, r, c) => (t.halign && t.halign[r] && t.halign[r][c]
 // default).
 export const cellVAlign = (t, r, c) => (t.valign && t.valign[r] && t.valign[r][c]) || ''
 
+// isFormula says the text of a cell is a formula (= first, more after it).
+export const isFormula = (s) => /^\s*=\s*\S/.test(String(s || ''))
+
+// hasFormulas says the table has a formula.
+export const hasFormulas = (t) => t.cells.some((row) => row.some(isFormula))
+
+// valueAt is what the cell (r, c) shows: a formula's value, else its text.
+export const valueAt = (t, r, c) => (isFormula(t.cells[r][c]) ? (t.values && t.values[r] && t.values[r][c]) || '' : t.cells[r][c])
+
+// mapFormulas gives each formula of the table to f (its text, = first: its
+// new text) — the references moved after rows or columns put or taken out,
+// a column renamed.
+export function mapFormulas(t, f) {
+  t.cells = t.cells.map((row) => row.map((s) => (isFormula(s) ? f(s) : s)))
+  return t
+}
+
+// the comment of a formula: --> in it made --&gt; (a comment ends there)
+const commentOf = (src) => '<!--' + String(src).trim().replace(/-->/g, '--&gt;') + '-->'
+const fromComment = (s) => s.replace(/--&gt;/g, '-->')
+// formulaCellRe is a cell of GFM that is a formula: <!--=formula-->value
+const formulaCellRe = /^\s*<!--(=[\s\S]*?)-->([\s\S]*)$/
+
+// optionsOf are the table's options not the defaults, as the attributes of
+// its comment (or of its HTML): formulas, name, cols, pinned.
+function optionsOf(t) {
+  const o = {}
+  if (t.formulas === 'gad') o.formulas = 'gad'
+  if (t.name) o.name = t.name
+  if ((t.colNames || []).some((n) => n)) o.cols = t.colNames.join(',')
+  if (t.pinned) o.pinned = ''
+  return o
+}
+
+// optionsComment is the comment of the table's options (on the line before
+// it); '' none.
+export function optionsComment(t) {
+  const o = optionsOf(t)
+  const parts = Object.entries(o).map(([k, v]) => (v === '' ? k : k + '=' + String(v).replace(/\s+/g, '')))
+  return parts.length ? '<!--table ' + parts.join(' ') + '-->' : ''
+}
+
+// optionsCommentRe is the line of the comment of a table's options.
+export const optionsCommentRe = /^\s*<!--table\b([^]*?)-->\s*$/
+
+// readOptions gives t the options of the attributes of its comment or HTML
+// (a text of k=v and k).
+export function readOptions(t, text) {
+  const get = (k) => {
+    const m = new RegExp('(?:^|\\s)(?:data-)?' + k + '(?:\\s*=\\s*"?([^"\\s>]*)"?)?(?=\\s|$|>)', 'i').exec(text || '')
+    return m ? (m[1] ?? '') : null
+  }
+  const f = get('formulas')
+  if (f === 'gad') t.formulas = 'gad'
+  const n = get('name')
+  if (n) t.name = n
+  const cols = get('cols')
+  if (cols) t.colNames = Array.from({ length: t.cols }, (_, i) => cols.split(',')[i] || '')
+  if (get('pinned') !== null) t.pinned = true
+  return t
+}
+
 // pipeCell is a cell of a line of GFM: its pipes escaped, its lines broken
 // by <br>
 const pipeCell = (s) => ' ' + (s || '').trim().replace(/\|/g, '\\|').replace(/[ \t]*\n[ \t]*/g, '<br>') + ' '
@@ -214,9 +297,20 @@ const markdownRe = /[*_`~[\]!\\#<>\n]|^\s*([-+]|\d+\.)\s/
 // toMarkdown is the table as its text: GFM, when it can be; else HTML.
 export function toMarkdown(t) {
   if (!gfm(t)) return toHTML(t)
-  const line = (cells) => '|' + cells.map(pipeCell).join('|') + '|'
-  return [line(t.cells[0]), '|' + t.aligns.map((a) => ' ' + delimiter[a || ''] + ' ').join('|') + '|',
-    ...t.cells.slice(1).map(line)].join('\n')
+  // a formula: its comment, then its value
+  const text = (r, c) => (isFormula(t.cells[r][c]) ? commentOf(t.cells[r][c]) + valueAt(t, r, c) : t.cells[r][c])
+  const line = (r) => '|' + t.cells[r].map((_, c) => pipeCell(text(r, c))).join('|') + '|'
+  const opts = optionsComment(t)
+  return [...(opts ? [opts] : []), line(0), '|' + t.aligns.map((a) => ' ' + delimiter[a || ''] + ' ').join('|') + '|',
+    ...t.cells.slice(1).map((_, i) => line(i + 1))].join('\n')
+}
+
+// escAttr is a text as the value of an attribute of HTML.
+const escAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// tableAttrs are the attributes of the table's options (data-*).
+function tableAttrs(t) {
+  return Object.entries(optionsOf(t)).map(([k, v]) => (v === '' ? ` data-${k}` : ` data-${k}="${escAttr(v)}"`)).join('')
 }
 
 // toHTML is the table as HTML: its header (thead, th), its merged cells
@@ -226,7 +320,7 @@ export function toMarkdown(t) {
 export function toHTML(t) {
   const widths = t.widths || []
   const cls = tableClass(t)
-  const out = ['<table' + (cls ? ` class="${cls}"` : '') + (percent(t) && !cls ? ' width="100%"' : '') + '>']
+  const out = ['<table' + (cls ? ` class="${cls}"` : '') + (percent(t) && !cls ? ' width="100%"' : '') + tableAttrs(t) + '>']
   // the widths of the columns
   if (widths.some((w) => w)) {
     out.push('<colgroup>' + Array.from({ length: t.cols }, (_, c) => (widths[c] ? `<col width="${widths[c]}">` : '<col>')).join('') + '</colgroup>')
@@ -241,9 +335,11 @@ export function toHTML(t) {
       if (m && m.rs > 1) attrs += ` rowspan="${m.rs}"`
       if (cellAlign(t, r, c)) attrs += ` align="${cellAlign(t, r, c)}"`
       if (cellVAlign(t, r, c)) attrs += ` valign="${cellVAlign(t, r, c)}"`
+      // a formula: in data-formula, its value the cell's text
+      if (isFormula(t.cells[r][c])) attrs += ` data-formula="${escAttr(t.cells[r][c].trim())}"`
       // its Markdown between blank lines: read as Markdown within the HTML
       // (CommonMark: a block of HTML ends at a blank line); plain text, as it is
-      const text = (t.cells[r][c] || '').trim()
+      const text = String(valueAt(t, r, c) || '').trim()
       cells.push(markdownRe.test(text) ? `<${tag}${attrs}>\n\n${text}\n\n</${tag}>` : `<${tag}${attrs}>${text}</${tag}>`)
     }
     return '<tr>' + cells.join('') + '</tr>'
@@ -298,9 +394,19 @@ export function fromMarkdown(lines) {
   const fit = (cells) => Array.from({ length: cols }, (_, i) => cells[i] || '')
   const br = (cells) => cells.map((x) => x.replace(/<br\s*\/?>/gi, '\n'))
   const cells = [head, ...lines.slice(2).map(splitRow)].map(fit).map(br)
+  // a formula cell: its formula the cell's text, its value apart
+  const values = grid(cells.length, cols)
+  cells.forEach((row, r) => row.forEach((x, c) => {
+    const m = formulaCellRe.exec(x)
+    if (m) {
+      row[c] = fromComment(m[1])
+      values[r][c] = m[2].trim()
+    }
+  }))
   return {
     rows: cells.length, cols, cells, merges: [], header: true, aligns, widths: Array(cols).fill(''), fluid: true, position: 'left',
     halign: grid(cells.length, cols), valign: grid(cells.length, cols),
+    formulas: 'sheet', name: '', colNames: Array(cols).fill(''), pinned: false, values,
   }
 }
 
@@ -337,6 +443,7 @@ export function fromHTML(html) {
   const merges = []
   const hs = []
   const vs = []
+  const formulas = []
   let header = false
   rowsHTML.forEach((rowHTML, r) => {
     grid[r] = grid[r] || []
@@ -350,6 +457,8 @@ export function fromHTML(html) {
       const rs = num('rowspan')
       const align = (/(?:\balign\s*=\s*"?|text-align\s*:\s*)(left|center|right)/i.exec(attrs) || [])[1] || ''
       const valign = (/(?:\bvalign\s*=\s*"?|vertical-align\s*:\s*)(top|middle|bottom)/i.exec(attrs) || [])[1] || ''
+      const fm = /\bdata-formula\s*=\s*"([^"]*)"/i.exec(attrs)
+      if (fm) formulas.push({ r, c, f: decode(fm[1]) })
       hs.push({ r, c, a: align.toLowerCase() })
       vs.push({ r, c, a: valign.toLowerCase() })
       for (let i = 0; i < rs; i++) {
@@ -389,13 +498,21 @@ export function fromHTML(html) {
   const valign = Array.from({ length: rows }, () => Array(cols).fill(''))
   for (const h of hs) if (h.a !== aligns[h.c]) halign[h.r][h.c] = h.a || 'left'
   for (const v of vs) valign[v.r][v.c] = v.a
-  return {
+  // the formulas: the cell's text, its value apart
+  const values = Array.from({ length: rows }, () => Array(cols).fill(''))
+  for (const f of formulas) {
+    values[f.r][f.c] = cells[f.r][f.c]
+    cells[f.r][f.c] = f.f
+  }
+  const t = {
     ...layoutOf((/<table\b[^>]*\bclass\s*=\s*"([^"]*)"/i.exec(html) || [])[1]),
     rows, cols, cells, merges, header,
     aligns,
     widths: Array.from({ length: cols }, (_, i) => widths[i] || ''),
     halign, valign,
+    formulas: 'sheet', name: '', colNames: Array(cols).fill(''), pinned: false, values,
   }
+  return readOptions(t, (/<table\b([^>]*)>/i.exec(html) || [])[1] || '')
 }
 
 // tableAt is the table of the lines around the line at (an index): its first
@@ -420,7 +537,13 @@ export function tableAt(lines, at) {
   while (isRow(lines[from - 1])) from--
   while (isRow(lines[to + 1])) to++
   const t = fromMarkdown(lines.slice(from, to + 1))
-  return t ? { from, to, table: t } : null
+  if (!t) return null
+  // its options: the comment on the line before it
+  if (from > 0 && optionsCommentRe.test(lines[from - 1])) {
+    readOptions(t, optionsCommentRe.exec(lines[from - 1])[1])
+    from--
+  }
+  return { from, to, table: t }
 }
 
 // toRichHTML is the table as the rich text editor's (tiptap) HTML: its cells'
@@ -446,13 +569,14 @@ export function toRichHTML(t, inline) {
       if (cw.some((w) => w)) attrs += ` colwidth="${esc(cw.map((w) => w || '0').join(','))}"`
       if (cellAlign(t, r, c)) attrs += ` align="${cellAlign(t, r, c)}"`
       if (cellVAlign(t, r, c)) attrs += ` valign="${cellVAlign(t, r, c)}"`
-      const lines = String(t.cells[r][c] || '').split('\n').map((l) => inline(l)).join('<br>')
+      if (isFormula(t.cells[r][c])) attrs += ` data-formula="${escAttr(t.cells[r][c].trim())}"`
+      const lines = String(valueAt(t, r, c) || '').split('\n').map((l) => inline(l)).join('<br>')
       cells.push(`<${tag}${attrs}><p>${lines}</p></${tag}>`)
     }
     rows.push('<tr>' + cells.join('') + '</tr>')
   }
   const cls = tableClass(t)
-  return '<table' + (cls ? ` class="${cls}"` : '') + '><tbody>' + rows.join('') + '</tbody></table>'
+  return '<table' + (cls ? ` class="${cls}"` : '') + tableAttrs(t) + '><tbody>' + rows.join('') + '</tbody></table>'
 }
 
 // separators are the separators of columns of a CSV a paste may have, the

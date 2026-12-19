@@ -403,6 +403,28 @@ export interface VxMessages {
   mdkitRichSizeOriginal: string
   /** Editors of a text (mdkit), table: title. */
   mdkitTableTitle: string
+  /** The table builder: the menu of the Sheet: a table of formulas. */
+  mdkitTableSheet: string
+  /** The table builder: the style of the formulas of a Sheet. */
+  mdkitTableSheetStyle: string
+  /** The table builder: the style of formulas of a spreadsheet (Excel). */
+  mdkitTableSheetStyleSheet: string
+  /** The table builder: the style of formulas of gad. */
+  mdkitTableSheetStyleGad: string
+  /** The table builder: the name of a Sheet in its formulas (T[col]). */
+  mdkitTableSheetName: string
+  /** The table builder: the names of the columns in the formulas. */
+  mdkitTableSheetCols: string
+  /** The table builder: fix the values of a Sheet (never calculated again). */
+  mdkitTableSheetPin: string
+  /** The table builder: calculate a fixed Sheet once more. */
+  mdkitTableSheetRefresh: string
+  /** The table builder: calculate a Sheet again as it changes. */
+  mdkitTableSheetUnpin: string
+  /** The table builder: the placeholder of the bar of the formula. */
+  mdkitTableSheetFx: string
+  /** The table builder: the calculation of a Sheet not loaded. */
+  mdkitTableSheetFailed: string
   /** Editors of a text (mdkit), table: rowAbove. */
   mdkitTableRowAbove: string
   /** Editors of a text (mdkit), table: rowBelow. */

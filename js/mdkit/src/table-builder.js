@@ -20,11 +20,22 @@
 // editor's: a menu of modes, the sheet alone, side by side — a line between,
 // their vertical scrolls together —, the preview alone. Done,
 // the table's text (table-model toMarkdown: GFM, else HTML) given to done.
+//
+// A Sheet (go-rvq/rvq#37): a cell of = is a formula — Excel's style, or
+// gad's (the Sheet's menu) —, calculated in the browser by rvq's x/sheet
+// (the wasm loaded the first time a Sheet asks it: the builder's loading on
+// while it comes; sheet-engine.js): the cell shows its value, its formula
+// while it is written, and the bar of the formula above the sheet; rows and
+// columns put or taken out move the references of the formulas, a column of
+// the header renamed renames it in them; its values written beside the
+// formulas (the page drawn of them), or fixed (📌: never calculated again,
+// ⟳ calculated once more, ✕ released).
 // Its words: `words` (the page's, the config's) and `barWords`
 // (the rich text editor's: bold, italic, …).
 import * as T from './table-model.js'
 import { config, wordsOf } from './config.js'
 import { dialogOf, formMixin, panelOf } from './shell.js'
+import { loadSheet } from './sheet-engine.js'
 
 const letters = (n) => {
   let s = ''
@@ -60,6 +71,11 @@ function style() {
     '.htb-group:last-child{border-right:0}' +
     '.htb-mini{border-collapse:collapse;font-size:.8125rem}' +
     '.htb-mini td{border:1px solid #e5e7eb;padding:.15rem .4rem;white-space:pre-wrap;max-width:12rem;overflow:hidden;text-overflow:ellipsis}' +
+    '.htb-fx{display:flex;align-items:center;gap:.4rem;padding:.25rem .75rem;border-top:1px solid #e5e7eb}' +
+    '.htb-fx-ref{min-width:3rem;font-size:.75rem;color:#6b7280;font-weight:600}' +
+    '.htb-fx-input{flex:1;border:1px solid #d1d5db;border-radius:4px;padding:.2rem .5rem;font:inherit;font-family:monospace;outline:0}' +
+    '.htb-grid td.htb-formula textarea{color:#1d4ed8}' +
+    '.htb-grid td.htb-error textarea{color:#dc2626}' +
     '.htb-grid textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;padding:.35rem .5rem;font:inherit;line-height:1.4;min-height:2.1rem;user-select:text}'
   document.head.append(st)
 }
@@ -80,12 +96,18 @@ export const TableBuilderForm = {
     footnote: { type: Function, default: null },
     // render, when there is a preview: the HTML of a text (a promise)
     render: { type: Function, default: null },
+    // sheet is the engine of the Sheets of a style (a promise): the wasm of
+    // the page, loaded on demand
+    sheet: { type: Function, default: (style) => loadSheet(style) },
   },
   data: () => ({
     editing: false, t: T.create(), sel: { r1: 0, c1: 0, r2: 0, c2: 0 },
     anchor: { r: 0, c: 0 }, dragging: false, cell: null,
     mode: 'sheet', previewHTML: '', following: null, unit: 'px', resizing: null, expanded: false,
     pasting: false, pasteText: '', pasteHTML: '', sep: '', sepOther: '', pasteMode: 'replace',
+    // the Sheet: its engine (of its style), loading it, its failure, why
+    // each formula failed ("r,c"), the cell being written
+    engine: null, engineStyle: '', sheetLoading: false, sheetError: '', errors: {}, writing: null,
   }),
   computed: {
     // the window's: its size (rows × columns), Expand (the dialog to the
@@ -187,6 +209,22 @@ export const TableBuilderForm = {
     // columns says whole columns are chosen (their letters): the alignment
     // of the columns, not of their cells
     columns() { return this.sel.r1 === 0 && this.sel.r2 === this.t.rows - 1 && this.t.rows > 1 },
+    // the Sheet: it has formulas; what its calculation depends on
+    isSheet() { return T.hasFormulas(this.t) },
+    calcKey() {
+      const t = this.t
+      return JSON.stringify([t.cells, t.header, t.name, t.colNames, t.formulas, t.pinned])
+    },
+    // the cell of the bar of the formula: the first chosen, its reference
+    fxRef() { return this.letter(this.sel.c1) + (this.sel.r1 + 1) },
+    fxText: {
+      get() { return (this.t.cells[this.sel.r1] || [])[this.sel.c1] || '' },
+      set(v) { this.setCell(this.sel.r1, this.sel.c1, v) },
+    },
+    styles() {
+      const w = this.words
+      return [{ value: 'sheet', title: w.sheetStyleSheet || 'Spreadsheet' }, { value: 'gad', title: w.sheetStyleGad || 'Gad' }]
+    },
   },
   template: `
 <div data-table-form>
@@ -237,6 +275,34 @@ export const TableBuilderForm = {
     </div>
     <div class="htb-group">
       <v-btn icon="mdi-page-layout-header" size="small" variant="text" :active="t.header" data-table-header @click="t.header = !t.header"><v-icon icon="mdi-page-layout-header"></v-icon><v-tooltip activator="parent" location="top" :text="words.header || 'Header row'"></v-tooltip></v-btn>
+      <v-menu :close-on-content-click="false" location="bottom">
+        <template #activator="{ props }">
+          <v-btn v-bind="props" icon="mdi-function-variant" size="small" variant="text" :active="isSheet" data-table-sheet><v-icon icon="mdi-function-variant"></v-icon><v-tooltip
+            activator="parent" location="top" :text="words.sheet || 'Sheet'"></v-tooltip></v-btn>
+        </template>
+        <v-card min-width="320" class="pa-3" data-table-sheet-menu>
+          <div class="text-subtitle-2 mb-2">{{ words.sheet || 'Sheet' }}</div>
+          <div class="text-caption text-medium-emphasis mb-1">{{ words.sheetStyle || 'Formulas' }}</div>
+          <v-btn-toggle :model-value="t.formulas" density="compact" variant="outlined" mandatory divided class="mb-3"
+            @update:model-value="(v) => (t.formulas = v)" data-table-sheet-style>
+            <v-btn v-for="o in styles" :key="o.value" :value="o.value" size="small" :data-table-sheet-style-value="o.value">{{ o.title }}</v-btn>
+          </v-btn-toggle>
+          <v-text-field v-model="t.name" :label="words.sheetName || 'Name of the Sheet'" placeholder="T" density="compact" variant="outlined"
+            hide-details class="mb-3" data-table-sheet-name></v-text-field>
+          <div class="text-caption text-medium-emphasis mb-1">{{ words.sheetCols || 'Internal names of the columns' }}</div>
+          <div class="d-flex flex-wrap ga-2 mb-3">
+            <v-text-field v-for="c in t.cols" :key="c" :model-value="t.colNames[c - 1]" @update:model-value="(v) => renameInternal(c - 1, v)"
+              :label="letter(c - 1)" density="compact" variant="outlined" hide-details style="max-width:7.5rem" :data-table-sheet-col="c - 1"></v-text-field>
+          </div>
+          <div class="d-flex flex-wrap ga-2">
+            <v-btn v-if="!t.pinned" size="small" variant="tonal" prepend-icon="mdi-pin" :disabled="!isSheet" data-table-sheet-pin @click="pin">{{ words.sheetPin || 'Fix the data' }}</v-btn>
+            <template v-else>
+              <v-btn size="small" variant="tonal" prepend-icon="mdi-refresh" data-table-sheet-refresh @click="refresh">{{ words.sheetRefresh || 'Update the data' }}</v-btn>
+              <v-btn size="small" variant="text" prepend-icon="mdi-pin-off" data-table-sheet-unpin @click="t.pinned = false">{{ words.sheetUnpin || 'Release the data' }}</v-btn>
+            </template>
+          </div>
+        </v-card>
+      </v-menu>
     </div>
   </div>
   <!-- the cells chosen: their text formatted, their content placed -->
@@ -252,6 +318,14 @@ export const TableBuilderForm = {
       <v-btn v-for="o in upDown" :key="o.value" :icon="o.icon" size="small" variant="text" :active="valign === o.value" :data-table-valign="o.value" @click="setVAlign(valign === o.value ? '' : o.value)"><v-icon :icon="o.icon"></v-icon><v-tooltip activator="parent" location="top" :text="o.title"></v-tooltip></v-btn>
     </div>
   </div>
+  <!-- the bar of the formula: the cell chosen, its text (a formula: =…) -->
+  <div class="htb-fx" data-table-fx>
+    <span class="htb-fx-ref" data-table-fx-ref>{{ fxRef }}</span>
+    <v-icon icon="mdi-function-variant" size="small" class="text-medium-emphasis"></v-icon>
+    <input class="htb-fx-input" v-model="fxText" :placeholder="words.sheetFx || '=SUM(B2:B5)'" data-table-fx-input>
+  </div>
+  <v-progress-linear v-if="sheetLoading" indeterminate height="2" color="primary" data-table-sheet-loading></v-progress-linear>
+  <v-alert v-if="sheetError" type="warning" density="compact" variant="tonal" class="ma-2" data-table-sheet-error>{{ words.sheetFailed || 'The calculation of the Sheet could not be loaded.' }} {{ sheetError }}</v-alert>
   <div class="pt-3">
     <div class="d-flex" :class="mode === 'split' ? '' : 'flex-column ga-3'">
     <div v-show="mode !== 'total'" ref="grid" class="htb-grid flex-grow-1" :style="[mode === 'split' ? 'flex-basis:0;min-width:0' : '', boxHeight]"
@@ -275,10 +349,11 @@ export const TableBuilderForm = {
           <th class="htb-ref" @mousedown.prevent="pick(r, 0, r, t.cols - 1)">{{ r + 1 }}</th>
           <template v-for="(cell, c) in row" :key="c">
             <td v-if="!covered(r, c)" :colspan="spanOf(r, c).cs" :rowspan="spanOf(r, c).rs" :style="cellStyle(r, c)"
-              :class="{ 'htb-sel': inSel(r, c), 'htb-head': t.header && r === 0 }"
+              :class="{ 'htb-sel': inSel(r, c), 'htb-head': t.header && r === 0, 'htb-formula': isFormula(r, c), 'htb-error': errorOf(r, c) }"
+              :title="errorOf(r, c) || undefined"
               @mousedown="down($event, r, c)" @mouseenter="enter(r, c)" :data-cell="r + ',' + c">
-              <textarea rows="1" v-model="t.cells[r][c]" @paste="pasteCells($event, r, c)" :style="{ textAlign: cellAlign(r, c) || 'left' }"
-                @focus="focus(r, c, $event.target)" @input="grow($event.target)"
+              <textarea rows="1" :value="shown(r, c)" @paste="pasteCells($event, r, c)" :style="{ textAlign: cellAlign(r, c) || 'left' }"
+                @focus="focus(r, c, $event.target)" @blur="writing = null" @input="setCell(r, c, $event.target.value); grow($event.target)"
                 @keydown.enter.exact.prevent="move(r, c, 1)"
                 @keydown.ctrl.b.prevent="format('bold')" @keydown.meta.b.prevent="format('bold')"
                 @keydown.ctrl.i.prevent="format('italic')" @keydown.meta.i.prevent="format('italic')"></textarea>
@@ -348,6 +423,8 @@ export const TableBuilderForm = {
       deep: true,
       handler() { if (this.mode !== 'sheet') this.schedule() },
     },
+    // the Sheet calculated again, a moment after what it depends on changed
+    calcKey() { this.scheduleCalc() },
   },
   mounted() {
     style()
@@ -398,6 +475,7 @@ export const TableBuilderForm = {
     },
     focus(r, c, el) {
       this.cell = { r, c, el }
+      this.writing = { r, c }
       if (!this.dragging && !this.inSel(r, c)) this.pick(r, c, r, c)
     },
     // grow makes the box of a cell as tall as its text
@@ -477,6 +555,16 @@ export const TableBuilderForm = {
     op(name) {
       const t = this.t
       const s = this.sel
+      // the references of the formulas moved as the rows and columns
+      const n = (a, b) => b - a + 1
+      switch (name) {
+        case 'rowAbove': this.rewrite('rows', s.r1, 1); break
+        case 'rowBelow': this.rewrite('rows', s.r2 + 1, 1); break
+        case 'rowRemove': this.rewrite('rows', s.r1, -Math.min(n(s.r1, s.r2), t.rows - 1)); break
+        case 'colLeft': this.rewrite('cols', s.c1, 1); break
+        case 'colRight': this.rewrite('cols', s.c2 + 1, 1); break
+        case 'colRemove': this.rewrite('cols', s.c1, -Math.min(n(s.c1, s.c2), t.cols - 1)); break
+      }
       switch (name) {
         case 'rowAbove': T.insertRow(t, s.r1); this.pick(s.r1, s.c1, s.r1, s.c2); break
         case 'rowBelow': T.insertRow(t, s.r2 + 1); this.pick(s.r2 + 1, s.c1, s.r2 + 1, s.c2); break
@@ -646,8 +734,101 @@ export const TableBuilderForm = {
       setTimeout(() => document.querySelectorAll('[data-table-grid] textarea').forEach((el) => this.grow(el)), 50)
     },
     // apply gives done the text of the table
-    apply() {
+    async apply() {
+      // the Sheet's values as its formulas are now
+      if (this.isSheet && !this.t.pinned) await this.calc()
       this.finish(T.toMarkdown(this.t))
+    },
+    isFormula(r, c) { return T.isFormula(this.t.cells[r][c]) },
+    // shown is the text of the box of the cell: a formula's value, its
+    // formula while it is written
+    shown(r, c) {
+      const w = this.writing
+      if (w && w.r === r && w.c === c) return this.t.cells[r][c]
+      return T.valueAt(this.t, r, c)
+    },
+    // errorOf is why the formula of the cell failed ('' none): its reason,
+    // else its error (#DIV/0!…)
+    errorOf(r, c) {
+      if (!this.isFormula(r, c)) return ''
+      const v = (this.t.values[r] || [])[c] || ''
+      return /^#[A-Z/0!?]+/.test(v) ? (this.errors[r + ',' + c] || v) : ''
+    },
+    // setCell writes the text of the cell; a column of the header renamed
+    // (no internal name) is renamed in the formulas
+    setCell(r, c, v) {
+      const t = this.t
+      const old = t.cells[r][c]
+      t.cells[r][c] = v
+      if (t.header && r === 0 && !t.colNames[c] && old && old !== v && this.engine && T.hasFormulas(t)) {
+        T.mapFormulas(t, (f) => this.engine.renameColumn(f, old.trim(), v.trim()))
+      }
+    },
+    // renameInternal names the column c inside the formulas (its internal
+    // name), the formulas renamed
+    renameInternal(c, v) {
+      const t = this.t
+      const old = t.colNames[c] || (t.header ? (t.cells[0][c] || '').trim() : '')
+      t.colNames[c] = v
+      const now = v || (t.header ? (t.cells[0][c] || '').trim() : '')
+      if (old && now && old !== now && this.engine) T.mapFormulas(t, (f) => this.engine.renameColumn(f, old, now))
+    },
+    // ensureEngine is the engine of the Sheet's style, loaded the first time
+    // (the builder's loading on meanwhile); null, it failed (told)
+    async ensureEngine() {
+      const style = this.t.formulas === 'gad' ? 'gad' : 'sheet'
+      if (this.engine && this.engineStyle === style) return this.engine
+      this.sheetLoading = true
+      this.sheetError = ''
+      try {
+        this.engine = await this.sheet(style)
+        this.engineStyle = style
+        return this.engine
+      } catch (e) {
+        this.sheetError = String((e && e.message) || e)
+        return null
+      } finally {
+        this.sheetLoading = false
+      }
+    },
+    scheduleCalc() {
+      clearTimeout(this.calcTimer)
+      if (!this.isSheet || this.t.pinned) return
+      this.calcTimer = setTimeout(() => this.calc(), 120)
+    },
+    // calc calculates the Sheet: its values, why its formulas failed
+    async calc() {
+      clearTimeout(this.calcTimer)
+      if (!this.isSheet) return
+      const engine = await this.ensureEngine()
+      if (!engine) return
+      const t = this.t
+      const res = engine.evaluate({ style: t.formulas, name: t.name, header: t.header, columns: t.colNames, cells: t.cells })
+      if (res.error) {
+        this.sheetError = res.error
+        return
+      }
+      t.values = (res.values || []).map((row) => row.map((v) => v ?? ''))
+      this.errors = res.errors || {}
+    },
+    // rewrite moves the references of the formulas for the rows or columns
+    // put (count > 0) or taken out (count < 0) at at
+    rewrite(axis, at, count) {
+      if (!count || !T.hasFormulas(this.t)) return
+      const move = (e) => T.mapFormulas(this.t, (f) => e.rewrite(f, axis, at, count))
+      if (this.engine) move(this.engine)
+      else this.ensureEngine().then((e) => e && move(e))
+    },
+    // pin fixes the Sheet's values (calculated now): never again calculated
+    async pin() {
+      await this.calc()
+      this.t.pinned = true
+    },
+    // refresh calculates a fixed Sheet once more
+    async refresh() {
+      this.t.pinned = false
+      await this.calc()
+      this.t.pinned = true
     },
   },
 }

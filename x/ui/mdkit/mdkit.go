@@ -36,7 +36,7 @@ func PagePack() web.ComponentsPack {
 func VendorMeta() string {
 	m := map[string]map[string]string{}
 	for _, a := range []*vendor.Asset{vendor.KaTeX, vendor.KaTeXStyle, vendor.Mermaid, vendor.MDIStyle, vendor.Prism, vendor.CodeMirror,
-		vendor.GadIDE, vendor.GadIDEStyle} {
+		vendor.GadIDE, vendor.GadIDEStyle, vendor.SheetExec, vendor.SheetWasm, vendor.SheetGadWasm} {
 		m[a.Name] = map[string]string{"src": a.Src(), "local": a.URL(), "integrity": a.Integrity}
 	}
 	b, _ := json.Marshal(m)

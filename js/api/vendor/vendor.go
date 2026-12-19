@@ -11,12 +11,17 @@
 package vendor
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"html"
+	"io"
 	"io/fs"
+	"mime"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 
@@ -111,17 +116,31 @@ var (
 	// content
 	GadIDE      = &Asset{Name: "gadide", Kind: Script, Global: "GadIde", Local: "gadide/gadide.js"}
 	GadIDEStyle = &Asset{Name: "gadide-css", Kind: Style, Local: "gadide/gadide.css"}
+	// the calculation of the Sheets in the browser (js/sheet, go-rvq/rvq#37):
+	// the table builder loads it on demand — Go's wasm_exec.js, then the
+	// wasm of Excel's style, or with gad's when the Sheet is of gad's
+	// formulas —; the wasm kept gzip (.wasm.gz), served so
+	SheetExec    = &Asset{Name: "sheet-exec", Kind: Script, Global: "Go", Local: "sheet/wasm_exec.js"}
+	SheetWasm    = &Asset{Name: "sheet-wasm", Local: "sheet/sheet.wasm"}
+	SheetGadWasm = &Asset{Name: "sheetgad-wasm", Local: "sheet/sheetgad.wasm"}
 )
 
 // mounts are the copies of other folders than js.Vendor's cdn, by their
 // path under Prefix: the gad IDE's (js.GadIDE).
-var mounts = map[string]fs.FS{"gadide/": js.GadIDE()}
+var mounts = map[string]fs.FS{"gadide/": js.GadIDE(), "sheet/": js.Sheet()}
 
 // fileOf is the file of the copy at local (under Prefix).
 func fileOf(local string) ([]byte, error) {
 	for dir, fsys := range mounts {
 		if rest, ok := strings.CutPrefix(local, dir); ok {
-			return fs.ReadFile(fsys, rest)
+			b, err := fs.ReadFile(fsys, rest)
+			if err != nil {
+				// a file kept gzip (.gz): its version is of that
+				if gz, gzErr := fs.ReadFile(fsys, rest+".gz"); gzErr == nil {
+					return gz, nil
+				}
+			}
+			return b, err
 		}
 	}
 	return fs.ReadFile(js.Vendor, "cdn/"+local)
@@ -142,7 +161,11 @@ func init() {
 	CodeMirror.Version = version(CodeMirror.Local)
 	GadIDE.Version = version(GadIDE.Local)
 	GadIDEStyle.Version = version(GadIDEStyle.Local)
-	Register(Vue, Tailwind, FontAwesome, Inter, KaTeX, KaTeXStyle, Mermaid, MDIStyle, Prism, CodeMirror, GadIDE, GadIDEStyle)
+	for _, a := range []*Asset{SheetExec, SheetWasm, SheetGadWasm} {
+		a.Version = version(a.Local)
+	}
+	Register(Vue, Tailwind, FontAwesome, Inter, KaTeX, KaTeXStyle, Mermaid, MDIStyle, Prism, CodeMirror, GadIDE, GadIDEStyle,
+		SheetExec, SheetWasm, SheetGadWasm)
 }
 
 // version is the version of the copy at local: its hash, short.
@@ -241,6 +264,9 @@ func Handler() http.Handler {
 	files := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for dir, fsys := range mounts {
 			if strings.HasPrefix(r.URL.Path, Prefix+dir) {
+				if serveGzip(w, r, fsys, strings.TrimPrefix(r.URL.Path, Prefix+dir)) {
+					return
+				}
 				http.StripPrefix(Prefix+strings.TrimSuffix(dir, "/"), http.FileServerFS(fsys)).ServeHTTP(w, r)
 				return
 			}
@@ -258,4 +284,40 @@ func Handler() http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		files.ServeHTTP(w, r)
 	})
+}
+
+// serveGzip serves name of fsys from its copy kept gzip (name.gz), when
+// there is one and name is not: as it is (Content-Encoding gzip) to a client
+// that takes gzip, else decompressed; its type by name (a .wasm,
+// application/wasm: compiled as it streams).
+func serveGzip(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) bool {
+	if _, err := fs.Stat(fsys, name); err == nil {
+		return false
+	}
+	gz, err := fs.ReadFile(fsys, name+".gz")
+	if err != nil {
+		return false
+	}
+	if t := mime.TypeByExtension(path.Ext(name)); t != "" {
+		w.Header().Set("Content-Type", t)
+	}
+	w.Header().Add("Vary", "Accept-Encoding")
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Length", strconv.Itoa(len(gz)))
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(gz)
+		}
+		return true
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return true
+	}
+	defer zr.Close()
+	if r.Method != http.MethodHead {
+		_, _ = io.Copy(w, zr)
+	}
+	return true
 }
