@@ -165,6 +165,7 @@
         "@lezer/highlight": "^1.2.5",
         "@lezer/lr": "^1.4.11",
         "happy-dom": "^21.0.4",
+        "katex": "0.16.47",
       },
     },
     "portal": {

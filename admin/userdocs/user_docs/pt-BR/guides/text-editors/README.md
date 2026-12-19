@@ -15,6 +15,9 @@ Nos dois, uma tabela com fórmulas é uma **[Sheet](03-sheets/README.md)**:
 uma célula que começa com `=` é calculada, como numa planilha (estilo
 Planilha, como o Excel, ou Gad).
 
+As **fórmulas** (Σ) têm o seu guia: [Fórmulas](04-formulas/README.md) — a paleta e cada símbolo.
+
+
 Os dois fazem o mesmo texto: uma fórmula, um diagrama, um cartão escrito num
 aparece igual no outro e no site.
 

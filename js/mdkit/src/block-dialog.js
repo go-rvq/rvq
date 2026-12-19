@@ -4,10 +4,44 @@
 // mdkit-vendor says); done given {text, block}, or null to take it out (one
 // there). BlockForm is the content (open(kind, value, done)); BlockDialog,
 // it in a dialog; BlockPanel, in a panel (shell.js).
-import { wordsOf } from './config.js'
+//
+// A formula has its palette (go-rvq/rvq#37, step 7; math-palette.js): tabs of
+// buttons, each its symbol drawn by KaTeX and its name in its tooltip, that
+// put a template at the cursor of the LaTeX — its gaps \square, the cursor at
+// the first, Tab and Shift+Tab between them, a selection wrapped into the
+// first —; a search by name; the recent ones (the browser's); the gaps left
+// told by the preview; the help of the tab (its buttons: symbol, LaTeX, name,
+// an example with Use, which puts it in the LaTeX) and the guide of the
+// formulas (config formulasHelp).
+import { config, wordsOf } from './config.js'
+import { load } from './blocks.js'
+import * as P from './math-palette.js'
 import { drawMath } from './math-tiptap.js'
 import { drawInto } from './diagram-tiptap.js'
 import { dialogOf, formMixin, panelOf } from './shell.js'
+
+// recentKey keeps the recent buttons of the palette in the browser
+const recentKey = 'mdkit.math.recent'
+function readRecent() {
+  try { return JSON.parse(localStorage.getItem(recentKey) || '[]') || [] } catch (e) { return [] }
+}
+function keepRecent(v) {
+  try { localStorage.setItem(recentKey, JSON.stringify(v)) } catch (e) { /* not kept */ }
+}
+
+// paletteStyle is the palette's look, once for the page
+function paletteStyle() {
+  if (typeof document === 'undefined' || document.getElementById('mdkit-palette-style')) return
+  const st = document.createElement('style')
+  st.id = 'mdkit-palette-style'
+  st.textContent = '.mdkit-pal-btn{min-width:2.5rem!important;padding:0 .4rem!important}' +
+    '.mdkit-pal-sym{font-size:.95em;pointer-events:none}' +
+    '.mdkit-pal-help{max-height:16rem;overflow:auto}' +
+    '.mdkit-pal-table{border-collapse:collapse;font-size:.8125rem;width:100%}' +
+    '.mdkit-pal-table td{padding:.2rem .4rem;border-bottom:1px solid #eee;vertical-align:middle}' +
+    '.mdkit-pal-table code{font-size:.75rem;white-space:nowrap}'
+  document.head.append(st)
+}
 
 const sample = 'graph TD\n  A[Start] --> B{Ok?}\n  B -->|Yes| C[Done]\n  B -->|No| A'
 
@@ -17,15 +51,28 @@ export const BlockForm = {
   props: {
     words: { type: Object, default: () => wordsOf('blocks') },
   },
-  data: () => ({ kind: 'math', text: '', block: false, there: false, invalid: false, timer: null }),
+  data: () => ({ kind: 'math', text: '', block: false, there: false, invalid: false, timer: null,
+    tab: 'basic', q: '', recent: [], helpOpen: false }),
   computed: {
     title() {
       const w = this.words
       return this.kind === 'math' ? (w.formulaTitle || 'Formula (LaTeX)') : (w.diagramTitle || 'Diagram (Mermaid)')
     },
     guide() {
-      return this.kind === 'math' ? 'https://katex.org/docs/supported.html' : 'https://mermaid.js.org/intro/syntax-reference.html'
+      if (this.kind === 'math') return config.formulasHelp || 'https://katex.org/docs/supported.html'
+      return 'https://mermaid.js.org/intro/syntax-reference.html'
     },
+    // the palette: its tabs, the buttons shown (the search's, else the tab's),
+    // the recent ones, the names in the page's language
+    pt() { return /^pt/i.test(this.words.lang || (typeof document !== 'undefined' && document.documentElement.lang) || 'pt') },
+    tabs() { return P.tabs.map((t) => ({ key: t.key, title: this.pt ? t.pt : t.en })) },
+    shown() { return this.q.trim() ? P.search(this.q) : P.buttons.filter((x) => x.tab === this.tab) },
+    recentButtons() {
+      return this.recent.map((tpl) => P.buttons.find((x) => x.tpl === tpl)).filter((x) => x)
+    },
+    // the buttons of the tab with what the help says of them
+    helpButtons() { return P.buttons.filter((x) => x.tab === this.tab) },
+    gapsLeft() { return this.kind === 'math' ? P.gaps(this.text) : 0 },
     // the window's: its title, its actions — Guide (the header), Remove (one
     // there), Cancel, Insert or Update
     panel() {
@@ -49,12 +96,52 @@ export const BlockForm = {
   watch: {
     text() { this.schedule() },
     block() { this.schedule() },
+    // the symbols of the palette drawn, as they are shown
+    shown() { this.drawSymbols() },
+    helpOpen() { this.drawSymbols() },
+    tab() { this.drawSymbols() },
+    recent() { this.drawSymbols() },
   },
   template: `
 <div class="d-flex ga-4 flex-wrap" data-block-form>
   <div style="flex: 1 1 18rem; min-width: 0">
-    <v-textarea v-model="text" :label="kind === 'math' ? (words.latex || 'LaTeX') : (words.source || 'Source (Mermaid)')"
+    <div v-if="kind === 'math'" class="mdkit-palette mb-2" data-math-palette>
+      <div class="d-flex align-center ga-2 flex-wrap mb-1">
+        <v-chip-group v-model="tab" mandatory selected-class="text-primary" column class="flex-grow-1" data-math-tabs>
+          <v-chip v-for="t in tabs" :key="t.key" :value="t.key" size="small" variant="outlined" :data-math-tab="t.key">{{ t.title }}</v-chip>
+        </v-chip-group>
+      </div>
+      <div class="d-flex align-center ga-2 mb-1">
+        <v-text-field v-model="q" :placeholder="words.paletteSearch || 'Search: root, sum, greater…'" prepend-inner-icon="mdi-magnify"
+          density="compact" variant="outlined" hide-details clearable data-math-search></v-text-field>
+        <v-btn icon="mdi-help-circle-outline" size="small" variant="text" :active="helpOpen" :title="words.paletteHelp || 'Help of this tab'"
+          data-math-help @click="helpOpen = !helpOpen"></v-btn>
+      </div>
+      <div class="d-flex flex-wrap ga-1" data-math-buttons>
+        <v-btn v-for="x in shown" :key="x.tab + x.tpl" size="small" variant="tonal" class="mdkit-pal-btn text-none" :title="pt ? x.pt : x.en"
+          :data-math-button="x.tpl" @mousedown.prevent @click="put(x)"><span class="mdkit-pal-sym" :data-pal-latex="x.label">{{ x.label }}</span></v-btn>
+      </div>
+      <div v-if="recentButtons.length && !q" class="d-flex flex-wrap align-center ga-1 mt-1" data-math-recent>
+        <span class="text-caption text-medium-emphasis me-1">{{ words.paletteRecent || 'Recent' }}</span>
+        <v-btn v-for="x in recentButtons" :key="'r' + x.tpl" size="x-small" variant="text" class="mdkit-pal-btn text-none" :title="pt ? x.pt : x.en"
+          @mousedown.prevent @click="put(x)"><span class="mdkit-pal-sym" :data-pal-latex="x.label">{{ x.label }}</span></v-btn>
+      </div>
+      <div v-if="helpOpen" class="mdkit-pal-help border rounded pa-2 mt-2" data-math-help-box>
+        <table class="mdkit-pal-table">
+          <tr v-for="x in helpButtons" :key="'h' + x.tpl" :data-math-help-row="x.tpl">
+            <td><span class="mdkit-pal-sym" :data-pal-latex="x.label">{{ x.label }}</span></td>
+            <td><code>{{ x.tpl }}</code></td>
+            <td>{{ pt ? x.pt : x.en }}</td>
+            <td><template v-if="x.ex"><span class="mdkit-pal-sym" :data-pal-latex="x.ex">{{ x.ex }}</span>
+              <v-btn size="x-small" variant="text" color="primary" class="ms-1" data-math-use @click="use(x.ex)">{{ words.paletteUse || 'Use' }}</v-btn></template></td>
+          </tr>
+        </table>
+        <a v-if="guide" :href="guide" target="_blank" rel="noopener" class="text-caption" data-math-guide>{{ words.paletteGuide || 'The whole guide of the formulas' }}</a>
+      </div>
+    </div>
+    <v-textarea ref="latex" v-model="text" :label="kind === 'math' ? (words.latex || 'LaTeX') : (words.source || 'Source (Mermaid)')"
       :rows="kind === 'math' ? 3 : 10" auto-grow autofocus variant="outlined" hide-details style="font-family: monospace"
+      @keydown.tab="jump($event, 1)" @keydown.shift.tab="jump($event, -1)"
       data-block-text></v-textarea>
     <v-btn-toggle v-if="kind === 'math'" v-model="block" mandatory density="compact" variant="outlined" class="mt-3" data-block-kind>
       <v-btn :value="false" size="small">{{ words.inline || 'In the line' }}</v-btn>
@@ -65,6 +152,7 @@ export const BlockForm = {
     <div class="text-caption text-medium-emphasis">{{ words.preview || 'Preview' }}</div>
     <div ref="preview" class="pa-3 border rounded" :class="kind === 'diagram' || block ? 'text-center' : ''"
       style="min-height: 4rem; overflow: auto" data-block-preview></div>
+    <div v-if="gapsLeft" class="text-caption text-warning mt-1" data-math-gaps>{{ (words.paletteGaps || '{n} gap(s) to fill').replace('{n}', gapsLeft) }}</div>
     <div v-if="invalid" class="text-caption text-error mt-1" data-block-invalid>{{ words.invalid || 'It does not draw: check the source.' }}</div>
   </div>
 </div>`,
@@ -79,7 +167,71 @@ export const BlockForm = {
       this.done = done
       this.invalid = false
       this.formOpen = true
+      this.recent = readRecent()
+      this.q = ''
       this.schedule(0)
+      if (kind === 'math') {
+        paletteStyle()
+        this.drawSymbols()
+      }
+    },
+    // latexEl is the box of the LaTeX
+    latexEl() {
+      const c = this.$refs.latex
+      return (c && c.$el && c.$el.querySelector('textarea')) || null
+    },
+    // put puts the button's template at the cursor of the LaTeX (the
+    // selection into its first gap), the cursor at its first gap; kept among
+    // the recent ones
+    put(x) {
+      const el = this.latexEl()
+      const from = el ? el.selectionStart : this.text.length
+      const to = el ? el.selectionEnd : this.text.length
+      const r = P.insert(this.text, from, to, x.tpl)
+      this.text = r.text
+      this.recent = [x.tpl, ...this.recent.filter((t) => t !== x.tpl)].slice(0, 8)
+      keepRecent(this.recent)
+      this.$nextTick(() => {
+        if (!el) return
+        el.focus()
+        el.setSelectionRange(r.from, r.to)
+      })
+    },
+    // use puts an example of the help in the LaTeX, in place of what is there
+    use(ex) {
+      this.text = ex
+      this.$nextTick(() => { const el = this.latexEl(); if (el) el.focus() })
+    },
+    // jump goes to the next gap (dir 1) or the one before (-1) — Tab, Shift+Tab
+    // —; none there, Tab as it is
+    jump(e, dir) {
+      if (this.kind !== 'math' || (dir === 1 && e.shiftKey)) return
+      const el = this.latexEl()
+      if (!el) return
+      const g = dir > 0 ? P.nextGap(this.text, el.selectionEnd) : P.prevGap(this.text, el.selectionStart)
+      if (!g) return
+      e.preventDefault()
+      el.setSelectionRange(g[0], g[1])
+    },
+    // drawSymbols draws the symbols of the palette not drawn yet (KaTeX)
+    drawSymbols() {
+      this.$nextTick(async () => {
+        const els = [...(this.$el && this.$el.querySelectorAll ? this.$el.querySelectorAll('[data-pal-latex]:not([data-drawn])') : [])]
+        if (!els.length) return
+        let katex
+        try {
+          load('katex-css', '').catch(() => {})
+          katex = await load('katex', 'katex')
+        } catch (e) {
+          return
+        }
+        for (const el of els) {
+          try {
+            katex.render(el.getAttribute('data-pal-latex'), el, { throwOnError: false })
+            el.setAttribute('data-drawn', '')
+          } catch (e) { /* its text */ }
+        }
+      })
     },
     apply() {
       const text = this.text.trim()

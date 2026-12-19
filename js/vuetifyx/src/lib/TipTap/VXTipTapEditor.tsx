@@ -107,6 +107,9 @@ export const makeProps = propsFactory({
   // sheetsHelpHref: the address of the guide of the Sheets (the help of the
   // formulas of the table builder)
   sheetsHelpHref: { type: String, default: '' },
+  // formulasHelpHref: the address of the guide of the formulas (the help of
+  // the formula panel)
+  formulasHelpHref: { type: String, default: '' },
   // helpDoc: where the guide is asked as data (rvq userdocs DocHandler):
   // the ? opens it in a dialog (mdkit's help dialog), helpHref its page
   helpDoc: { type: String, default: '' },
@@ -233,6 +236,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
 
     // the guide of the Sheets, the table builder's help
     if (props.sheetsHelpHref) configureMdkit({sheetsHelp: props.sheetsHelpHref})
+    if (props.formulasHelpHref) configureMdkit({formulasHelp: props.formulasHelpHref})
     // the plugins of the editor, and the HTML the field keeps by them
     const plugins = tiptapPlugins(props.annotations ? [...props.plugins, 'annotations'] : props.plugins),
       // annotate only: no bar, no bubble of formatting

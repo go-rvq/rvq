@@ -79,6 +79,10 @@ Inline: <span data-type="inline-math" data-latex="E = mc^2"></span> — money st
 
 <div data-type="block-math" data-latex="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"></div>
 
+The **Σ** button opens the formula panel, with the **palette** that builds
+it without knowing LaTeX; the guide of the [formulas](../04-formulas/README.md)
+explains each symbol.
+
 ## Diagrams
 
 ````markdown

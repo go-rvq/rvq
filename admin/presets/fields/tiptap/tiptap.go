@@ -27,6 +27,10 @@ const DocNode = "guides/text-editors/01-rich-text"
 // table builder, go-rvq/rvq#37): the help of their formulas.
 const SheetsDocNode = "guides/text-editors/03-sheets"
 
+// FormulasDocNode is the guide of the formulas (LaTeX, go-rvq/rvq#37): the
+// help of the formula panel and its palette.
+const FormulasDocNode = "guides/text-editors/04-formulas"
+
 type Builder struct {
 	store             Storer
 	mb                *presets.ModelBuilder
@@ -214,6 +218,10 @@ func (b *Builder) AutoComponentFunc(field *presets.FieldContext, _ *web.EventCon
 	// the guide of the Sheets: the help of the formulas of the table builder
 	if href := b.mb.Builder().DocHref(SheetsDocNode); !ro && href != "" {
 		comp.SheetsHelpHref(href)
+	}
+	// the guide of the formulas: the help of the formula panel
+	if href := b.mb.Builder().DocHref(FormulasDocNode); !ro && href != "" {
+		comp.FormulasHelpHref(href)
 	}
 
 	if b.wrapEditor != nil {

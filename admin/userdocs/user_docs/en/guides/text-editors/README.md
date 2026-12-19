@@ -15,6 +15,9 @@ In both, a table with formulas is a **[Sheet](03-sheets/README.md)**: a cell
 that begins with `=` is calculated, as in a spreadsheet (the Spreadsheet
 style, as Excel's, or Gad).
 
+The **formulas** (Σ) have their guide: [Formulas](04-formulas/README.md) — the palette and each symbol.
+
+
 Both make the same text: a formula, a diagram, a card written in one shows
 the same in the other and on the site.
 

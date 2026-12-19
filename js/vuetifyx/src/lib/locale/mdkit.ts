@@ -204,6 +204,12 @@ export const mdkitKeys: Record<string, Record<string, string>> = {
   blocks: {
     formula: 'mdkitBlocksFormula',
     formulaTitle: 'mdkitBlocksFormulaTitle',
+    paletteSearch: 'mdkitBlocksPaletteSearch',
+    paletteHelp: 'mdkitBlocksPaletteHelp',
+    paletteRecent: 'mdkitBlocksPaletteRecent',
+    paletteUse: 'mdkitBlocksPaletteUse',
+    paletteGuide: 'mdkitBlocksPaletteGuide',
+    paletteGaps: 'mdkitBlocksPaletteGaps',
     citation: 'mdkitBlocksCitation',
     citationTitle: 'mdkitBlocksCitationTitle',
     citationKey: 'mdkitBlocksCitationKey',

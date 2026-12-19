@@ -695,6 +695,18 @@ export interface VxMessages {
   mdkitBlocksFormula: string
   /** Editors of a text (mdkit), blocks: formulaTitle. */
   mdkitBlocksFormulaTitle: string
+  /** The formula panel: the search of the palette of the formula. */
+  mdkitBlocksPaletteSearch: string
+  /** The formula panel: the help of a tab of the palette. */
+  mdkitBlocksPaletteHelp: string
+  /** The formula panel: the recent buttons of the palette. */
+  mdkitBlocksPaletteRecent: string
+  /** The formula panel: an example of the help put in the formula. */
+  mdkitBlocksPaletteUse: string
+  /** The formula panel: the link to the guide of the formulas. */
+  mdkitBlocksPaletteGuide: string
+  /** The formula panel: the gaps left in a formula ({n}). */
+  mdkitBlocksPaletteGaps: string
   /** Editors of a text (mdkit), blocks: citation. */
   mdkitBlocksCitation: string
   /** Editors of a text (mdkit), blocks: citationTitle. */

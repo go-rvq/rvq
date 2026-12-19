@@ -82,6 +82,9 @@ Na linha: <span data-type="inline-math" data-latex="E = mc^2"></span> — dinhei
 
 <div data-type="block-math" data-latex="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"></div>
 
+O botão **Σ** abre o painel da fórmula, com a **paleta** que a monta sem saber
+LaTeX; o guia das [fórmulas](../04-formulas/README.md) explica cada símbolo.
+
 ## Diagramas
 
 ````markdown

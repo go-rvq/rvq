@@ -60,8 +60,9 @@ Euler's identity <span data-type="inline-math" data-latex="e^{i\pi} + 1 = 0"></s
 
 <div data-type="block-math" data-latex="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"></div>
 
-The [functions KaTeX knows](https://katex.org/docs/supported.html) are the
-ones a formula may use.
+The panel's **palette** builds a formula without knowing LaTeX; the guide
+of the [formulas](../04-formulas/README.md) explains each symbol, with
+examples.
 
 ## Diagrams
 
