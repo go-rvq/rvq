@@ -113,13 +113,14 @@ var md = goldmark.New(
 // policy of user content (bluemonday).
 func Render(format, body string) string {
 	if format == Rich {
-		return linkIcons(policy.Sanitize(body))
+		return linkIcons(policy.Sanitize(sheets(body)))
 	}
 	var buf bytes.Buffer
 	if err := md.Convert([]byte(linkCards(inlineMath(mathBlocks(body)))), &buf); err != nil {
 		return policy.Sanitize("<p>" + stdhtml.EscapeString(body) + "</p>")
 	}
-	return linkIcons(policy.Sanitize(buf.String()))
+	// its Sheets drawn of their values (sheets.go)
+	return linkIcons(policy.Sanitize(sheets(buf.String())))
 }
 
 // footnoteIDRe is an id of a footnote, or a link to one, in HTML rendered —
@@ -160,8 +161,11 @@ var (
 // reference (sup > a.footnote-ref), a way back (a.footnote-backref) and a
 // note (li id="fn:…").
 var (
-	mdFootnoteDefRe    = regexp.MustCompile(`(?m)^[ ]{0,3}\[\^([^\]\s]+)\]:[ \t]*`)
-	mdFootnoteRefRe    = regexp.MustCompile(`\[\^([^\]\s]+)\]`)
+	mdFootnoteDefRe = regexp.MustCompile(`(?m)^[ ]{0,3}\[\^([^\]\s]+)\]:[ \t]*`)
+	mdFootnoteRefRe = regexp.MustCompile(`\[\^([^\]\s]+)\]`)
+	// mdCommentRe is a comment of a Sheet: a formula (<!--=…-->), its options
+	// (<!--table …-->, a line of its own)
+	mdCommentRe        = regexp.MustCompile(`<!--=[\s\S]*?-->|(?m)^[ \t]*<!--table\b[^>]*-->[ \t]*\n?`)
 	htmlFootnoteRefRe  = regexp.MustCompile(`(?is)<sup[^>]*>\s*<a[^>]*class="footnote-ref"[^>]*>(.*?)</a>\s*</sup>`)
 	htmlFootnoteBackRe = regexp.MustCompile(`(?is)(&#160;|&nbsp;|\x{a0})?<a[^>]*class="footnote-backref"[^>]*>.*?</a>`)
 	htmlFootnoteNoteRe = regexp.MustCompile(`(?i)<li[^>]*id="(?:[A-Za-z0-9_-]+-)?fn:([^"]+)"[^>]*>(?:\s*<p>)?`)
@@ -172,8 +176,10 @@ var (
 // HTML, its text (its footnotes [n]).
 func Text(format, body string) string {
 	if format != Rich {
-		// its footnotes: [label] where they are, and before their note
-		s := mdFootnoteDefRe.ReplaceAllString(body, "[$1] ")
+		// its footnotes: [label] where they are, and before their note; the
+		// formulas of its Sheets and their options out (their values stay)
+		s := mdCommentRe.ReplaceAllString(body, "")
+		s = mdFootnoteDefRe.ReplaceAllString(s, "[$1] ")
 		return strings.TrimSpace(mdFootnoteRefRe.ReplaceAllString(s, "[$1]"))
 	}
 	// its footnotes: [n] where they are and before their note, the ways back
