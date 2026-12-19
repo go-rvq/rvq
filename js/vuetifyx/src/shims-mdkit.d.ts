@@ -12,7 +12,7 @@ declare module '@rvq/mdkit' {
   export const tables: any
   export const footnotes: any
   export const inlineHTML: (md: string) => string
-  export function configure(options: { textClass?: string, words?: Record<string, Record<string, string>> }): any
+  export function configure(options: { textClass?: string, words?: Record<string, Record<string, string>>, sheetsHelp?: string }): any
   // config: what configure set (textClass: the class of a text's style)
   export const config: { textClass: string, [key: string]: any }
   export function textStyle(cls?: string): void

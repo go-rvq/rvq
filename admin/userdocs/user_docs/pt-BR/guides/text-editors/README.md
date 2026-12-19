@@ -11,6 +11,10 @@ conforme o campo:
   (`**negrito**`, `## Título`, `| a | b |`…), como no GitHub; a prévia mostra
   como vai ficar.
 
+Nos dois, uma tabela com fórmulas é uma **[Sheet](03-sheets/README.md)**:
+uma célula que começa com `=` é calculada, como numa planilha (estilo
+Planilha, como o Excel, ou Gad).
+
 Os dois fazem o mesmo texto: uma fórmula, um diagrama, um cartão escrito num
 aparece igual no outro e no site.
 

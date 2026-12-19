@@ -215,6 +215,8 @@ export const TableBuilderForm = {
       const t = this.t
       return JSON.stringify([t.cells, t.header, t.name, t.colNames, t.formulas, t.pinned])
     },
+    // the guide of the Sheets (config: the editor's), its help in the menu
+    sheetsHelp: () => config.sheetsHelp,
     // the cell of the bar of the formula: the first chosen, its reference
     fxRef() { return this.letter(this.sel.c1) + (this.sel.r1 + 1) },
     fxText: {
@@ -301,6 +303,8 @@ export const TableBuilderForm = {
               <v-btn size="small" variant="text" prepend-icon="mdi-pin-off" data-table-sheet-unpin @click="t.pinned = false">{{ words.sheetUnpin || 'Release the data' }}</v-btn>
             </template>
           </div>
+          <v-btn v-if="sheetsHelp" :href="sheetsHelp" target="_blank" rel="noopener" size="small" variant="text" prepend-icon="mdi-help-circle-outline"
+            class="mt-2 px-0" data-table-sheet-help>{{ words.sheetHelp || 'Help of the formulas' }}</v-btn>
         </v-card>
       </v-menu>
     </div>

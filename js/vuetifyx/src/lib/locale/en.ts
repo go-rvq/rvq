@@ -216,6 +216,7 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   mdkitTableSheetUnpin: "Release the data",
   mdkitTableSheetFx: "=SUM(B2:B5)",
   mdkitTableSheetFailed: "The calculation of the Sheet could not be loaded.",
+  mdkitTableSheetHelp: "Help of the formulas",
   mdkitTableRowAbove: "Row above",
   mdkitTableRowBelow: "Row below",
   mdkitTableRowRemove: "Remove rows",

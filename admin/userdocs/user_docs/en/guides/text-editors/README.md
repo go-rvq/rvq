@@ -11,6 +11,10 @@ field:
   (`**bold**`, `## Heading`, `| a | b |`…), as GitHub's; its preview shows
   how it will look.
 
+In both, a table with formulas is a **[Sheet](03-sheets/README.md)**: a cell
+that begins with `=` is calculated, as in a spreadsheet (the Spreadsheet
+style, as Excel's, or Gad).
+
 Both make the same text: a formula, a diagram, a card written in one shows
 the same in the other and on the site.
 

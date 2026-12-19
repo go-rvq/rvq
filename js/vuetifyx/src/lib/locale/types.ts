@@ -425,6 +425,8 @@ export interface VxMessages {
   mdkitTableSheetFx: string
   /** The table builder: the calculation of a Sheet not loaded. */
   mdkitTableSheetFailed: string
+  /** The table builder: the help of the formulas of a Sheet (its guide). */
+  mdkitTableSheetHelp: string
   /** Editors of a text (mdkit), table: rowAbove. */
   mdkitTableRowAbove: string
   /** Editors of a text (mdkit), table: rowBelow. */

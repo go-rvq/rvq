@@ -26,6 +26,8 @@ botões abaixo.
   - o botão de expandir ocupa a tela inteira.
 - No texto, arraste a borda entre duas colunas para mudar a largura; o botão
   **células** posiciona o conteúdo das células sob o cursor.
+- Uma célula que começa com `=` é uma fórmula: a tabela vira uma
+  [Sheet](../03-sheets/README.md), calculada como uma planilha.
 
 ## Notas de rodapé
 

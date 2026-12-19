@@ -23,6 +23,10 @@ func (f StoreFunc) Store(ctx context.Context, format string, data []byte, alt st
 // help of its fields (presets DocHref).
 const DocNode = "guides/text-editors/01-rich-text"
 
+// SheetsDocNode is the guide of the Sheets (the tables of formulas of the
+// table builder, go-rvq/rvq#37): the help of their formulas.
+const SheetsDocNode = "guides/text-editors/03-sheets"
+
 type Builder struct {
 	store             Storer
 	mb                *presets.ModelBuilder
@@ -206,6 +210,10 @@ func (b *Builder) AutoComponentFunc(field *presets.FieldContext, _ *web.EventCon
 	// one), in a dialog (its data) and its page
 	if href := b.mb.Builder().DocHref(DocNode); !ro && href != "" {
 		comp.HelpHref(href).HelpDoc(b.mb.Builder().DocData(DocNode))
+	}
+	// the guide of the Sheets: the help of the formulas of the table builder
+	if href := b.mb.Builder().DocHref(SheetsDocNode); !ro && href != "" {
+		comp.SheetsHelpHref(href)
 	}
 
 	if b.wrapEditor != nil {

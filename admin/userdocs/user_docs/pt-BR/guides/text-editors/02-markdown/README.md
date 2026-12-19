@@ -36,6 +36,9 @@ como planilha (células mescladas, larguras, tabela fluida ou não, o conteúdo
 das células posicionado; então a tabela é escrita em HTML), e abre a tabela
 sob o cursor.
 
+Uma célula que começa com `=` é uma fórmula: a tabela vira uma
+[Sheet](../03-sheets/README.md), calculada como uma planilha.
+
 ## Notas de rodapé
 
 ```markdown

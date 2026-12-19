@@ -26,6 +26,13 @@ func (b *VXTipTapEditorBuilder) HelpHref(v string) *VXTipTapEditorBuilder {
 	return b.Attr("help-href", v)
 }
 
+// SheetsHelpHref is the address of the guide of the Sheets (the tables of
+// formulas of the table builder): its help in the menu of a Sheet (none:
+// no help there).
+func (b *VXTipTapEditorBuilder) SheetsHelpHref(v string) *VXTipTapEditorBuilder {
+	return b.Attr("sheets-help-href", v)
+}
+
 // HelpDoc is where the guide of the editor is asked as data (rvq userdocs
 // DocHandler): the ? opens it in a dialog (none: the ? links HelpHref).
 func (b *VXTipTapEditorBuilder) HelpDoc(v string) *VXTipTapEditorBuilder {

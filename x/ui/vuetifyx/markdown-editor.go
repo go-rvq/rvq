@@ -40,6 +40,13 @@ func (b *VXMarkdownEditorBuilder) HelpHref(v string) *VXMarkdownEditorBuilder {
 	return b.Attr("help-href", v)
 }
 
+// SheetsHelpHref is the address of the guide of the Sheets (the tables of
+// formulas of the table builder): its help in the menu of a Sheet (none:
+// no help there).
+func (b *VXMarkdownEditorBuilder) SheetsHelpHref(v string) *VXMarkdownEditorBuilder {
+	return b.Attr("sheets-help-href", v)
+}
+
 // HelpDoc is where the guide of the editor is asked as data (rvq userdocs
 // DocHandler): the ? opens it in a dialog (none: the ? links HelpHref).
 func (b *VXMarkdownEditorBuilder) HelpDoc(v string) *VXMarkdownEditorBuilder {

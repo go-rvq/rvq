@@ -23,6 +23,8 @@ undo and redo, full screen and, after them, the buttons below.
   - the expand button takes the whole screen.
 - In the text, drag the border between two columns to size them; the
   **cells** button places the content of the cells under the cursor.
+- A cell that begins with `=` is a formula: the table becomes a
+  [Sheet](../03-sheets/README.md), calculated as a spreadsheet.
 
 ## Footnotes
 

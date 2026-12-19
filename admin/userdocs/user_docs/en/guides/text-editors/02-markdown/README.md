@@ -35,6 +35,9 @@ as `![name](address)`.
 sheet (merged cells, widths, a fluid table or not, the cells' content placed;
 then the table is written as HTML), and opens the table under the cursor.
 
+A cell that begins with `=` is a formula: the table becomes a
+[Sheet](../03-sheets/README.md), calculated as a spreadsheet.
+
 ## Footnotes
 
 ```markdown

@@ -9,6 +9,9 @@ import {nextTick} from 'vue'
 import {TableBuilderPanel} from '@rvq/mdkit'
 import {mountTemplate} from '@/lib/__tests__/testutils'
 
+// jsdom has no visualViewport, which the VMenu reads
+;(globalThis as any).visualViewport ??= Object.assign(new EventTarget(), {width: 1024, height: 768, scale: 1, offsetLeft: 0, offsetTop: 0})
+
 const ticks = async (n = 6) => { for (let i = 0; i < n; i++) await nextTick() }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -144,5 +147,19 @@ describe('the Sheets of the table builder', () => {
     fm.t.formulas = 'gad'
     await wait(160)
     expect(f.calls.loads).toEqual(['sheet', 'gad'])
+  })
+})
+
+describe('the help of the Sheets', () => {
+  it('the guide of the Sheets in the menu of a Sheet (configure sheetsHelp)', async () => {
+    const {configure} = await import('@rvq/mdkit')
+    configure({sheetsHelp: '/docs/guides/text-editors/03-sheets'})
+    const f = fake()
+    const {w} = await open(null, f)
+    await w.find('[data-table-sheet]').trigger('click')
+    await ticks(8)
+    const a = document.querySelector('[data-table-sheet-help]')
+    expect(a && a.getAttribute('href')).toBe('/docs/guides/text-editors/03-sheets')
+    w.unmount()
   })
 })

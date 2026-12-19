@@ -22,6 +22,8 @@ const props = withDefaults(defineProps<{
   modelValue?: string
   label?: string
   helpHref?: string
+  // the guide of the Sheets (the help of the formulas of the table builder)
+  sheetsHelpHref?: string
   helpDoc?: string
   hint?: string
   errorMessages?: string[] | string
@@ -40,7 +42,9 @@ const props = withDefaults(defineProps<{
   mainTabs?: {id: string, label: string, icon?: string, count?: number}[]
   // tabsKey: where the tab chosen is kept (the browser's); none, not kept
   tabsKey?: string
-}>(), {fill: false, panelsFloatWide: true, mainTabs: () => [], tabsKey: '', modelValue: '', label: '', helpHref: '', helpDoc: '', hint: '', errorMessages: () => [], rows: 8, disabled: false, placeholder: '', preview: '', upload: ''})
+}>(), {fill: false, panelsFloatWide: true, mainTabs: () => [], tabsKey: '', modelValue: '', label: '', helpHref: '', sheetsHelpHref: '', helpDoc: '', hint: '', errorMessages: () => [], rows: 8, disabled: false, placeholder: '', preview: '', upload: ''})
+// the guide of the Sheets, the table builder's help
+if (props.sheetsHelpHref) configure({sheetsHelp: props.sheetsHelpHref})
 
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 const {t} = useI18n()

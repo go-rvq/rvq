@@ -8,7 +8,7 @@ import {type DensityProps, makeDensityProps} from 'vuetify/lib/composables/densi
 import {makeThemeProps} from 'vuetify/lib/composables/theme'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
-import {HelpDialog, HelpPanel, LinkIcon, withCodeMirror} from '@rvq/mdkit'
+import {HelpDialog, HelpPanel, LinkIcon, configure as configureMdkit, withCodeMirror} from '@rvq/mdkit'
 import {tiptapPlugins} from './plugins'
 import type {AnnotationEvent, AnnotationsConfig} from './plugins/annotations/extension'
 import AnnotationsPanel from './components/AnnotationsPanel.vue'
@@ -103,6 +103,9 @@ export const makeProps = propsFactory({
   label: { type: String, default: '' },
   // helpHref: the address of the guide of the editor (a ? beside the label)
   helpHref: { type: String, default: '' },
+  // sheetsHelpHref: the address of the guide of the Sheets (the help of the
+  // formulas of the table builder)
+  sheetsHelpHref: { type: String, default: '' },
   // helpDoc: where the guide is asked as data (rvq userdocs DocHandler):
   // the ? opens it in a dialog (mdkit's help dialog), helpHref its page
   helpDoc: { type: String, default: '' },
@@ -227,6 +230,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
 
     ttLocale.setLang((locale.value as any) as string)
 
+    // the guide of the Sheets, the table builder's help
+    if (props.sheetsHelpHref) configureMdkit({sheetsHelp: props.sheetsHelpHref})
     // the plugins of the editor, and the HTML the field keeps by them
     const plugins = tiptapPlugins(props.annotations ? [...props.plugins, 'annotations'] : props.plugins),
       // annotate only: no bar, no bubble of formatting

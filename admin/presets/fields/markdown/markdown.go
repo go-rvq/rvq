@@ -250,6 +250,10 @@ func (b *Builder) EditorWith(field *presets.FieldContext, ctx *web.EventContext,
 	if href := b.mb.Builder().DocHref(DocNode); href != "" {
 		comp.HelpHref(href).HelpDoc(b.mb.Builder().DocData(DocNode))
 	}
+	// the guide of the Sheets: the help of the formulas of the table builder
+	if href := b.mb.Builder().DocHref(tiptap.SheetsDocNode); href != "" {
+		comp.SheetsHelpHref(href)
+	}
 	if b.wrapEditor != nil {
 		b.wrapEditor(field, comp)
 	}
