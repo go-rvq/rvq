@@ -1,6 +1,7 @@
 package sheetgad
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -63,6 +64,7 @@ func TestErrors(t *testing.T) {
 		`=[1, 2]|=cell("A2") + 1`,
 		`=print(1)|=gad.parseFile("/etc/passwd")`,
 		`=time.sleep(1)|="x" + str(1)`,
+		`=strings.repeat("x", 3)|=copy([1])`,
 	)
 	for _, c := range []struct {
 		r, c int
@@ -74,6 +76,8 @@ func TestErrors(t *testing.T) {
 		// what is not given is unknown: no output, no files, no sleep
 		{4, 0, sheet.ErrName}, {4, 1, sheet.ErrName},
 		{5, 0, sheet.ErrName}, {5, 1, "x1"},
+		// no namespace of texts, no copy
+		{6, 0, sheet.ErrName}, {6, 1, sheet.ErrName},
 	} {
 		if s := g[c.r][c.c]; s != c.want {
 			t.Errorf("%s%d: %q, want %q", sheet.ColName(c.c), c.r+1, s, c.want)
@@ -115,7 +119,7 @@ func TestBudget(t *testing.T) {
 func TestAlloc(t *testing.T) {
 	start := time.Now()
 	res := sheet.Evaluate(&sheet.Table{Engine: New(), Cells: [][]string{
-		{`=len([0 for i in 0..1000000000])`, `=len(strings.join(["x" for i in 0..100000000], ""))`, `=len([i for i in 0..100])`},
+		{`=len([0 for i in 0..1000000000])`, `=len([[i, i] for i in 0..100000000])`, `=len([i for i in 0..100])`},
 	}})
 	for c, want := range []string{sheet.ErrValue, sheet.ErrValue, "101"} {
 		if s := res.Values[0][c].String(); s != want {
@@ -124,5 +128,24 @@ func TestAlloc(t *testing.T) {
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("took %v", d)
+	}
+}
+
+// A chain of formulas shares the table's quota: each one at most half of
+// what is left; a chain too deep, #VALUE! (no multiplying of the quota).
+func TestAllocChain(t *testing.T) {
+	cells := make([][]string, 40)
+	for i := range cells {
+		cells[i] = []string{fmt.Sprintf(`=len([0 for i in 0..10]) + (cell("A%d") ?? 0)`, i+2)}
+	}
+	cells[len(cells)-1] = []string{"1"}
+	res := sheet.Evaluate(&sheet.Table{Engine: New(), Cells: cells})
+	// the head waits for a chain deeper than the halves allow
+	if s := res.Values[0][0].String(); s != sheet.ErrValue {
+		t.Errorf("the head of the chain: %q", s)
+	}
+	// the tail, a short chain: calculated
+	if s := res.Values[len(cells)-2][0].String(); s != "12" {
+		t.Errorf("the tail: %q (%s)", s, res.Errors[[2]int{len(cells) - 2, 0}])
 	}
 }

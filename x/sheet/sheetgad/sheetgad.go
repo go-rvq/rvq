@@ -33,9 +33,18 @@ import (
 // Timeout is how long a formula runs at most (killed after it: #VALUE!).
 const Timeout = 250 * time.Millisecond
 
-// MaxAlloc is the bytes a formula may allocate (gad's quota of allocation):
-// more, the formula aborted, #VALUE!.
+// MaxAlloc is the bytes a formula may allocate at most (gad's quota of
+// allocation): more, the formula aborted, #VALUE!.
 const MaxAlloc = 32 << 20
+
+// TableAlloc is the bytes the formulas of a table allocate, all of them: a
+// formula takes at most half of what is left (a formula that reads the cell
+// of another runs it inside: a chain shares the table's, never multiplies
+// it), and gives back what it did not use. Less than MinAlloc left: #VALUE!.
+const (
+	TableAlloc = 128 << 20
+	MinAlloc   = 64 << 10
+)
 
 // Budget is how long the formulas of a table run, all of them: once it is
 // spent, the formulas left are #VALUE!, not run.
@@ -45,18 +54,15 @@ const Budget = 2 * time.Second
 // passed.
 var params = []string{"rows", "row", "col", "cell", "range", "sum", "avg", "min", "max", "count"}
 
-// allowed are the builtins of gad a formula may use.
+// allowed are the builtins of gad a formula may use: none that makes a
+// result larger than its arguments without charging the quota (no
+// namespace of texts: strings.replace, strings.join…; no copy).
 var allowed = []string{
 	"len", "int", "float", "str", "bool", "decimal", "number", "nil", "isNil", "isInt", "isFloat", "isStr",
 	"isBool", "isArray", "isDict", "isError", "contains", "keys", "values", "items", "map", "filter", "reduce",
-	"each", "sort", "sortReverse", "enumerate", "zip", "toArray", "typeName", "array", "dict", "copy",
-	// the ranges (0..n) and the namespace of the texts — no input nor
-	// output in them; their builtins of a size charged by the quota
-	"Range", "strings",
-	"strings.contains", "strings.hasPrefix", "strings.hasSuffix", "strings.index", "strings.join",
-	"strings.replace", "strings.split", "strings.title", "strings.toLower", "strings.toUpper", "strings.trim",
-	"strings.trimSpace", "strings.trimPrefix", "strings.trimSuffix", "strings.fields", "strings.count",
-	"strings.equalFold", "strings.trunc",
+	"each", "sort", "sortReverse", "enumerate", "zip", "toArray", "typeName", "array", "dict",
+	// the ranges (0..n): their steps charged by the quota
+	"Range",
 }
 
 // Engine is the gad style of a table's formulas (sheet.Table.Engine): one
@@ -75,6 +81,10 @@ type Engine struct {
 	// rows of the data, made once (their reads by cur, the formula running)
 	rows gad.Array
 	cur  *host
+	// the table's quota of allocation left (TableAlloc), set at the first
+	// formula
+	allocLeft int64
+	allocSet  bool
 }
 
 // New is an Engine.
@@ -149,6 +159,16 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 		return sheet.ErrorOf(sheet.ErrValue)
 	}
 	timeout = min(timeout, left)
+	// the formula's part of the table's quota: at most half of what is left
+	if !g.allocSet {
+		g.allocLeft, g.allocSet = TableAlloc, true
+	}
+	quota := min(int64(MaxAlloc), g.allocLeft/2)
+	if quota < MinAlloc {
+		cx.Fail("sheetgad: the memory of the table's formulas spent")
+		return sheet.ErrorOf(sheet.ErrValue)
+	}
+	g.allocLeft -= quota
 	h := &host{cx: cx, g: g}
 	// the formula running reads the rows: back to the one before after it
 	// (a formula runs inside another's read of a cell)
@@ -159,19 +179,21 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	timer := time.AfterFunc(timeout, vm.Kill)
 	ret, err := vm.RunOpts(&gad.RunOpts{
 		Args:     h.args(),
-		MaxAlloc: MaxAlloc,
+		MaxAlloc: quota,
 		StdIn:    strings.NewReader(""),
 		StdOut:   discard{},
 		StdErr:   discard{},
 		ReadFile: func(string) ([]byte, error) { return nil, errors.New("sheetgad: no files") },
 	})
 	timer.Stop()
+	// what it did not use, back to the table
+	g.allocLeft += max(quota-vm.Allocated(), 0)
 	if h.err != nil {
 		return *h.err
 	}
 	if err != nil {
 		if err == gad.ErrAllocLimit {
-			cx.Fail(fmt.Sprintf("sheetgad: the formula allocates more than %d bytes", MaxAlloc))
+			cx.Fail(fmt.Sprintf("sheetgad: the formula allocates more than %d bytes", quota))
 			return sheet.ErrorOf(sheet.ErrValue)
 		}
 		cx.Fail(err.Error())
