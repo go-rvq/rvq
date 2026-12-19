@@ -162,6 +162,22 @@ O servidor calcula uma Sheet não fixada só quando precisa: quando uma
 fórmula usa `HOJE()` (o dia muda) ou quando um valor falta (um texto gravado
 sem passar pelo editor).
 
+## Recolher no editor
+
+Uma tabela grande (uma Sheet ou qualquer tabela) pode ser **recolhida no
+editor**: a chave **Recolher no editor** do menu da Sheet. O construtor
+sugere isso para tabelas com mais de 200 células.
+
+- No editor, a tabela aparece como um **cartão** — o título, o tamanho, as
+  fórmulas, o começo do cabeçalho —, e as linhas dela não são desenhadas: o
+  texto continua leve.
+- **Abrir no construtor** edita a tabela; **Mostrar aqui** mostra a tabela
+  inteira só nesta edição; **Não recolher** tira a marca.
+- No construtor, na página publicada e nos detalhes (inclusive na revisão),
+  a tabela aparece inteira.
+- No Markdown, as linhas da tabela ficam dobradas no cartão; a prévia do
+  editor mostra o cartão.
+
 ## No texto
 
 - **Texto formatado**: a tabela mostra os valores; a fórmula de cada célula

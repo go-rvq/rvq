@@ -160,6 +160,21 @@ The server calculates a Sheet not fixed only when it must: when a formula
 uses `TODAY()` (the day changes) or a value is missing (a text saved
 without the editor).
 
+## Collapse in the editor
+
+A large table (a Sheet, or any table) may be **collapsed in the editor**: the
+**Collapse in the editor** switch of the Sheet's menu. The builder hints it
+for tables of more than 200 cells.
+
+- In the editor, the table is a **card** — its title, size, formulas, the
+  start of its header —, its rows not drawn: the text stays light.
+- **Open in the builder** edits it; **Show here** shows it whole for this
+  edit only; **Do not collapse** takes the mark out.
+- In the builder, on the published page and in the details (the review
+  too), the table is whole.
+- In Markdown, its lines are folded into the card; the editor's preview
+  shows the card.
+
 ## In the text
 
 - **Rich text**: the table shows the values; each cell keeps its formula.
