@@ -25,7 +25,7 @@ import { iconLinkHTML, iconLinkOf } from './link-icon.js'
 import css from './vendor/easymde-css.js'
 import TableBuilder, { TableBuilderPanel } from './table-builder.js'
 import FootnoteBuilder, { FootnoteBuilderPanel } from './footnote-builder.js'
-import { tableAt } from './table-model.js'
+import { tableAt, hasFormulas, optionsCommentRe } from './table-model.js'
 import LinkCardPicker, { LinkCardPickerPanel } from './link-card-picker.js'
 import LinkPicker, { LinkPickerPanel } from './link-picker.js'
 import { cardTarget } from './link-cards.js'
@@ -95,7 +95,10 @@ function style() {
     '.mdkit-markdown-editor .cm-s-easymde .cm-header-6{font-size:.95em}' +
     '.mdkit-markdown-editor.invalid .CodeMirror,.mdkit-markdown-editor.invalid .editor-toolbar{border-color:#b00020}' +
     '.mdkit-markdown-editor.disabled{opacity:.6;pointer-events:none}' +
-    '.mdkit-markdown-editor .editor-preview,.mdkit-markdown-editor .editor-preview-side{background:#fff}'
+    '.mdkit-markdown-editor .editor-preview,.mdkit-markdown-editor .editor-preview-side{background:#fff}' +
+    // a table collapsed: its card in place of its lines (go-rvq/rvq#37)
+    '.mdkit-collapsed-table{display:inline-flex;align-items:center;gap:.5rem;padding:.15rem .5rem;border:1px dashed #93c5fd;border-radius:4px;background:#eff6ff;font-size:.85em}' +
+    '.mdkit-collapsed-table__btn{border:1px solid #93c5fd;border-radius:3px;background:#fff;color:#1d4ed8;padding:0 .4rem;cursor:pointer;font-size:.9em}'
   document.head.append(st)
 }
 
@@ -341,7 +344,13 @@ const MarkdownEditor = {
     })
     // what was set at first is not a change to undo
     this.mde.codemirror.clearHistory()
+    // the tables collapsed in the editor folded (go-rvq/rvq#37)
+    this.expanded = new Set()
+    this.folds = []
+    this.foldCollapsed()
     this.mde.codemirror.on('change', () => {
+      clearTimeout(this.foldTimer)
+      this.foldTimer = setTimeout(() => this.foldCollapsed(), 250)
       const v = this.mde.value()
       if (v === this.modelValue) return
       this.$emit('update:modelValue', v)
@@ -476,6 +485,9 @@ const MarkdownEditor = {
     // of its own (a change of the history: undone as one)
     openTable(editor) {
       const cm = editor.codemirror
+      // the folds out of the way of the table's mark (folded again after)
+      ;(this.folds || []).forEach((m) => m.clear())
+      this.folds = []
       const lines = cm.getValue().split('\n')
       if (this.tableMark) this.tableMark.clear()
       // the table of the selection (any of its lines), else of the cursor's
@@ -618,6 +630,78 @@ const MarkdownEditor = {
       const out = F.organize(text, true)
       this.apply(cm, out.split(cursorMark).join(''), out.indexOf(cursorMark))
     },
+    // collapsedTables are the tables of text collapsed in the editor: their
+    // lines (from: the comment of their options), the table
+    collapsedTables(text) {
+      const lines = text.split('\n')
+      const out = []
+      for (let l = 0; l < lines.length; l++) {
+        if (!optionsCommentRe.test(lines[l]) || !/\bcollapsed\b/.test(lines[l])) continue
+        const found = tableAt(lines, l + 1)
+        if (found && found.from === l && found.table.collapsed) {
+          out.push({ ...found, key: lines.slice(found.from, Math.min(found.to, found.from + 1) + 1).join('\n') })
+          l = found.to
+        }
+      }
+      return out
+    },
+    // collapsedLabel is what a card says of a table: its title, its size,
+    // its formulas
+    collapsedLabel(t) {
+      const w = this.words
+      const sheet = hasFormulas(t)
+      let formulas = 0
+      t.cells.forEach((row) => row.forEach((c) => { if (/^\s*=\s*\S/.test(c || '')) formulas++ }))
+      const parts = [(w.collapsedSize || '{rows} × {cols}').replace('{rows}', t.rows).replace('{cols}', t.cols)]
+      if (formulas) parts.push((w.collapsedFormulas || '{n} formulas').replace('{n}', formulas))
+      const title = (sheet ? (w.collapsedSheet || 'Sheet') : (w.collapsedTable || 'Table')) + (t.name ? ' ' + t.name : '')
+      return { title, summary: parts.join(' · ') }
+    },
+    // foldCollapsed folds the lines of each table collapsed into its card —
+    // Open in the builder, Show here (for this edit) —; the ones shown here
+    // as they are
+    foldCollapsed() {
+      if (!this.mde) return
+      const cm = this.mde.codemirror
+      this.folds.forEach((m) => m.clear())
+      this.folds = []
+      const text = cm.getValue()
+      if (!text.includes('collapsed')) return
+      for (const f of this.collapsedTables(text)) {
+        if (this.expanded.has(f.key)) continue
+        const { title, summary } = this.collapsedLabel(f.table)
+        const card = document.createElement('span')
+        card.className = 'mdkit-collapsed-table'
+        card.setAttribute('data-collapsed-table', '')
+        const label = document.createElement('span')
+        label.className = 'mdkit-collapsed-table__label'
+        label.textContent = '▦ ' + title + ' — ' + summary
+        card.append(label)
+        const btn = (key, text, fn) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className = 'mdkit-collapsed-table__btn'
+          b.textContent = text
+          b.setAttribute('data-collapsed-' + key, '')
+          b.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation() })
+          b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn() })
+          card.append(b)
+        }
+        const mark = cm.markText({ line: f.from, ch: 0 }, { line: f.to, ch: cm.getLine(f.to).length },
+          { replacedWith: card, handleMouseEvents: false, clearWhenEmpty: true })
+        btn('open', this.words.collapsedOpen || 'Open in the builder', () => {
+          const at = mark.find()
+          if (!at) return
+          cm.setCursor({ line: at.from.line + 1, ch: 0 })
+          this.openTable(this.mde)
+        })
+        btn('show', this.words.collapsedShow || 'Show here', () => {
+          this.expanded.add(f.key)
+          mark.clear()
+        })
+        this.folds.push(mark)
+      }
+    },
     // render puts the text rendered by the server in el, a moment after the
     // last change (side by side, as it is written); the pictures not sent
     // yet, the browser's
@@ -629,6 +713,16 @@ const MarkdownEditor = {
     // sent yet the browser's (the table builder's preview too)
     async renderHTML(text) {
       let body = text || ''
+      // a table collapsed: its card in the preview of the editor (whole in
+      // the builder and on the page)
+      if (body.includes('collapsed')) {
+        const lines = body.split('\n')
+        for (const f of this.collapsedTables(body).reverse()) {
+          const { title, summary } = this.collapsedLabel(f.table)
+          lines.splice(f.from, f.to - f.from + 1, '*▦ ' + title + ' — ' + summary + ' (' + (this.words.collapsedNote || 'collapsed in the editor') + ')*')
+        }
+        body = lines.join('\n')
+      }
       this.pending.forEach((url, name) => { body = body.split('attachment:' + name).join(inlineURL(name)) })
       let html = ''
       if (typeof this.preview === 'function') {

@@ -108,6 +108,8 @@ export const TableBuilderForm = {
     // the Sheet: its engine (of its style), loading it, its failure, why
     // each formula failed ("r,c"), the cell being written
     engine: null, engineStyle: '', sheetLoading: false, sheetError: '', errors: {}, writing: null,
+    // the hint of a large table dismissed
+    largeDismissed: false,
   }),
   computed: {
     // the window's: its size (rows × columns), Expand (the dialog to the
@@ -209,6 +211,8 @@ export const TableBuilderForm = {
     // columns says whole columns are chosen (their letters): the alignment
     // of the columns, not of their cells
     columns() { return this.sel.r1 === 0 && this.sel.r2 === this.t.rows - 1 && this.t.rows > 1 },
+    // large: a table of more than 200 cells (the hint to collapse it)
+    large() { return this.t.rows * this.t.cols > 200 },
     // the Sheet: it has formulas; what its calculation depends on
     isSheet() { return T.hasFormulas(this.t) },
     calcKey() {
@@ -303,6 +307,10 @@ export const TableBuilderForm = {
               <v-btn size="small" variant="text" prepend-icon="mdi-pin-off" data-table-sheet-unpin @click="t.pinned = false">{{ words.sheetUnpin || 'Release the data' }}</v-btn>
             </template>
           </div>
+          <v-divider class="my-3"></v-divider>
+          <v-switch v-model="t.collapsed" :label="words.collapsed || 'Collapse in the editor'" color="primary" density="compact" hide-details
+            data-table-collapsed></v-switch>
+          <div class="text-caption text-medium-emphasis">{{ words.collapsedHint || 'A card in the editor; whole in the builder and on the page.' }}</div>
           <v-btn v-if="sheetsHelp" :href="sheetsHelp" target="_blank" rel="noopener" size="small" variant="text" prepend-icon="mdi-help-circle-outline"
             class="mt-2 px-0" data-table-sheet-help>{{ words.sheetHelp || 'Help of the formulas' }}</v-btn>
         </v-card>
@@ -328,6 +336,11 @@ export const TableBuilderForm = {
     <v-icon icon="mdi-function-variant" size="small" class="text-medium-emphasis"></v-icon>
     <input class="htb-fx-input" v-model="fxText" :placeholder="words.sheetFx || '=SUM(B2:B5)'" data-table-fx-input>
   </div>
+  <v-alert v-if="large && !t.collapsed && !largeDismissed" type="info" density="compact" variant="tonal" class="ma-2" closable
+    @click:close="largeDismissed = true" data-table-large>
+    {{ words.largeHint || 'A large table: collapse it in the editor, to keep the text light?' }}
+    <v-btn size="small" variant="text" color="primary" class="ms-2" data-table-large-collapse @click="t.collapsed = true">{{ words.collapsed || 'Collapse in the editor' }}</v-btn>
+  </v-alert>
   <v-progress-linear v-if="sheetLoading" indeterminate height="2" color="primary" data-table-sheet-loading></v-progress-linear>
   <v-alert v-if="sheetError" type="warning" density="compact" variant="tonal" class="ma-2" data-table-sheet-error>{{ words.sheetFailed || 'The calculation of the Sheet could not be loaded.' }} {{ sheetError }}</v-alert>
   <div class="pt-3">

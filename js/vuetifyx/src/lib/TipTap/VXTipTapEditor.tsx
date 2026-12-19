@@ -71,6 +71,7 @@ import sourcecode from './extensions/sourcecode'
 import {Iframe} from './extensions/iframe'
 import LinkDialog from './components/LinkDialog.vue'
 import {imageOpener, linkOpener, toolDialog, videoOpener} from './components/toolDialogs'
+import {selectTable, tableView} from './components/collapsedTable'
 import {default as ImageTab} from './components/Image'
 
 import 'vuetify-pro-tiptap/style.css'
@@ -340,7 +341,19 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         Iframe,
         Table.configure({
           divider: true,
-          cellMinWidth: 100
+          cellMinWidth: 100,
+          // a table collapsed: a card in the editor (go-rvq/rvq#37)
+          View: tableView({
+            // whole: only read, or annotating only
+            whole: !!props.readonly || annotateOnly,
+            words: () => ({table: t('editorCollapsedTable'), sheet: t('editorCollapsedSheet'), rowsCols: t('editorCollapsedSize'),
+              formulas: t('editorCollapsedFormulas'), pinned: t('editorCollapsedPinned'), open: t('editorCollapsedOpen'),
+              show: t('editorCollapsedShow'), uncollapse: t('editorCollapsedUncollapse')}),
+            open: (view, pos) => {
+              selectTable(view, pos)
+              ;(editor.value?.storage as any)?.mdkitTables?.open?.()
+            }
+          }) as any
         }),
         HorizontalRule,
         // CodeBlock.configure({ divider: true }),

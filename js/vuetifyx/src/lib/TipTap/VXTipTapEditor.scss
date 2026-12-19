@@ -324,3 +324,17 @@
   display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0;
 }
 .vx-tiptap-editor--fill .vuetify-pro-tiptap-editor__content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+/* a table collapsed in the editor (go-rvq/rvq#37): its card, its rows not */
+.vx-collapsed-table { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px 12px;
+  border: thin dashed rgba(var(--v-theme-primary), .5); border-radius: 6px; background: rgba(var(--v-theme-primary), .04);
+  user-select: none; cursor: default; }
+.vx-collapsed-table--selected { outline: 2px solid rgb(var(--v-theme-primary)); }
+.vx-collapsed-table__icon { font-size: 24px; color: rgb(var(--v-theme-primary)); }
+.vx-collapsed-table__body { flex: 1 1 auto; min-width: 0; }
+.vx-collapsed-table__title { font-weight: 600; font-size: .9rem; }
+.vx-collapsed-table__summary { font-size: .8rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vx-collapsed-table__actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.vx-collapsed-table__btn { font-size: .8rem; padding: 2px 8px; border-radius: 4px; color: rgb(var(--v-theme-primary));
+  border: thin solid rgba(var(--v-theme-primary), .4); background: rgb(var(--v-theme-surface)); cursor: pointer; }
+.vx-collapsed-table__btn:hover { background: rgba(var(--v-theme-primary), .08); }

@@ -288,3 +288,16 @@ test('formulas: rows and columns put or taken out keep their values; mapFormulas
   expect(T.isFormula('=')).toBe(false)
   expect(T.isFormula(' =A1')).toBe(true)
 })
+
+test('collapsed: in the comment of GFM, data-collapsed in HTML; read back', () => {
+  const t = T.create(2, 1)
+  t.cells = [['h'], ['1']]
+  t.collapsed = true
+  const md = T.toMarkdown(t)
+  expect(md.split('\n')[0]).toBe('<!--table collapsed-->')
+  expect(T.tableAt(md.split('\n'), 2).table.collapsed).toBe(true)
+  const back = T.fromHTML(T.toRichHTML(t, (s) => s))
+  expect(T.toRichHTML(t, (s) => s)).toContain(' data-collapsed>')
+  expect(back.collapsed).toBe(true)
+  expect(T.normalize(T.create(1, 1)).collapsed).toBe(false)
+})

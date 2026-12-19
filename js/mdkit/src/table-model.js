@@ -24,9 +24,10 @@
 // options not the defaults a comment on the line before the table
 // (<!--table formulas=gad name=Vendas cols=valor,qtd pinned-->); in HTML,
 // data-formula on the cell, data-formulas, data-name, data-cols, data-pinned
-// on the table.
+// on the table. Any table may be collapsed: drawn as a card in the editor, its
+// rows not (collapsed; data-collapsed), whole in the builder and on the page.
 //
-//	{ rows, cols, cells: [[text]], merges: [{ r, c, rs, cs }], header, aligns: ['' | 'left' | 'center' | 'right'], widths: ['' | '120' | '25%'], fluid, position: 'left' | 'center' | 'right', halign: [['' | 'left' | 'center' | 'right']], valign: [['' | 'top' | 'middle' | 'bottom']], formulas: 'sheet' | 'gad', name, colNames: [name], pinned, values: [[text]] }
+//	{ rows, cols, cells: [[text]], merges: [{ r, c, rs, cs }], header, aligns: ['' | 'left' | 'center' | 'right'], widths: ['' | '120' | '25%'], fluid, position: 'left' | 'center' | 'right', halign: [['' | 'left' | 'center' | 'right']], valign: [['' | 'top' | 'middle' | 'bottom']], formulas: 'sheet' | 'gad', name, colNames: [name], pinned, values: [[text]], collapsed }
 
 // create is a table of rows × cols, empty, its first row the header.
 export function create(rows = 3, cols = 3) {
@@ -35,7 +36,7 @@ export function create(rows = 3, cols = 3) {
     cells: Array.from({ length: rows }, () => Array(cols).fill('')),
     merges: [], header: true, aligns: Array(cols).fill(''), widths: Array(cols).fill(''),
     fluid: true, position: 'left', halign: grid(rows, cols), valign: grid(rows, cols),
-    formulas: 'sheet', name: '', colNames: Array(cols).fill(''), pinned: false, values: grid(rows, cols),
+    formulas: 'sheet', name: '', colNames: Array(cols).fill(''), pinned: false, values: grid(rows, cols), collapsed: false,
   }
 }
 
@@ -70,6 +71,7 @@ export function normalize(t) {
   if (t.formulas !== 'gad') t.formulas = 'sheet'
   t.name = t.name || ''
   t.pinned = !!t.pinned
+  t.collapsed = !!t.collapsed
   if (t.fluid === undefined) t.fluid = true
   if (!positions.includes(t.position)) t.position = 'left'
   return t
@@ -256,6 +258,9 @@ function optionsOf(t) {
   if (t.name) o.name = t.name
   if ((t.colNames || []).some((n) => n)) o.cols = t.colNames.join(',')
   if (t.pinned) o.pinned = ''
+  // drawn as a card in the editor (its rows not), whole in the builder and
+  // on the page
+  if (t.collapsed) o.collapsed = ''
   return o
 }
 
@@ -284,6 +289,7 @@ export function readOptions(t, text) {
   const cols = get('cols')
   if (cols) t.colNames = Array.from({ length: t.cols }, (_, i) => cols.split(',')[i] || '')
   if (get('pinned') !== null) t.pinned = true
+  if (get('collapsed') !== null) t.collapsed = true
   return t
 }
 

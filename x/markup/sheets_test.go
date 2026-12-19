@@ -86,3 +86,16 @@ func TestSheets(t *testing.T) {
 		t.Errorf("calculated %d Sheets, want %d", n, MaxSheets)
 	}
 }
+
+// A table collapsed in the editor (go-rvq/rvq#37) is drawn whole on the
+// page: its mark (the comment, data-collapsed) not drawn.
+func TestCollapsedDrawnWhole(t *testing.T) {
+	out := Render(Markdown, "<!--table collapsed-->\n| a |\n| --- |\n| 1 |")
+	if !strings.Contains(out, "<td>1</td>") || strings.Contains(out, "<!--") || strings.Contains(out, "collapsed") {
+		t.Errorf("GFM: %s", out)
+	}
+	out = Render(Rich, `<table data-collapsed=""><tbody><tr><td><p>1</p></td></tr></tbody></table>`)
+	if !strings.Contains(out, "<td><p>1</p></td>") || strings.Contains(out, "collapsed") {
+		t.Errorf("rich: %s", out)
+	}
+}

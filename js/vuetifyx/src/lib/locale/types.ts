@@ -427,6 +427,12 @@ export interface VxMessages {
   mdkitTableSheetFailed: string
   /** The table builder: the help of the formulas of a Sheet (its guide). */
   mdkitTableSheetHelp: string
+  /** The table builder: the table drawn as a card in the editor. */
+  mdkitTableCollapsed: string
+  /** The table builder: what collapsing a table does. */
+  mdkitTableCollapsedHint: string
+  /** The table builder: the hint to collapse a large table. */
+  mdkitTableLargeHint: string
   /** Editors of a text (mdkit), table: rowAbove. */
   mdkitTableRowAbove: string
   /** Editors of a text (mdkit), table: rowBelow. */
@@ -717,6 +723,24 @@ export interface VxMessages {
   editorStructure: string
   /** Editors of a text: the structure, no headings. */
   editorStructureNone: string
+  /** Editors of a text: a table collapsed in the editor: its card's title. */
+  editorCollapsedTable: string
+  /** Editors of a text: a Sheet collapsed in the editor: its card's title. */
+  editorCollapsedSheet: string
+  /** Editors of a text: the size of a table collapsed ({rows}, {cols}). */
+  editorCollapsedSize: string
+  /** Editors of a text: the formulas of a table collapsed ({n}). */
+  editorCollapsedFormulas: string
+  /** Editors of a text: a table collapsed whose data are fixed. */
+  editorCollapsedPinned: string
+  /** Editors of a text: a table collapsed: open it in the table builder. */
+  editorCollapsedOpen: string
+  /** Editors of a text: a table collapsed: show it whole, for this edit. */
+  editorCollapsedShow: string
+  /** Editors of a text: a table collapsed: no longer collapsed. */
+  editorCollapsedUncollapse: string
+  /** Editors of a text: the note of a table collapsed in the preview of the editor. */
+  editorCollapsedNote: string
   /** Editors of a text: the panel of the footnotes of the text. */
   editorNotes: string
   /** Editors of a text: the panel of the notes, none. */

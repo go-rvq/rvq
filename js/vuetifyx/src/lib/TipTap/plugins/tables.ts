@@ -27,6 +27,11 @@ function dataAttrs(names: string[]) {
 
 export const TableBuilderButton = Extension.create({
   name: 'mdkitTables',
+  // open: the table builder on the table chosen (TableAction's: a card of
+  // a collapsed table opens it)
+  addStorage() {
+    return {open: null as null | (() => void)}
+  },
   // the layout of a table (the builder's): fluid, or not and placed — its
   // class mdkit-fit mdkit-<position> kept by the table node
   addGlobalAttributes() {
@@ -40,7 +45,10 @@ export const TableBuilderButton = Extension.create({
         },
         // a Sheet's options (go-rvq/rvq#37): the style of its formulas, its
         // name, the internal names of its columns, its data fixed
-        ...dataAttrs(['formulas', 'name', 'cols', 'pinned'])
+        ...dataAttrs(['formulas', 'name', 'cols', 'pinned', 'collapsed']),
+        // a collapsed table shown for this edit (its card's Show here): never
+        // written, never read
+        vxShown: {default: null, parseHTML: () => null, renderHTML: () => ({})}
       }
     }, {
       // a Sheet's formula: on its cell, its value the cell's text

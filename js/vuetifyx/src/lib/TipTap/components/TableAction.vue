@@ -7,7 +7,7 @@
 import type {Editor} from '@tiptap/vue-3'
 import {mdiTableEdit} from '@mdi/js'
 import {ActionButton} from 'vuetify-pro-tiptap'
-import {ref} from 'vue'
+import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {getHTMLFromFragment} from '@tiptap/core'
 import {Fragment} from '@tiptap/pm/model'
 import {TableBuilder, TableBuilderPanel, configure, inlineHTML, tables, textStyle} from '@rvq/mdkit'
@@ -27,6 +27,9 @@ const win = useToolWindow(builder, () => ({id: 'table', label: words.markdown.ta
 
 // tableAt is the table the cursor is in: its node and place; null, none
 function tableAt() {
+  // a table chosen whole (a card of a collapsed table)
+  const sel: any = props.editor.state.selection
+  if (sel.node && sel.node.type.name === 'table') return {node: sel.node, pos: sel.from}
   const $from = props.editor.state.selection.$from
   for (let d = $from.depth; d > 0; d--) {
     const node = $from.node(d)
@@ -49,6 +52,15 @@ async function open() {
     else chain.insertContent(html).run()
   })
 }
+
+onMounted(() => {
+  const s = (props.editor.storage as any).mdkitTables
+  if (s) s.open = open
+})
+onBeforeUnmount(() => {
+  const s = (props.editor.storage as any).mdkitTables
+  if (s && s.open === open) s.open = null
+})
 </script>
 
 <template>
