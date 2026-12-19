@@ -280,7 +280,13 @@ export const EditorPanels = defineComponent({
     provide(EditorPanelsKey, api)
     expose(api)
 
-    const toggleMax = (id: string) => { maximized.value = maximized.value === id ? '' : id }
+    // toggleMax: ⤢ — the panel over the editor (in its place, as tall as the
+    // dock was: maxHeight), or back
+    const maxHeight = ref(0)
+    const toggleMax = (id: string) => {
+      if (maximized.value !== id) maxHeight.value = root.value?.offsetHeight || 0
+      maximized.value = maximized.value === id ? '' : id
+    }
     const onToggle = (id: string, on: boolean) => (on ? show(id) : close(id))
 
     // the strips' buttons: the fixed panels', then the tool's (temporary); on
@@ -332,15 +338,19 @@ export const EditorPanels = defineComponent({
       const fixedHere = props.panels.filter((p) => p.side === side)
       const toolHere = side === 'right' && tool.value
       if (!id && !fixedHere.length) return null
-      const full = narrow.value || (!!maximized.value && maximized.value === id)
+      // the whole screen: on a phone only; ⤢ (max) is over the editor, in its
+      // row — not floating, as tall as the dock was
+      const full = narrow.value
+      const max = !!maximized.value && maximized.value === id
       const hidden = !id || (!!maximized.value && maximized.value !== id)
-      const float = floats(side) && !full
+      const float = floats(side) && !full && !max
       const style: Record<string, string> = {}
       if (float && side !== 'bottom') style.width = Math.min(widths[side as 'left' | 'right'].size.value, Math.max(areaW.value - 48, 160)) + 'px'
       else if (!full && side !== 'bottom') style.width = sideWidth(side as 'left' | 'right') + 'px'
       if (!full && side === 'bottom') style.height = heightB.size.value + 'px'
       if (!full && side !== 'bottom' && props.height) style.maxHeight = props.height + 'px'
-      const resize = !full && !float && !hidden && (side === 'bottom'
+      if (max && !full && maxHeight.value) style.minHeight = maxHeight.value + 'px'
+      const resize = !full && !max && !float && !hidden && (side === 'bottom'
         ? h(ResizeHandle, {direction: 'row', onStart: heightB.begin, onDrag: (d: number) => heightB.drag(d, -1), onReset: heightB.reset})
         : h(ResizeHandle, {onStart: widths[side as 'left' | 'right'].begin,
           onDrag: (d: number) => widths[side as 'left' | 'right'].drag(d, side === 'left' ? 1 : -1),

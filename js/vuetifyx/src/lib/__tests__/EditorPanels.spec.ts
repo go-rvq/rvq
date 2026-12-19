@@ -71,6 +71,9 @@ describe('EditorPanels', () => {
     await ticks()
     expect(w.find('.vx-ep__editor').attributes('style')).toContain('display: none')
     expect(w.find('[data-strip-expand="notes"]').attributes('data-maximized')).toBe('true')
+    // over the editor, in its row: not the whole window (a phone's), not floating
+    expect(w.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--full')
+    expect(w.find('[data-ep-host="right"]').classes()).not.toContain('vx-ep__host--float')
     await w.find('[data-ep-host="right"]').trigger('keydown', {key: 'Escape'})
     await ticks()
     expect(w.find('[data-extra-open="notes"]').attributes('data-open')).toBe('false')
