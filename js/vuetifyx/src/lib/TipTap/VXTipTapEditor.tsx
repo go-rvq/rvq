@@ -445,7 +445,12 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
       },
       editorHeight = ref(0)
 
-    useResizeObserver(vuetifyTiptap, (entries) => {
+    // observed its element only: the root of the editor's component may be
+    // a fragment's text or comment node, which ResizeObserver refuses
+    useResizeObserver(() => {
+      const el = unrefElement(vuetifyTiptap)
+      return el instanceof HTMLElement ? el : null
+    }, (entries) => {
       const entry = entries        [0]
       editorHeight.value = entry.contentRect.height
     })
