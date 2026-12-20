@@ -61,6 +61,8 @@ func (b *Builder) panelMessage(r *http.Request, d *Draft, message string) string
 		}
 		trailers = append(trailers, TrailerCoAuthor+": "+u.Author.Name+" <"+u.Author.Email+">")
 	}
+	// the files of the base it copied: from which original (copies.go)
+	trailers = append(trailers, d.copyTrailers()...)
 	trailers = append(trailers,
 		TrailerSiteUser+": "+Signature(actor, host),
 		TrailerVia+": admin panel ("+host+")")

@@ -1,6 +1,7 @@
 package gitedit
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -233,5 +234,80 @@ func TestIDEBase(t *testing.T) {
 	}
 	if w := do("POST", "/api/ide/copy", `{"path":"index.gadx"}`); w.Code != http.StatusBadRequest {
 		t.Errorf("a copy of the draft's: %d", w.Code)
+	}
+}
+
+// A copy of a file of the base noted with its original's hash: the next
+// commit says it (Copied-From), its history keeps it (CopiedFrom); the copy
+// marked outdated when the base's file is no more that one.
+func TestIDECopiedFrom(t *testing.T) {
+	repo, _ := site(t)
+	h := NewIDE(repo)
+	h.DraftKey = func(*http.Request) string { return "u1" }
+	h.Allowed = func(*http.Request, IdeOp, string) bool { return true }
+	base := fstest.MapFS{"common/page.gad": {Data: []byte("page")}}
+	// marked as the Builder does (CopyMark of the draft)
+	h.Base = func(r *http.Request) *ide.Base {
+		d, _ := repo.Draft(r.Context(), "u1")
+		return &ide.Base{FS: base, Name: "Global", Mark: CopyMark(d, base)}
+	}
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return w
+	}
+	if w := do("POST", "/api/ide/copy", `{"path":":base/common/page.gad"}`); w.Code != 200 {
+		t.Fatalf("a copy: %d %s", w.Code, w.Body)
+	}
+	d, err := repo.Draft(context.Background(), "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := d.Copies()["common/page.gad"]; got != BlobHash([]byte("page")) {
+		t.Fatalf("the copy noted: %q", got)
+	}
+	// a copy refused (there already): nothing noted again
+	if w := do("POST", "/api/ide/copy", `{"path":":base/common/page.gad"}`); w.Code != http.StatusConflict {
+		t.Errorf("a copy over the copy: %d", w.Code)
+	}
+	mark := CopyMark(d, base)
+	if m := mark("common/page.gad"); m != "" {
+		t.Errorf("the original as it was: %q", m)
+	}
+	// committed: the trailer said, the notes gone, the history keeps it
+	trailers := d.copyTrailers()
+	if len(trailers) != 1 || trailers[0] != "Copied-From: common/page.gad@"+BlobHash([]byte("page")) {
+		t.Errorf("the trailers: %v", trailers)
+	}
+	if _, err := d.Commit(context.Background(), "the copy\n\n"+strings.Join(trailers, "\n")+"\n",
+		Author{Name: "u1", Email: "u1@localhost"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Copies()) != 0 {
+		t.Errorf("the copies after the commit: %v", d.Copies())
+	}
+	copied, err := CopiedFrom(context.Background(), d.Dir)
+	if err != nil || copied["common/page.gad"] != BlobHash([]byte("page")) {
+		t.Errorf("CopiedFrom: %v %v", copied, err)
+	}
+	// the original changed: outdated
+	base["common/page.gad"] = &fstest.MapFile{Data: []byte("page 2")}
+	if m := mark("common/page.gad"); m != "outdated" {
+		t.Errorf("the original changed: %q", m)
+	}
+	if m := mark("other.gad"); m != "" {
+		t.Errorf("a file not copied: %q", m)
+	}
+	// the tree marks it
+	if w := do("GET", "/api/ide/tree", ""); !strings.Contains(w.Body.String(), `"mark":"outdated"`) {
+		t.Errorf("the tree: %s", w.Body)
+	}
+}
+
+// BlobHash is git's.
+func TestBlobHash(t *testing.T) {
+	// git hash-object of "hello\n"
+	if got := BlobHash([]byte("hello\n")); got != "ce013625030ba8dba906f756967f9e9ca394464a" {
+		t.Errorf("BlobHash: %s", got)
 	}
 }

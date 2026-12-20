@@ -466,6 +466,7 @@ func (d *Draft) Commit(ctx context.Context, message string, author Author) (stri
 		return "", err
 	}
 	d.clearEditors()
+	d.clearCopies()
 	out, err := git(ctx, d.Dir, "rev-parse", "--short", "HEAD")
 	return strings.TrimSpace(out), err
 }

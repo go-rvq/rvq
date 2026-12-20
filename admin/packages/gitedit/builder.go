@@ -444,7 +444,16 @@ func (b *Builder) Install(p *presets.Builder) error {
 	b.ide.DraftOf = func(r *http.Request) (*Draft, error) { d, _, err := b.Draft(r); return d, err }
 	b.ide.Allowed = b.AllowedOp
 	if b.Base != nil {
-		b.ide.Base = func(r *http.Request) *ide.Base { return b.Base(r, b.repoKey(r)) }
+		b.ide.Base = func(r *http.Request) *ide.Base {
+			base := b.Base(r, b.repoKey(r))
+			// its copies outdated, marked (the host's mark when it has one)
+			if base != nil && base.Mark == nil {
+				if d, _, err := b.Draft(r); err == nil {
+					base.Mark = CopyMark(d, base.FS)
+				}
+			}
+			return base
+		}
 	}
 	if b.CommitsPermission {
 		b.ide.Commits = b.commitsAllowed

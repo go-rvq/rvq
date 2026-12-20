@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -298,9 +299,10 @@ func (h *IDE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ideError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	var copied func()
 	if write && op == "copy" {
 		// what it writes in the draft: each a file created
-		targets, _, err := s.CopyTargets(b.Path, b.To)
+		targets, names, err := s.CopyTargets(b.Path, b.To)
 		if err != nil || s.Base == nil {
 			ideError(w, http.StatusBadRequest, "nothing to copy")
 			return
@@ -309,6 +311,19 @@ func (h *IDE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if inGit(t) || !allowed(IdeCreate, relPath(t)) {
 				ideError(w, http.StatusForbidden, "permission denied")
 				return
+			}
+		}
+		// made: each noted with the hash of its original (its commit's
+		// Copied-From)
+		copied = func() {
+			d, err := h.draft(r)
+			if err != nil {
+				return
+			}
+			for i, t := range targets {
+				if data, err := fs.ReadFile(s.Base.FS, names[i]); err == nil {
+					_ = d.NoteCopy(relPath(t), BlobHash(data))
+				}
 			}
 		}
 	}
@@ -339,7 +354,26 @@ func (h *IDE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(ws)
 		return
 	}
+	if copied != nil {
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		s.Handler().ServeHTTP(sw, r)
+		if sw.status == http.StatusOK {
+			copied()
+		}
+		return
+	}
 	s.Handler().ServeHTTP(w, r)
+}
+
+// statusWriter keeps the status of a response.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusWriter) WriteHeader(status int) {
+	s.status = status
+	s.ResponseWriter.WriteHeader(status)
 }
 
 // inGit says whether path is .git or in it.
