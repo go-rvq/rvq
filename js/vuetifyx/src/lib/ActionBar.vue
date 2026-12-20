@@ -106,6 +106,11 @@ const layout = () => {
     }
     if (!out.size) {
       open.value = false
+    } else if (open.value) {
+      // laid out again with the menu open (an item registered, the bar
+      // resized): its names, taken off above, back
+      await nextTick()
+      labels()
     }
   })
 }

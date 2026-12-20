@@ -12,8 +12,13 @@ function width(px: number) {
   return listeners
 }
 
-// the page all mounted (two frames): then it asks
-const frames = () => new Promise((r) => setTimeout(r, 60))
+// the page all mounted (two frames): then it asks — the frames waited for
+// themselves, one more than its two (a timer may come first on a loaded
+// machine)
+const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)))
+const frames = async () => {
+  for (let i = 0; i < 3; i++) await frame()
+}
 
 it("a phone, the wide screen drawn: asks the phone's — once the page is mounted", async () => {
   width(400)

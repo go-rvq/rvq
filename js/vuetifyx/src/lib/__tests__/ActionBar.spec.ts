@@ -195,6 +195,11 @@ it('vx-action-bar: the name of an icon in its menu', async () => {
   ;(document.querySelector('.vx-action-bar__more') as HTMLElement).click()
   await settle()
   expect(panel().querySelector('[data-id=y] + .vx-action-bar__label, [data-id=y] .vx-action-bar__label, .vx-action-bar__label')!.textContent).toBe('Ajuda')
+  // laid out again with the menu open (the bar resized, its observer late):
+  // the name still there
+  ;(w.findComponent(ActionBar).vm as any).layout()
+  await settle()
+  expect(panel().querySelector('.vx-action-bar__label')?.textContent).toBe('Ajuda')
 
   barWidth = 700
   ;(w.findComponent(ActionBar).vm as any).layout()
