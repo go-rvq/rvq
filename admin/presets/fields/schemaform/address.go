@@ -51,8 +51,9 @@ func AddressComponentFunc(c *Context) h.HTMLComponent {
 		Attr("api-key", c.Builder.mapsKeyOf(c.Event)).
 		Attr("no-key-text", msgs.AddressNoKey).
 		Attr("load-error-text", msgs.AddressLoadError).
-		Attr(":required", c.Field.Required()).
-		Attr(":readonly", readOnly).
+		Attr(":required", strconv.FormatBool(c.Field.Required())).
+		// the binding's value written (a bare `:readonly` is undefined)
+		Attr(":readonly", strconv.FormatBool(readOnly)).
 		Attr("data-schemaform-address", c.Path).
 		Attr("v-model", c.Value)
 }

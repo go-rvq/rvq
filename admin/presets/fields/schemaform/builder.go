@@ -1236,7 +1236,9 @@ func EnumComponentFunc(c *Context) h.HTMLComponent {
 		ItemTitle("title").
 		ItemValue("value").
 		// with a hint to show, each item carries its own props (the subtitle)
-		Attr(":item-props", anyHint).
+		// — the binding's value written: a bare `:item-props` is an empty
+		// expression, undefined
+		Attr(":item-props", strconv.FormatBool(anyHint)).
 		Hint(c.Hint()).
 		PersistentHint(c.Hint() != "").
 		Clearable(!readOnly && !c.Field.Required()).

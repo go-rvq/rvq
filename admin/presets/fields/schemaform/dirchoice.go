@@ -66,13 +66,29 @@ type DirChoice struct {
 }
 
 // DirOption is a directory a dirChoice offers: its path (the value), its
-// label and its order (of the module of its fields file), and the form of
-// its own fields — the class its fields file names, read — (nil, none).
+// label and its order (of the module of its fields file, or DirChoiceInfo),
+// its hint (DirChoiceInfo: the line under it; its path when none), and the
+// form of its own fields — the class its fields file names, read — (nil,
+// none).
 type DirOption struct {
 	Path   string
 	Label  string
+	Hint   string
 	Order  int
 	Fields *Schema
+}
+
+// DirInfoFunc says, of a directory a dirChoice field f offers (dir, its
+// path), its label and its hint ("" each: the builder's own — the
+// directory's name, its path); ok false leaves it out.
+type DirInfoFunc func(f *Field, dir string) (label, hint string, ok bool)
+
+// DirChoiceInfo sets what labels the options of a dirChoice and what goes
+// under each (a family of fonts: its name, where it is from), over a fields
+// file's label.
+func (b *Builder) DirChoiceInfo(f DirInfoFunc) *Builder {
+	b.dirInfo = f
+	return b
 }
 
 // DirModuleFunc imports a module of the FS of the choices, by its path in it
@@ -300,6 +316,16 @@ next:
 				}
 			}
 		}
+		if b.dirInfo != nil {
+			label, hint, ok := b.dirInfo(f, m)
+			if !ok {
+				continue next
+			}
+			if label != "" {
+				o.Label = label
+			}
+			o.Hint = hint
+		}
 		out = append(out, o)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -319,7 +345,11 @@ func (b *Builder) dirChoiceItems(f *Field) ([]EnumItem, error) {
 	}
 	items := make([]EnumItem, len(opts))
 	for i, o := range opts {
-		items[i] = EnumItem{Name: o.Path, Label: o.Label, Hint: o.Path}
+		hint := o.Hint
+		if hint == "" {
+			hint = o.Path
+		}
+		items[i] = EnumItem{Name: o.Path, Label: o.Label, Hint: hint}
 	}
 	return items, nil
 }

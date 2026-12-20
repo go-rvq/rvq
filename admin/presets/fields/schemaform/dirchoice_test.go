@@ -103,6 +103,36 @@ func TestDirChoiceOptions(t *testing.T) {
 	}
 }
 
+// DirChoiceInfo labels the options and says what goes under each (over a
+// fields file's label), and leaves out the ones it refuses; none of it, the
+// hint is the path.
+func TestDirChoiceInfo(t *testing.T) {
+	b := dirChoiceBuilder().DirChoiceInfo(func(f *Field, dir string) (string, string, bool) {
+		switch dir {
+		case "catalog/plain":
+			return "", "", false
+		case "catalog/abnt":
+			return "ABNT (of the site)", "site", true
+		}
+		return "", "", true
+	})
+	s, err := b.Parse(dirFieldsSrc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := b.itemsOf(&web.EventContext{}, "format", s.Fields[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range items {
+		got = append(got, it.Name+"="+it.Label+"|"+it.Hint)
+	}
+	if want := "catalog/aacr2=AACR2|catalog/aacr2,catalog/abnt=ABNT (of the site)|site"; strings.Join(got, ",") != want {
+		t.Errorf("options = %s, want %s", strings.Join(got, ","), want)
+	}
+}
+
 // A value among the options is saved; one that is not is refused, as a choice.
 func TestDirChoiceDecode(t *testing.T) {
 	b := dirChoiceBuilder()

@@ -48,6 +48,7 @@ type Builder struct {
 	// and its importer (DirChoiceFS, DirChoiceModule).
 	dirFS     fs.FS
 	dirModule DirModuleFunc
+	dirInfo   DirInfoFunc
 }
 
 // TypeOfFunc says what a field's type is, for a type the schema cannot name by

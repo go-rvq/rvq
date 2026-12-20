@@ -367,7 +367,7 @@ func TestEnumInfoByPath(t *testing.T) {
 	if !strings.Contains(got, `"subtitle":"pode alterar"`) {
 		t.Errorf("o hint do item não virou subtítulo:\n%s", got)
 	}
-	if !strings.Contains(got, `:item-props`) {
+	if !strings.Contains(got, `:item-props='true'`) {
 		t.Errorf("o select não leu os props do item:\n%s", got)
 	}
 
