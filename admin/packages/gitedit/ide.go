@@ -68,6 +68,7 @@ var ideOps = map[string]struct{ read, write bool }{
 	"rename":    {write: true},
 	"upload":    {write: true},
 	"fetch":     {write: true},
+	"copy":      {write: true}, // a file or a folder of the base to the draft (IDE.Base)
 }
 
 // maxBody is the most a write of the IDE may hold: an upload's bytes, in
@@ -109,6 +110,12 @@ type IDE struct {
 	// HTTPClient downloads the URLs imported (fetch); one that reaches no
 	// address of the server's own network (SafeHTTPClient) when not set.
 	HTTPClient *http.Client
+	// Base, when set, are the files beneath the draft of the request, read
+	// only (the IDE's ide.Base: a root of its tree, under ide.BasePrefix),
+	// asked once a draft (its FS read as it is each time); a file of it
+	// copied to the draft asks IdeCreate of each it writes. Seeing it asks
+	// IdeRead of the files as a whole.
+	Base func(r *http.Request) *ide.Base
 
 	mu      sync.Mutex
 	servers map[string]*ide.Server
@@ -132,6 +139,9 @@ func (h *IDE) server(r *http.Request) (*ide.Server, error) {
 	s, err := ide.New(d.Dir)
 	if err != nil {
 		return nil, err
+	}
+	if h.Base != nil {
+		s.Base = h.Base(r)
 	}
 	s.HTTPClient = h.HTTPClient
 	if s.HTTPClient == nil {
@@ -249,6 +259,10 @@ func (h *IDE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	readPath := ""
 	if op == "file" && !write {
 		readPath = relPath(r.URL.Query().Get("path"))
+		// the base's: of the files as a whole, not of the draft's at a path
+		if ide.InBase(readPath) {
+			readPath = ""
+		}
 	}
 	if !allowed(IdeRead, readPath) {
 		ideError(w, http.StatusForbidden, "permission denied")
@@ -284,6 +298,20 @@ func (h *IDE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ideError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if write && op == "copy" {
+		// what it writes in the draft: each a file created
+		targets, _, err := s.CopyTargets(b.Path, b.To)
+		if err != nil || s.Base == nil {
+			ideError(w, http.StatusBadRequest, "nothing to copy")
+			return
+		}
+		for _, t := range targets {
+			if inGit(t) || !allowed(IdeCreate, relPath(t)) {
+				ideError(w, http.StatusForbidden, "permission denied")
+				return
+			}
+		}
+	}
 	if write && spec.write {
 		for _, need := range asks(op, &b, s.Root) {
 			if !allowed(need.Op, need.Path) {
@@ -303,8 +331,12 @@ func (h *IDE) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		// git: the IDE shows the draft's changes and its branches (api/ide/git/…)
-		_ = json.NewEncoder(w).Encode(map[string]any{"root": "/", "name": h.Name, "openFile": "", "compute": "server",
-			"actions": actions, "git": true})
+		ws := map[string]any{"root": "/", "name": h.Name, "openFile": "", "compute": "server",
+			"actions": actions, "git": true}
+		if s.Base != nil {
+			ws["base"] = s.Base.Info()
+		}
+		_ = json.NewEncoder(w).Encode(ws)
 		return
 	}
 	s.Handler().ServeHTTP(w, r)

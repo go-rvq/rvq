@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gad-lang/gad/web/ide"
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
@@ -87,6 +88,10 @@ type Builder struct {
 	// — their role on its record — in place of the page's permissions; none,
 	// nothing (not even its page).
 	ActionsOf func(r *http.Request, key string) []string
+	// Base, when set, are the files beneath the draft of the repository of
+	// key ("" of an editor not by key), read only: a root of the IDE's tree,
+	// copied to the draft (IDE.Base); nil, none.
+	Base func(r *http.Request, key string) *ide.Base
 	// KeyOf, of an editor by key, is the key of the repository of a key of
 	// git (another name of it: "owner/slug" of an id); the key itself when
 	// not set.
@@ -438,6 +443,9 @@ func (b *Builder) Install(p *presets.Builder) error {
 	b.ide.DraftKey = func(r *http.Request) string { key, _ := b.ownerKey(r); return b.repoName(r) + "/" + key }
 	b.ide.DraftOf = func(r *http.Request) (*Draft, error) { d, _, err := b.Draft(r); return d, err }
 	b.ide.Allowed = b.AllowedOp
+	if b.Base != nil {
+		b.ide.Base = func(r *http.Request) *ide.Base { return b.Base(r, b.repoKey(r)) }
+	}
 	if b.CommitsPermission {
 		b.ide.Commits = b.commitsAllowed
 	}
@@ -450,7 +458,9 @@ func (b *Builder) Install(p *presets.Builder) error {
 	// the IDE: its code (Assets) and its API, the API asking the page's
 	// permissions — of the own draft and of another's
 	for _, sub := range []string{"/ide/{rest...}", "/u/{" + userParam + "}/ide/{rest...}"} {
-		p.PagesRegistrator().AddHttpPage(b.page.Page().Sub(sub).Handler(http.HandlerFunc(b.serveIDE)))
+		// in the user's language: what the API says in words (the base's
+		// names, IDE.Base) is in it
+		p.PagesRegistrator().AddHttpPage(b.page.Page().Sub(sub).Handler(p.I18n().EnsureLanguage(http.HandlerFunc(b.serveIDE))))
 	}
 	// the editor: the IDE alone, the whole window, under a header — the page
 	// "Open the editor" opens in a tab of the browser —; seeing it is seeing

@@ -136,6 +136,12 @@ type IdeMessages struct {
 	HideHidden          string `json:"hideHidden" i18n:"hint='Title of the button that hides the hidden files.'"`
 	ShowHidden          string `json:"showHidden" i18n:"hint='Title of the button that shows the hidden files.'"`
 	ResetChanges        string `json:"resetChanges" i18n:"hint='Title of the button that resets the workspace.'"`
+	CopyToWorkspace     string `json:"copyToWorkspace" i18n:"hint='The copy of a file or a folder of the base (read only, beneath the draft) to the draft.'"`
+	CopyThere           string `json:"copyThere" i18n:"hint='A copy refused: these files are in the draft already (their paths after it).'"`
+	OverriddenHere      string `json:"overriddenHere" i18n:"hint='Title of the mark of a file of the base the draft has its own of.'"`
+	OverridesLayer      string `json:"overridesLayer" i18n:"hint='Title of the mark of a file of the draft over the base: the layer after it.'"`
+	MarkOutdated        string `json:"markOutdated" i18n:"hint='Title of the mark of a copy whose original changed since it was copied.'"`
+	BaseReadOnly        string `json:"baseReadOnly" i18n:"hint='Above a file of the base opened: read only, copied to the draft to change it.'"`
 	NoStructure         string `json:"noStructure" i18n:"hint='Shown when the file has no structure (not code).'"`
 	NoDeclarations      string `json:"noDeclarations" i18n:"hint='Shown when the code declares nothing.'"`
 	NoDocumentation     string `json:"noDocumentation" i18n:"hint='Shown when the file has no documentation.'"`
@@ -341,6 +347,12 @@ var IdeMessages_en_US = &IdeMessages{
 	HideHidden:          "Hide hidden files",
 	ShowHidden:          "Show hidden files",
 	ResetChanges:        "Reset changes",
+	CopyToWorkspace:     "Copy to the draft",
+	CopyThere:           "Already in the draft:",
+	OverriddenHere:      "Changed in the draft: its copy counts",
+	OverridesLayer:      "Over the file of",
+	MarkOutdated:        "The original changed since it was copied",
+	BaseReadOnly:        "Read only: make a copy to change it.",
 	NoStructure:         "No structure here.",
 	NoDeclarations:      "No declarations.",
 	NoDocumentation:     "No documentation.",
@@ -546,6 +558,12 @@ var IdeMessages_pt_BR = &IdeMessages{
 	HideHidden:          "Ocultar arquivos ocultos",
 	ShowHidden:          "Mostrar arquivos ocultos",
 	ResetChanges:        "Desfazer as alterações",
+	CopyToWorkspace:     "Copiar para o rascunho",
+	CopyThere:           "Já estão no rascunho:",
+	OverriddenHere:      "Mudado no rascunho: vale a cópia",
+	OverridesLayer:      "Sobre o arquivo de",
+	MarkOutdated:        "O original mudou desde a cópia",
+	BaseReadOnly:        "Só leitura: faça uma cópia para mudar.",
 	NoStructure:         "Nenhuma estrutura aqui.",
 	NoDeclarations:      "Nenhuma declaração.",
 	NoDocumentation:     "Nenhuma documentação.",

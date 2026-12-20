@@ -2,6 +2,7 @@ package gitedit
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
+
+	"github.com/gad-lang/gad/web/ide"
 )
 
 // The IDE serves the files of the editor's draft and the language's
@@ -164,5 +168,70 @@ func TestPublicIP(t *testing.T) {
 		if got := PublicIP(net.ParseIP(ip)); got != want {
 			t.Errorf("%s: %v", ip, got)
 		}
+	}
+}
+
+// A base beneath the draft (IDE.Base): told by the workspace, in the tree;
+// its files read with the files as a whole (not asked at their path);
+// copied to the draft asking IdeCreate of each it writes, refused without;
+// nothing of it written.
+func TestIDEBase(t *testing.T) {
+	repo, _ := site(t)
+	h := NewIDE(repo)
+	h.DraftKey = func(*http.Request) string { return "u1" }
+	h.Base = func(*http.Request) *ide.Base {
+		return &ide.Base{FS: fstest.MapFS{
+			"common/page.gad":  {Data: []byte("page")},
+			"common/print.gad": {Data: []byte("print")},
+		}, Name: "Global", CopyLabel: "Copiar para a publicação"}
+	}
+	var asked []string
+	create := true
+	h.Allowed = func(_ *http.Request, op IdeOp, p string) bool {
+		asked = append(asked, fmt.Sprintf("%d:%s", op, p))
+		return op == IdeRead || (op == IdeCreate && create)
+	}
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return w
+	}
+	if w := do("GET", "/api/ide/workspace", ""); !strings.Contains(w.Body.String(), `"base":{"copyLabel":"Copiar para a publicação","name":"Global","path":":base"}`) {
+		t.Errorf("the workspace: %s", w.Body)
+	}
+	if w := do("GET", "/api/ide/tree", ""); !strings.Contains(w.Body.String(), `":base/common/page.gad"`) {
+		t.Errorf("the tree: %s", w.Body)
+	}
+	asked = nil
+	if w := do("GET", "/api/ide/file?path=:base/common/page.gad", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"readonly":true`) {
+		t.Errorf("a file of the base: %d %s", w.Code, w.Body)
+	}
+	if strings.Join(asked, ",") != "0:" {
+		t.Errorf("reading the base asked %v", asked)
+	}
+	if w := do("PUT", "/api/ide/file", `{"path":":base/common/page.gad","content":"x"}`); w.Code != http.StatusForbidden {
+		t.Errorf("writing the base: %d", w.Code)
+	}
+	// the copy: IdeCreate of each file it writes
+	create = false
+	if w := do("POST", "/api/ide/copy", `{"path":":base/common"}`); w.Code != http.StatusForbidden {
+		t.Errorf("a copy, no permission to create: %d %s", w.Code, w.Body)
+	}
+	create = true
+	asked = nil
+	if w := do("POST", "/api/ide/copy", `{"path":":base/common"}`); w.Code != 200 {
+		t.Fatalf("a copy: %d %s", w.Code, w.Body)
+	}
+	if !strings.Contains(strings.Join(asked, ","), "1:common/page.gad,1:common/print.gad") {
+		t.Errorf("the copy asked %v", asked)
+	}
+	if b, _ := os.ReadFile(filepath.Join(repo.DraftsDir, "u1", "common", "page.gad")); string(b) != "page" {
+		t.Errorf("the copy in the draft: %q", b)
+	}
+	if w := do("POST", "/api/ide/copy", `{"path":":base/common/page.gad","to":".git/x"}`); w.Code != http.StatusForbidden {
+		t.Errorf("a copy into .git: %d", w.Code)
+	}
+	if w := do("POST", "/api/ide/copy", `{"path":"index.gadx"}`); w.Code != http.StatusBadRequest {
+		t.Errorf("a copy of the draft's: %d", w.Code)
 	}
 }
