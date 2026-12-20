@@ -284,7 +284,12 @@ export const EditorPanels = defineComponent({
     // dock was: maxHeight), or back
     const maxHeight = ref(0)
     const toggleMax = (id: string) => {
-      if (maximized.value !== id) maxHeight.value = root.value?.offsetHeight || 0
+      if (maximized.value !== id) {
+        maxHeight.value = root.value?.offsetHeight || 0
+        // a panel not open opened first: maximized, it is what is seen (else
+        // the editor hidden, nothing in its place)
+        if (!isOpen(id)) show(id)
+      }
       maximized.value = maximized.value === id ? '' : id
     }
     const onToggle = (id: string, on: boolean) => (on ? show(id) : close(id))

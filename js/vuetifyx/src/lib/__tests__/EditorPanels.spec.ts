@@ -80,6 +80,17 @@ describe('EditorPanels', () => {
     expect(w.find('.vx-ep__editor').attributes('style') || '').not.toContain('display: none')
   })
 
+  it('⤢ of a panel not open opens it, maximized', async () => {
+    const w = mountIt()
+    await ticks()
+    expect(w.find('[data-extra-open="structure"]').attributes('data-open')).toBe('false')
+    await w.find('[data-ep-expand="structure"]').trigger('click')
+    await ticks()
+    expect(w.find('[data-extra-open="structure"]').attributes('data-open')).toBe('true')
+    expect(w.find('[data-ep-panel="structure"]').isVisible()).toBe(true)
+    expect(w.find('.vx-ep__editor').attributes('style')).toContain('display: none')
+  })
+
   it('a tool in the right panel: its header and actions the form\'s, its button while open', async () => {
     const w = mountIt()
     await ticks()

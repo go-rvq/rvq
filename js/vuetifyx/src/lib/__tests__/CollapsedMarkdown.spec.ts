@@ -3,6 +3,7 @@
 // builder, Show here (for this edit) —; in the preview of the editor, its
 // card as a line; a table not collapsed as it is.
 import {describe, expect, it} from 'vitest'
+import {nextTick, reactive, watch} from 'vue'
 import {MarkdownEditor} from '@rvq/mdkit'
 
 const text = ['a', '', '<!--table collapsed name=V-->', '| v | t |', '| --- | --- |', '| 2 | <!--=A2*2-->4 |', '', '| x |', '| --- |', '| 1 |'].join('\n')
@@ -22,7 +23,8 @@ function ctx() {
   const c: any = {mde: {codemirror: cm}, words: {collapsedSheet: 'Sheet', collapsedFormulas: '{n} fórmulas', collapsedNote: 'recolhida'},
     expanded: new Set(), folds: [], pending: new Map(), preview: (b: string) => b}
   const m = (MarkdownEditor as any).methods
-  for (const k of ['collapsedTables', 'collapsedLabel', 'foldCollapsed', 'renderHTML']) c[k] = m[k].bind(c)
+  for (const k of ['collapsedTables', 'collapsedLabel', 'foldCollapsed', 'renderHTML', 'refoldWhenClosed']) c[k] = m[k].bind(c)
+  c.$watch = (g: any, cb: any) => watch(g, cb)
   c.openTable = () => c.opened = true
   return {c, marks}
 }
@@ -51,5 +53,18 @@ describe('a table collapsed in the Markdown editor', () => {
     expect(out).toContain('*▦ Sheet V — 2 × 2 · 1 fórmulas (recolhida)*')
     expect(out).not.toContain('<!--table')
     expect(out).toContain('| x |')
+  })
+
+  it('the builder closed (cancelled): folded again', async () => {
+    const {c, marks} = ctx()
+    c.foldCollapsed()
+    marks[0].clear() // the builder opened: the folds out of its way
+    const form = reactive({formOpen: true})
+    await c.refoldWhenClosed(Promise.resolve({form: () => form}))
+    expect(marks.length).toBe(1)
+    form.formOpen = false
+    await nextTick()
+    expect(marks.length).toBe(2)
+    expect(marks[1].cleared).toBe(false)
   })
 })

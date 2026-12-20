@@ -503,7 +503,7 @@ const MarkdownEditor = {
       const mark = found && cm.markText({ line: found.from, ch: 0 }, { line: found.to, ch: lines[found.to].length },
         { inclusiveLeft: true, inclusiveRight: true })
       this.tableMark = mark
-      this.win('tables', found && found.table, (text) => {
+      const shell = this.win('tables', found && found.table, (text) => {
         const at = mark && mark.find()
         if (mark) mark.clear()
         this.tableMark = null
@@ -516,6 +516,9 @@ const MarkdownEditor = {
         }
         cm.focus()
       })
+      // the builder closed (applied or cancelled): the tables collapsed folded
+      // again (applied, the change folds them too)
+      this.refoldWhenClosed(shell)
     },
     // apply makes the text of cm out, changing only its part that changed (a
     // change of its history; the marks elsewhere kept: a table being
@@ -629,6 +632,18 @@ const MarkdownEditor = {
       const text = head + sep + parts.join('\n\n') + cursorMark + '\n\n' + cur.slice(end).replace(/^\n+/, '')
       const out = F.organize(text, true)
       this.apply(cm, out.split(cursorMark).join(''), out.indexOf(cursorMark))
+    },
+    // refoldWhenClosed folds the tables collapsed again when the window of
+    // shell (a promise: the panel's or the dialog's) is closed
+    async refoldWhenClosed(shell) {
+      const sh = await Promise.resolve(shell).catch(() => null)
+      const form = (sh && sh.form && sh.form()) || (this.$refs.tables && this.$refs.tables.form && this.$refs.tables.form())
+      if (!form) return
+      const stop = this.$watch(() => form.formOpen, (open) => {
+        if (open) return
+        stop()
+        this.foldCollapsed()
+      })
     },
     // collapsedTables are the tables of text collapsed in the editor: their
     // lines (from: the comment of their options), the table
