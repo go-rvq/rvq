@@ -571,7 +571,7 @@ func (b *Builder) ideComponent(r *http.Request, height string) h.HTMLComponent {
 // ideTag is the IDE of the draft r reaches, its height to be given.
 func (b *Builder) ideTag(r *http.Request) *h.HTMLTagBuilder {
 	base := b.ideBase(r)
-	t := h.Tag("vx-gad-ide").Attr("src", base+"gadide.js?"+web.ExeMTime).Attr("css", base+"gadide.css?"+web.ExeMTime).
+	t := h.Tag("vx-gad-ide").Attr("src", base+"gadide.js?"+web.AssetsVersion).Attr("css", base+"gadide.css?"+web.AssetsVersion).
 		Attr("base", base)
 	// a link to a commit (?commit=<hash>): the Git panel opened on it
 	if c := r.URL.Query().Get(ParamCommit); commitParamRe.MatchString(c) {

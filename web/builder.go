@@ -128,6 +128,14 @@ func (b *Builder) PacksHandler(contentType string, packs ...ComponentsPack) http
 
 	return gziphandler.GzipHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", contentType)
+		// asked by its version (main.js?<AssetsVersion>): kept a year, a new build
+		// another address; asked with none, revalidated at each load (never a
+		// copy of before taken by the browser's heuristics)
+		if r.URL.RawQuery != "" {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		http.ServeContent(w, r, "", startTime, body)
 	}))
 }

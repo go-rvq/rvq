@@ -322,5 +322,3 @@ func (p *PageBuilder) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	p.index(w, r)
 }
-
-var ExeMTime string

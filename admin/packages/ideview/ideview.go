@@ -80,6 +80,6 @@ func (hd *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // (gadIde: gitedit's IdeMessages, where it is installed), else the IDE's.
 func Tag(base, height string) *h.HTMLTagBuilder {
 	base = strings.TrimSuffix(base, "/") + "/"
-	return h.Tag("vx-gad-ide").Attr("src", base+"gadide.js?"+web.ExeMTime).Attr("css", base+"gadide.css?"+web.ExeMTime).
+	return h.Tag("vx-gad-ide").Attr("src", base+"gadide.js?"+web.AssetsVersion).Attr("css", base+"gadide.css?"+web.AssetsVersion).
 		Attr("base", base).Attr("height", height).Attr("data-ideview", true)
 }

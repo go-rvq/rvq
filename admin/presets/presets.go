@@ -1517,14 +1517,14 @@ message: ""}}`)...)
 }
 
 func (b *Builder) FormatHtmlValue(v string) string {
-	return strings.Replace(strings.Replace(v, "{{prefix}}", b.prefix, -1), "{{exe_mtime}}", web.ExeMTime, -1)
+	return strings.Replace(strings.Replace(v, "{{prefix}}", b.prefix, -1), "{{assets_version}}", web.AssetsVersion, -1)
 }
 
 func (b *Builder) InjectAssets(ctx *web.EventContext) {
 	ctx.Injector.HeadHTML(b.FormatHtmlValue(`
-			<link rel="stylesheet" href="{{prefix}}/!assets/main.css?{{exe_mtime}}" async>
-			<link rel="stylesheet" href="{{prefix}}/!assets/vuetify/assets/index.css?{{exe_mtime}}" async>
-			<script src="{{prefix}}/!assets/vue.js?{{exe_mtime}}"></script>
+			<link rel="stylesheet" href="{{prefix}}/!assets/main.css?{{assets_version}}" async>
+			<link rel="stylesheet" href="{{prefix}}/!assets/vuetify/assets/index.css?{{assets_version}}" async>
+			<script src="{{prefix}}/!assets/vue.js?{{assets_version}}"></script>
 			<style>
 				[v-cloak] {
 					display: none;
@@ -1565,7 +1565,7 @@ func (b *Builder) InjectAssets(ctx *web.EventContext) {
 	b.InjectExtraAssets(ctx)
 
 	ctx.Injector.TailHTML(b.FormatHtmlValue(`
-			<script src="{{prefix}}/!assets/main.js?{{exe_mtime}}"></script>
+			<script src="{{prefix}}/!assets/main.js?{{assets_version}}"></script>
 			`))
 
 	if b.assetFunc != nil {
