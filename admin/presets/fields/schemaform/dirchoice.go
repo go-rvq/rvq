@@ -85,8 +85,8 @@ type DirInfoFunc func(f *Field, dir string) (label, hint string, ok bool)
 
 // DirStyleFunc says, of a directory a dirChoice field f offers (dir), the
 // CSS style it is drawn with and the CSS the page needs for it (a family of
-// fonts: its font-family, its @font-face); "" each, none. The CSS never
-// holds "{{" (it goes in a template).
+// fonts: its font-family, its @font-face); "" each, none. The CSS is data,
+// never a template (styleTag).
 type DirStyleFunc func(f *Field, dir string) (style, css string)
 
 // DirChoiceStyle sets how the options of a dirChoice are drawn: each item in
@@ -370,8 +370,6 @@ func (b *Builder) dirChoiceItems(f *Field) ([]EnumItem, error) {
 		items[i] = EnumItem{Name: o.Path, Label: o.Label, Hint: hint}
 		if b.dirStyle != nil {
 			items[i].Style, items[i].CSS = b.dirStyle(f, o.Path)
-			// in a template: no interpolation of Vue
-			items[i].CSS = strings.ReplaceAll(items[i].CSS, "{{", "{ {")
 		}
 	}
 	return items, nil

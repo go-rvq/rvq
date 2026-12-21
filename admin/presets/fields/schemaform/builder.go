@@ -1247,8 +1247,7 @@ func EnumComponentFunc(c *Context) h.HTMLComponent {
 	}
 	out := h.HTMLComponents{}
 	if css.Len() > 0 {
-		// a <style> Vue draws (one in a template it drops)
-		out = append(out, h.Tag("component").Attr("is", "style").Text(css.String()))
+		out = append(out, styleTag(css.String()))
 	}
 	out = append(out, sel)
 	if sample, _ := c.Field.Meta[MetaDirSample].(string); sample != "" && len(styles) > 0 {

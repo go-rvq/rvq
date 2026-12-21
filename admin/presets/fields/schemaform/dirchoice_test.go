@@ -329,11 +329,12 @@ func TestDirChoiceFields(t *testing.T) {
 
 // DirChoiceStyle draws each option in its style, puts the CSS they need in
 // a <style> Vue draws, and, a field with a sample, the sample in the style
-// of the option chosen; the CSS never holds {{.
+// of the option chosen; the CSS bound as a string (no `{{` of it compiled,
+// however many braces).
 func TestDirChoiceStyle(t *testing.T) {
 	b := dirChoiceBuilder().DirChoiceStyle(func(f *Field, dir string) (string, string) {
 		if dir == "catalog/abnt" {
-			return "font-family: \"ABNT\"", "@font-face { font-family: \"ABNT{{x}}\"; }\n"
+			return "font-family: \"ABNT\"", "@font-face { font-family: \"ABNT{{{{x}}}}\"; }\n"
 		}
 		return "", ""
 	})
@@ -346,13 +347,16 @@ func TestDirChoiceStyle(t *testing.T) {
 	got = strings.ReplaceAll(got, "&#39;", "'")
 	for _, want := range []string{
 		`"style":"font-family: \"ABNT\""`,
-		`<component is='style'>@font-face { font-family: "ABNT{ {x}}"; }`,
+		`<component is='style' v-text='"@font-face { font-family: \"ABNT{{{{x}}}}\"; }\n"'>`,
 		`data-schemaform-sample='format'`,
 		`<span v-pre>Aa Bb {{1+1}}</span>`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in:\n%.2000s", want, got)
 		}
+	}
+	if n := strings.Count(got, "{{{{x"); n != 1 {
+		t.Errorf("the CSS out of its v-text: %d", n)
 	}
 }
 
@@ -369,7 +373,7 @@ func TestDirChoicePicker(t *testing.T) {
 		return "", ""
 	}).DirChoiceInfo(func(f *Field, dir string) (string, string, bool) {
 		if dir == "catalog/abnt" {
-			return "", "site", true
+			return "", "si{{te}}", true
 		}
 		return "", "program", true
 	})
@@ -386,9 +390,11 @@ func TestDirChoicePicker(t *testing.T) {
 		`data-schemaform-picker-sample='format'`,
 		`vars.sfPickerSample ?? "Aa Bb"`,
 		`"style":"font-family: \"ABNT\""`,
-		`"hint":"site"`,
+		`"hint":"si{{te}}"`,
+		`<span v-pre>si{{te}}</span>`,
+		`<span v-pre>Formato</span>`,
 		`Empty (inherits)`,
-		`<component is='style'>@font-face { font-family: "ABNT"; }`,
+		`<component is='style' v-text='"@font-face { font-family: \"ABNT\"; }\n"'>`,
 		`v-model='locals.q'`,
 	} {
 		if !strings.Contains(got, want) {

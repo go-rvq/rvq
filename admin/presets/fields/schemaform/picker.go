@@ -71,13 +71,12 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 
 	var out h.HTMLComponents
 	if css != "" {
-		// a <style> Vue draws (one in a template it drops)
-		out = append(out, h.Tag("component").Attr("is", "style").Text(css))
+		out = append(out, styleTag(css))
 	}
 
 	// the field: its label, the choice in its style, its buttons
 	choice := h.Div(
-		h.Div(h.Text(c.Label())).Class("text-caption text-medium-emphasis"),
+		h.Div(safeText(c.Label())).Class("text-caption text-medium-emphasis"),
 		h.Div(
 			h.Div().Class("flex-grow-1 text-truncate text-h6").
 				Attr(":style", fmt.Sprintf("(%s)[%s] || {}", h.JSONString(styles), chosen)).
@@ -88,7 +87,7 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 				Attr(":disabled", fmt.Sprintf("!%s", chosen)).Attr("@click", c.Value+" = null").
 				Attr("data-schemaform-picker-clear", c.Path)),
 		).Class("d-flex align-center"),
-		h.If(c.Hint() != "", h.Div(h.Text(c.Hint())).Class("text-caption text-medium-emphasis")),
+		h.If(c.Hint() != "", h.Div(safeText(c.Hint())).Class("text-caption text-medium-emphasis")),
 	).Class("mb-4").Attr("data-schemaform-picker", c.Path)
 	out = append(out, choice)
 	if readOnly {
@@ -110,7 +109,7 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 	}
 	chips := []h.HTMLComponent{v.VChip(h.Text(m.PickerAll)).Value("").Size(v.SizeSmall).Filter(true)}
 	for _, hn := range hints {
-		chips = append(chips, v.VChip(h.Text(hn)).Value(hn).Size(v.SizeSmall).Filter(true))
+		chips = append(chips, v.VChip(safeText(hn)).Value(hn).Size(v.SizeSmall).Filter(true))
 	}
 	grid := h.Div(
 		h.If(!c.Field.Required(), card(
@@ -130,7 +129,7 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 	dialog := v.VDialog(
 		v.VCard(
 			v.VCardTitle(
-				h.Span(c.Label()),
+				safeText(c.Label()),
 				v.VSpacer(),
 				v.VBtn("").Icon("mdi-close").Variant(v.VariantText).Size(v.SizeSmall).Attr("@click", "locals.open = false"),
 			).Class("d-flex align-center"),
@@ -154,4 +153,11 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 	).Attr("v-model", "locals.open").MaxWidth("1100").Scrollable(true).Attr("data-schemaform-picker-dialog", c.Path)
 	out = append(out, dialog)
 	return web.Scope(out...).LocalsInit("{ open: false, q: '', hint: '' }")
+}
+
+// styleTag is a <style> of css Vue draws (one in a template it drops), its
+// text bound as a string — data, never compiled: no `{{ … }}` of a font's
+// name (of who sent its file) runs.
+func styleTag(css string) h.HTMLComponent {
+	return h.Tag("component").Attr("is", "style").Attr("v-text", h.JSONString(css))
 }
