@@ -83,6 +83,24 @@ type DirOption struct {
 // directory's name, its path); ok false leaves it out.
 type DirInfoFunc func(f *Field, dir string) (label, hint string, ok bool)
 
+// DirStyleFunc says, of a directory a dirChoice field f offers (dir), the
+// CSS style it is drawn with and the CSS the page needs for it (a family of
+// fonts: its font-family, its @font-face); "" each, none. The CSS never
+// holds "{{" (it goes in a template).
+type DirStyleFunc func(f *Field, dir string) (style, css string)
+
+// DirChoiceStyle sets how the options of a dirChoice are drawn: each item in
+// its style; a field with a `sample` meta, under its select, the sample
+// drawn in the style of the option chosen.
+func (b *Builder) DirChoiceStyle(f DirStyleFunc) *Builder {
+	b.dirStyle = f
+	return b
+}
+
+// MetaDirSample is the text a dirChoice draws in the style of its option
+// chosen (DirChoiceStyle), under its select.
+const MetaDirSample = "sample"
+
 // DirChoiceInfo sets what labels the options of a dirChoice and what goes
 // under each (a family of fonts: its name, where it is from), over a fields
 // file's label.
@@ -350,6 +368,11 @@ func (b *Builder) dirChoiceItems(f *Field) ([]EnumItem, error) {
 			hint = o.Path
 		}
 		items[i] = EnumItem{Name: o.Path, Label: o.Label, Hint: hint}
+		if b.dirStyle != nil {
+			items[i].Style, items[i].CSS = b.dirStyle(f, o.Path)
+			// in a template: no interpolation of Vue
+			items[i].CSS = strings.ReplaceAll(items[i].CSS, "{{", "{ {")
+		}
 	}
 	return items, nil
 }

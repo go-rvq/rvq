@@ -16,6 +16,10 @@ type EnumItem struct {
 	Label string
 	// Hint is the line under the item in the list, when it needs one.
 	Hint string
+	// Style is the CSS style the item is drawn with (a family of fonts: in
+	// its font), and CSS what the page needs for it (its @font-face): a
+	// dirChoice's, of DirChoiceStyle
+	Style, CSS string
 }
 
 // Builder maps a TYPE to the component that edits it, and draws a schema with
@@ -49,6 +53,7 @@ type Builder struct {
 	dirFS     fs.FS
 	dirModule DirModuleFunc
 	dirInfo   DirInfoFunc
+	dirStyle  DirStyleFunc
 }
 
 // TypeOfFunc says what a field's type is, for a type the schema cannot name by

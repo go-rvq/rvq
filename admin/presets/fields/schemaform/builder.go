@@ -1220,14 +1220,50 @@ func EnumComponentFunc(c *Context) h.HTMLComponent {
 	}
 	options := make([]map[string]any, len(items))
 	var anyHint bool
+	// the items drawn in a style of their own (a dirChoice's fonts): the
+	// style of each, the CSS they need
+	styles := map[string]string{}
+	var css strings.Builder
 	for i, it := range items {
 		options[i] = map[string]any{"value": itemValue(c.Field, it.Name), "title": it.Label}
 		if it.Hint != "" {
 			options[i]["subtitle"] = it.Hint
 			anyHint = true
 		}
+		if it.Style != "" {
+			options[i]["style"] = it.Style
+			styles[it.Name] = it.Style
+			anyHint = true
+		}
+		css.WriteString(it.CSS)
 	}
+	// a picker: a dialog of its options drawn in their styles
+	if isPicker(c.Field) {
+		return picker(c, items, css.String(), readOnly)
+	}
+	sel := enumSelect(c, options, anyHint, readOnly)
+	if len(styles) == 0 && css.Len() == 0 {
+		return sel
+	}
+	out := h.HTMLComponents{}
+	if css.Len() > 0 {
+		// a <style> Vue draws (one in a template it drops)
+		out = append(out, h.Tag("component").Attr("is", "style").Text(css.String()))
+	}
+	out = append(out, sel)
+	if sample, _ := c.Field.Meta[MetaDirSample].(string); sample != "" && len(styles) > 0 {
+		// the sample in the style of the option chosen (its value, or the
+		// path of a {path, fields})
+		chosen := fmt.Sprintf("(typeof %[1]s === 'string' ? %[1]s : (%[1]s && %[1]s.path))", c.Value)
+		out = append(out, h.Div(h.Span(sample).Attr("v-pre", true)).Class("text-h6 mt-1 mb-3").
+			Attr(":style", fmt.Sprintf("(%s)[%s] || {}", h.JSONString(styles), chosen)).
+			Attr("data-schemaform-sample", c.Path))
+	}
+	return out
+}
 
+// enumSelect is the select of the items options of the enum field of c.
+func enumSelect(c *Context, options []map[string]any, anyHint, readOnly bool) h.HTMLComponent {
 	return v.VSelect().
 		Label(c.Label()).
 		Variant(v.FieldVariantUnderlined).

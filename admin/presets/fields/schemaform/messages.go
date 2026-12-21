@@ -32,6 +32,16 @@ type Messages struct {
 	// NoItems: a field that is a closed list has nothing to choose; %q the
 	// field.
 	NoItems string `i18n:"hint='Error when a field has no values to choose from.', fields=(;'%q'='the field')"`
+	// The picker of a dirChoice (`picker="grid"`): its button, its sample
+	// text, its size, its search, its filter of every origin, its empty
+	// choice, its choice none.
+	PickerChoose  string `i18n:"hint='Button that opens the picker of a choice drawn in a grid (a family of fonts).'"`
+	PickerSample  string `i18n:"hint='Label of the text the options of a picker are drawn with, which the user may change.'"`
+	PickerSize    string `i18n:"hint='Label of the size the options of a picker are drawn at.'"`
+	PickerSearch  string `i18n:"hint='Label of the search of the options of a picker.'"`
+	PickerAll     string `i18n:"hint='The filter of a picker that shows the options of every origin.'"`
+	PickerEmpty   string `i18n:"hint='The empty choice of an optional field in a picker (it inherits).'"`
+	PickerNothing string `i18n:"hint='What a picker shows when nothing is chosen.'"`
 	// ListTypeUnknown: a list's items are of a type with no component; %q the
 	// type, %v the ones there are.
 	ListTypeUnknown string `i18n:"label='List type unknown', hint='Error when a list asks for a type with no component and no enum.', fields=(;'%q'='the type', '%v'='the types there are')"`
@@ -96,6 +106,13 @@ var Messages_en_US = &Messages{
 	FormWithoutSchema:      "schemaform: the field %q is a form with no schema",
 	ItemsUnavailable:       "the values of %q could not be fetched: %v",
 	NoItems:                "the field %q has no values to choose from",
+	PickerChoose:           "Choose",
+	PickerSample:           "Sample text",
+	PickerSize:             "Size",
+	PickerSearch:           "Search",
+	PickerAll:              "All",
+	PickerEmpty:            "Empty (inherits)",
+	PickerNothing:          "None chosen",
 	ListTypeUnknown:        "schemaform: the list asks for the type %q, which has no component and is no enum (there are: %v)",
 	FieldTypeUnknown:       "schemaform: the field %q asks for the type %q, which has no component and is no enum (there are: %v)",
 	Yes:                    "Yes",
@@ -133,6 +150,13 @@ var Messages_pt_BR = &Messages{
 	FormWithoutSchema:      "schemaform: o campo %q é um form sem schema",
 	ItemsUnavailable:       "os valores de %q não puderam ser obtidos: %v",
 	NoItems:                "o campo %q não tem valores para escolher",
+	PickerChoose:           "Escolher",
+	PickerSample:           "Texto de amostra",
+	PickerSize:             "Tamanho",
+	PickerSearch:           "Buscar",
+	PickerAll:              "Todas",
+	PickerEmpty:            "Vazia (herda)",
+	PickerNothing:          "Nenhuma escolhida",
 	ListTypeUnknown:        "schemaform: a lista pede o type %q, que não tem componente registrado nem é enum (há: %v)",
 	FieldTypeUnknown:       "schemaform: o campo %q pede o type %q, que não tem componente registrado nem é enum (há: %v)",
 	Yes:                    "Sim",

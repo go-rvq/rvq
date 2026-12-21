@@ -326,3 +326,79 @@ func TestDirChoiceFields(t *testing.T) {
 		}
 	}
 }
+
+// DirChoiceStyle draws each option in its style, puts the CSS they need in
+// a <style> Vue draws, and, a field with a sample, the sample in the style
+// of the option chosen; the CSS never holds {{.
+func TestDirChoiceStyle(t *testing.T) {
+	b := dirChoiceBuilder().DirChoiceStyle(func(f *Field, dir string) (string, string) {
+		if dir == "catalog/abnt" {
+			return "font-family: \"ABNT\"", "@font-face { font-family: \"ABNT{{x}}\"; }\n"
+		}
+		return "", ""
+	})
+	src := `export class default {
+	[label="Formato", path="catalog/*/", include="*.gadx", ignore="_*,.*", sample="Aa Bb {{1+1}}"]
+	format? dirChoice
+}`
+	got := render(t, b, src)
+	got = strings.ReplaceAll(got, "&#34;", `"`)
+	got = strings.ReplaceAll(got, "&#39;", "'")
+	for _, want := range []string{
+		`"style":"font-family: \"ABNT\""`,
+		`<component is='style'>@font-face { font-family: "ABNT{ {x}}"; }`,
+		`data-schemaform-sample='format'`,
+		`<span v-pre>Aa Bb {{1+1}}</span>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%.2000s", want, got)
+		}
+	}
+}
+
+// A dirChoice drawn as a picker (`picker="grid"`): the choice in its style,
+// its button, its dialog — the sample text the user changes (for every
+// picker of the page), its size, its search, its filter by hint, a card of
+// each option in its style, a card of nothing (optional) —, the CSS of the
+// options once.
+func TestDirChoicePicker(t *testing.T) {
+	b := dirChoiceBuilder().DirChoiceStyle(func(f *Field, dir string) (string, string) {
+		if dir == "catalog/abnt" {
+			return "font-family: \"ABNT\"", "@font-face { font-family: \"ABNT\"; }\n"
+		}
+		return "", ""
+	}).DirChoiceInfo(func(f *Field, dir string) (string, string, bool) {
+		if dir == "catalog/abnt" {
+			return "", "site", true
+		}
+		return "", "program", true
+	})
+	src := `export class default {
+	[label="Formato", path="catalog/*/", include="*.gadx", ignore="_*,.*", sample="Aa Bb", picker="grid"]
+	format? dirChoice
+}`
+	got := render(t, b, src)
+	got = strings.ReplaceAll(strings.ReplaceAll(got, "&#34;", `"`), "&#39;", "'")
+	for _, want := range []string{
+		`data-schemaform-picker='format'`,
+		`data-schemaform-picker-open='format'`,
+		`data-schemaform-picker-dialog='format'`,
+		`data-schemaform-picker-sample='format'`,
+		`vars.sfPickerSample ?? "Aa Bb"`,
+		`"style":"font-family: \"ABNT\""`,
+		`"hint":"site"`,
+		`Empty (inherits)`,
+		`<component is='style'>@font-face { font-family: "ABNT"; }`,
+		`v-model='locals.q'`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%.3000s", want, got)
+		}
+	}
+	if strings.Count(got, "@font-face") != 1 {
+		t.Errorf("the CSS not once: %d", strings.Count(got, "@font-face"))
+	}
+	if strings.Contains(got, "<v-select") {
+		t.Error("a select besides the picker")
+	}
+}
