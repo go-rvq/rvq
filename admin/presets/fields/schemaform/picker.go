@@ -20,10 +20,13 @@ import (
 // MetaPicker is the meta of a dirChoice drawn as a picker ("grid").
 const MetaPicker = "picker"
 
-// The vars of the page every picker shares: the sample text, its size.
+// The vars of the page every picker shares: the sample text, its size (in
+// px; PickerSizeDefault when unset). Another view of samples of the page
+// (an application's list of fonts) shares them too.
 const (
-	pickerSampleVar = "vars.sfPickerSample"
-	pickerSizeVar   = "vars.sfPickerSize"
+	PickerSampleVar   = "vars.sfPickerSample"
+	PickerSizeVar     = "vars.sfPickerSize"
+	PickerSizeDefault = 28
 )
 
 // isPicker says the field is drawn as a picker.
@@ -64,8 +67,8 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 	if sample == "" {
 		sample = "Aa Bb Cc 123"
 	}
-	sampleJS := fmt.Sprintf("(%s ?? %s)", pickerSampleVar, h.JSONString(sample))
-	sizeJS := fmt.Sprintf("(%s ?? 28)", pickerSizeVar)
+	sampleJS := fmt.Sprintf("(%s ?? %s)", PickerSampleVar, h.JSONString(sample))
+	sizeJS := fmt.Sprintf("(%s ?? %d)", PickerSizeVar, PickerSizeDefault)
 	// the value chosen: its path (a {path, fields} too)
 	chosen := fmt.Sprintf("(typeof %[1]s === 'string' ? %[1]s : (%[1]s && %[1]s.path))", c.Value)
 
@@ -103,7 +106,7 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 	// card is an option: selected its expression of being the one chosen,
 	// click what choosing it does, the attribute that names it (attr: value)
 	card := func(body h.HTMLComponent, selected, click, attr, value string) h.HTMLComponent {
-		return v.VCard(body).Variant(v.VariantOutlined).Class("pa-3").Attr("role", "button").Attr("tabindex", "0").
+		return v.VCard(body).Variant(v.VariantFlat).Class("pa-3 border rounded-lg").Attr("role", "button").Attr("tabindex", "0").
 			Attr(":class", fmt.Sprintf("{'border-primary border-opacity-100': %s}", selected)).
 			Attr("@click", click).Attr("@keydown.enter", click).Attr(attr, value)
 	}
@@ -136,10 +139,10 @@ func picker(c *Context, items []EnumItem, css string, readOnly bool) h.HTMLCompo
 			v.VCardText(
 				h.Div(
 					v.VTextField().Label(m.PickerSample).Variant(v.FieldVariantUnderlined).Density(v.DensityCompact).HideDetails(true).
-						Attr(":model-value", sampleJS).Attr("@update:model-value", "(x) => "+pickerSampleVar+" = x").
+						Attr(":model-value", sampleJS).Attr("@update:model-value", "(x) => "+PickerSampleVar+" = x").
 						Class("flex-grow-1").Attr("data-schemaform-picker-sample", c.Path),
 					v.VSlider().Label(m.PickerSize).Min(12).Max(72).Step(1).HideDetails(true).Density(v.DensityCompact).
-						Attr(":model-value", sizeJS).Attr("@update:model-value", "(x) => "+pickerSizeVar+" = x").
+						Attr(":model-value", sizeJS).Attr("@update:model-value", "(x) => "+PickerSizeVar+" = x").
 						Style("min-width: 200px; max-width: 280px"),
 				).Class("d-flex flex-wrap align-center ga-4"),
 				h.Div(

@@ -432,6 +432,13 @@ func (s *Schema) record(v any) map[string]any {
 	for _, f := range s.Fields {
 		switch {
 		case f.Schema != nil:
+			// a list it lacks: its default (`tags []str = ["a"]`), filled
+			if _, ok := m[f.Name]; !ok && f.Schema.Slice {
+				// a copy: each record its own
+				if d, ok := f.Default.([]any); ok {
+					m[f.Name] = append([]any(nil), d...)
+				}
+			}
 			m[f.Name] = f.Schema.Filled(m[f.Name])
 		case f.Default != nil:
 			if _, ok := m[f.Name]; !ok {

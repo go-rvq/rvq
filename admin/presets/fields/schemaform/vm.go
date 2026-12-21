@@ -333,6 +333,8 @@ func (r *reader) class(c *gad.Class) (*Schema, error) {
 		return nil, fmt.Errorf("%s: %w", c.Name(), err)
 	}
 	s.Validations = append(s.Validations, own...)
+	// the fields of no literal default: theirs computed by the class
+	var computed []*Field
 	for _, cf := range c.RawFields() {
 		if !fieldAvailable(cf) {
 			continue // its feature off: not offered
@@ -360,9 +362,12 @@ func (r *reader) class(c *gad.Class) (*Schema, error) {
 		}
 		if cf.Value != nil && cf.Value != gad.Nil {
 			f.Default = metaValue(cf.Value)
+		} else {
+			computed = append(computed, f)
 		}
 		chunks = append(chunks, chunk{pos: at(cf.Name), own: f})
 	}
+	r.computedDefaults(c, computed)
 	// a field declared again over a parent's (gad: the nearest's, where first
 	// declared) is the class's own, in the parent's place — its row, its
 	// group —, not a second field
@@ -1332,6 +1337,36 @@ func metaOf(o gad.Object) Meta {
 		m[kv.K.ToString()] = metaValue(kv.V)
 	}
 	return m
+}
+
+// computedDefaults gives the fields of c of no literal default (a list,
+// a dict: `tags []str = ["a"]`, computed by the class at its construction,
+// not kept in the field) the ones an instance of c made with no value takes
+// — a list or a dict not empty only: a scalar's zero is no default.
+func (r *reader) computedDefaults(c *gad.Class, fields []*Field) {
+	if r.vm == nil || len(fields) == 0 {
+		return
+	}
+	inst, err := c.NewInstanceWithFields(r.vm, gad.Dict{})
+	if err != nil {
+		return
+	}
+	for _, f := range fields {
+		v, err := inst.IndexGet(r.vm, gad.Str(f.Name))
+		if err != nil {
+			continue
+		}
+		switch x := v.(type) {
+		case gad.Array:
+			if len(x) > 0 {
+				f.Default = metaValue(x)
+			}
+		case gad.Dict:
+			if len(x) > 0 {
+				f.Default = metaValue(x)
+			}
+		}
+	}
 }
 
 func metaValue(o gad.Object) any {

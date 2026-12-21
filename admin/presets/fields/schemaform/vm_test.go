@@ -1,6 +1,7 @@
 package schemaform
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -289,4 +290,52 @@ func fieldNames(fs []*Field) []string {
 		out[i] = f.Name
 	}
 	return out
+}
+
+// The default of a list, a dict — computed by the class at its
+// construction, not kept in its field —: an instance's; a literal one as
+// it is; a list of no default, none.
+func TestComputedDefaults(t *testing.T) {
+	s, err := New().Parse(`enum Role { a
+ b
+ c }
+export class default {
+	omit? []Role = [Role.a, Role.c]
+	one Role = Role.b
+	nums []int = [1, 2]
+	tags? []str
+	opts dict = {x: 1}
+}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"omit": "[a c]", "one": "b", "nums": "[1 2]", "tags": "<nil>", "opts": "map[x:1]"}
+	for _, f := range s.Fields {
+		if got := fmt.Sprint(f.Default); got != want[f.Name] {
+			t.Errorf("%s: %s, want %s", f.Name, got, want[f.Name])
+		}
+	}
+}
+
+// A record with no list of a default: given it (a copy); with one, kept.
+func TestRecordListDefault(t *testing.T) {
+	s, err := New().Parse(`enum Role { a
+ b }
+export class default {
+	omit? []Role = [Role.a]
+}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := s.record(map[string]any{})
+	if fmt.Sprint(r["omit"]) != "[a]" {
+		t.Errorf("filled: %v", r["omit"])
+	}
+	r["omit"].([]any)[0] = "b"
+	if fmt.Sprint(s.Fields[0].Default) != "[a]" {
+		t.Errorf("the default changed: %v", s.Fields[0].Default)
+	}
+	if r := s.record(map[string]any{"omit": []any{}}); fmt.Sprint(r["omit"]) != "[]" {
+		t.Errorf("an empty list chosen, replaced: %v", r["omit"])
+	}
 }

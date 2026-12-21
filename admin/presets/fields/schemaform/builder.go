@@ -1127,6 +1127,9 @@ func emptyItemJS(schema *Schema) string {
 			value = emptyItemJS(f.Schema)
 			if f.Schema.Slice {
 				value = "[]"
+				if f.Default != nil {
+					value = string(h.JSONString(f.Default))
+				}
 			}
 		}
 		parts = append(parts, fmt.Sprintf("%q: %s", f.Name, value))
