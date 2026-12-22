@@ -143,6 +143,54 @@ func (b *VXTipTapEditorBuilder) Citations(items ...Citation) *VXTipTapEditorBuil
 	return b.Attr(":citations", items)
 }
 
+// TipTapField is a field of the plugin fields (go-rvq/rvq#45): what the
+// application replaces when it draws the text — its name (kept in the HTML,
+// span[data-field]), its label (its chip in the editor), its hint (its
+// tooltip, the menu's), its sample (the preview's value).
+type TipTapField struct {
+	Name   string `json:"name"`
+	Label  string `json:"label"`
+	Hint   string `json:"hint,omitempty"`
+	Sample string `json:"sample,omitempty"`
+}
+
+// TipTapFieldGroup is a group of fields of the menu Inserir campo.
+type TipTapFieldGroup struct {
+	Label  string        `json:"label"`
+	Fields []TipTapField `json:"fields"`
+}
+
+// Fields are the fields the plugin fields offers (Plugins("fields")): rvq
+// knows none — the list, what each means and its replacing are the
+// application's.
+func (b *VXTipTapEditorBuilder) Fields(groups ...TipTapFieldGroup) *VXTipTapEditorBuilder {
+	if groups == nil {
+		groups = []TipTapFieldGroup{}
+	}
+	for i := range groups {
+		if groups[i].Fields == nil {
+			groups[i].Fields = []TipTapField{}
+		}
+	}
+	return b.Attr(":fields", groups)
+}
+
+// FieldsVar are the fields of the JS expression expr (a var of the page): a
+// list that changes, the editor's with it.
+func (b *VXTipTapEditorBuilder) FieldsVar(expr string) *VXTipTapEditorBuilder {
+	return b.Attr(":fields", expr)
+}
+
+// Toolbar makes the bar of a small editor: the names of its extensions
+// (bold, italic, underline, textAlign, fontSize, history…) — the kit and
+// the plugins' always; none, the whole bar.
+func (b *VXTipTapEditorBuilder) Toolbar(names ...string) *VXTipTapEditorBuilder {
+	if names == nil {
+		names = []string{}
+	}
+	return b.Attr(":toolbar", names)
+}
+
 func (b *VXTipTapEditorBuilder) Template(v bool) *VXTipTapEditorBuilder {
 	return b.Attr("template", v)
 }

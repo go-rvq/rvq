@@ -4,7 +4,8 @@
 // the field keeps (output). Registered here: footnotes, tables (rvq mdkit's
 // builders), cards (its link cards), math (formulas), diagrams (Mermaid),
 // details (sections that fold), buttons, tabs (their dialogs), citations
-// (Pandoc's, of the editor's references); an application registers its own (registerTiptapPlugin).
+// (Pandoc's, of the editor's references), fields (go-rvq/rvq#45: what the
+// application replaces when it draws); an application registers its own (registerTiptapPlugin).
 import type {AnyExtension} from '@tiptap/core'
 import type {AnnotationsConfig} from './annotations/extension'
 
@@ -28,6 +29,9 @@ export interface TiptapPluginContext {
   annotations?: AnnotationsConfig | null
   /** emit tells the field's listeners (the plugin annotations: "annotation") */
   emit?: (name: string, value: any) => void
+  /** fields are the fields of the editor (the plugin fields, go-rvq/rvq#45):
+   * groups of them, each its name, label, hint, sample */
+  fields?: import('./fields').TipTapFieldGroup[]
 }
 
 export interface TiptapPlugin {
@@ -60,6 +64,7 @@ import buttons from './buttons'
 import tabs from './tabs'
 import citations from './citations'
 import annotations from './annotations'
+import fields from './fields'
 
 registerTiptapPlugin('footnotes', footnotes)
 registerTiptapPlugin('tables', tablesPlugin)
@@ -71,3 +76,4 @@ registerTiptapPlugin('buttons', buttons)
 registerTiptapPlugin('tabs', tabs)
 registerTiptapPlugin('citations', citations)
 registerTiptapPlugin('annotations', annotations)
+registerTiptapPlugin('fields', fields)

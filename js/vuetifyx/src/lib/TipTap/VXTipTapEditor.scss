@@ -338,3 +338,32 @@
 .vx-collapsed-table__btn { font-size: .8rem; padding: 2px 8px; border-radius: 4px; color: rgb(var(--v-theme-primary));
   border: thin solid rgba(var(--v-theme-primary), .4); background: rgb(var(--v-theme-surface)); cursor: pointer; }
 .vx-collapsed-table__btn:hover { background: rgba(var(--v-theme-primary), .08); }
+
+/* a field (the plugin fields, go-rvq/rvq#45): a chip of its label; of a name
+   not of the list, of warning; in the preview, its sample in a light chip */
+.vx-tiptap-editor .tt-field-chip {
+  display: inline-block;
+  padding: 0 .55em;
+  margin: 0 .1em;
+  border-radius: 1em;
+  font-size: .85em;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: rgba(var(--v-theme-primary), .1);
+  color: rgb(var(--v-theme-primary));
+  border: thin solid rgba(var(--v-theme-primary), .35);
+  cursor: default;
+  &.tt-field-chip--unknown {
+    background: rgba(var(--v-theme-warning), .12);
+    color: rgb(var(--v-theme-warning));
+    border-color: rgba(var(--v-theme-warning), .5);
+  }
+  &.tt-field-chip--preview {
+    background: transparent;
+    border-style: dashed;
+    color: inherit;
+  }
+  &.ProseMirror-selectednode {
+    outline: 2px solid rgb(var(--v-theme-primary));
+  }
+}

@@ -751,6 +751,10 @@ export interface VxMessages {
   editorCollapsedShow: string
   /** Editors of a text: a table collapsed: no longer collapsed. */
   editorCollapsedUncollapse: string
+  editorFieldInsert: string
+  editorFieldSearch: string
+  editorFieldPreview: string
+  editorFieldNone: string
   /** Editors of a text: the note of a table collapsed in the preview of the editor. */
   editorCollapsedNote: string
   /** Editors of a text: the panel of the footnotes of the text. */

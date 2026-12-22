@@ -157,6 +157,13 @@ export const makeProps = propsFactory({
   // citationSources are the sources of citations of the application: tabs
   // of the dialog of a citation (another publication, a cross-reference…)
   citationSources: { type: Array as PropType<any[]>, default: () => [] },
+  // fields are the fields of the plugin fields (go-rvq/rvq#45): groups of
+  // them (label, fields: name, label, hint, sample); changed, the editor's too
+  fields: { type: Array as PropType<any[]>, default: () => [] },
+  // toolbar: the names of the extensions of the bar of a small editor (bold,
+  // italic, underline, textAlign, fontSize, history…) — none, all; the
+  // plugins' always
+  toolbar: { type: Array as PropType<string[]>, default: () => [] },
   ...makeComponentProps(),
   ...makeDensityProps(),
   ...makeThemeProps(),
@@ -373,14 +380,19 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         ToolsButton.configure({
           items: [CopyAndPasteContentItem()]
         }),
-        // the plugins' (their buttons after the editor's own)
-        ...plugins.flatMap((p) => p.extensions?.({
+      ].filter((e: any) => {
+        // a small bar (toolbar): the kit and the ones named
+        const only = props.toolbar as string[]
+        return !only?.length || e?.name === 'base-kit' || only.includes(e?.name)
+      }).concat(
+        // the plugins' (their buttons after the editor's own), always
+        plugins.flatMap((p) => p.extensions?.({
           t, plugins: props.plugins as string[], citations: props.citations as any,
           annotations: props.annotations as any, emit: (name: string, v: any) => emit(name as any, v),
           citationTitles: props.citationTitles as any, citationPrefixes: props.citationPrefixes as string[],
-          citationSources: props.citationSources as any
-        }) ?? [])
-      ],
+          citationSources: props.citationSources as any, fields: props.fields as any
+        }) ?? []) as any[]
+      ),
       messages = computed(() => {
         if (props.errorMessages?.length) {
           return props.errorMessages
@@ -662,6 +674,10 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
     })
 
     // the names of the citations again (the application's): the editor's
+    // the fields changed (FieldsVar): the editor's, each field drawn again
+    watch(() => props.fields, (f) => {
+      (editor.value as any)?.commands?.setFields?.(f || [])
+    }, {deep: true})
     watch(() => props.citationTitles, (c) => {
       if (c && editor.value && (editor.value.commands as any).setCitationTitles) editor.value.commands.setCitationTitles(c as any)
     }, { deep: true })
