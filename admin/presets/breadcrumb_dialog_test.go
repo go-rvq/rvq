@@ -116,11 +116,12 @@ func TestTrailOpensOver(t *testing.T) {
 		return unescaped(w.Body.String())
 	}
 
-	// the form of a record: the record, its detail's dialog; the listing,
-	// its dialog; the form itself, Edit
+	// the form of a record: the record, its detail's dialog with Ctrl (a
+	// plain click goes to it); the listing, its dialog; the form itself, Edit
 	page := get("/admin/things/1/edit")
 	rec := crumbOf(page, "/admin/things/1")
-	if !strings.Contains(rec, "@click.exact.prevent=") || !strings.Contains(rec, actions.Detailing) ||
+	if !strings.Contains(rec, "@click.ctrl.exact.prevent=") || !strings.Contains(rec, "@click.meta.exact.prevent=") ||
+		strings.Contains(rec, "@click.exact.prevent=") || !strings.Contains(rec, actions.Detailing) ||
 		!strings.Contains(rec, `query("overlay", "Dialog")`) || !strings.Contains(rec, `query("target_portal", "`+actions.Dialog.PortalName()+`")`) {
 		t.Errorf("the record: %q", rec)
 	}

@@ -76,6 +76,9 @@ type DirOption struct {
 	Hint   string
 	Order  int
 	Fields *Schema
+	// labels is Label by language: its module's `export label = {_pt_BR:
+	// …, en_US: …}` (go-rvq/rvq#47)
+	labels *Texts
 }
 
 // DirInfoFunc says, of a directory a dirChoice field f offers (dir, its
@@ -321,8 +324,16 @@ next:
 			case err != nil:
 				return nil, fmt.Errorf("%s: %w", path.Join(m, dc.FieldsFile), err)
 			default:
-				if l, ok := mod["label"].(gad.Str); ok && l != "" {
-					o.Label = string(l)
+				switch l := mod["label"].(type) {
+				case gad.Str:
+					if l != "" {
+						o.Label = string(l)
+					}
+				case gad.Dict:
+					// by language: its default, the others at the draw
+					if t := textsOf(metaValue(l)); t != nil {
+						o.Label, o.labels = t.Default(), t
+					}
 				}
 				if n, ok := mod["order"].(gad.Int); ok {
 					o.Order = int(n)
@@ -367,7 +378,7 @@ func (b *Builder) dirChoiceItems(f *Field) ([]EnumItem, error) {
 		if hint == "" {
 			hint = o.Path
 		}
-		items[i] = EnumItem{Name: o.Path, Label: o.Label, Hint: hint}
+		items[i] = EnumItem{Name: o.Path, Label: o.Label, Hint: hint, labels: o.labels}
 		if b.dirStyle != nil {
 			items[i].Style, items[i].CSS = b.dirStyle(f, o.Path)
 		}

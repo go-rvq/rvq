@@ -358,6 +358,20 @@
 //	    field is drawn with (registered with Builder.Type).
 //	  - `[label="…", hint="…", help="…"]` on a field names it where the
 //	    FieldInfoFunc gives it no words.
+//	  - A text of the metadata — label, hint, help, placeholder, prefix,
+//	    suffix, sample, on a field, a class, a member of an enum, and a
+//	    dirChoice module's `export label` — may be a dict of the languages
+//	    (go-rvq/rvq#47): `[label={_pt_BR: "Título", en_US: "Title"}]`. Its
+//	    keys are languages (pt_BR, en_US, "pt-BR": no case, _ and - the
+//	    same); the prefix _ marks the default. The text of the language of
+//	    the request: its own, one of its language (pt of pt-PT), the
+//	    default, the first of the keys. A language unknown is no error.
+//	    Read, the metadata has the default under the key (a string, read as
+//	    ever) and the texts under key+TextsSuffix; Schema.In is the schema
+//	    in a language, and the draws (ComponentFunc, DetailComponent,
+//	    ListComponent, FieldDisplay, DecodeForm) and the items of a select
+//	    are in the language of the request. MetaText reads one out of a
+//	    schema.
 //
 // # A whole use, end to end
 //

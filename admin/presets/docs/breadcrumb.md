@@ -1,16 +1,20 @@
 # The breadcrumb: steps that open over the page
 
-Every step of the breadcrumb is a link (`<a href>`): the middle button, Ctrl or
-Cmd, "copy the address" are the browser's — a new tab. A plain click opens the
-step **over the page**, without leaving it (go-rvq/rvq#46): on the form of a
-record, its detail opens over it and nothing typed is lost.
+Every step of the breadcrumb is a link (`<a href>`): a plain click **goes to
+it**, in the same window; the middle button (and Shift) are the browser's — a
+new tab, a new window —, and so is "copy the address". **Ctrl+click** (⌘+click
+on a Mac) opens the step **over the page**, without leaving it (go-rvq/rvq#46):
+on the form of a record, its detail opens over it and nothing typed is lost.
+The link's title says so ("Ctrl+click: open over the page",
+`Messages.BreadcrumbOpenOver`).
 
 ## What each step opens
 
-`Breadcrumb.Click` is the JavaScript of a plain click, put on the link as
-`@click.exact.prevent` (with a modifier, the browser's).
+`Breadcrumb.Click` is the JavaScript of Ctrl+click, put on the link as
+`@click.ctrl.exact.prevent` and `@click.meta.exact.prevent` (a plain click, the
+link's).
 
-| Step | Plain click |
+| Step | Ctrl+click |
 |---|---|
 | Home | navigates |
 | A model's listing | its dialog (`mb.ListingDialogClick`, `presets_OpenListingDialog`) |

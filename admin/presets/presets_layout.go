@@ -45,6 +45,7 @@ func BuildBreadcrumbsComponent(b *Builder, bc *BreadcrumbsBuilder, ctx *web.Even
 			bc.Append(&Breadcrumb{Label: pageTitle})
 		}
 
+		bc.overHint = msgr.BreadcrumbOpenOver
 		return bc.Component(msgr.YouAreHere)
 	}
 	return

@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
@@ -64,6 +65,9 @@ type Schema struct {
 	// its defaults: a table's `columns` (the fields it shows), a grid's
 	// `columns` (the cards side by side).
 	LayoutConfig Meta
+	// inLang are its copies in each language (In), lang → *Schema; nil of a
+	// clone (keepLanguages)
+	inLang *sync.Map
 }
 
 // The layouts a list of records may be drawn in.
@@ -284,6 +288,7 @@ func (s *Schema) Clone() *Schema {
 		return nil
 	}
 	c := *s
+	c.inLang = nil
 	if s.LayoutConfig != nil {
 		c.LayoutConfig = make(Meta, len(s.LayoutConfig))
 		for k, v := range s.LayoutConfig {
@@ -432,11 +437,20 @@ func (s *Schema) record(v any) map[string]any {
 	for _, f := range s.Fields {
 		switch {
 		case f.Schema != nil:
-			// a list it lacks: its default (`tags []str = ["a"]`), filled
-			if _, ok := m[f.Name]; !ok && f.Schema.Slice {
+			// a list it lacks: its default (`tags []str = ["a"]`), filled;
+			// a record, its default (`page Page = new(; paper=#a4)`) —
+			// not its class's
+			if _, ok := m[f.Name]; !ok {
 				// a copy: each record its own
-				if d, ok := f.Default.([]any); ok {
-					m[f.Name] = append([]any(nil), d...)
+				switch d := f.Default.(type) {
+				case []any:
+					if f.Schema.Slice {
+						m[f.Name] = append([]any(nil), d...)
+					}
+				case map[string]any:
+					if !f.Schema.Slice {
+						m[f.Name] = copyRecord(d)
+					}
 				}
 			}
 			m[f.Name] = f.Schema.Filled(m[f.Name])
@@ -453,6 +467,23 @@ func (s *Schema) record(v any) map[string]any {
 		}
 	}
 	return m
+}
+
+// copyRecord is a deep copy of a record's default: each record filled from it
+// its own.
+func copyRecord(d map[string]any) map[string]any {
+	out := make(map[string]any, len(d))
+	for k, v := range d {
+		switch x := v.(type) {
+		case map[string]any:
+			out[k] = copyRecord(x)
+		case []any:
+			out[k] = append([]any(nil), x...)
+		default:
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // fieldPlaces are the decimal places of f (`[places=N]`); -1 for none.

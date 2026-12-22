@@ -20,6 +20,9 @@ type EnumItem struct {
 	// its font), and CSS what the page needs for it (its @font-face): a
 	// dirChoice's, of DirChoiceStyle
 	Style, CSS string
+	// labels and hints are Label and Hint by language (a dict of the
+	// languages of its metadata, go-rvq/rvq#47): Schema.In gives each its own
+	labels, hints *Texts
 }
 
 // Builder maps a TYPE to the component that edits it, and draws a schema with

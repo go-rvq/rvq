@@ -70,7 +70,10 @@ type Messages struct {
 	TheMaleTitle               string `i18n:"label='The (masculine)', hint='A title with its article, for a masculine noun.', fields=(;'%s'='the title')"`
 
 	YouAreHere string `i18n:"hint='Label of the breadcrumb (where the user is).'"`
-	New        string `i18n:"hint='Button that creates a record.'"`
+	// BreadcrumbOpenOver is the title of a step of the breadcrumb that opens
+	// over the page with Ctrl (a plain click goes to it)
+	BreadcrumbOpenOver string `i18n:"hint='The title of a step of the breadcrumb: Ctrl+click opens it over the page.'"`
+	New                string `i18n:"hint='Button that creates a record.'"`
 	// NewFemale is New of a feminine model: the last step of the trail of
 	// its form of a new record (NewLabel)
 	NewFemale                          string `i18n:"label='New (feminine)', hint='The last step of the breadcrumb of the form of a new record of a feminine model.'"`
@@ -315,6 +318,7 @@ func (msgr *Messages) ListingSelectedCountNoticeText(count int) string {
 var Messages_en_US = &Messages{
 	ModuleDescription:                  "The words of every page of the admin: listing, editing, filters, actions and dialogs.",
 	YouAreHere:                         "You Are Here",
+	BreadcrumbOpenOver:                 "Ctrl+click: open over the page",
 	SuccessfullyUpdated:                "Successfully Updated",
 	SuccessfullyCreated:                "Successfully Created",
 	SaveAndContinueEditing:             "Save and keep editing",
@@ -466,6 +470,7 @@ var DefaultMessages = Messages_en_US
 var Messages_pt_BR = &Messages{
 	ModuleDescription:                  "As palavras de todas as páginas do admin: listagem, edição, filtros, ações e diálogos.",
 	YouAreHere:                         "Você está aqui",
+	BreadcrumbOpenOver:                 "Ctrl+clique: abrir por cima",
 	CopiedToClipboard:                  "Copiado para a área de transferência!",
 	PermSetReaders:                     "Leitura",
 	PermSetReadersDesc:                 "ver: a listagem e os registros",

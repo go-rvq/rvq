@@ -94,6 +94,10 @@ func (b *Builder) Parse(src string) (*Schema, error) {
 	if err := s.readLayout(); err != nil {
 		return nil, err
 	}
+	if err := s.textsErr(); err != nil {
+		return nil, err
+	}
+	s.keepLanguages()
 	parsed.Store(key, s)
 	return s, nil
 }
@@ -266,6 +270,9 @@ func (b *Builder) class(vm *gad.VM, c *gad.Class, contractsMod gad.Object) (*Sch
 	s.setRoundVM(vm)
 	if ClassFlag(c, MetaTabs) && !ClassFlag(c, MetaSteps) {
 		s.classTabs()
+	}
+	if err := s.textsErr(); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -474,6 +481,8 @@ func classNames(types gad.Array) *Enum {
 		if hint, _ := meta["hint"].(string); hint != "" {
 			it.Hint = hint
 		}
+		it.labels, _ = meta[MetaLabel+TextsSuffix].(*Texts)
+		it.hints, _ = meta[MetaHint+TextsSuffix].(*Texts)
 		e.Names = append(e.Names, c.Name())
 		e.Items = append(e.Items, it)
 	}
@@ -1287,6 +1296,8 @@ func (r *reader) enum(e *gad.Enum) (*Enum, error) {
 			meta := metaOf(v.Meta)
 			it.Label, _ = meta["label"].(string)
 			it.Hint, _ = meta["hint"].(string)
+			it.labels, _ = meta[MetaLabel+TextsSuffix].(*Texts)
+			it.hints, _ = meta[MetaHint+TextsSuffix].(*Texts)
 		}
 		labeled = labeled || it.Label != "" || it.Hint != ""
 		out.Items = append(out.Items, it)
@@ -1336,13 +1347,16 @@ func metaOf(o gad.Object) Meta {
 	for _, kv := range kva {
 		m[kv.K.ToString()] = metaValue(kv.V)
 	}
+	// a text by language: its default under the key, the dict beside it
+	localizeTexts(m)
 	return m
 }
 
 // computedDefaults gives the fields of c of no literal default (a list,
-// a dict: `tags []str = ["a"]`, computed by the class at its construction,
-// not kept in the field) the ones an instance of c made with no value takes
-// — a list or a dict not empty only: a scalar's zero is no default.
+// a dict: `tags []str = ["a"]`, a record: `page Page = new(; paper=#a4)`,
+// computed by the class at its construction, not kept in the field) the ones
+// an instance of c made with no value takes — a list or a dict not empty, a
+// record of its schema's fields, only: a scalar's zero is no default.
 func (r *reader) computedDefaults(c *gad.Class, fields []*Field) {
 	if r.vm == nil || len(fields) == 0 {
 		return
@@ -1365,8 +1379,35 @@ func (r *reader) computedDefaults(c *gad.Class, fields []*Field) {
 			if len(x) > 0 {
 				f.Default = metaValue(x)
 			}
+		case *gad.ClassInstance:
+			if f.Schema != nil && !f.Schema.Slice {
+				if d := instanceDefault(r.vm, f.Schema, x); len(d) > 0 {
+					f.Default = d
+				}
+			}
 		}
 	}
+}
+
+// instanceDefault is inst, a record's default (`page Page = new(; paper=#a4)`),
+// as the record of schema's fields it makes: each field's value, a record in
+// it of its own schema's; a nil left out.
+func instanceDefault(vm *gad.VM, schema *Schema, inst *gad.ClassInstance) map[string]any {
+	out := map[string]any{}
+	for _, f := range schema.Fields {
+		v, err := inst.IndexGet(vm, gad.Str(f.Name))
+		if err != nil || v == nil || v == gad.Nil {
+			continue
+		}
+		if sub, ok := v.(*gad.ClassInstance); ok {
+			if f.Schema != nil && !f.Schema.Slice {
+				out[f.Name] = instanceDefault(vm, f.Schema, sub)
+			}
+			continue
+		}
+		out[f.Name] = metaValue(v)
+	}
+	return out
 }
 
 func metaValue(o gad.Object) any {

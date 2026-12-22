@@ -66,6 +66,7 @@ func (b *Builder) FieldDisplay(ctx *web.EventContext, schema *Schema, value any)
 	if schema == nil {
 		return func(string) h.HTMLComponent { return nil }, nil
 	}
+	schema = schema.In(languageOfEvent(ctx))
 	root := &Context{
 		Field:   &Field{Type: FormType, Schema: schema},
 		Data:    value,
@@ -118,6 +119,7 @@ func (b *Builder) showRoot(ctx *web.EventContext, schema *Schema, value any, com
 	if schema == nil {
 		return errorComponent(messagesOf(ctx).NoSchema)
 	}
+	schema = schema.In(languageOfEvent(ctx))
 	c := &Context{
 		Field:   &Field{Type: FormType, Schema: schema},
 		Data:    value,

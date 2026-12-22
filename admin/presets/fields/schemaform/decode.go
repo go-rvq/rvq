@@ -42,6 +42,8 @@ func (s *Schema) Decode(values url.Values, key string) any {
 // by the keys the form posts (`key.a`, `key.list[0].b`), said in the
 // request's language: presets has each said under its field.
 func (b *Builder) DecodeForm(ctx *web.EventContext, schema *Schema, values url.Values, key string) (any, error) {
+	// its words (an error's label) in the language of the request
+	schema = schema.In(languageOfEvent(ctx))
 	d := b.Decoder(schema)
 	d.Items = func(path string, f *Field) ([]EnumItem, error) {
 		return b.itemsOf(ctx, path, f)

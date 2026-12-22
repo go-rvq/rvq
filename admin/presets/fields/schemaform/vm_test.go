@@ -339,3 +339,41 @@ export class default {
 		t.Errorf("an empty list chosen, replaced: %v", r["omit"])
 	}
 }
+
+// A record's default by its field (`page Page = new(; paper=Paper.a4)`): the
+// field's, not its class's — in a class that extends another and declares the
+// field again too (the book of abnTeX2 over the book, go-rvq/hermon-cms#19);
+// a record saved, kept.
+func TestRecordInstanceDefault(t *testing.T) {
+	s, err := New().Parse(`enum Paper { a4
+ a5 }
+class Margins {
+	top int = 20
+	inner int = 20
+}
+class Page {
+	paper Paper = Paper.a5
+	margins Margins = new()
+}
+class base {
+	page Page = new()
+}
+export class default {
+	*base
+	page Page = new(; paper=Paper.a4, margins=new(; top=30))
+}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := s.record(nil)
+	if got := fmt.Sprint(r["page"]); got != "map[margins:map[inner:20 top:30] paper:a4]" {
+		t.Errorf("filled: %s", got)
+	}
+	r["page"].(map[string]any)["margins"].(map[string]any)["top"] = int64(1)
+	if got := fmt.Sprint(s.record(nil)["page"]); got != "map[margins:map[inner:20 top:30] paper:a4]" {
+		t.Errorf("the default changed: %s", got)
+	}
+	if got := fmt.Sprint(s.record(map[string]any{"page": map[string]any{"paper": "a5"}})["page"]); !strings.Contains(got, "paper:a5") {
+		t.Errorf("a record saved, replaced: %s", got)
+	}
+}

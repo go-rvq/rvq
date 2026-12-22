@@ -31,10 +31,10 @@ func GetBreadcrumbs(r *http.Request) *BreadcrumbsBuilder {
 }
 
 // Breadcrumb is a step of the trail: its label, its page (URI) and, of a
-// step that opens over the page, Click — the JavaScript of a plain click (a
-// dialog of the record, of the listing, of the page: DetailDialogClick,
-// ListingDialogClick, FrameDialogClick) —; the link stays its URI, the
-// middle button, Ctrl or Cmd open it in a new tab.
+// step that opens over the page, Click — the JavaScript of a click with Ctrl
+// or Cmd (a dialog of the record, of the listing, of the page:
+// DetailDialogClick, ListingDialogClick, FrameDialogClick) —; the link stays
+// its URI: a plain click goes to it, the middle button opens it in a new tab.
 type Breadcrumb struct {
 	URI   string
 	Label string
@@ -42,7 +42,10 @@ type Breadcrumb struct {
 }
 
 type BreadcrumbsBuilder struct {
-	items             []*Breadcrumb
+	items []*Breadcrumb
+	// overHint is what the title of a step that opens over the page adds
+	// (Messages.BreadcrumbOpenOver)
+	overHint          string
 	youAreHereDisable bool
 	// current is the label of the page itself, in the place of its title
 	// (Current)
@@ -102,8 +105,14 @@ func (b *BreadcrumbsBuilder) Component(youAreHere string) h.HTMLComponent {
 			if item.URI != "" {
 				a := h.A(comp).Href(item.URI).Class("rvq-breadcrumbs__link").Attr("title", item.Label)
 				if item.Click != "" && i > 0 {
-					// a plain click only: with a modifier, the browser's
-					a.Attr("@click.exact.prevent", item.Click).Attr("data-breadcrumb-dialog", true)
+					// a plain click goes to the step; with Ctrl (Cmd) alone,
+					// it opens over the page (its title says so); the middle
+					// button, Shift, the browser's
+					a.Attr("@click.ctrl.exact.prevent", item.Click).Attr("@click.meta.exact.prevent", item.Click).
+						Attr("data-breadcrumb-dialog", true)
+					if b.overHint != "" {
+						a.Attr("title", item.Label+" — "+b.overHint)
+					}
 				}
 				comp = a
 			} else {

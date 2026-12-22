@@ -441,6 +441,36 @@ func (b *Builder) EnumItems(f EnumItemsFunc) *Builder {
 // It is the one place the two are resolved, so the select offers exactly what
 // a posted value is checked against.
 func (b *Builder) itemsOf(ctx *web.EventContext, path string, f *Field) ([]EnumItem, error) {
+	items, err := b.itemsOfField(ctx, path, f)
+	// their words in the language of the request (go-rvq/rvq#47)
+	return itemsIn(items, languageOfEvent(ctx)), err
+}
+
+// itemsIn are items with each label and hint of a dict of the languages in
+// the language lang.
+func itemsIn(items []EnumItem, lang string) []EnumItem {
+	var out []EnumItem
+	for i, it := range items {
+		if it.labels == nil && it.hints == nil {
+			continue
+		}
+		if out == nil {
+			out = append([]EnumItem(nil), items...)
+		}
+		if it.labels != nil {
+			out[i].Label = it.labels.In(lang)
+		}
+		if it.hints != nil {
+			out[i].Hint = it.hints.In(lang)
+		}
+	}
+	if out == nil {
+		return items
+	}
+	return out
+}
+
+func (b *Builder) itemsOfField(ctx *web.EventContext, path string, f *Field) ([]EnumItem, error) {
 	if f == nil {
 		return nil, nil
 	}
@@ -581,6 +611,8 @@ func (b *Builder) ComponentFunc(schema *Schema) presets.FieldComponentFunc {
 		if schema == nil {
 			return errorComponent(messagesOf(ctx).NoSchema)
 		}
+		// its texts in the language of the request (go-rvq/rvq#47)
+		schema := schema.In(languageOfEvent(ctx))
 		portal := NewPortalName()
 		// what the server found wrong on save, by the keys under the field
 		// (presets: FieldContext.SubErrors), in the scope: each input says its
@@ -1125,6 +1157,10 @@ func emptyItemJS(schema *Schema) string {
 		}
 		if f.Schema != nil {
 			value = emptyItemJS(f.Schema)
+			// a record's default (`page Page = new(; paper=#a4)`)
+			if d, ok := f.Default.(map[string]any); ok && !f.Schema.Slice {
+				value = string(h.JSONString(d))
+			}
 			if f.Schema.Slice {
 				value = "[]"
 				if f.Default != nil {
