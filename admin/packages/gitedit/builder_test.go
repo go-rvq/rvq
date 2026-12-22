@@ -120,9 +120,10 @@ func TestBuilder(t *testing.T) {
 		t.Fatalf("the files: %d %.300s", w.Code, body)
 	}
 	// its floating button (the IDE over the whole window); its trail: the
-	// page it is under, linked
+	// page it is under, linked (its title, Ctrl+click opening it over the
+	// page)
 	if body := w.Body.String(); !strings.Contains(body, "data-ide-full") ||
-		!strings.Contains(body, `href=&#39;/admin/site-files&#39; title=&#39;Site files&#39;`) {
+		!strings.Contains(body, `href=&#39;/admin/site-files&#39; title=&#39;Site files`) {
 		t.Errorf("the files: the button, the trail: %s", body[strings.Index(body, "breadcrumbs"):][:600])
 	}
 	// the texts of the IDE and of its Git panels (IdeMessages): merged into
