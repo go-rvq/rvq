@@ -38,6 +38,9 @@ func BuildBreadcrumbsComponent(b *Builder, bc *BreadcrumbsBuilder, ctx *web.Even
 	if path.Clean(ctx.R.URL.Path) != path.Clean(b.prefix+"/") {
 		msgr := MustGetMessages(ctx.Context())
 		bc.Prepend(home)
+		if bc.current != "" {
+			pageTitle = bc.current
+		}
 		if len(pageTitle) > 0 {
 			bc.Append(&Breadcrumb{Label: pageTitle})
 		}
@@ -49,6 +52,11 @@ func BuildBreadcrumbsComponent(b *Builder, bc *BreadcrumbsBuilder, ctx *web.Even
 
 func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.PageFunc) {
 	return func(ctx *web.EventContext) (pr web.PageResponse, err error) {
+		// a page drawn in a dialog (presets_PageDialog): its content, no
+		// layout around it
+		if IsPageDialog(ctx) {
+			return in(ctx)
+		}
 		defer func() {
 			lang := ctx.Injector.GetHTMLLang()
 
@@ -211,6 +219,8 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 			web.Portal().Name(actions.BottomDrawer.PortalName()),
 			web.Portal().Name(actions.StartDrawer.PortalName()),
 			web.Portal().Name(actions.EndDrawer.PortalName()),
+			// a page in a dialog (presets_PageDialog): under the dialogs it opens
+			web.Portal().Name(PageDialogPortalName),
 			web.Portal().Name(actions.Dialog.PortalName()),
 			web.Portal().Name(DeleteConfirmPortalName),
 			web.Portal().Name(DefaultConfirmDialogPortalName),
@@ -386,6 +396,7 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 				Attr("height", "90%").
 				Attr("v-model", "vars.printer.show").
 				Attr("@open", `window.setTimeout(() => window.document.getElementById("rvq-printer__form").submit(), 10)`),
+			frameDialog(),
 		).Attr("id", "vt-app")
 
 		pr.Body = innerPr.Wrapers.Wrap(pr.Body)
@@ -406,6 +417,8 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 	presetsEndDrawer: false,  
 	presetsDialog: false, 
 	presetsListingDialog: false,
+	// a page opened over this one (FrameDialogClick)
+	presetsFrame: {show: false, src: "", title: ""},
 	// a narrow screen (Vuetify's md breakpoint): the menu starts hidden
 	navMobile: window.innerWidth < 960,
 	navDrawer: `+navDrawer+`,

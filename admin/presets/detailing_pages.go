@@ -78,6 +78,7 @@ func (d *DetailingBuilder) setupPagesRegistrator() {
 						bc.Append(&Breadcrumb{
 							Label: label,
 							URI:   href,
+							Click: d.mb.detailClick(ctx, mid.String(), label, parentsID...),
 						})
 						d.appendPagePath(ctx, bc, href)
 					}
@@ -105,7 +106,8 @@ func (d *DetailingBuilder) appendPagePath(ctx *web.EventContext, bc *Breadcrumbs
 	for i := 1; i < len(segs); i++ {
 		sub := "/" + strings.Join(segs[:i], "/")
 		if page := d.pagesRegistrator.GetHttpPage(sub); page != nil {
-			bc.Append(&Breadcrumb{Label: page.TTitle(ctx.Context()), URI: href + sub})
+			label := page.TTitle(ctx.Context())
+			bc.Append(&Breadcrumb{Label: label, URI: href + sub, Click: trailPageClick(page, href+sub, label)})
 			continue
 		}
 		for _, pg := range d.mb.MenuRecordSelectorConfig().PageGroups {

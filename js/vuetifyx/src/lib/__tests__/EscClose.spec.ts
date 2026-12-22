@@ -36,6 +36,26 @@ describe('Esc and the floating drawers', () => {
     expect(escCloseStack()).toBe(0)
   })
 
+  it('a drawer raised over the dialog under it (go-rvq/rvq#46) takes the key; one above it does not', () => {
+    const closed: string[] = []
+    const a = {}
+    const nav = document.createElement('nav')
+    document.body.appendChild(nav)
+    const dialog = document.createElement('div')
+    dialog.className = 'v-overlay v-overlay--active fake-overlay'
+    dialog.style.zIndex = '2400'
+    document.body.appendChild(dialog)
+    pushEscClose(a, () => nav, () => closed.push('a'), () => 2402)
+    expect(esc().defaultPrevented).toBe(true)
+    expect(closed).toEqual(['a'])
+    // a dialog opened from the drawer, above it
+    dialog.style.zIndex = '2410'
+    expect(esc().defaultPrevented).toBe(false)
+    expect(closed).toEqual(['a'])
+    removeEscClose(a)
+    nav.remove()
+  })
+
   it('a Vuetify overlay above the drawer (a dialog opened from it) takes the key', () => {
     const closed: string[] = []
     const a = {}

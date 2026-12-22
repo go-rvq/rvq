@@ -15,6 +15,7 @@ import {GlobalEvents} from 'vue-global-events'
 import GoPlaidFormGuard from '@/form-guard'
 import { maskDirective } from '@/mask'
 import GoPlaidScope from '@/go-plaid-scope.vue'
+import GoPlaidEventBase from '@/go-plaid-event-base.vue'
 import GoPlaidPortal from '@/go-plaid-portal.vue'
 import GoPlaidRunScript from '@/go-plaid-run-script.vue'
 import UserComponent from '@/user-component.vue'
@@ -134,6 +135,7 @@ export const plaidPlugin = {
     app.config.globalProperties.presetsEditing = null
 
     app.component('GoPlaidScope', GoPlaidScope)
+    app.component('GoPlaidEventBase', GoPlaidEventBase)
     app.component('GoPlaidPortal', GoPlaidPortal)
     app.component('GoPlaidRunScript', GoPlaidRunScript)
     app.component('UserComponent', UserComponent)

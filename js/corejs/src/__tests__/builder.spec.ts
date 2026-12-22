@@ -205,3 +205,44 @@ describe('builder', () => {
     expect(pushedData).toEqual({ query: { name: ['1', '2'] }, url: '/page1?name=1,2' })
   })
 })
+
+describe('builder base (go-plaid-event-base)', () => {
+  it('an event of no address goes to the base, its query with it', () => {
+    const b = plaid().eventFunc('hello').base('/admin/page?tab=2', { portal_id: 'dlg--page' })
+    expect(b.buildFetchURL()).toEqual('/admin/page?__execute_event__=hello&portal_id=dlg--page&tab=2')
+  })
+
+  it('the query of the event over the base, the address query replaced as of the window', () => {
+    const b = plaid().eventFunc('hello').base('/admin/page?tab=2', { portal_id: 'dlg--page' }).query('portal_id', 'mine').query('x', '1')
+    expect(b.buildFetchURL()).toEqual('/admin/page?__execute_event__=hello&portal_id=mine&x=1')
+  })
+
+  it('an event of its own address keeps it, no base query', () => {
+    const b = plaid().eventFunc('hello').base('/admin/page', { portal_id: 'dlg--page' }).url('/admin/other')
+    expect(b.buildFetchURL()).toEqual('/admin/other?__execute_event__=hello')
+  })
+})
+
+describe('builder base reload', () => {
+  it('a reload in the base draws its content again, no history', () => {
+    const b = plaid().pushState(true).query('period', '7d').base('/admin/page', { portal_id: 'dlg--page' }, {
+      event: 'presets_PageDialog',
+      query: { target_portal: 'dlg' }
+    })
+    ;(b as any).baseReload()
+    expect(b.buildFetchURL()).toEqual('/admin/page?__execute_event__=presets_PageDialog&period=7d&portal_id=dlg--page&target_portal=dlg')
+    expect(b._pushState).toBe(false)
+  })
+
+  it('a reload of no query keeps the query of the base', () => {
+    const b = plaid().base('/admin/widget?id=k', { portal_id: 'dlg--page' }, { event: 'presets_PageDialog', query: { target_portal: 'dlg' } })
+    ;(b as any).baseReload()
+    expect(b.buildFetchURL()).toEqual('/admin/widget?__execute_event__=presets_PageDialog&id=k&portal_id=dlg--page&target_portal=dlg')
+  })
+
+  it('a reload of an address of its own is the window\'s', () => {
+    const b = plaid().url('/admin/other').base('/admin/page', {}, { event: 'presets_PageDialog' })
+    ;(b as any).baseReload()
+    expect(b._eventFuncID.id).toEqual('__reload__')
+  })
+})

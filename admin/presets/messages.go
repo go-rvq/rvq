@@ -69,8 +69,11 @@ type Messages struct {
 	TheFemaleTitle             string `i18n:"label='The (feminine)', hint='A title with its article, for a feminine noun.', fields=(;'%s'='the title')"`
 	TheMaleTitle               string `i18n:"label='The (masculine)', hint='A title with its article, for a masculine noun.', fields=(;'%s'='the title')"`
 
-	YouAreHere                         string `i18n:"hint='Label of the breadcrumb (where the user is).'"`
-	New                                string `i18n:"hint='Button that creates a record.'"`
+	YouAreHere string `i18n:"hint='Label of the breadcrumb (where the user is).'"`
+	New        string `i18n:"hint='Button that creates a record.'"`
+	// NewFemale is New of a feminine model: the last step of the trail of
+	// its form of a new record (NewLabel)
+	NewFemale                          string `i18n:"label='New (feminine)', hint='The last step of the breadcrumb of the form of a new record of a feminine model.'"`
 	Update                             string `i18n:"hint='Button that saves a record.'"`
 	Execute                            string `i18n:"hint='Button that runs an action.'"`
 	Delete                             string `i18n:"hint='Button that deletes a record.'"`
@@ -261,6 +264,15 @@ func (msgr *Messages) EditingTitle(label string) string {
 		Replace(msgr.EditingTitleTemplate)
 }
 
+// NewLabel is New of a model — NewFemale of a feminine one —: the last step
+// of the trail of its form of a new record.
+func (msgr *Messages) NewLabel(female bool) string {
+	if female && msgr.NewFemale != "" {
+		return msgr.NewFemale
+	}
+	return msgr.New
+}
+
 func (msgr *Messages) CreatingObjectTitle(modelName string, female bool) string {
 	tmpl := msgr.CreatingObjectTitleTemplate
 	if female && msgr.CreatingFemaleObjectTitleTemplate != "" {
@@ -309,6 +321,7 @@ var Messages_en_US = &Messages{
 	SuccessfullyDeleted:                "Successfully Deleted",
 	Search:                             "Search",
 	New:                                "New",
+	NewFemale:                          "New",
 	Update:                             "Update",
 	Execute:                            "Execute",
 	Delete:                             "Delete",
@@ -473,6 +486,7 @@ var Messages_pt_BR = &Messages{
 	SuccessfullyExecutedAction:         "Ação executada com Sucesso",
 	Search:                             "Pesquisa",
 	New:                                "Novo",
+	NewFemale:                          "Nova",
 	Update:                             "Atualizar",
 	Execute:                            "Executar",
 	Delete:                             "Excluir",

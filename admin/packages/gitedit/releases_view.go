@@ -16,8 +16,10 @@ import (
 const ActionRollback = "Rollback"
 
 // releasesPortal is the portal of the tab of the releases: drawn again by a
-// rollback.
-const releasesPortal = "gitEditReleases"
+// rollback; nested in the base of the page (presets.PortalsOf).
+func releasesPortal(ctx *web.EventContext) string {
+	return presets.PortalsOf(ctx).New("gitEditReleases")
+}
 
 // releasesView is the tab of the releases (a repository by releases): each
 // kept — its commit, who made it, since when it is served —, the current
@@ -102,7 +104,7 @@ func (b *Builder) setupRollback(pg *presets.PageBuilder) {
 			ctx.Flash = fmt.Sprintf(m.RolledBack, commit[:7])
 			if ctx.Resp != nil {
 				ctx.Resp.UpdatePortals = append(ctx.Resp.UpdatePortals,
-					&web.PortalUpdate{Name: releasesPortal, Body: b.releasesView(ctx, m)})
+					&web.PortalUpdate{Name: releasesPortal(ctx), Body: b.releasesView(ctx, m)})
 			}
 			return nil
 		})

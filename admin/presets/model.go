@@ -848,6 +848,7 @@ func (mb *ModelBuilder) LoadBreadCrumbs(ctx *web.EventContext) (records []any, e
 			bc.Append(&Breadcrumb{
 				URI:   mb.Info().ListingHref(parentsID...),
 				Label: mb.TTitlePlural(ctx.Context()),
+				Click: mb.listingClick(ctx, parentsID...),
 			})
 		}
 	}

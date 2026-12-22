@@ -186,9 +186,10 @@ func (b *Builder) setupDefaultsActions(p *presets.Builder, pg *presets.PageBuild
 			v.VCheckbox().Label(field.Label).Hint(hint).PersistentHint(true).
 				Density(v.DensityCompact).Attr(web.VField(field.FormKey, false)...).
 				Attr("@update:model-value", web.Plaid().EventFunc(eventDefaultsPanel).
+					ValidQuery(presets.ParamPortalID, presets.PortalsOf(ctx).Base()).
 					Query("extras", web.Var("$event ? '1' : ''")).Go()).
 				Attr("data-reset-defaults-extras", true).Class("mb-3"),
-			web.Portal(panel).Name(defaultsPanelPortal),
+			web.Portal(panel).Name(defaultsPanelPortal(ctx)),
 		)
 	})
 	reset.SetDialogWidth("95vw")
@@ -282,8 +283,12 @@ func (b *Builder) emptyView(ctx *web.EventContext, m *Messages) h.HTMLComponent 
 }
 
 // defaultsPanelPortal is the portal of the changes ResetDefaults makes,
-// drawn again (eventDefaultsPanel) when the choice of the extras changes.
-const defaultsPanelPortal = "gitEditDefaultsPanel"
+// drawn again (eventDefaultsPanel) when the choice of the extras changes;
+// nested in the base of the page (presets.PortalsOf), which its event
+// carries.
+func defaultsPanelPortal(ctx *web.EventContext) string {
+	return presets.PortalsOf(ctx).New("gitEditDefaultsPanel")
+}
 
 // eventDefaultsPanel draws the changes of ResetDefaults again (query
 // extras: "1" the extras removed).
@@ -367,7 +372,7 @@ func (b *Builder) defaultsPanelEvent(ctx *web.EventContext) (r web.EventResponse
 	if err != nil {
 		return
 	}
-	r.UpdatePortal(defaultsPanelPortal, panel)
+	r.UpdatePortal(defaultsPanelPortal(ctx), panel)
 	return
 }
 

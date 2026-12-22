@@ -22,8 +22,12 @@ const (
 	draftsSub = "/drafts"
 )
 
-// partsPortal is the portal of the actions of a part (their dialogs).
-const partsPortal = "gitEditAction"
+// partsPortal is the portal of the actions of the page and of its parts
+// (their dialogs): nested in the base of the page (presets.PortalsOf), the
+// page drawn in a dialog of another too (go-rvq/rvq#46).
+func partsPortal(ctx *web.EventContext) string {
+	return presets.PortalsOf(ctx).New("gitEditAction")
+}
 
 // installParts makes the pages of the parts — their actions the page's —,
 // to be built.
@@ -85,7 +89,7 @@ func (b *Builder) partLayout(f partFunc) web.PageFunc {
 			return
 		}
 		r.Body = h.Div(
-			web.Portal().Name(partsPortal),
+			web.Portal().Name(partsPortal(ctx)),
 			b.whoseDraft(ctx, m, owner, own),
 			pt.body,
 		).Class("pa-4")
@@ -118,7 +122,7 @@ func (b *Builder) filesPart(ctx *web.EventContext, m *Messages, _ string, _ bool
 
 // sharesPart are the sharings of the draft.
 func (b *Builder) sharesPart(ctx *web.EventContext, m *Messages, owner string, own bool) (part, error) {
-	return part{body: b.sharesView(ctx, m, partsPortal, owner, own)}, nil
+	return part{body: b.sharesView(ctx, m, partsPortal(ctx), owner, own)}, nil
 }
 
 // draftsPart are the drafts the user reaches.

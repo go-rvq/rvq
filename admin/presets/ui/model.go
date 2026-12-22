@@ -22,10 +22,8 @@ func OpenDetailOptions(modelInfo *presets.ModelInfo, id model.ID, parentsID ...m
 		ID:        id,
 		ParentsID: parentsID,
 		ModelInfo: modelInfo,
-		Dialog: web.Plaid().
-			EventFunc(actions.Detailing).
-			URL(modelInfo.ListingHref(parentsID...)).
-			Query(presets.ParamID, id.String()),
+		// the detail's dialog, as a step of a trail opens it (go-rvq/rvq#46)
+		Dialog: modelInfo.Builder().DetailDialogEvent(id.String(), parentsID...),
 	}
 }
 

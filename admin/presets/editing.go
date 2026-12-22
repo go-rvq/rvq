@@ -482,6 +482,11 @@ func (b *EditingBuilder) DefaultPageFuncMode(creating bool, ctx *web.EventContex
 			return
 		}
 		r.PageTitle = msgr.CreatingObjectTitle(inflection.Singular(b.mb.label), b.mb.female)
+		// the trail: after the listing, the form itself — Novo, Nova
+		// (go-rvq/rvq#46)
+		if !IsSkipAutoBreadcrumb(ctx) {
+			GetOrInitBreadcrumbs(ctx.R).Current(msgr.NewLabel(b.mb.female))
+		}
 		// a new record as the event of the form makes it (formNew): what
 		// WrapNew sets — its defaults —, on the page too
 		if nb := b.CreatingBuilder(); nb.New != nil {
@@ -525,6 +530,20 @@ func (b *EditingBuilder) DefaultPageFuncMode(creating bool, ctx *web.EventContex
 		}
 
 		r.PageTitle = msgr.DetailingObjectTitle(inflection.Singular(b.mb.label), b.mb.RecordTitle(obj, ctx))
+
+		// the trail: the record — its detail, over the form (go-rvq/rvq#46) —
+		// and the form itself, Editar
+		if !b.mb.singleton && !IsSkipAutoBreadcrumb(ctx) {
+			bc := GetOrInitBreadcrumbs(ctx.R)
+			label, parents := b.mb.RecordTitle(obj, ctx), ParentsModelID(ctx.R)
+			crumb := &Breadcrumb{Label: label}
+			if b.mb.hasDetailing && !b.mb.detailingDisabled {
+				crumb.URI = b.mb.Info().DetailingHref(mid.String(), parents...)
+				crumb.Click = b.mb.detailClick(ctx, mid.String(), label, parents...)
+			}
+			bc.Append(crumb)
+			bc.Current(msgr.Edit)
+		}
 	}
 
 	portalName := actions.Edit

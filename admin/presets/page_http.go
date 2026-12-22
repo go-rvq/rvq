@@ -57,7 +57,14 @@ type HttpPageBuilder struct {
 	parent    *HttpPageBuilder
 	preWraper web.PageFuncWrapper
 	wraper    web.PageFuncWrapper
+	// dialog: drawn in a dialog of its own (presets_PageDialog,
+	// PageBuilder.Dialog); else, from a trail, in an iframe
+	dialog bool
 }
+
+// HasDialog says the page is drawn in a dialog of its own
+// (presets_PageDialog); else a step of a trail opens it in an iframe.
+func (b *HttpPageBuilder) HasDialog() bool { return b.dialog }
 
 func HttpPage(pth string) *HttpPageBuilder {
 	return &HttpPageBuilder{

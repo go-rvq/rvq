@@ -447,7 +447,7 @@ func (pn *Panel) formHosts(ctx *web.EventContext) map[string]*tplHosts {
 				load = load.Query(presets.ParamID, web.Var("vars."+scope+".id"))
 			}
 			return presets.FormHost(scope, portal, load).Var("id", "null").
-				OnSave("window.location.reload()").InVars(true)
+				OnSave(web.GET().Reload().Go()).InVars(true)
 		}
 		n := fmt.Sprintf("$dashTpl%d", i)
 		out[t.ID] = &tplHosts{create: host(n+"New", actions.New), configure: host(n+"Edit", actions.Edit)}

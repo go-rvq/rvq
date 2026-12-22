@@ -123,6 +123,10 @@ export default defineComponent({
     // the width dragged (resizable); null: the width given
     resizedWidth: null as number | null,
     resizing: false,
+    // a temporary drawer opened over an overlay (a dialog: a page in a
+    // dialog, go-rvq/rvq#46) — its z-index above the top one; null: the
+    // layout's
+    overZ: null as number | null,
     // the viewport's width: what a width in percent is of
     viewportWidth: window.innerWidth,
     state: {
@@ -202,12 +206,45 @@ export default defineComponent({
     openCb() {
       if (this.temporary) {
         lockScroll(this, 'overflow-y-hidden')
-        pushEscClose(this, () => this.drawerEl(), () => (this.cIsOpen = false))
+        pushEscClose(
+          this,
+          () => this.drawerEl(),
+          () => (this.cIsOpen = false),
+          () => this.overZ
+        )
+        this.raiseOverOverlays()
       }
     },
     closeCb() {
       unlockScroll(this)
       removeEscClose(this)
+      this.overZ = null
+    },
+    // raiseOverOverlays: a temporary drawer opened while an overlay is open
+    // (a dialog) comes over it, its scrim between them — else it is under
+    // the dialog's scrim (a layout item's z-index), and a click on it is one
+    // on that scrim, which closes the dialog (VOverlay closeConditional)
+    raiseOverOverlays() {
+      const nav = this.drawerEl()
+      let top = 0
+      document.querySelectorAll('.v-overlay.v-overlay--active').forEach((el) => {
+        if (nav && el.contains(nav)) {
+          return
+        }
+        const z = parseInt(getComputedStyle(el).zIndex, 10)
+        if (!isNaN(z) && z > top) {
+          top = z
+        }
+      })
+      this.overZ = top ? top + 2 : null
+      // its scrim — the element after its nav, Vuetify's, drawn as it opens —
+      // by the class of the nav and a variable of their parent (CSS below)
+      const parent = nav?.parentElement as HTMLElement | null | undefined
+      if (this.overZ) {
+        parent?.style.setProperty('--vx-drawer-over-scrim-z', String(this.overZ - 1))
+      } else {
+        parent?.style.removeProperty('--vx-drawer-over-scrim-z')
+      }
     },
     // drawerEl is the <nav> of the drawer (its component's $el may be the
     // placeholder of a fragment: the nav follows it)
@@ -309,12 +346,14 @@ export default defineComponent({
     v-model="cIsOpen"
     :class="[
       'vx-navigation-drawer',
+      overZ ? 'vx-navigation-drawer--over' : '',
       isExpanded ? 'vx-navigation-drawer--expanded' : '',
       variant ? 'vx-navigation-drawer--variant-' + variant : '',
       resizing ? 'vx-navigation-drawer--resizing' : ''
     ]"
     :width="currentWidth"
     :temporary="temporary"
+    :style="overZ ? { zIndex: overZ } : undefined"
     v-bind="getContainerProps()"
   >
     <template v-if="isMainMenuOpen">
@@ -445,6 +484,11 @@ export default defineComponent({
 </template>
 
 <style lang="scss">
+// a drawer over an open overlay (raiseOverOverlays): its scrim between them
+.vx-navigation-drawer--over + .v-navigation-drawer__scrim {
+  z-index: var(--vx-drawer-over-scrim-z) !important;
+}
+
 .vx-navigation-drawer--variant-menu
   > .v-navigation-drawer__content
   > .vx-navigation-drawer__content

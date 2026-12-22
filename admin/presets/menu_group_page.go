@@ -113,6 +113,30 @@ func (b *MenuGroupBuilder) rootHref() string {
 // recordHref is the address of the page of the group of the resources of
 // the record id of mb (its parents): its page's, or its index's; "" when it
 // has none.
+// rootPage is the page of the group at the root (rootHref): its own, or its
+// index (setupGroupPages); nil with none.
+func (b *MenuGroupBuilder) rootPage() *HttpPageBuilder {
+	if b == nil || b.b == nil {
+		return nil
+	}
+	if b.page != nil {
+		return b.page
+	}
+	return b.b.pagesRegistrator.GetHttpPage("/" + b.URIPath())
+}
+
+// recordPage is the page of the group under a record of mb (recordHref):
+// its own, or its index; nil with none.
+func (b *MenuGroupBuilder) recordPage(mb *ModelBuilder) *HttpPageBuilder {
+	if b == nil {
+		return nil
+	}
+	if p := b.recordPages[mb]; p != nil {
+		return p
+	}
+	return mb.Detailing().PagesRegistrator().GetHttpPage("/" + b.URIPath())
+}
+
 func (b *MenuGroupBuilder) recordHref(mb *ModelBuilder, id string, parents IDSlice) string {
 	if b == nil {
 		return ""

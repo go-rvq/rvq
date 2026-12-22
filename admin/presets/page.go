@@ -19,6 +19,21 @@ type PageBuilder struct {
 	actions []*ActionBuilder
 	pf      web.PageFunc
 	handler func(f web.PageFunc) http.Handler
+	// dialogable: of a layout of the presets (Layout, RecordLayout,
+	// RecordIDLayout), the page drawn in a dialog (presets_PageDialog) — unless
+	// noDialog (Dialog(false))
+	dialogable bool
+	noDialog   bool
+}
+
+// Dialog says whether a step of a trail to the page opens it in a dialog of
+// its own (presets_PageDialog: its content, its events to it; true, the
+// default of Layout, RecordLayout and RecordIDLayout) or in an iframe
+// (false: a page whose content does not fit one — a PushState, a reload of
+// the window, a name of a portal of its own fixed —, go-rvq/rvq#46).
+func (b *PageBuilder) Dialog(v bool) *PageBuilder {
+	b.noDialog = !v
+	return b
 }
 
 func Page(r *PagesRegistrator, page *HttpPageBuilder) *PageBuilder {
@@ -90,6 +105,8 @@ func (b *PageBuilder) PrivateEventFunc(eventFuncId string, ef web.EventFunc, vf 
 
 func (b *PageBuilder) Raw(pf web.PageFunc) *PageBuilder {
 	b.pf = pf
+	// its own layout: in an iframe
+	b.dialogable = false
 	b.handler = func(f web.PageFunc) http.Handler {
 		return b.r.Wrap(f, b.buildPage)
 	}
@@ -109,8 +126,9 @@ func (b *PageBuilder) layoutWith(lf func(config *LayoutConfig, f func(ctx *web.E
 		lc = layout[0]
 	}
 	b.pf = pf
+	b.dialogable = true
 	b.handler = func(f web.PageFunc) http.Handler {
-		return b.r.Wrap(lf(lc, func(ctx *web.EventContext) (r web.PageResponse, err error) {
+		page := lf(lc, func(ctx *web.EventContext) (r web.PageResponse, err error) {
 			// where the page is: its groups and the pages it is under
 			b.page.trail(ctx, GetOrInitBreadcrumbs(ctx.R))
 			if r, err = f(ctx); err == nil {
@@ -124,7 +142,9 @@ func (b *PageBuilder) layoutWith(lf func(config *LayoutConfig, f func(ctx *web.E
 				}
 			}
 			return
-		}), b.buildPage)
+		})
+		b.registerDialog(page)
+		return b.r.Wrap(page, b.buildPage)
 	}
 	return b
 }
@@ -137,15 +157,18 @@ func (b *PageBuilder) RecordIDLayout(pf func(ctx *web.EventContext, mid model.ID
 	b.pf = func(ctx *web.EventContext) (r web.PageResponse, err error) {
 		return pf(ctx, ctx.ContextValue(ModelIDKey).(model.ID), ctx.ContextValue(ParentsModelIDKey).(model.IDSlice))
 	}
+	b.dialogable = true
 	b.handler = func(f web.PageFunc) http.Handler {
-		return b.r.Wrap(b.r.recordIdLayoutFunc(lc, func(ctx *web.EventContext) (r web.PageResponse, err error) {
+		page := b.r.recordIdLayoutFunc(lc, func(ctx *web.EventContext) (r web.PageResponse, err error) {
 			if r, err = f(ctx); err == nil {
 				if r.PageTitle == "" {
 					r.PageTitle = b.page.TTitle(ctx.Context())
 				}
 			}
 			return
-		}), b.buildPage)
+		})
+		b.registerDialog(page)
+		return b.r.Wrap(page, b.buildPage)
 	}
 	return b
 }
@@ -257,6 +280,7 @@ func (b *PageBuilder) Build() {
 			a.SetVerifier(func(ctx *web.EventContext) *perm.Verifier { return b.page.ActionVerifier(ctx.R, name) })
 		}
 	}
+	b.page.dialog = b.pf != nil && b.dialogable && !b.noDialog
 	if b.pf != nil {
 		b.page.HandlerFromPageFunc(b.handler, b.pf)
 	}

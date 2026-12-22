@@ -30,14 +30,30 @@ func GetBreadcrumbs(r *http.Request) *BreadcrumbsBuilder {
 	return nil
 }
 
+// Breadcrumb is a step of the trail: its label, its page (URI) and, of a
+// step that opens over the page, Click — the JavaScript of a plain click (a
+// dialog of the record, of the listing, of the page: DetailDialogClick,
+// ListingDialogClick, FrameDialogClick) —; the link stays its URI, the
+// middle button, Ctrl or Cmd open it in a new tab.
 type Breadcrumb struct {
 	URI   string
 	Label string
+	Click string
 }
 
 type BreadcrumbsBuilder struct {
 	items             []*Breadcrumb
 	youAreHereDisable bool
+	// current is the label of the page itself, in the place of its title
+	// (Current)
+	current string
+}
+
+// Current is the label of the last step, the page itself, in the place of
+// its title (the form of a record: Editar, after the record).
+func (b *BreadcrumbsBuilder) Current(label string) *BreadcrumbsBuilder {
+	b.current = label
+	return b
 }
 
 func (b *BreadcrumbsBuilder) YouAreHere(v bool) *BreadcrumbsBuilder {
@@ -84,7 +100,12 @@ func (b *BreadcrumbsBuilder) Component(youAreHere string) h.HTMLComponent {
 		}
 		if i < last {
 			if item.URI != "" {
-				comp = h.A(comp).Href(item.URI).Class("rvq-breadcrumbs__link").Attr("title", item.Label)
+				a := h.A(comp).Href(item.URI).Class("rvq-breadcrumbs__link").Attr("title", item.Label)
+				if item.Click != "" && i > 0 {
+					// a plain click only: with a modifier, the browser's
+					a.Attr("@click.exact.prevent", item.Click).Attr("data-breadcrumb-dialog", true)
+				}
+				comp = a
 			} else {
 				comp = h.Span("").Children(comp).Class("rvq-breadcrumbs__group")
 			}
@@ -127,9 +148,19 @@ func appendMenuGroups(ctx *web.EventContext, bc *BreadcrumbsBuilder, parent, mb 
 	}
 	for _, g := range menuGroupsOf(mb) {
 		if !have[g] {
-			bc.Append(&Breadcrumb{Label: g.TTitle(ctx.Context()), URI: g.recordHref(parent, parentID, parentParents)})
+			label, href := g.TTitle(ctx.Context()), g.recordHref(parent, parentID, parentParents)
+			bc.Append(&Breadcrumb{Label: label, URI: href, Click: trailPageClick(g.recordPage(parent), href, label)})
 		}
 	}
+}
+
+// trailPageClick is the click of a step to a page at href (pageClick), none
+// with no address.
+func trailPageClick(page *HttpPageBuilder, href, label string) string {
+	if href == "" {
+		return ""
+	}
+	return pageClick(page, href, label)
 }
 
 // appendRootGroups appends to bc the group g and the ones above it, each a
@@ -139,7 +170,8 @@ func appendRootGroups(ctx *web.EventContext, bc *BreadcrumbsBuilder, g *MenuGrou
 		return
 	}
 	for _, g := range append(g.Ancestors(), g) {
-		bc.Append(&Breadcrumb{Label: g.TTitle(ctx.Context()), URI: g.rootHref()})
+		label, href := g.TTitle(ctx.Context()), g.rootHref()
+		bc.Append(&Breadcrumb{Label: label, URI: href, Click: trailPageClick(g.rootPage(), href, label)})
 	}
 }
 
@@ -156,14 +188,13 @@ func AddModelsTreeToBreadcrumb(rooted bool, ctx *web.EventContext, parents []*Mo
 			appendMenuGroups(ctx, bc, parents[i-1], parents[i], parentsID[i-1].String(), parentsID[:i-1])
 		}
 		if parents[i].singleton {
-			bc.Append(&Breadcrumb{
-				Label: parents[i].TTitle(ctx.Context()),
-				URI:   parents[i].modelInfo.ListingHref(parentsID[:i]...),
-			})
+			label, href := parents[i].TTitle(ctx.Context()), parents[i].modelInfo.ListingHref(parentsID[:i]...)
+			bc.Append(&Breadcrumb{Label: label, URI: href, Click: FrameDialogClick(href, label)})
 		} else {
 			bc.Append(&Breadcrumb{
 				Label: parents[i].TTitlePlural(ctx.Context()),
 				URI:   parents[i].modelInfo.ListingHref(parentsID[:i]...),
+				Click: parents[i].listingClick(ctx, parentsID[:i]...),
 			})
 
 			var (
@@ -181,6 +212,7 @@ func AddModelsTreeToBreadcrumb(rooted bool, ctx *web.EventContext, parents []*Mo
 			bc.Append(&Breadcrumb{
 				Label: label,
 				URI:   parents[i].Info().DetailingHref(id.String(), parentsID[:i]...),
+				Click: parents[i].detailClick(ctx, id.String(), label, parentsID[:i]...),
 			})
 
 			records[i] = r

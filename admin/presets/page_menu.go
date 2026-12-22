@@ -50,7 +50,8 @@ func (m *HttpPageBuilder) trail(ctx *web.EventContext, bc *BreadcrumbsBuilder) {
 		href := pathParam.ReplaceAllStringFunc(p.fullPath, func(s string) string {
 			return ctx.R.PathValue(pathParam.FindStringSubmatch(s)[1])
 		})
-		bc.Append(&Breadcrumb{Label: p.TTitle(ctx.Context()), URI: href})
+		label := p.TTitle(ctx.Context())
+		bc.Append(&Breadcrumb{Label: label, URI: href, Click: trailPageClick(p, href, label)})
 	}
 }
 
@@ -74,7 +75,7 @@ func (b *Builder) menuTrail(ctx *web.EventContext, bc *BreadcrumbsBuilder, self 
 				href = g.rootHref()
 			}
 		}
-		bc.Append(&Breadcrumb{Label: n.Title, URI: href})
+		bc.Append(&Breadcrumb{Label: n.Title, URI: href, Click: b.menuNodeClick(ctx, n, href)})
 	}
 }
 
@@ -90,4 +91,30 @@ func menuNodePath(nodes []*MenuNode, v string) []*MenuNode {
 		}
 	}
 	return nil
+}
+
+// menuNodeClick is the click of a step of the way of the menu (menuTrail) to
+// the node n at href: of a model, its listing's; of a page, of a group,
+// theirs (trailPageClick); of another (a node of a record, of
+// AddMenuRootFunc), an iframe.
+func (b *Builder) menuNodeClick(ctx *web.EventContext, n *MenuNode, href string) string {
+	if href == "" {
+		return ""
+	}
+	switch {
+	case strings.HasPrefix(n.Key, MenuKeyModel):
+		if it := b.menuItems[menuKey(MenuItemModel, strings.TrimPrefix(n.Key, MenuKeyModel))]; it != nil {
+			if mb, _ := it.Value.(*ModelBuilder); mb != nil && !mb.singleton {
+				return mb.listingClick(ctx)
+			}
+		}
+	case strings.HasPrefix(n.Key, MenuKeyPage):
+		if it := b.menuItems[menuKey(MenuItemPage, strings.TrimPrefix(n.Key, MenuKeyPage))]; it != nil {
+			page, _ := it.Value.(*HttpPageBuilder)
+			return trailPageClick(page, href, n.Title)
+		}
+	case strings.HasPrefix(n.Key, MenuKeyGroup):
+		return trailPageClick(b.GetMenuGroup(strings.TrimPrefix(n.Key, MenuKeyGroup)).rootPage(), href, n.Title)
+	}
+	return FrameDialogClick(href, n.Title)
 }

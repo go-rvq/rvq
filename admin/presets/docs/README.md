@@ -13,6 +13,11 @@ Reference notes for the `presets` admin package. See the package
   of a permission — through the groups (`site/:seo/:`) and by the unique name,
   which decides first —, `@permission`, `!action`, `<id>`, and the tree of
   them all (`Permissions()`).
+- [Breadcrumb](breadcrumb.md) — the steps that open over the page (a
+  listing's, a record's, a page's dialog; an iframe), the record and Edit of a
+  form, a page in a dialog (`presets_PageDialog`, `Dialog(false)`), the names
+  of its portals nested in its base (`PortalsOf`) and its events
+  (`web.EventBase`).
 - [Fields](fields.md) — `FieldsBuilder`, `FieldBuilder`, `FieldContext`, the
   default component funcs, and `MustInput` (bare inputs for table cells).
 - [List editor & tables](list-editor.md) — nested slices, the client-side list

@@ -907,13 +907,13 @@ func (b *Builder) pageFunc(ctx *web.EventContext) (r web.PageResponse, err error
 		return
 	}
 	owner, own := b.ownerKey(ctx.R)
-	const portal = "gitEditAction"
+	portal := partsPortal(ctx)
 	// the draft's card, drawn again whenever its tab is shown (draftEvent)
 	card, err := b.draftView(ctx, d, m, owner, own)
 	if err != nil {
 		return
 	}
-	draft := web.Portal(card).Name(draftPortal)
+	draft := web.Portal(card).Name(draftPortal(ctx))
 	draftTab := m.Draft
 	if !own {
 		draftTab = m.DraftOther
@@ -938,7 +938,7 @@ func (b *Builder) pageFunc(ctx *web.EventContext) (r web.PageResponse, err error
 	if !b.Keyed() && b.Repo.Releases != nil {
 		tabItems = append(tabItems, v.VTab(h.Text(m.ReleasesTab)).Value("releases").PrependIcon("mdi-package-variant-closed").
 			Attr("data-releases-tab", true))
-		windows = append(windows, v.VTabsWindowItem(web.Portal(b.releasesView(ctx, m)).Name(releasesPortal)).Value("releases"))
+		windows = append(windows, v.VTabsWindowItem(web.Portal(b.releasesView(ctx, m)).Name(releasesPortal(ctx))).Value("releases"))
 	}
 	tabItems = append(tabItems, v.VTab(h.Text(m.OpenIDE)).Value("open").PrependIcon("mdi-open-in-new").
 		Attr("href", b.EditorURL(ctx.R)).Attr("target", "_blank").Attr("data-open-ide", true))
@@ -961,8 +961,11 @@ func (b *Builder) pageFunc(ctx *web.EventContext) (r web.PageResponse, err error
 
 // draftPortal is the portal of the draft's card: drawn again (eventDraft)
 // whenever its tab is shown — its changes are those of now, the files saved
-// in the IDE meanwhile among them — and by its refresh button.
-const draftPortal = "gitEditDraft"
+// in the IDE meanwhile among them — and by its refresh button; nested in the
+// base of the page (presets.PortalsOf).
+func draftPortal(ctx *web.EventContext) string {
+	return presets.PortalsOf(ctx).New("gitEditDraft")
+}
 
 // eventDraft draws the draft's card again (draftPortal).
 const eventDraft = "gitEditDraftReload"
@@ -988,7 +991,7 @@ func (b *Builder) draftEvent(ctx *web.EventContext) (r web.EventResponse, err er
 	if err != nil {
 		return
 	}
-	r.UpdatePortal(draftPortal, card)
+	r.UpdatePortal(draftPortal(ctx), card)
 	return
 }
 
@@ -1072,7 +1075,7 @@ func (b *Builder) draftView(ctx *web.EventContext, d *Draft, m *Messages, owner 
 	if err != nil {
 		return nil, err
 	}
-	const portal = "gitEditAction"
+	portal := partsPortal(ctx)
 	allowed := func(action string) bool { return b.allowedAction(ctx.R, action) }
 	btn := func(action, text, icon string, enabled bool, query ...string) h.HTMLComponent {
 		if !allowed(action) {

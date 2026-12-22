@@ -28,6 +28,13 @@ export class Builder {
   _popstate?: boolean
   _pushState?: boolean
   _location?: Location
+  // the address and the query of an event of no address of its own: of the
+  // content it is in (base, go-plaid-event-base: a page drawn in a dialog)
+  _baseURL?: string
+  _baseQuery?: Record<string, QueryValue>
+  // a reload in it (__reload__, of no address of its own): this event, its
+  // query with it — the content drawn again, not the window
+  _baseReload?: { event: string; query?: Record<string, QueryValue> }
   _updateRootTemplate?: any
   _buildPushStateResult?: any
   _parents?: any
@@ -64,12 +71,14 @@ export class Builder {
         this._closer,
         this._scope,
         (): Builder => {
+          // of the content the event is of (base): its events, its reload
           return plaid()
             .vars(this._vars)
             .locals(this._locals)
             .form(this._form)
             .closer(this._closer)
             .updateRootTemplate(this._updateRootTemplate)
+            .base(this._baseURL, this._baseQuery, this._baseReload)
         }
       ])
     }
@@ -162,6 +171,25 @@ export class Builder {
   public url(v: string): Builder {
     this._url = v
     return this
+  }
+
+  // base is the address and the query of the event when it has no address
+  // of its own (url, location.url) — the content it is in, a page drawn in a
+  // dialog of another (go-plaid-event-base) —; its query under the event's
+  public base(
+    url?: string,
+    query?: Record<string, QueryValue>,
+    reload?: { event: string; query?: Record<string, QueryValue> }
+  ): Builder {
+    this._baseURL = url || undefined
+    this._baseQuery = query
+    this._baseReload = reload?.event ? reload : undefined
+    return this
+  }
+
+  // ownAddress says the event has an address of its own (url, location.url)
+  private ownAddress(): boolean {
+    return !!(this._url || this._location?.url)
   }
 
   public vars(v: any): Builder {
@@ -355,7 +383,26 @@ export class Builder {
     }
   }
 
+  // baseReload: a reload in a content of its own (a page in a dialog: base)
+  // is the content drawn again, its query the event's; nothing in the
+  // window's history. Once: its event is no reload after it.
+  private baseReload() {
+    if (this._eventFuncID.id != '__reload__' || !this._baseReload || this.ownAddress()) {
+      return
+    }
+    this._eventFuncID.id = this._baseReload.event
+    // no query of its own: the address's kept (its reload's added)
+    if (!this._location?.query) {
+      this.mergeQuery(true)
+    }
+    Object.entries(this._baseReload.query || {}).forEach(([k, v]) => this.query(k, v))
+    this._pushState = false
+    this._method = 'POST'
+    this._buildPushStateResult = null
+  }
+
   public async fetch(): Promise<EventResponse> {
+    this.baseReload()
     if (this._eventFuncID.id == '__reload__') {
       this._buildPushStateResult = null
     }
@@ -472,6 +519,7 @@ export class Builder {
   public goPre(pre: (b: Builder) => void): Promise<EventResponse> {
     pre(this)
 
+    this.baseReload()
     this.runPushState()
 
     return this.fetch()
@@ -580,6 +628,18 @@ export class Builder {
     const defaultURL = window.location.href
 
     let url = this._url
+    if (!this.ownAddress() && (this._baseURL || this._baseQuery)) {
+      // of no address of its own: the content's (base)
+      url = this._baseURL
+      if (this._baseQuery) {
+        const loc: Location = this._location || (this._location = {})
+        if (!loc.query) {
+          // no query of its own: the address's kept, as of the window's
+          loc.mergeQuery = true
+        }
+        loc.query = { ...this._baseQuery, ...(loc.query || {}) }
+      }
+    }
 
     if (url && this._parents) {
       const keys = Object.keys(this._parents)
