@@ -73,6 +73,8 @@ import LinkDialog from './components/LinkDialog.vue'
 import {imageOpener, linkOpener, toolDialog, videoOpener} from './components/toolDialogs'
 import {selectTable, tableView} from './components/collapsedTable'
 import {default as ImageTab} from './components/Image'
+import StoreImageTab from './components/StoreImageTab.vue'
+import {type MediaStore, putTo, toDisplay, toStored} from './components/mediaStores'
 
 import 'vuetify-pro-tiptap/style.css'
 import 'vuetify-pro-tiptap/styles/editor.css'
@@ -148,6 +150,13 @@ export const makeProps = propsFactory({
   // go-rvq/rvq#30): theirs, who reads, what they may do; only, annotate only
   // (the text not changed). null, none: the editor as it is
   annotations: { type: Object as PropType<AnnotationsConfig | null>, default: null },
+  // mediaStores are the stores of media of the text (rvq admin/mediastore):
+  // each a tab of the image (its images), its files shown at its display
+  // base and kept as "store:<name>/<path>"; uploadStore, the one an image
+  // sent (dropped, pasted, chosen) goes to — checked by the page's guard
+  // first —; none, kept in the text (a data URL)
+  mediaStores: { type: Array as PropType<MediaStore[]>, default: () => [] },
+  uploadStore: { type: String, default: '' },
   // citationTitles are the names of the keys of citations, resolved by the
   // application (go-rvq/rvq#31): its event "citations" asks them for keys it
   // has none of; citationPrefixes, the prefixes of keys typed as text that
@@ -248,11 +257,19 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
     const plugins = tiptapPlugins(props.annotations ? [...props.plugins, 'annotations'] : props.plugins),
       // annotate only: no bar, no bubble of formatting
       annotateOnly = !!props.annotations?.only,
-      output = (v: any) => typeof v === 'string' ? plugins.reduce((html, p) => p.output ? p.output(html) : html, v) : v
+      // the files of the stores: kept as their references (toStored), shown at
+      // their display addresses (toDisplay)
+      stores = (): MediaStore[] => props.mediaStores || [],
+      output = (v: any) => typeof v === 'string' ? toStored(plugins.reduce((html, p) => p.output ? p.output(html) : html, v), stores()) : v
 
     const imageTabs: any[] = [
       { name: t('home'), component: markRaw(ImageTab as Object) }
     ]
+
+    // a tab of each store of media: its images
+    for (const st of (props.mediaStores || [])) {
+      imageTabs.push({ name: st.title, props: { store: st }, component: markRaw(StoreImageTab as Object) })
+    }
 
     if (slots['select-image']) {
       imageTabs.push({
@@ -268,7 +285,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
       model = useModel(props, 'modelValue'),
       // the editor's value: its own (lastRaw) when the field's is what it
       // emitted (lastOut: made by the plugins' output) — its echo, no change
-      inner = () => (lastOut !== undefined && model.value === lastOut ? lastRaw : model.value),
+      inner = () => (lastOut !== undefined && model.value === lastOut ? lastRaw : toDisplay(model.value, stores())),
       helpVisible = ref(false),
       // the dialog of the guide (helpDoc)
       helpDialog = ref<any>(null),
@@ -340,7 +357,11 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           width: 500,
           hiddenTabs: ['url', 'upload'],
           allowBase64: true,
+          // an image sent: to the store of upload (its display address:
+          // kept as its reference by output), else in the text
           upload(file: File) {
+            const st = stores().find(s => s.name === props.uploadStore)
+            if (st) return putTo(st, file).then(it => it.url)
             const url = URL.createObjectURL(file)
             return Promise.resolve(url)
           },

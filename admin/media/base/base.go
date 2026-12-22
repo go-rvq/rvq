@@ -189,7 +189,8 @@ func (b Base) Ext() string {
 
 // URL return file's url with given style
 func (b Base) URL(styles ...string) string {
-	if b.Url != "" && len(styles) > 0 {
+	// an SVG: of any size the same file (a vector, no size made of it)
+	if b.Url != "" && len(styles) > 0 && !IsSVGFormat(b.Url) {
 		ext := path.Ext(b.Url)
 		return fmt.Sprintf("%v.%v%v", strings.TrimSuffix(b.Url, ext), styles[0], ext)
 	}

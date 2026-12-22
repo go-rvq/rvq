@@ -116,10 +116,17 @@ func MediaLibraryStorer(b *media.Builder, dbKey any) Storer {
 		switch ext {
 		case "jpeg":
 			ext = "jpg"
+		case "svg+xml":
+			ext = "svg"
 		}
 
 		fileName += "." + ext
 
+		// checked as an upload (media.GuardBytes): refused, the error; an
+		// SVG kept rewritten
+		if data, err = media.GuardBytes(fileName, data); err != nil {
+			return
+		}
 		if err = m.File.Scan(base.NewFileHeader(fileName, func() (base.Reader, error) {
 			return bytes.NewReader(data), nil
 		})); err != nil {

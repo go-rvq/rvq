@@ -110,3 +110,23 @@ func TestLinkIcon(t *testing.T) {
 		t.Errorf("the icon of a link of Markdown: %s", md)
 	}
 }
+
+// A file of a store of media (store:<name>/<path>) kept in an image; one
+// out of its store, or of another scheme, not.
+func TestStoreSrc(t *testing.T) {
+	for in, want := range map[string]string{
+		"![capa](store:local/capa.png)":              `src="store:local/capa.png"`,
+		"![capa](store:local/img/capa%20livro.png)":  `src="store:local/img/capa%20livro.png"`,
+		"![x](store:local/../../etc/passwd)":         `<img alt="x">`,
+		"![x](store:Local/x.png)":                    `<img alt="x">`,
+		`<img src="store:global/abc/x.svg" alt="y">`: `src="store:global/abc/x.svg"`,
+	} {
+		format := Markdown
+		if strings.HasPrefix(in, "<") {
+			format = Rich
+		}
+		if got := RenderIn(format, in, "d"); !strings.Contains(got, want) {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}

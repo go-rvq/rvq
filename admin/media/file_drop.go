@@ -1,6 +1,8 @@
 package media
 
 import (
+	"fmt"
+
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/media/media_library"
 	"github.com/go-rvq/rvq/web"
@@ -55,7 +57,10 @@ func fileDrop(cfg *media_library.MediaBoxConfig, placeholder string, then string
 		// one file: the first dropped
 		first = "files = files.slice(0, 1); "
 	}
-	send := "((files) => { " + first + "if (!files.length) return; " + upload + " })"
+	// each checked first by the page's guard (window.rvqMediaGuard, admin/
+	// mediaguard): a file refused not sent, said (the admin's message);
+	// with no guard, all (the server checks them all the same)
+	send := "((files) => { " + first + "if (!files.length) return; " + guardScript("files", upload) + " })"
 	// statements first: a handler that starts as an arrow function is taken by
 	// Vue for the function itself
 	input := h.Input("").Type("file").Attr("multiple", o.multiple).Style("display: none").
@@ -84,4 +89,16 @@ func fileDrop(cfg *media_library.MediaBoxConfig, placeholder string, then string
 			Attr("@drop.prevent", "locals.over = false; "+send+"([...$event.dataTransfer.files])").
 			Attr("data-file-drop", true),
 	).Slot("{ locals }").LocalsInit("{over: false, uploading: 0}")
+}
+
+// guardScript is the JavaScript that checks the files of the variable files
+// (window.rvqMediaGuard) and then runs then with the ones accepted in it —
+// the ones refused said by the admin's message (vars.presetsMessage), none
+// accepted nothing run; with no guard, then with all.
+func guardScript(files, then string) string {
+	return fmt.Sprintf(`const g_ = window.rvqMediaGuard; (g_ ? g_.check(%[1]s) : Promise.resolve(null)).then(reps => { `+
+		`const bad_ = []; %[1]s = %[1]s.filter((f, i) => { const r = reps && reps[i]; `+
+		`if (r && r.problems && r.problems.length) { bad_.push(f.name + ': ' + r.problems.map(p => g_.message(p)).join('; ')); return false } return true }); `+
+		`if (bad_.length) vars.presetsMessage = {show: true, message: bad_.join('\n'), color: 'error'}; `+
+		`if (!%[1]s.length) return; %[2]s })`, files, then)
 }

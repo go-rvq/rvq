@@ -367,7 +367,16 @@ func (r *reader) class(c *gad.Class) (*Schema, error) {
 		if err := options(f, cf.Meta); err != nil {
 			return nil, fmt.Errorf("%s: %w", f.Name, err)
 		}
-		if cf.Value != nil && cf.Value != gad.Nil {
+		if inst, ok := cf.Value.(*gad.ClassInstance); ok {
+			// an instance of a class its default: of a record, the record it
+			// makes (instanceDefault); of a choice, none (its shape the class
+			// chosen's) — never the instance as text
+			if f.Schema != nil && !f.Schema.Slice && !f.Schema.Choice {
+				if d := instanceDefault(r.vm, f.Schema, inst); len(d) > 0 {
+					f.Default = d
+				}
+			}
+		} else if cf.Value != nil && cf.Value != gad.Nil {
 			f.Default = metaValue(cf.Value)
 		} else {
 			computed = append(computed, f)

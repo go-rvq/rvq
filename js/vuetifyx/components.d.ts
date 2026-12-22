@@ -85,6 +85,7 @@ declare module 'vue' {
     SeoVarZipcodes: typeof import('./src/lib/SeoVarZipcodes.vue')['default']
     SortableList: typeof import('./src/lib/SortableList.vue')['default']
     SourceCodeActionButton: typeof import('./src/lib/TipTap/components/SourceCodeActionButton.vue')['default']
+    StoreImageTab: typeof import('./src/lib/TipTap/components/StoreImageTab.vue')['default']
     StringItem: typeof import('./src/lib/Filter/components/StringItem.vue')['default']
     StructurePanel: typeof import('./src/lib/TipTap/components/StructurePanel.vue')['default']
     StudioActionButton: typeof import('./src/lib/TipTap/components/StudioActionButton.vue')['default']

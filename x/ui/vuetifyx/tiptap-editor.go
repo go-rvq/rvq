@@ -136,6 +136,19 @@ type Citation struct {
 // dialog of the plugin citations (Pandoc's [@key, locator]); the HTML kept a
 // span[data-type=citation] each, its data-key, data-locator, data-prefix and
 // data-suffix.
+// MediaStores are the stores of media of the text (admin/mediastore's
+// Registry.Editor: each a tab of the image, its files kept as
+// "store:<name>/<path>"); a list of them, as JSON.
+func (b *VXTipTapEditorBuilder) MediaStores(stores any) *VXTipTapEditorBuilder {
+	return b.Attr(":media-stores", stores)
+}
+
+// UploadStore is the store of media an image sent to the editor (dropped,
+// pasted, chosen) goes to: one of its MediaStores; none, kept in the text.
+func (b *VXTipTapEditorBuilder) UploadStore(name string) *VXTipTapEditorBuilder {
+	return b.Attr("upload-store", name)
+}
+
 func (b *VXTipTapEditorBuilder) Citations(items ...Citation) *VXTipTapEditorBuilder {
 	if items == nil {
 		items = []Citation{}

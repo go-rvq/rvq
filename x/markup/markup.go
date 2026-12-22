@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"fmt"
 	stdhtml "html"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -60,8 +61,15 @@ var policy = func() *bluemonday.Policy {
 	allowWidgets(p)
 	// the icon of a link (an icon of Material Design: linkIcons)
 	p.AllowAttrs("data-icon").Matching(linkIconRe).OnElements("a")
+	// a file of a store of media (admin/mediastore): "store:<name>/<path>",
+	// its name and its path of safe characters, never out of the store
+	p.AllowURLSchemeWithCustomPolicy("store", func(u *url.URL) bool { return storeRefRe.MatchString(u.Opaque) && !strings.Contains(u.Opaque, "..") })
 	return p
 }()
+
+// storeRefRe is the reference of a file of a store, after "store:": its
+// name, its path.
+var storeRefRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*/[^\x00\s"'<>?#]+$`)
 
 // linkIconRe is the icon of a link: mdi-….
 var linkIconRe = regexp.MustCompile(`^mdi-[a-z0-9-]+$`)

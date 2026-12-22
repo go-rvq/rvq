@@ -226,9 +226,10 @@ func fileChooserDialogContent(mb *Builder, field string, ctx *web.EventContext,
 							Style("display:none").
 							// the images through the editor first (EditOnUpload,
 							// or the switch "Edit before uploading")
+							// each checked first by the page's guard (guardScript)
 							Attr("@change",
-								"const files = [...$event.target.files]; $event.target.value = ''; "+
-									uploadThroughEditor(cfg, "files", uploadSend(field, cfg), false, "locals.fileChooserEdit")),
+								"let files = [...$event.target.files]; $event.target.value = ''; "+
+									guardScript("files", uploadThroughEditor(cfg, "files", uploadSend(field, cfg), false, "locals.fileChooserEdit"))),
 						// the editor on the images chosen, before they are sent
 						h.If(!cfg.EditOnUpload && (cfg.AllowType == "" || cfg.AllowType == media_library.ALLOW_TYPE_IMAGE),
 							h.Div(
@@ -313,7 +314,7 @@ func fileChooserDialogContent(mb *Builder, field string, ctx *web.EventContext,
 		_, needCrop := mergeNewSizes(f, cfg)
 		croppingVar := fileCroppingVarName(f.ID)
 		initCroppingVars = append(initCroppingVars, fmt.Sprintf("%s: false", croppingVar))
-		imgClickVars := fmt.Sprintf("vars.mediaShow = '%s'; vars.mediaName = '%s'; vars.isImage = %s", f.File.URL(), f.File.FileName, strconv.FormatBool(base.IsImageFormat(f.File.FileName)))
+		imgClickVars := fmt.Sprintf("vars.mediaShow = '%s'; vars.mediaName = '%s'; vars.isImage = %s", f.File.URL(), f.File.FileName, strconv.FormatBool(isPicture(f.File.FileName)))
 
 		var (
 			links h.HTMLComponent
@@ -388,7 +389,7 @@ func fileChooserDialogContent(mb *Builder, field string, ctx *web.EventContext,
 				VCard(
 					h.Div(
 						h.If(
-							base.IsImageFormat(f.File.FileName),
+							isPicture(f.File.FileName),
 							VImg(
 								h.If(needCrop,
 									h.Div(
@@ -601,14 +602,21 @@ func uploadFile(b *Builder) web.EventFunc {
 		for i, fh := range uf.NewFiles {
 			m := media_library.MediaLibrary{}
 
-			if base.IsImageFormat(fh.Filename) {
+			// checked first (guard.go): an image, an SVG — refused, said;
+			// an SVG kept rewritten, an image
+			file, svg, gerr := guardHeader(fh)
+			if gerr != nil {
+				presets.ShowMessage(&r, gerr.Error(), "error")
+				return r, nil
+			}
+			if svg || base.IsImageFormat(fh.Filename) {
 				m.SelectedType = media_library.ALLOW_TYPE_IMAGE
 			} else if base.IsVideoFormat(fh.Filename) {
 				m.SelectedType = media_library.ALLOW_TYPE_VIDEO
 			} else {
 				m.SelectedType = media_library.ALLOW_TYPE_FILE
 			}
-			err = m.File.Scan(fh)
+			err = m.File.Scan(file)
 			if err != nil {
 				panic(err)
 			}
@@ -643,8 +651,14 @@ func uploadMediaBoxes(b *Builder) web.EventFunc {
 		boxes := make([]media_library.MediaBox, 0, len(uf.NewFiles))
 		for i, fh := range uf.NewFiles {
 			m := media_library.MediaLibrary{}
+			// checked first (guard.go): refused, said; an SVG kept rewritten
+			file, svg, gerr := guardHeader(fh)
+			if gerr != nil {
+				presets.ShowMessage(&r, gerr.Error(), "error")
+				return r, nil
+			}
 			switch {
-			case base.IsImageFormat(fh.Filename):
+			case svg || base.IsImageFormat(fh.Filename):
 				m.SelectedType = media_library.ALLOW_TYPE_IMAGE
 			case base.IsVideoFormat(fh.Filename):
 				m.SelectedType = media_library.ALLOW_TYPE_VIDEO
@@ -654,10 +668,10 @@ func uploadMediaBoxes(b *Builder) web.EventFunc {
 			if cfg != nil && cfg.AllowType != "" && cfg.AllowType != m.SelectedType {
 				continue // not of the field's type (an image field, a pdf dropped)
 			}
-			if err = m.File.Scan(fh); err != nil {
+			if err = m.File.Scan(file); err != nil {
 				return
 			}
-			if cfg != nil && len(cfg.Sizes) > 0 && m.SelectedType == media_library.ALLOW_TYPE_IMAGE {
+			if cfg != nil && len(cfg.Sizes) > 0 && m.SelectedType == media_library.ALLOW_TYPE_IMAGE && !svg {
 				m.File.Sizes = cfg.Sizes
 			}
 			prepareThumb(&m, cfg.ThumbLimit(), postedThumb(ctx.R, fmt.Sprintf("NewThumb%d", i)))
@@ -819,3 +833,7 @@ func renderFileChooserDialogContent(ctx *web.EventContext, r *web.EventResponse,
 		fileChooserDialogContent(mb, field, ctx, cfg),
 	)
 }
+
+// isPicture says the file name is shown as a picture: an image, an SVG (a
+// vector: shown, never cropped nor sized).
+func isPicture(name string) bool { return base.IsImageFormat(name) || base.IsSVGFormat(name) }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/go-rvq/rvq/admin/mediaguard"
+	"github.com/go-rvq/rvq/admin/mediastore"
 	"github.com/go-rvq/rvq/x/migrate"
 	"math"
 	"path"
@@ -39,6 +41,12 @@ func configure(b *presets.Builder, mb *Builder, db *gorm.DB) {
 	if err = TrackUses(db); err != nil {
 		panic(err)
 	}
+
+	// the check of the files in the browser before they are sent (admin/
+	// mediaguard: its WebAssembly), of the limits the server checks by
+	mediaguard.Install(b, GuardLimits())
+	// the media library a store of media ("global": the images of an editor)
+	mediastore.Of(b).Limits(GuardLimits()).Register(GlobalStore(mb))
 
 	b.ExtraAsset("/cropper.js", "text/javascript", cropper.JSComponentsPack())
 	b.ExtraAsset("/cropper.css", "text/css", cropper.CSSComponentsPack())

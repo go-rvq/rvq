@@ -92,6 +92,11 @@ type Messages struct {
 
 	// AddressNoKey: an address with no Google Maps key — only typed, no map.
 	AddressNoKey string `i18n:"label='Address: no maps key', hint='Hint of an address field when no Google Maps key is set: the address is only typed.'"`
+	// ResetDefault and ResetDefaultValue: the title of the button that puts
+	// back a field's initial value (the default its class declares);
+	// ResetDefaultValue of a value that is shown, %s it.
+	ResetDefault      string `i18n:"hint='Title of the button that puts back the initial value of a field (a record, a list).'"`
+	ResetDefaultValue string `i18n:"hint='Title of the button that puts back the initial value of a field.', fields=(;'%s'='the initial value')"`
 	// AddressLoadError: Google Maps could not be loaded.
 	AddressLoadError string `i18n:"label='Address: maps not loaded', hint='Error of an address field when Google Maps could not be loaded.'"`
 	// AddressOnMap: the title of the link to the place of an address.
@@ -107,6 +112,8 @@ var Messages_en_US = &Messages{
 	ItemsUnavailable:       "the values of %q could not be fetched: %v",
 	NoItems:                "the field %q has no values to choose from",
 	PickerChoose:           "Choose",
+	ResetDefault:           "Back to the initial value",
+	ResetDefaultValue:      "Back to the initial value: %s",
 	PickerSample:           "Sample text",
 	PickerSize:             "Size",
 	PickerSearch:           "Search",
@@ -151,6 +158,8 @@ var Messages_pt_BR = &Messages{
 	ItemsUnavailable:       "os valores de %q não puderam ser obtidos: %v",
 	NoItems:                "o campo %q não tem valores para escolher",
 	PickerChoose:           "Escolher",
+	ResetDefault:           "Voltar ao valor inicial",
+	ResetDefaultValue:      "Voltar ao valor inicial: %s",
 	PickerSample:           "Texto de amostra",
 	PickerSize:             "Tamanho",
 	PickerSearch:           "Buscar",

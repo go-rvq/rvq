@@ -183,7 +183,8 @@ func (mediaBox *MediaBox) URL(styles ...string) string {
 			styles = append([]string{fs}, styles[1:]...)
 		}
 	}
-	if mediaBox.Url != "" && len(styles) > 0 {
+	// an SVG: of any size the same file (a vector, no size made of it)
+	if mediaBox.Url != "" && len(styles) > 0 && !base.IsSVGFormat(mediaBox.Url) {
 		ext := path.Ext(mediaBox.Url)
 		return fmt.Sprintf("%v.%v%v", strings.TrimSuffix(mediaBox.Url, ext), styles[0], ext)
 	}

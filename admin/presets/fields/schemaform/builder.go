@@ -121,6 +121,12 @@ type Context struct {
 	// carries the words, so a label on every row would only repeat them.
 	noLabel bool
 
+	// initial is the initial value of the field (withReset), when the record
+	// it is of has one (`page Page = new(; paper=#a5)`): of that record, not
+	// of its class (Field.Default); hasInitial says it is.
+	initial    any
+	hasInitial bool
+
 	info     *FieldInfo
 	infoRead bool
 
@@ -382,7 +388,17 @@ func (c *Context) sub(f *Field, value, path string) *Context {
 	if value != ItemVar {
 		record = c.Data
 	}
+	// the initial value of the record (of its field, not a list's item): its
+	// field's, else the field's own
+	var initial any
+	hasInitial := false
+	if value != ItemVar {
+		if m, ok := c.initialValue().(map[string]any); ok {
+			initial, hasInitial = m[f.Name]
+		}
+	}
 	return &Context{
+		initial: initial, hasInitial: hasInitial,
 		Field:  f,
 		Value:  value + "." + f.Name,
 		Path:   join(path, f.Name),
@@ -394,6 +410,18 @@ func (c *Context) sub(f *Field, value, path string) *Context {
 		Key:     key,
 		errVar:  c.errVar,
 	}
+}
+
+// initialValue is the initial value of the field c draws: of the record it
+// is of (Context.initial), else its own default (Field.Default); nil none.
+func (c *Context) initialValue() any {
+	if c.hasInitial {
+		return c.initial
+	}
+	if c.Field == nil {
+		return nil
+	}
+	return c.Field.Default
 }
 
 // Help is the long explanation, or nil.
@@ -884,7 +912,7 @@ func (b *Builder) record(schema *Schema, c *Context, value, path string) h.HTMLC
 			if !ok {
 				return errorComponent(fmt.Sprintf(c.Messages().FieldTypeUnknown, f.Name, f.Type, b.Types()))
 			}
-			comp = withHelp(fc, draw(fc))
+			comp = withReset(fc, withHelp(fc, draw(fc)))
 		}
 		if cond := whenCondition(f, value); cond != "" {
 			comp = h.Div(comp).Attr("v-if", cond)
@@ -1229,6 +1257,64 @@ func withHelp(c *Context, comp h.HTMLComponent) h.HTMLComponent {
 			).Name("activator").Scope("{ props }"),
 			v.VCard(v.VCardText(help)).MaxWidth(420),
 		).CloseOnContentClick(false),
+	).Class("d-flex align-start ga-1")
+}
+
+// MetaReset is `[reset=false]`: a field of an initial value (the default its
+// class declares) drawn without the button that puts it back (withReset).
+const MetaReset = "reset"
+
+// sameValueJS is the JavaScript of a function that tells whether two values
+// are the same: as text a scalar (an input holds "1.75", the default 1.75),
+// a record by its keys in any order, a list by its items.
+const sameValueJS = `(function same(a, b) {` +
+	`if (a === b) return true;` +
+	`if (a == null || b == null) return (a ?? "") === (b ?? "");` +
+	`if (typeof a !== "object" || typeof b !== "object") return typeof a !== "object" && typeof b !== "object" && String(a) === String(b);` +
+	`if (Array.isArray(a) !== Array.isArray(b)) return false;` +
+	`const ka = Object.keys(a), kb = Object.keys(b);` +
+	`return ka.length === kb.length && ka.every(k => same(a[k], b[k]));` +
+	`})`
+
+// withReset is comp with, of a field of an initial value (its record's,
+// else Field.Default: Context.initialValue),
+// a button that puts it back — shown while the value is another; its title
+// the value (a scalar's). Not of a field not to be written, of a cell of a
+// table (Compact), of `[reset=false]`.
+func withReset(c *Context, comp h.HTMLComponent) h.HTMLComponent {
+	f := c.Field
+	d := c.initialValue()
+	if d == nil || c.Compact || c.Form == nil || c.Form.ReadOnly || !c.Form.Mode.IsWrite() {
+		return comp
+	}
+	if on, ok := f.Meta[MetaReset].(bool); ok && !on {
+		return comp
+	}
+	// a choice of a class: its value the class chosen's, no initial to show
+	if f.Schema != nil && f.Schema.Choice {
+		return comp
+	}
+	if p := fixedPlaces(f); p > 0 {
+		d = FixedShown(d, p)
+	}
+	m := c.Messages()
+	title := m.ResetDefault
+	switch d.(type) {
+	case string, bool, int, int64, float64:
+		title = fmt.Sprintf(m.ResetDefaultValue, fmt.Sprint(d))
+	}
+	js := string(h.JSONString(d))
+	return h.Div(
+		h.Div(comp).Class("flex-grow-1"),
+		v.VBtn("").
+			Icon("mdi-restore").
+			Variant(v.VariantText).
+			Size(v.SizeSmall).
+			Attr("title", title).
+			Attr("aria-label", title).
+			Attr("v-if", fmt.Sprintf("!%s(%s, %s)", sameValueJS, c.Value, js)).
+			Attr("@click", fmt.Sprintf("%s = JSON.parse(%s)", c.Value, h.JSONString(js))).
+			Attr("data-schemaform-reset", f.Name),
 	).Class("d-flex align-start ga-1")
 }
 

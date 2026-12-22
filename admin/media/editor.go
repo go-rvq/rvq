@@ -250,7 +250,12 @@ func (b *Builder) saveEdited(m *media_library.MediaLibrary, result *multipart.Fi
 	}
 	edit := m.File.Edit
 	edit.State = state
-	if err := m.File.Scan(result); err != nil {
+	// the editor's result, checked as an upload (guard.go)
+	file, _, err := guardHeader(result)
+	if err != nil {
+		return err
+	}
+	if err := m.File.Scan(file); err != nil {
 		return err
 	}
 	m.File.Edit = edit

@@ -149,6 +149,9 @@ export interface VxMessages {
   imageEdit: string
   /** Placeholder of the place to drop, paste or choose an image. */
   imageDrop: string
+  mediaStoreSearch: string
+  mediaStoreEmpty: string
+  mediaStoreMore: string
   /** Option of an image. */
   lockAspectRatio: string
   /** Placeholder of a header of the block editor. */

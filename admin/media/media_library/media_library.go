@@ -184,7 +184,8 @@ func (mediaLibraryStorage MediaLibraryStorage) Value() (driver.Value, error) {
 }
 
 func (mediaLibraryStorage MediaLibraryStorage) URL(styles ...string) string {
-	if mediaLibraryStorage.Url != "" && len(styles) > 0 {
+	// an SVG: of any size the same file (a vector, no size made of it)
+	if mediaLibraryStorage.Url != "" && len(styles) > 0 && !base.IsSVGFormat(mediaLibraryStorage.Url) {
 		ext := path.Ext(mediaLibraryStorage.Url)
 		return fmt.Sprintf("%v.%v%v", strings.TrimSuffix(mediaLibraryStorage.Url, ext), styles[0], ext)
 	}

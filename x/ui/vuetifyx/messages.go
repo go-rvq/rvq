@@ -31,73 +31,78 @@ func ConfigureMessages(b *i18n.Builder) {
 // namespace MessagesNamespace of the vue-i18n (the same keys as the
 // components' VxMessages).
 type Messages struct {
-	ModuleDescription          string `json:"-" i18n:"hint='Says what the module is, for whoever translates its texts.'"`
-	Back                       string `json:"back" i18n:"hint='Button that goes back.'"`
-	Save                       string `json:"save" i18n:"hint='Button that saves.'"`
-	Apply                      string `json:"apply" i18n:"hint='Button that applies.'"`
-	Cancel                     string `json:"cancel" i18n:"hint='Button that cancels.'"`
-	Ok                         string `json:"ok" i18n:"hint='Button that confirms.'"`
-	Close                      string `json:"close" i18n:"hint='Button that closes.'"`
-	Clear                      string `json:"clear" i18n:"hint='Button that clears a value or a filter.'"`
-	Undo                       string `json:"undo" i18n:"hint='Button that undoes the last edit.'"`
-	Redo                       string `json:"redo" i18n:"hint='Button that redoes the edit undone.'"`
-	Move                       string `json:"move" i18n:"hint='Button that moves.'"`
-	ChangeOrder                string `json:"changeOrder" i18n:"hint='Button that changes the order of items.'"`
-	Select                     string `json:"select" i18n:"hint='Button that selects.'"`
-	Home                       string `json:"home" i18n:"hint='The first page.'"`
-	Preview                    string `json:"preview" i18n:"hint='Button that previews.'"`
-	Help                       string `json:"help" i18n:"hint='Button and title of a help.'"`
-	Expand                     string `json:"expand" i18n:"hint='Button that expands.'"`
-	Collapse                   string `json:"collapse" i18n:"hint='Button that collapses.'"`
-	Settings                   string `json:"settings" i18n:"hint='Title of the settings of a table.'"`
-	Columns                    string `json:"columns" i18n:"hint='Title of the columns of a table.'"`
-	ThemeLight                 string `json:"themeLight" i18n:"hint='Title of the button that turns the theme light.'"`
-	IconChoose                 string `json:"iconChoose" i18n:"hint='Title of the dialog that chooses an icon, and the placeholder of its field.'"`
-	IconSearch                 string `json:"iconSearch" i18n:"hint='Placeholder of the search of the dialog of the icons: the names are English.'"`
-	IconUse                    string `json:"iconUse" i18n:"hint='Button that uses the name typed as the icon ({name}: the name).'"`
-	IconCount                  string `json:"iconCount" i18n:"hint='The icons found ({total}).'"`
-	IconNone                   string `json:"iconNone" i18n:"hint='Said when no icon has the words searched.'"`
-	ThemeDark                  string `json:"themeDark" i18n:"hint='Title of the button that turns the theme dark.'"`
-	Year                       string `json:"year" i18n:"hint='Label of a year (a month picker).'"`
-	Month                      string `json:"month" i18n:"hint='Label of a month (a month picker).'"`
-	FilterClearAll             string `json:"filterClearAll" i18n:"hint='Button that removes every filter.'"`
-	FilterAdd                  string `json:"filterAdd" i18n:"hint='Button that adds a filter.'"`
-	FilterBy                   string `json:"filterBy" i18n:"hint='Title of a filter ({filter}: its name).'"`
-	FilterTo                   string `json:"filterTo" i18n:"hint='Between the two values of a range of a filter.'"`
-	FilterNumberEquals         string `json:"filterNumberEquals" i18n:"hint='Modifier of a number filter.'"`
-	FilterNumberBetween        string `json:"filterNumberBetween" i18n:"hint='Modifier of a number filter.'"`
-	FilterNumberGreaterThan    string `json:"filterNumberGreaterThan" i18n:"hint='Modifier of a number filter.'"`
-	FilterNumberLessThan       string `json:"filterNumberLessThan" i18n:"hint='Modifier of a number filter.'"`
-	FilterNumberAnd            string `json:"filterNumberAnd" i18n:"hint='Between the two numbers of a number filter.'"`
-	FilterStringEquals         string `json:"filterStringEquals" i18n:"hint='Modifier of a text filter.'"`
-	FilterStringContains       string `json:"filterStringContains" i18n:"hint='Modifier of a text filter.'"`
-	FilterIn                   string `json:"filterIn" i18n:"hint='Modifier of a choice filter: one of them.'"`
-	FilterNotIn                string `json:"filterNotIn" i18n:"hint='Modifier of a choice filter: none of them.'"`
-	FilterSearch               string `json:"filterSearch" i18n:"hint='Filter, a tree of options: placeholder of the search of its options (by their labels or their paths).'"`
-	Copy                       string `json:"copy" i18n:"hint='Button that copies.'"`
-	Copied                     string `json:"copied" i18n:"hint='Said once copied.'"`
-	CopyError                  string `json:"copyError" i18n:"hint='Said when the copy failed.'"`
-	Paste                      string `json:"paste" i18n:"hint='Button that pastes.'"`
-	CopyOrPasteContent         string `json:"copyOrPasteContent" i18n:"hint='Menu of the copy and paste of a content.'"`
-	CopyContent                string `json:"copyContent" i18n:"hint='Item that copies the content.'"`
-	PasteContent               string `json:"pasteContent" i18n:"hint='Item that pastes the content.'"`
-	CopiedToClipboard          string `json:"copiedToClipboard" i18n:"hint='Said once copied.'"`
-	PastedFromClipboard        string `json:"pastedFromClipboard" i18n:"hint='Said once pasted.'"`
-	InvalidContent             string `json:"invalidContent" i18n:"hint='Said when what was pasted is not valid.'"`
-	PastedIsEmpty              string `json:"pastedIsEmpty" i18n:"hint='Said when the clipboard is empty.'"`
-	Tools                      string `json:"tools" i18n:"hint='Menu of tools.'"`
-	PleaseEnterTheCode         string `json:"pleaseEnterTheCode" i18n:"hint='Asks for a code.'"`
-	Script                     string `json:"script" i18n:"hint='A script.'"`
-	ScriptResult               string `json:"scriptResult" i18n:"hint='The result of a script.'"`
-	ShowDetail                 string `json:"showDetail" i18n:"hint='Button that shows the detail.'"`
-	InsertTextBlockBefore      string `json:"insertTextBlockBefore" i18n:"hint='Button of the editor.'"`
-	InsertTextBlockAfter       string `json:"insertTextBlockAfter" i18n:"hint='Button of the editor.'"`
-	PreFormattedText           string `json:"preFormattedText" i18n:"hint='A pre formatted text.'"`
-	SourceCodeHtml             string `json:"sourceCodeHtml" i18n:"hint='Title of the dialog of the HTML of a content.'"`
-	SelectImage                string `json:"selectImage" i18n:"hint='Label of the choice of an image.'"`
-	ImageAlt                   string `json:"imageAlt" i18n:"hint='Label of the alternative text of an image.'"`
-	ImageEdit                  string `json:"imageEdit" i18n:"hint='Button that edits the image (the image editor).'"`
-	ImageDrop                  string `json:"imageDrop" i18n:"hint='Placeholder of the place to drop, paste or choose an image.'"`
+	ModuleDescription       string `json:"-" i18n:"hint='Says what the module is, for whoever translates its texts.'"`
+	Back                    string `json:"back" i18n:"hint='Button that goes back.'"`
+	Save                    string `json:"save" i18n:"hint='Button that saves.'"`
+	Apply                   string `json:"apply" i18n:"hint='Button that applies.'"`
+	Cancel                  string `json:"cancel" i18n:"hint='Button that cancels.'"`
+	Ok                      string `json:"ok" i18n:"hint='Button that confirms.'"`
+	Close                   string `json:"close" i18n:"hint='Button that closes.'"`
+	Clear                   string `json:"clear" i18n:"hint='Button that clears a value or a filter.'"`
+	Undo                    string `json:"undo" i18n:"hint='Button that undoes the last edit.'"`
+	Redo                    string `json:"redo" i18n:"hint='Button that redoes the edit undone.'"`
+	Move                    string `json:"move" i18n:"hint='Button that moves.'"`
+	ChangeOrder             string `json:"changeOrder" i18n:"hint='Button that changes the order of items.'"`
+	Select                  string `json:"select" i18n:"hint='Button that selects.'"`
+	Home                    string `json:"home" i18n:"hint='The first page.'"`
+	Preview                 string `json:"preview" i18n:"hint='Button that previews.'"`
+	Help                    string `json:"help" i18n:"hint='Button and title of a help.'"`
+	Expand                  string `json:"expand" i18n:"hint='Button that expands.'"`
+	Collapse                string `json:"collapse" i18n:"hint='Button that collapses.'"`
+	Settings                string `json:"settings" i18n:"hint='Title of the settings of a table.'"`
+	Columns                 string `json:"columns" i18n:"hint='Title of the columns of a table.'"`
+	ThemeLight              string `json:"themeLight" i18n:"hint='Title of the button that turns the theme light.'"`
+	IconChoose              string `json:"iconChoose" i18n:"hint='Title of the dialog that chooses an icon, and the placeholder of its field.'"`
+	IconSearch              string `json:"iconSearch" i18n:"hint='Placeholder of the search of the dialog of the icons: the names are English.'"`
+	IconUse                 string `json:"iconUse" i18n:"hint='Button that uses the name typed as the icon ({name}: the name).'"`
+	IconCount               string `json:"iconCount" i18n:"hint='The icons found ({total}).'"`
+	IconNone                string `json:"iconNone" i18n:"hint='Said when no icon has the words searched.'"`
+	ThemeDark               string `json:"themeDark" i18n:"hint='Title of the button that turns the theme dark.'"`
+	Year                    string `json:"year" i18n:"hint='Label of a year (a month picker).'"`
+	Month                   string `json:"month" i18n:"hint='Label of a month (a month picker).'"`
+	FilterClearAll          string `json:"filterClearAll" i18n:"hint='Button that removes every filter.'"`
+	FilterAdd               string `json:"filterAdd" i18n:"hint='Button that adds a filter.'"`
+	FilterBy                string `json:"filterBy" i18n:"hint='Title of a filter ({filter}: its name).'"`
+	FilterTo                string `json:"filterTo" i18n:"hint='Between the two values of a range of a filter.'"`
+	FilterNumberEquals      string `json:"filterNumberEquals" i18n:"hint='Modifier of a number filter.'"`
+	FilterNumberBetween     string `json:"filterNumberBetween" i18n:"hint='Modifier of a number filter.'"`
+	FilterNumberGreaterThan string `json:"filterNumberGreaterThan" i18n:"hint='Modifier of a number filter.'"`
+	FilterNumberLessThan    string `json:"filterNumberLessThan" i18n:"hint='Modifier of a number filter.'"`
+	FilterNumberAnd         string `json:"filterNumberAnd" i18n:"hint='Between the two numbers of a number filter.'"`
+	FilterStringEquals      string `json:"filterStringEquals" i18n:"hint='Modifier of a text filter.'"`
+	FilterStringContains    string `json:"filterStringContains" i18n:"hint='Modifier of a text filter.'"`
+	FilterIn                string `json:"filterIn" i18n:"hint='Modifier of a choice filter: one of them.'"`
+	FilterNotIn             string `json:"filterNotIn" i18n:"hint='Modifier of a choice filter: none of them.'"`
+	FilterSearch            string `json:"filterSearch" i18n:"hint='Filter, a tree of options: placeholder of the search of its options (by their labels or their paths).'"`
+	Copy                    string `json:"copy" i18n:"hint='Button that copies.'"`
+	Copied                  string `json:"copied" i18n:"hint='Said once copied.'"`
+	CopyError               string `json:"copyError" i18n:"hint='Said when the copy failed.'"`
+	Paste                   string `json:"paste" i18n:"hint='Button that pastes.'"`
+	CopyOrPasteContent      string `json:"copyOrPasteContent" i18n:"hint='Menu of the copy and paste of a content.'"`
+	CopyContent             string `json:"copyContent" i18n:"hint='Item that copies the content.'"`
+	PasteContent            string `json:"pasteContent" i18n:"hint='Item that pastes the content.'"`
+	CopiedToClipboard       string `json:"copiedToClipboard" i18n:"hint='Said once copied.'"`
+	PastedFromClipboard     string `json:"pastedFromClipboard" i18n:"hint='Said once pasted.'"`
+	InvalidContent          string `json:"invalidContent" i18n:"hint='Said when what was pasted is not valid.'"`
+	PastedIsEmpty           string `json:"pastedIsEmpty" i18n:"hint='Said when the clipboard is empty.'"`
+	Tools                   string `json:"tools" i18n:"hint='Menu of tools.'"`
+	PleaseEnterTheCode      string `json:"pleaseEnterTheCode" i18n:"hint='Asks for a code.'"`
+	Script                  string `json:"script" i18n:"hint='A script.'"`
+	ScriptResult            string `json:"scriptResult" i18n:"hint='The result of a script.'"`
+	ShowDetail              string `json:"showDetail" i18n:"hint='Button that shows the detail.'"`
+	InsertTextBlockBefore   string `json:"insertTextBlockBefore" i18n:"hint='Button of the editor.'"`
+	InsertTextBlockAfter    string `json:"insertTextBlockAfter" i18n:"hint='Button of the editor.'"`
+	PreFormattedText        string `json:"preFormattedText" i18n:"hint='A pre formatted text.'"`
+	SourceCodeHtml          string `json:"sourceCodeHtml" i18n:"hint='Title of the dialog of the HTML of a content.'"`
+	SelectImage             string `json:"selectImage" i18n:"hint='Label of the choice of an image.'"`
+	ImageAlt                string `json:"imageAlt" i18n:"hint='Label of the alternative text of an image.'"`
+	ImageEdit               string `json:"imageEdit" i18n:"hint='Button that edits the image (the image editor).'"`
+	ImageDrop               string `json:"imageDrop" i18n:"hint='Placeholder of the place to drop, paste or choose an image.'"`
+	// MediaStoreSearch, MediaStoreEmpty, MediaStoreMore: the tab of the images
+	// of a store of media (admin/mediastore): its search, none, more
+	MediaStoreSearch           string `json:"mediaStoreSearch" i18n:"hint='Label of the search of the images of a store of media (a tab of the image of the rich text).'"`
+	MediaStoreEmpty            string `json:"mediaStoreEmpty" i18n:"hint='A store of media of no image found.'"`
+	MediaStoreMore             string `json:"mediaStoreMore" i18n:"hint='Button that loads more images of a store of media.'"`
 	LockAspectRatio            string `json:"lockAspectRatio" i18n:"hint='Option of an image.'"`
 	HeaderPlaceholder          string `json:"headerPlaceholder" i18n:"hint='Placeholder of a header of the block editor.'"`
 	TakePicture                string `json:"takePicture" i18n:"hint='Button of the camera.'"`
@@ -542,6 +547,9 @@ var Messages_en_US = &Messages{
 	ImageAlt:                    "Alternative text",
 	ImageEdit:                   "Edit image",
 	ImageDrop:                   "Drop, paste or click to choose an image",
+	MediaStoreSearch:            "Search",
+	MediaStoreEmpty:             "No image",
+	MediaStoreMore:              "More",
 	LockAspectRatio:             "Lock original aspect ratio",
 	HeaderPlaceholder:           "Enter a header",
 	TakePicture:                 "Take picture",
@@ -984,6 +992,9 @@ var Messages_pt_BR = &Messages{
 	ImageAlt:                    "Texto alternativo",
 	ImageEdit:                   "Editar imagem",
 	ImageDrop:                   "Solte, cole ou clique para escolher uma imagem",
+	MediaStoreSearch:            "Buscar",
+	MediaStoreEmpty:             "Nenhuma imagem",
+	MediaStoreMore:              "Mais",
 	LockAspectRatio:             "Manter a proporção original",
 	HeaderPlaceholder:           "Digite um título",
 	TakePicture:                 "Tirar foto",

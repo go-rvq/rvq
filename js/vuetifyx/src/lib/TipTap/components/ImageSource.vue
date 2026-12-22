@@ -27,11 +27,17 @@ const toDataURL = (f: Blob) =>
     r.readAsDataURL(f)
   })
 
+// error: why the image sent was not taken (the guard's, the store's)
+const error = ref('')
+
 async function take(f: File | null | undefined) {
   if (!f || !/^image\//.test(f.type)) return
   busy.value = true
+  error.value = ''
   try {
     emit('update:modelValue', props.upload ? await props.upload(f) : await toDataURL(f))
+  } catch (e: any) {
+    error.value = String(e && e.message ? e.message : e)
   } finally {
     busy.value = false
   }
@@ -81,6 +87,7 @@ defineExpose({take})
       <v-progress-linear v-if="busy" indeterminate color="primary" absolute location="bottom" />
       <input ref="input" type="file" accept="image/*" style="display: none" @click.stop @change="take(($event.target as HTMLInputElement).files?.[0]); ($event.target as HTMLInputElement).value = ''" />
     </div>
+    <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-2" data-tiptap-image-error>{{ error }}</v-alert>
     <div v-if="modelValue && editor" class="d-flex justify-center mt-1">
       <v-btn variant="text" size="small" prepend-icon="mdi-image-edit-outline" data-tiptap-image-edit @click="edit">{{ vx.imageEdit }}</v-btn>
     </div>

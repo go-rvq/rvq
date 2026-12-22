@@ -126,7 +126,7 @@ const ImageForm = defineComponent({
       tabs.length > 1 ? h(VTabs, {modelValue: self.tab, 'onUpdate:modelValue': (v: any) => (self.tab = v), density: 'compact'},
         () => tabs.map((it, i) => h(VTab, {value: i}, () => it.name))) : null,
       h(VWindow, {modelValue: self.tab, class: 'pa-3'}, () => tabs.map((it, i) => h(VWindowItem, {value: i}, () =>
-        h(it.component, {modelValue: self.form, 'onUpdate:modelValue': (v: any) => (self.form = v), upload: self.upload, t: self.pt}))))
+        h(it.component, {...(it.props || {}), modelValue: self.form, 'onUpdate:modelValue': (v: any) => (self.form = v), upload: self.upload, t: self.pt}))))
     ])
   }
 })

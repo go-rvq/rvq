@@ -284,6 +284,18 @@
 // EncodeValue/DecodeValue, YAML unless an application says otherwise
 // (JSONEncode/JSONDecode are here for a value stored as JSON).
 //
+// # Back to the initial value
+//
+// A field of an initial value — the default its class declares (`size float =
+// 1.6`), or the one of the record it is of (`page Page = new(; paper=#a5)`:
+// paper's is a5, not its class's) — is drawn with a button (↺,
+// data-schemaform-reset) that puts it back in the form, saving nothing; shown
+// while the value is another (a scalar compared as text, a record by its keys,
+// a list by its items), its title the value of a scalar
+// (Messages.ResetDefaultValue). A record of a default has one for the whole.
+// `[reset=false]` draws a field without it; a cell of a table, a form not to be
+// written, none.
+//
 // # Showing a value: the detail and the listing cell
 //
 // What is not edited is SHOWN, with the same schema and the same words:

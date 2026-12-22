@@ -24,9 +24,18 @@ func Drop(model, placeholder string, labels ...string) h.HTMLComponent {
 	}
 	// an image its preview (its address in the page: URL by the event's
 	// window — a template sees no globals)
-	add := fmt.Sprintf(`const URL_ = $event.target.ownerDocument.defaultView.URL; `+
-		`files.forEach(f => { if (/^image\/(png|jpeg|gif|webp)$/.test(f.type)) f.preview = URL_.createObjectURL(f) }); `+
-		`%[1]s = [...(%[1]s || []), ...files]`, model)
+	//
+	// each checked first by the page's guard (window.rvqMediaGuard, admin/
+	// mediaguard: a script, an event of an SVG, a size, an archive's index):
+	// a file refused never added — said, its reason —; with no guard, all
+	// (the server checks them all the same)
+	add := fmt.Sprintf(`const w_ = $event.target.ownerDocument.defaultView, g_ = w_.rvqMediaGuard, URL_ = w_.URL; `+
+		`drop.checking = true; `+
+		`(g_ ? g_.check(files) : Promise.resolve(null)).then(reps => { drop.checking = false; const ok = []; `+
+		`files.forEach((f, i) => { const r = reps && reps[i]; `+
+		`if (r && r.problems && r.problems.length) drop.refused.push({name: f.name, why: r.problems.map(p => g_.message(p)).join('; ')}); else ok.push(f) }); `+
+		`ok.forEach(f => { if (/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type)) f.preview = URL_.createObjectURL(f) }); `+
+		`%[1]s = [...(%[1]s || []), ...ok] })`, model)
 	input := h.Input("").Type("file").Attr("multiple", true).Style("display: none").
 		Attr("@change", "const files = [...$event.target.files]; $event.target.value = ''; "+add)
 	return vue.UserComponent(
@@ -43,6 +52,12 @@ func Drop(model, placeholder string, labels ...string) h.HTMLComponent {
 			Attr("@dragleave.prevent", "drop.over = false").
 			Attr("@drop.prevent", "drop.over = false; const files = [...$event.dataTransfer.files]; "+add).
 			Attr("data-file-drop", true),
+		// being checked; the files refused, each its reason (closed: gone)
+		v.VProgressLinear().Indeterminate(true).Attr("v-if", "drop.checking").Class("mb-2").Attr("data-file-checking", true),
+		v.VAlert(
+			h.Div(h.Strong("{{ r.name }}"), h.Text(": {{ r.why }}")).Attr("v-for", "(r, i) in drop.refused").Attr(":key", "i"),
+		).Type("error").Variant(v.VariantTonal).Density(v.DensityCompact).Closable(true).Class("mb-2").
+			Attr("v-if", "drop.refused.length").Attr("@click:close", "drop.refused = []").Attr("data-file-refused", true),
 		// the files chosen, as cards (Cards): an image its thumbnail, another
 		// the icon of its type; each removed by its button
 		h.Div(
@@ -94,12 +109,14 @@ func Drop(model, placeholder string, labels ...string) h.HTMLComponent {
 	).Scope("drop", vue.Var(fmt.Sprintf(dropState, h.JSONString(edit), h.JSONString(remove))))
 }
 
-// dropState is the state of a Drop: over, a file dragged over it; res, the
+// dropState is the state of a Drop: over, a file dragged over it; refused,
+// the files the guard refused (their names, why); checking, a check under
+// way; res, the
 // resolutions of the images read (by key: a File is not reactive); icon, the
 // icon of the type of a file chosen (Icon's); size, its size as people read
 // it (FormatSize's).
 const dropState = `{over: false, editLabel: %s, removeLabel: %s,
-	res: {},
+	res: {}, refused: [], checking: false,
 	key(f) { return f.name + ":" + f.size + ":" + f.lastModified + ":" + (f.preview || "") },
 	icon(f) {
 		const t = f.type || "", e = (f.name.split(".").pop() || "").toLowerCase()

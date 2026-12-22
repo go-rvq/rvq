@@ -2,6 +2,7 @@ package tiptap
 
 import (
 	"context"
+	"github.com/go-rvq/rvq/admin/mediastore"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
@@ -43,10 +44,23 @@ type Builder struct {
 	wrapEditor        func(ctx *presets.FieldContext, comp *vx.VXTipTapEditorBuilder)
 	validateScript    presets.FieldValidatorFunc
 	plugins           []string
+	// stores are the stores of media of the editor (admin/mediastore: its
+	// tabs of the image), upload the one an image sent goes to
+	stores []string
+	upload string
 }
 
 func New() *Builder {
 	return &Builder{}
+}
+
+// MediaStores are the stores of media (admin/mediastore, by name) of the
+// editor written: each a tab of its image; upload the one an image sent
+// (dropped, pasted, chosen) goes to, checked first ("" none: kept in the
+// text, Store keeps it on save). A store not registered, left out.
+func (b *Builder) MediaStores(upload string, names ...string) *Builder {
+	b.upload, b.stores = upload, names
+	return b
 }
 
 func (b *Builder) Store(saver Storer) *Builder {
@@ -191,7 +205,7 @@ func (b *Builder) DetailComponentFunc(field *presets.FieldContext, ctx *web.Even
 	return comp
 }
 
-func (b *Builder) AutoComponentFunc(field *presets.FieldContext, _ *web.EventContext) (r h.HTMLComponent) {
+func (b *Builder) AutoComponentFunc(field *presets.FieldContext, ctx *web.EventContext) (r h.HTMLComponent) {
 	var (
 		ro   = field.ReadOnly || !field.Mode.IsWrite()
 		comp = b.editor().
@@ -209,6 +223,12 @@ func (b *Builder) AutoComponentFunc(field *presets.FieldContext, _ *web.EventCon
 		}
 	} else if b.maxEditHeight > 0 {
 		comp.MaxHeight(b.maxEditHeight)
+	}
+	// its stores of media: the tabs of its image, where an image sent goes
+	if !ro && len(b.stores) > 0 {
+		if es := mediastore.Of(b.mb.Builder()).Editor(ctx.R.Context(), nil, b.stores...); len(es) > 0 {
+			comp.MediaStores(es).UploadStore(b.upload)
+		}
 	}
 	// written: the guide of the editor (the documentation's, when there is
 	// one), in a dialog (its data) and its page

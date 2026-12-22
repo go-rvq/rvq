@@ -11,23 +11,26 @@ func GetMessages(ctx context.Context) *Messages {
 }
 
 type Messages struct {
-	ModuleDescription             string `i18n:"hint='Says what the module is, for whoever translates its texts.'"`
-	Crop                          string `i18n:"hint='Button that crops an image.'"`
-	CropImage                     string `i18n:"hint='Title of the dialog that crops an image.'"`
-	EditImage                     string `i18n:"hint='Title of the editor of an image (crop, colors, annotations), and of the click on a thumbnail that opens it.'"`
-	EditBeforeUpload              string `i18n:"hint='Switch of the upload: the images chosen open in the editor before they are sent.'"`
-	DropImages                    string `i18n:"hint='Placeholder of the place to drop the images of a list on.'"`
-	DropFiles                     string `i18n:"hint='Placeholder of the place to drop the files of a list on.'"`
-	AttachmentImages              string `i18n:"hint='Label of the images attached to a record.'"`
-	AttachmentFiles               string `i18n:"hint='Label of the files attached to a record.'"`
-	AttachmentImage               string `i18n:"hint='Label of an image attached to a record.'"`
-	AttachmentName                string `i18n:"hint='Column of the name of a file attached to a record.'"`
-	AttachmentDescription         string `i18n:"hint='Column of the description of a file attached to a record.'"`
-	AttachmentSize                string `i18n:"hint='Column of the size of a file attached to a record.'"`
-	DropFile                      string `i18n:"hint='Placeholder of an empty field of a file: drop it here, or click to choose it.'"`
-	DropImage                     string `i18n:"hint='Placeholder of an empty field of an image: drop it here, or click to choose it.'"`
-	ImageDescription              string `i18n:"hint='Placeholder of the description of an image of a list.'"`
-	ChooseFile                    string `i18n:"hint='Button that opens the choice of a file of the media library.'"`
+	ModuleDescription     string `i18n:"hint='Says what the module is, for whoever translates its texts.'"`
+	Crop                  string `i18n:"hint='Button that crops an image.'"`
+	CropImage             string `i18n:"hint='Title of the dialog that crops an image.'"`
+	EditImage             string `i18n:"hint='Title of the editor of an image (crop, colors, annotations), and of the click on a thumbnail that opens it.'"`
+	EditBeforeUpload      string `i18n:"hint='Switch of the upload: the images chosen open in the editor before they are sent.'"`
+	DropImages            string `i18n:"hint='Placeholder of the place to drop the images of a list on.'"`
+	DropFiles             string `i18n:"hint='Placeholder of the place to drop the files of a list on.'"`
+	AttachmentImages      string `i18n:"hint='Label of the images attached to a record.'"`
+	AttachmentFiles       string `i18n:"hint='Label of the files attached to a record.'"`
+	AttachmentImage       string `i18n:"hint='Label of an image attached to a record.'"`
+	AttachmentName        string `i18n:"hint='Column of the name of a file attached to a record.'"`
+	AttachmentDescription string `i18n:"hint='Column of the description of a file attached to a record.'"`
+	AttachmentSize        string `i18n:"hint='Column of the size of a file attached to a record.'"`
+	DropFile              string `i18n:"hint='Placeholder of an empty field of a file: drop it here, or click to choose it.'"`
+	DropImage             string `i18n:"hint='Placeholder of an empty field of an image: drop it here, or click to choose it.'"`
+	ImageDescription      string `i18n:"hint='Placeholder of the description of an image of a list.'"`
+	ChooseFile            string `i18n:"hint='Button that opens the choice of a file of the media library.'"`
+	// GlobalStore is the name of the media library as a store of media (a tab
+	// of the image of an editor: admin/mediastore)
+	GlobalStore                   string `i18n:"hint='Name of the media library as a tab of the images of an editor.'"`
 	Delete                        string `i18n:"hint='Button that removes a file from a field.'"`
 	CopyLink                      string `i18n:"hint='Button that copies the address of a file.'"`
 	LinkCopied                    string `i18n:"hint='Shown once the address of a file was copied.'"`
@@ -140,6 +143,7 @@ var Messages_en_US = &Messages{
 	DropImage:                     "Drop the image here or click to choose",
 	ImageDescription:              "Description",
 	ChooseFile:                    "Choose File",
+	GlobalStore:                   "Site library",
 	Delete:                        "Delete",
 	ChooseAFile:                   "Choose a File",
 	ChosenFileIsGone:              "That file is no longer in the media library. Close this dialog and open it again.",
@@ -250,6 +254,7 @@ var Messages_zh_CN = &Messages{
 	DropImage:                     "将图片拖放到此处或点击选择",
 	ImageDescription:              "描述",
 	ChooseFile:                    "选择文件",
+	GlobalStore:                   "站点媒体库",
 	Delete:                        "删除",
 	ChooseAFile:                   "选择一个文件",
 	ChosenFileIsGone:              "该文件已不在媒体库中。请关闭此对话框后重新打开。",
@@ -349,6 +354,7 @@ var Messages_ja_JP = &Messages{
 	DropImage:                     "ここに画像をドロップするか、クリックして選択",
 	ImageDescription:              "説明",
 	ChooseFile:                    "ファイルを選択",
+	GlobalStore:                   "サイトのライブラリ",
 	Delete:                        "削除",
 	ChooseAFile:                   "ファイルを選択",
 	ChosenFileIsGone:              "そのファイルはメディアライブラリにありません。ダイアログを閉じて開き直してください。",
@@ -448,6 +454,7 @@ var Messages_pt_BR = &Messages{
 	DropImage:                     "Solte a imagem aqui ou clique para escolher",
 	ImageDescription:              "Descrição",
 	ChooseFile:                    "Escolher arquivo",
+	GlobalStore:                   "Biblioteca do site",
 	Delete:                        "Excluir",
 	ChooseAFile:                   "Escolha um arquivo",
 	ChosenFileIsGone:              "Este arquivo não está mais na biblioteca de mídia. Feche esta janela e abra de novo.",
