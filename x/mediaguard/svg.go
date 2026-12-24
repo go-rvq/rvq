@@ -42,14 +42,10 @@ var svgRefused = map[string]string{
 // a binding, an expression.
 var cssOut = regexp.MustCompile(`(?i)@import|url\s*\(\s*['"]?\s*[^#'"\s)]|image-set\s*\(|\bimage\s*\(|cross-fade\s*\(|\belement\s*\(|\bsrc\s*\(|expression\s*\(|-moz-binding|behavior\s*:|javascript:`)
 
-// cssComment is a comment of CSS (/* … */), out before a style is matched:
-// `url/**/(` is a url( too.
-var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
-
-// cssReaches says the CSS s reaches out (cssOut, its comments out); an
-// escape of CSS (`u\72l(`), never read as what it escapes, refused whole.
+// cssReaches says the CSS s reaches out (cssOut); a comment of CSS (`/*`:
+// never taken out — one inside a string would deceive it) or an escape of
+// CSS (`u\72l(`), never read as what they hide, refused whole.
 func cssReaches(s string) bool {
-	s = cssComment.ReplaceAllString(s, "")
 	return strings.Contains(s, `\`) || strings.Contains(s, "/*") || cssOut.MatchString(s)
 }
 
@@ -232,7 +228,9 @@ func attrProblem(a xml.Attr) string {
 		}
 	default:
 		// a url() of a paint, a filter, a mask…: of an anchor only
-		if lv := strings.ToLower(v); (strings.Contains(lv, "url") || strings.Contains(lv, `\`)) && cssReaches(v) {
+		// a value of a function (url(), image-set()…, an escape of one) read
+		// as CSS: of an anchor only
+		if strings.Contains(v, "(") && cssReaches(v) {
 			return ProblemSVGExternal
 		}
 		if strings.Contains(strings.ToLower(v), "javascript:") {

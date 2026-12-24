@@ -52,12 +52,16 @@ func TestSVG(t *testing.T) {
 		"inf box":  {`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 Inf 10"/>`, ProblemPixels},
 		// a style read whole: a comment between its pieces (not written), an
 		// escape, a function that fetches
-		"css comment split": {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url(<!-- -->http://evil/p)}</style></svg>`, ProblemSVGExternal},
-		"css comment":       {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url/**/(http://evil/p)}</style></svg>`, ProblemSVGExternal},
-		"css escape":        {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:u\72l(http://evil/p)}</style></svg>`, ProblemSVGExternal},
-		"css image-set":     {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{background:image-set("http://evil/p" 1x)}</style></svg>`, ProblemSVGExternal},
-		"attr escape":       {`<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:u\72l(http://evil/p)"/></svg>`, ProblemSVGExternal},
-		"style child":       {`<svg xmlns="http://www.w3.org/2000/svg"><style><g/>rect{}</style></svg>`, ProblemSVGInvalid},
+		"css comment split":        {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url(<!-- -->http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"css comment":              {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url/**/(http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"css escape":               {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:u\72l(http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"css image-set":            {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{background:image-set("http://evil/p" 1x)}</style></svg>`, ProblemSVGExternal},
+		"attr escape":              {`<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:u\72l(http://evil/p)"/></svg>`, ProblemSVGExternal},
+		"css comment in a string":  {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{content:"/*";fill:url(http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"attr comment in a string": {`<svg xmlns="http://www.w3.org/2000/svg"><rect style="content:'/*';fill:url(http://evil/p)"/></svg>`, ProblemSVGExternal},
+		"attr image-set":           {`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="image-set('http://evil/p' 1x)"/></svg>`, ProblemSVGExternal},
+		"attr cursor":              {`<svg xmlns="http://www.w3.org/2000/svg"><rect cursor="url(http://evil/c),auto"/></svg>`, ProblemSVGExternal},
+		"style child":              {`<svg xmlns="http://www.w3.org/2000/svg"><style><g/>rect{}</style></svg>`, ProblemSVGInvalid},
 	} {
 		r := Check(name+".svg", []byte(c.svg), l)
 		if r.Kind != KindSVG || !strings.Contains(codes(r), c.want) || r.Clean != nil {
