@@ -315,17 +315,17 @@ func ownerIn(db *gorm.DB, l level) (string, error) {
 
 // Owner is the owner of the record: its own, else the nearest above it.
 func (s *Service) Owner(ctx context.Context, resource, id string) (string, error) {
-	ch, err := s.chain(ctx, resource, id)
+	return s.ownerOfIn(s.o.DB.WithContext(ctx), resource, id)
+}
+
+// ownerOfIn is Owner, read by db (a transaction's).
+func (s *Service) ownerOfIn(db *gorm.DB, resource, id string) (string, error) {
+	ch, err := s.chainIn(db, resource, id)
 	if err != nil {
 		return "", err
 	}
-	if len(ch) > 0 {
-		if _, err := s.ownerAt(ctx, ch[0]); errors.Is(err, ErrNoRecord) {
-			return "", err
-		}
-	}
 	for _, l := range ch {
-		o, err := s.ownerAt(ctx, l)
+		o, err := ownerIn(db, l)
 		if err != nil {
 			return "", err
 		}
@@ -334,6 +334,21 @@ func (s *Service) Owner(ctx context.Context, resource, id string) (string, error
 		}
 	}
 	return "", ErrNoOwner
+}
+
+// ownerStill refuses (ErrOwnerChanged) when the owner of the record — its
+// own, else the nearest above it — is not owner any more (another since a
+// request or an invite was confirmed by them: never theirs to give); an
+// owner not known (an invite of before the column), refused.
+func (s *Service) ownerStill(tx *gorm.DB, resource, id, owner string) error {
+	now, err := s.ownerOfIn(tx, resource, id)
+	if err != nil && !errors.Is(err, ErrNoOwner) {
+		return err
+	}
+	if owner == "" || now != owner {
+		return ErrOwnerChanged
+	}
+	return nil
 }
 
 // --- the role of a user ---
@@ -1172,6 +1187,10 @@ func (s *Service) confirm(ctx context.Context, cond string, arg any, by string, 
 		if err != nil {
 			return err
 		}
+		// the owner who confirms is the record's still
+		if err := s.ownerStill(tx, r.Resource, r.RecordID, r.Owner); err != nil {
+			return err
+		}
 		now := s.o.Now()
 		if err := tx.Model(r).Updates(map[string]any{"state": StateConfirmed, "answered_at": &now}).Error; err != nil {
 			return err
@@ -1278,6 +1297,17 @@ func (s *Service) Accept(ctx context.Context, inviteID uuid.UUID, user string, o
 		if err != nil {
 			return err
 		}
+		// an invite of before the column: the owner of its request
+		if inv.Owner == "" && inv.RequestID != uuid.Nil {
+			var r Request
+			if tx.Limit(1).Find(&r, "id = ?", inv.RequestID).RowsAffected > 0 {
+				inv.Owner = r.Owner
+			}
+		}
+		// the owner who confirmed it is the record's still
+		if err := s.ownerStill(tx, inv.Resource, inv.RecordID, inv.Owner); err != nil {
+			return err
+		}
 		now := s.o.Now()
 		if err := tx.Model(inv).Updates(map[string]any{"state": StateAccepted, "answered_at": &now}).Error; err != nil {
 			return err
@@ -1309,7 +1339,7 @@ func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user, by string, o Or
 	}
 	// an invite's: the owner who confirmed it its owner still (another
 	// since, never theirs to give)
-	if inv.ID != uuid.Nil && inv.Owner != "" && former != inv.Owner {
+	if inv.ID != uuid.Nil && (inv.Owner == "" || former != inv.Owner) {
 		return ErrOwnerChanged
 	}
 	// the owner (and since when) only: its author and its dates never change
@@ -1375,21 +1405,20 @@ func (s *Service) Author(ctx context.Context, resource, id string) (string, erro
 	return *by[0], nil
 }
 
-// cancelTransfers expires the requests and the invites of a new owner of the
-// record of inv pending (but inv): asked of its former owner.
+// cancelTransfers expires the requests and the invites of the record of inv
+// pending, of every kind (but inv): asked of, or confirmed by, its former
+// owner — a new owner gives what is theirs only.
 func (s *Service) cancelTransfers(tx *gorm.DB, inv *AccessInvite) error {
 	now := s.o.Now()
 	set := map[string]any{"state": StateExpired, "answered_at": &now}
-	q := tx.Model(&Request{}).Where("kind = ? AND resource = ? AND record_id = ? AND state = ?",
-		RequestOwnerTransfer, inv.Resource, inv.RecordID, StatePending)
+	q := tx.Model(&Request{}).Where("resource = ? AND record_id = ? AND state = ?", inv.Resource, inv.RecordID, StatePending)
 	if inv.RequestID != uuid.Nil {
 		q = q.Where("id <> ?", inv.RequestID)
 	}
 	if err := q.Updates(set).Error; err != nil {
 		return err
 	}
-	q = tx.Model(&AccessInvite{}).Where("kind = ? AND resource = ? AND record_id = ? AND state = ?",
-		RequestOwnerTransfer, inv.Resource, inv.RecordID, StatePending)
+	q = tx.Model(&AccessInvite{}).Where("resource = ? AND record_id = ? AND state = ?", inv.Resource, inv.RecordID, StatePending)
 	if inv.ID != uuid.Nil {
 		q = q.Where("id <> ?", inv.ID)
 	}

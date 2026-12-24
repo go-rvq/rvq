@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/go-rvq/rvq/admin/packages/shared"
+
 	"github.com/google/uuid"
 )
 
@@ -78,6 +80,13 @@ func TestLevels(t *testing.T) {
 	if got := crumbs(l.Path); !slices.Equal(got, []string{"", "Cursos", "Da Ana", "Sistemática"}) || l.Owned || l.Organize {
 		t.Errorf("the way: %v, owned %v organize %v", got, l.Owned, l.Organize)
 	}
+	// a subdirectory taken out of what bia reaches (None): not shown
+	dog, _ := f.st.Create(ka, teo.ID, "Dogmática", ana)
+	f.grant(Resource, dog.ID.String(), bia, shared.RoleNone, ana)
+	l, _ = f.acc.LevelOf(f.ctx, bia, "books", teo.ID)
+	if got := entryNames(l.Dirs); !slices.Equal(got, []string{"Sistemática"}) {
+		t.Errorf("in Teologia, bia sees: %v", got)
+	}
 	// another's not shared: not reached
 	ras, _ := f.st.Create(ka, uuid.Nil, "Rascunhos", ana)
 	if _, err := f.acc.LevelOf(f.ctx, bia, "books", ras.ID); err != ErrNotFound {
@@ -110,8 +119,14 @@ func TestOps(t *testing.T) {
 	if d.OwnerID.UUID() != ana || d.CreatedByID.UUID() != bia || d.Tree != ka.String() {
 		t.Errorf("made in another's: owner %v author %v tree %q", d.OwnerID, d.CreatedByID, d.Tree)
 	}
+	// a directory moved by an editor: others may reach it under another
+	// parent — a manager's only
+	if err := f.acc.MoveDir(f.ctx, bia, "books", d.ID, sis.ID); err != ErrOrganize {
+		t.Errorf("an editor moves a directory: %v", err)
+	}
+	f.grant(Resource, d.ID.String(), bia, RoleManager, ana)
 	if err := f.acc.MoveDir(f.ctx, bia, "books", d.ID, sis.ID); err != nil {
-		t.Errorf("within: %v", err)
+		t.Errorf("a manager of it, within: %v", err)
 	}
 	if err := f.acc.MoveDir(f.ctx, bia, "books", sis.ID, uuid.Nil); err != ErrOrganize {
 		t.Errorf("out of it: %v", err)
@@ -129,6 +144,12 @@ func TestOps(t *testing.T) {
 	}
 	if p, _ := f.st.PlaceOf(ka, "books", "b1"); p != sis.ID {
 		t.Errorf("b1 at %v", p)
+	}
+	// a record of ana's bia reads (not shares), from out of the tree: refused
+	f.db.Create(&book{ID: "r1", OwnerID: ana.String()})
+	f.grant("books", "r1", bia, "Leitor", ana)
+	if err := f.acc.MoveRecords(f.ctx, bia, "books", "books", []string{"r1"}, sis.ID); err != ErrRecord {
+		t.Errorf("brought in by a reader of it: %v", err)
 	}
 	f.db.Create(&book{ID: "x1", OwnerID: uuid.NewString()})
 	if err := f.acc.MoveRecords(f.ctx, bia, "books", "books", []string{"x1"}, sis.ID); err != ErrRecord {

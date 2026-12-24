@@ -272,6 +272,14 @@ func TestAdopt(t *testing.T) {
 	if f.bookOwner("c9") != caio.String() {
 		t.Error("c9 taken")
 	}
+	// the directory owner's record, by an editor: refused (theirs only)
+	f.db.Create(&book{ID: "a1", OwnerID: ana.String(), CreatedByID: ana.String()})
+	if err := f.acc.Adopt(f.ctx, bia, sis.ID, "books", "a1", shared.Origin{}); err != ErrNotYours {
+		t.Errorf("the owner's record by an editor: %v", err)
+	}
+	if p, _ := f.st.PlaceOf(ka, "books", "a1"); p != uuid.Nil {
+		t.Errorf("a1 placed: %v", p)
+	}
 	if err := f.acc.Adopt(f.ctx, caio, sis.ID, "books", "n2", shared.Origin{}); err != ErrOrganize {
 		t.Errorf("a reader: %v", err)
 	}

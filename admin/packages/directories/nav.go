@@ -275,6 +275,15 @@ func (a *Access) entries(ctx context.Context, u uuid.UUID, ds, links []*Director
 	for _, s := range shares {
 		isShared[s] = true
 	}
+	// another's the user does not reach (a link to one shared no more, a
+	// subdirectory taken out): not shown
+	visible := func(d *Directory) bool {
+		if d.OwnerID.UUID() == u {
+			return true
+		}
+		on, err := a.RoleOn(ctx, u, d.ID)
+		return err == nil && on.Visible()
+	}
 	entry := func(d *Directory, link bool) Entry {
 		e := Entry{ID: d.ID, Name: names[d.ID], Count: count[d.ID], Shared: isShared[d.ID.String()], Link: link,
 			Owner: d.OwnerID.UUID(), Owned: d.OwnerID.UUID() == u}
@@ -290,11 +299,15 @@ func (a *Access) entries(ctx context.Context, u uuid.UUID, ds, links []*Director
 	}
 	out := make([]Entry, 0, len(all))
 	for _, d := range ds {
-		out = append(out, entry(d, false))
+		if visible(d) {
+			out = append(out, entry(d, false))
+		}
 	}
 	var ls []Entry
 	for _, d := range links {
-		ls = append(ls, entry(d, true))
+		if visible(d) {
+			ls = append(ls, entry(d, true))
+		}
 	}
 	sort.SliceStable(ls, func(i, j int) bool { return ls[i].Name < ls[j].Name })
 	return append(out, ls...), nil

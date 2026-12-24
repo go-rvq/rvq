@@ -110,6 +110,10 @@ func dirOfPage(r *http.Request) uuid.UUID {
 	return uuid.Nil
 }
 
+// pre is the text s not read by Vue as a template (a name a user gave: its
+// {{ }} shown, never run).
+func pre(s string) h.HTMLComponent { return h.Span(s).Attr("v-pre", true) }
+
 // errorText is the message of err in the language of m.
 func errorText(m *Messages, err error) string {
 	switch {
@@ -348,7 +352,7 @@ func (n *nav) component(ctx *web.EventContext) h.HTMLComponent {
 		if i > 0 {
 			crumbs = append(crumbs, v.VIcon("mdi-chevron-right").Size(v.SizeSmall).Class("text-medium-emphasis"))
 		}
-		btn := v.VBtn(name).Variant(v.VariantText).Size(v.SizeSmall).Class("text-none px-2").
+		btn := v.VBtn("").Children(pre(name)).Variant(v.VariantText).Size(v.SizeSmall).Class("text-none px-2").
 			Attr("@click", goDir(c.ID)).Attr("data-dirs-crumb", c.ID.String())
 		if i == len(l.Path)-1 {
 			btn.Attr("aria-current", "page").Class("font-weight-bold")
@@ -428,8 +432,8 @@ func (n *nav) grid(ctx *web.EventContext, m *Messages, es []Entry, l *Level) h.H
 			h.Div(
 				v.VIcon(icon).Class("me-2"),
 				h.Div(
-					h.Div(h.Text(e.Name), h.Span("").Children(marks...).Class("ms-1")).Class("text-body-2 text-truncate"),
-					h.Div(h.Text(sub)).Class("text-caption text-medium-emphasis text-truncate"),
+					h.Div(pre(e.Name), h.Span("").Children(marks...).Class("ms-1")).Class("text-body-2 text-truncate"),
+					h.Div(pre(sub)).Class("text-caption text-medium-emphasis text-truncate"),
 				).Class("flex-grow-1").Style("min-width: 0"),
 				n.menu(ctx, m, e, l),
 			).Class("d-flex align-center pa-2"),
@@ -570,7 +574,7 @@ func (n *nav) dialog(ctx *web.EventContext) (r web.EventResponse, err error) {
 		for _, d := range ds {
 			do := web.Plaid().EventFunc(evDo).Query("op", opRestore).Query("id", d.ID.String()).MergeQuery(true).Go()
 			rows = append(rows, v.VListItem(
-				v.VListItemTitle(h.Text(d.Name)),
+				v.VListItemTitle(pre(d.Name)),
 				v.VListItemSubtitle(h.Text(d.DeletedAt.Time.Format("2006-01-02 15:04"))),
 				web.Slot(v.VBtn(m.Restore).Size(v.SizeSmall).Variant(v.VariantTonal).Attr("@click", do).
 					Attr("data-dirs-restore", d.ID.String())).Name("append"),

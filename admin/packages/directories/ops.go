@@ -60,10 +60,15 @@ func (a *Access) MoveDir(ctx context.Context, u uuid.UUID, space string, id, par
 		if parent == uuid.Nil || d.ParentID.IsZero() {
 			return ErrOrganize
 		}
+		// who organizes both parents — and may share it: under another
+		// parent, others may reach it (its accesses are its parents' too)
 		for _, x := range []uuid.UUID{d.ParentID.UUID(), parent} {
 			if _, err := a.MayOrganize(ctx, u, space, x); err != nil {
 				return err
 			}
+		}
+		if on, err := a.RoleOn(ctx, u, id); err != nil || !on.Allows(shared.PermShare) {
+			return ErrOrganize
 		}
 	}
 	return a.Store.Move(k, id, parent, -1)
@@ -120,15 +125,33 @@ func (a *Access) MoveRecords(ctx context.Context, u uuid.UUID, space, model_ str
 	if err := allows(k, model_); err != nil {
 		return err
 	}
+	others := k.Owner != u
 	for _, id := range ids {
 		on, err := a.Sharing.RoleOf(ctx, u.String(), model_, id)
+		unknown := errors.Is(err, shared.ErrUnknownResource)
 		switch {
-		case errors.Is(err, shared.ErrUnknownResource):
+		case unknown:
 			// not shared: the application's permissions decided
 		case err != nil:
 			return err
 		case !on.Visible():
 			return ErrRecord
+		}
+		if others {
+			// in another's tree: out of its directory, who organizes it
+			// only; into it from out of the tree (who reaches the directory
+			// reaches it), who may share it only
+			cur, err := a.Store.PlaceOf(k, model_, id)
+			if err != nil {
+				return err
+			}
+			if cur != uuid.Nil {
+				if _, err := a.MayOrganize(ctx, u, space, cur); err != nil {
+					return err
+				}
+			} else if dir != uuid.Nil && !unknown && !on.Allows(shared.PermShare) {
+				return ErrRecord
+			}
 		}
 		if dir == uuid.Nil {
 			err = a.Store.Unplace(k, model_, id)

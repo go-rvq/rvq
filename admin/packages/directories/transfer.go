@@ -187,16 +187,20 @@ func (a *Access) Adopt(ctx context.Context, by, dir uuid.UUID, model_, recordID 
 		return ErrNotYours
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
+		// the user's own record (theirs: made by them) — or the directory's
+		// owner's, by its owner —, checked before it is placed
+		owner, err := a.Sharing.OwnerIn(tx, model_, recordID)
+		if err != nil {
+			return err
+		}
+		if owner != by.String() {
+			return ErrNotYours
+		}
 		if err := (&Store{DB: tx}).place(k, model_, recordID, dir, by); err != nil {
 			return err
 		}
-		owner, err := a.Sharing.OwnerIn(tx, model_, recordID)
-		if err != nil || owner == d.OwnerID.String() {
-			return err
-		}
-		// the user's own (made by them): another's record never taken
-		if owner != by.String() {
-			return ErrNotYours
+		if owner == d.OwnerID.String() {
+			return nil
 		}
 		return a.Sharing.TransferIn(tx, model_, recordID, d.OwnerID.String(), nil, by.String(), o)
 	})

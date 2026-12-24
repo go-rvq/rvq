@@ -536,6 +536,32 @@ func TestOwnerTransferStale(t *testing.T) {
 	if o, _ := f.s.Owner(f.ctx, "pastas", p.ID); o != "bia" {
 		t.Errorf("owner %q", o)
 	}
+	// a share asked and confirmed of ana before, accepted after: refused;
+	// one pending of her, confirmed by her after: refused too
+	q := sharedtest.NewPasta(f.db, "Q", "ana")
+	f.share("pastas", q.ID, shared.UserSubject("dani"), "Viewer", "ana")
+	if _, err := f.s.Share(f.ctx, "pastas", q.ID, shared.UserSubject("caio"), f.role("pastas", "Viewer"), "ana", origin); err != nil {
+		t.Fatal(err)
+	}
+	tok := f.token()
+	f.db.Model(&sharedtest.Pasta{}).Where("id = ?", q.ID).Update("owner_id", "bia")
+	if err := f.s.Confirm(f.ctx, tok, "ana", origin); !errors.Is(err, shared.ErrOwnerChanged) {
+		t.Errorf("confirmed by an owner of before: %v", err)
+	}
+	r := sharedtest.NewPasta(f.db, "R", "ana")
+	if _, err := f.s.Share(f.ctx, "pastas", r.ID, shared.UserSubject("caio"), f.role("pastas", "Viewer"), "ana", origin); err != nil {
+		t.Fatal(err)
+	}
+	f.confirmLast()
+	f.db.Model(&sharedtest.Pasta{}).Where("id = ?", r.ID).Update("owner_id", "bia")
+	invs, _ := f.s.Invites(f.ctx, "caio")
+	for _, inv := range invs {
+		if inv.RecordID == r.ID {
+			if err := f.s.Accept(f.ctx, inv.ID, "caio", origin); !errors.Is(err, shared.ErrOwnerChanged) {
+				t.Errorf("an invite of an owner of before: %v", err)
+			}
+		}
+	}
 }
 
 // A record under another shared alone: its parent read (supporting), not
