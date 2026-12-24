@@ -503,6 +503,12 @@ func (lcb *ListingComponentBuilder) itemFormHosts(ctx *web.EventContext) *ItemFo
 		EventFunc(actions.New).
 		Query(ParamTargetPortal, newPortal).
 		Query(ParamOverlay, overlay)
+	// the keys of the listing's query it carries (NewCarriesQuery)
+	for _, k := range b.mb.listing.newQuery {
+		if v := ctx.R.FormValue(k); v != "" {
+			newLoad.Query(k, v)
+		}
+	}
 	// the text searched, in the field it fills (NewFromKeyword): the one in
 	// the search box when the New is opened — typed and not searched yet too
 	// —, else the address' (the last search)

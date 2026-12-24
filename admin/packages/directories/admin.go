@@ -72,11 +72,16 @@ const dragType = "text/x-rvq-dirs"
 // in a dialog); the model of the directories in the admin (Admin: their
 // sharing; nil none).
 type NavOptions struct {
-	Space       string
-	Model       string
-	IDColumn    string
-	Icon        string
-	When        func(ctx *web.EventContext) bool
+	Space    string
+	Model    string
+	IDColumn string
+	Icon     string
+	When     func(ctx *web.EventContext) bool
+	// SharedTab, when it says so, is a listing of what is shared with the
+	// user (a tab of it): its root shows the directories shared with them
+	// only — no directory of their own, no record left out —, the way from
+	// it.
+	SharedTab   func(ctx *web.EventContext) bool
 	Directories *presets.ModelBuilder
 }
 
@@ -96,10 +101,11 @@ func dirOfRequest(r *http.Request) uuid.UUID {
 	return id
 }
 
-// dirOfPage is the directory of the page the request came from: an
-// action's dialog (its URL the listing's, not the page's) — its query's,
-// else the referring page's.
-func dirOfPage(r *http.Request) uuid.UUID {
+// PageDir is the directory of the page the request came from — its
+// query's, else the referring page's of the same path (an action's dialog,
+// a form saved: their URL the listing's, not the page's) —: where a record
+// made there goes (Access.Adopt). Zero: the root, or none.
+func PageDir(r *http.Request) uuid.UUID {
 	if _ = r.FormValue(ParamDir); r.Form.Has(ParamDir) {
 		return dirOfRequest(r)
 	}
@@ -165,6 +171,8 @@ func (a *Access) Navigator(mb *presets.ModelBuilder, o NavOptions) {
 			return in(model, params, ctx)
 		}
 	})
+	// a record made from the listing: the directory with it (PageDir)
+	l.NewCarriesQuery(ParamDir)
 	// its records an icon of their own in the table, beside the folders
 	icon := o.Icon
 	if icon == "" {
@@ -204,7 +212,7 @@ func (a *Access) Navigator(mb *presets.ModelBuilder, o NavOptions) {
 		SetI18nLabel(func(c context.Context) string { return msgs(c).MoveTo }).
 		SetEnabled(func(_ string, ctx *web.EventContext) (bool, error) { return may(ctx), nil }).
 		ComponentFunc(func(_ string, ctx *web.EventContext) (h.HTMLComponent, error) {
-			return n.targets(ctx, dirOfPage(ctx.R), uuid.Nil, true)
+			return n.targets(ctx, PageDir(ctx.R), uuid.Nil, true)
 		}).
 		UpdateFunc(func(id string, ctx *web.EventContext) error {
 			return n.moveRecords(ctx, []string{n.recordOf(id)})
@@ -215,7 +223,7 @@ func (a *Access) Navigator(mb *presets.ModelBuilder, o NavOptions) {
 			if !may(ctx) {
 				return nil, ErrOrganize
 			}
-			return n.targets(ctx, dirOfPage(ctx.R), uuid.Nil, true)
+			return n.targets(ctx, PageDir(ctx.R), uuid.Nil, true)
 		}).
 		UpdateFunc(func(ids []string, ctx *web.EventContext, _ *web.EventResponse) error {
 			rs := make([]string, 0, len(ids))
@@ -225,6 +233,10 @@ func (a *Access) Navigator(mb *presets.ModelBuilder, o NavOptions) {
 			return n.moveRecords(ctx, rs)
 		})
 }
+
+// shared says the listing of the request is of what is shared with the user
+// (NavOptions.SharedTab).
+func (n *nav) shared(ctx *web.EventContext) bool { return n.o.SharedTab != nil && n.o.SharedTab(ctx) }
 
 // nav is the navigator of a listing; on: the user may act in it.
 type nav struct {
@@ -250,7 +262,9 @@ func (n *nav) scope(params *presets.SearchParams, ctx *web.EventContext) error {
 	col := "CAST(" + n.o.IDColumn + " AS TEXT)"
 	items := "SELECT record_id FROM dirs_items WHERE tree = ? AND model = ?"
 	if dir == uuid.Nil {
-		if kw == "" {
+		// the root of the user's tree: the records of none of its
+		// directories (of what is shared with them: all)
+		if kw == "" && !n.shared(ctx) {
 			params.Where(col+" NOT IN ("+items+" AND directory_id IS NOT NULL)", Key{Space: n.o.Space, Owner: u}.String(), n.o.Model)
 		}
 		return nil
@@ -335,12 +349,17 @@ func (n *nav) shareAction(ctx *web.EventContext, action string, id uuid.UUID) st
 func (n *nav) component(ctx *web.EventContext) h.HTMLComponent {
 	m := msgs(ctx.Context())
 	u, dir := currentUser(ctx.R), dirOfRequest(ctx.R)
-	l, err := n.a.LevelOf(ctx.R.Context(), u, n.o.Space, dir)
+	sharedTab := n.shared(ctx)
+	l, err := n.a.levelOf(ctx.R.Context(), u, n.o.Space, dir, !sharedTab)
 	if err != nil {
 		// gone or not reached: the root
-		if l, err = n.a.LevelOf(ctx.R.Context(), u, n.o.Space, uuid.Nil); err != nil {
+		if l, err = n.a.levelOf(ctx.R.Context(), u, n.o.Space, uuid.Nil, !sharedTab); err != nil {
 			return h.Div(h.Text(errorText(m, err))).Class("text-error pa-2")
 		}
+	}
+	if sharedTab && l.Dir == nil {
+		// what is shared with them: its directories only, nothing made here
+		l.Dirs, l.Organize, l.Owned = nil, false, false
 	}
 	// the way: each step opens it, things are dropped on it
 	var crumbs []h.HTMLComponent
@@ -348,6 +367,9 @@ func (n *nav) component(ctx *web.EventContext) h.HTMLComponent {
 		name := c.Name
 		if c.ID == uuid.Nil {
 			name = m.Root
+			if sharedTab {
+				name = m.SharedWithMe
+			}
 		}
 		if i > 0 {
 			crumbs = append(crumbs, v.VIcon("mdi-chevron-right").Size(v.SizeSmall).Class("text-medium-emphasis"))
@@ -357,7 +379,7 @@ func (n *nav) component(ctx *web.EventContext) h.HTMLComponent {
 		if i == len(l.Path)-1 {
 			btn.Attr("aria-current", "page").Class("font-weight-bold")
 		}
-		if l.Owned || c.ID != uuid.Nil {
+		if (l.Owned || c.ID != uuid.Nil) && !(sharedTab && c.ID == uuid.Nil) {
 			btn.Attr(dropOn(c.ID)...)
 		}
 		crumbs = append(crumbs, btn)
@@ -385,8 +407,10 @@ func (n *nav) component(ctx *web.EventContext) h.HTMLComponent {
 		body = append(body, n.grid(ctx, m, l.Dirs, l))
 	}
 	if len(l.Shared) > 0 {
-		body = append(body, h.Div(h.Text(m.SharedWithMe)).Class("text-subtitle-2 mt-3 mb-1"),
-			h.Div(n.grid(ctx, m, l.Shared, l)).Attr("data-dirs-shared", true))
+		if !sharedTab {
+			body = append(body, h.Div(h.Text(m.SharedWithMe)).Class("text-subtitle-2 mt-3 mb-1"))
+		}
+		body = append(body, h.Div(n.grid(ctx, m, l.Shared, l)).Attr("data-dirs-shared", true))
 	}
 	if len(l.Dirs) > 0 || len(l.Shared) > 0 {
 		body = append(body, h.Div(h.Text(m.DropHint)).Class("text-caption text-disabled mt-1"))

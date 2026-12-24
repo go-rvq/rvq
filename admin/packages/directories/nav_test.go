@@ -80,6 +80,13 @@ func TestLevels(t *testing.T) {
 	if got := crumbs(l.Path); !slices.Equal(got, []string{"", "Cursos", "Da Ana", "Sistemática"}) || l.Owned || l.Organize {
 		t.Errorf("the way: %v, owned %v organize %v", got, l.Owned, l.Organize)
 	}
+	// the way to a record's place: ana's b1 in Teologia; none in bia's tree
+	if p, _ := f.acc.PathOf(f.ctx, ana, "books", "books", "b1"); !slices.Equal(crumbs(p), []string{"", "Teologia"}) {
+		t.Errorf("the way to b1: %v", crumbs(p))
+	}
+	if p, _ := f.acc.PathOf(f.ctx, bia, "books", "books", "b1"); p != nil {
+		t.Errorf("b1 in bia's tree: %v", crumbs(p))
+	}
 	// a subdirectory taken out of what bia reaches (None): not shown
 	dog, _ := f.st.Create(ka, teo.ID, "Dogmática", ana)
 	f.grant(Resource, dog.ID.String(), bia, shared.RoleNone, ana)

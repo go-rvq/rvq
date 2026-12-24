@@ -339,7 +339,7 @@ func (s *Service) ownerOfIn(db *gorm.DB, resource, id string) (string, error) {
 // ownerStill refuses (ErrOwnerChanged) when the owner of the record — its
 // own, else the nearest above it — is not owner any more (another since a
 // request or an invite was confirmed by them: never theirs to give); an
-// owner not known (an invite of before the column), refused.
+// owner not known, refused.
 func (s *Service) ownerStill(tx *gorm.DB, resource, id, owner string) error {
 	now, err := s.ownerOfIn(tx, resource, id)
 	if err != nil && !errors.Is(err, ErrNoOwner) {
@@ -1296,13 +1296,6 @@ func (s *Service) Accept(ctx context.Context, inviteID uuid.UUID, user string, o
 		inv, err := s.invite(tx, inviteID, user)
 		if err != nil {
 			return err
-		}
-		// an invite of before the column: the owner of its request
-		if inv.Owner == "" && inv.RequestID != uuid.Nil {
-			var r Request
-			if tx.Limit(1).Find(&r, "id = ?", inv.RequestID).RowsAffected > 0 {
-				inv.Owner = r.Owner
-			}
 		}
 		// the owner who confirmed it is the record's still
 		if err := s.ownerStill(tx, inv.Resource, inv.RecordID, inv.Owner); err != nil {

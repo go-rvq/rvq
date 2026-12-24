@@ -26,6 +26,9 @@ type ListingBuilder struct {
 	// newFromKeyword: the field the New opened from the listing takes the
 	// text searched (NewFromKeyword)
 	newFromKeyword string
+	// newQuery: the keys of the listing's query its New carries
+	// (NewCarriesQuery)
+	newQuery []string
 	// rowIcon: the icon of a record in the first column of the table
 	// (RowIcon)
 	rowIcon func(ctx *web.EventContext, obj any) string
@@ -210,6 +213,15 @@ func (b *ListingBuilder) CellWrapperFunc(cwf vx.CellWrapperFunc) (r *ListingBuil
 // the class/attributes it sets are additive.
 func (b *ListingBuilder) RowWrapperFunc(rwf vx.RowWrapperFunc) (r *ListingBuilder) {
 	b.rowWrapperFunc = rwf
+	return b
+}
+
+// NewCarriesQuery makes the New opened from the listing carry the keys of
+// its query — to its form, then to its save (the form's save carries the
+// New's query) —: a record made where the listing is (the directory of a
+// navigator: ?dir=).
+func (b *ListingBuilder) NewCarriesQuery(keys ...string) *ListingBuilder {
+	b.newQuery = append(b.newQuery, keys...)
 	return b
 }
 

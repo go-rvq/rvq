@@ -55,6 +55,12 @@ type Level struct {
 // the user u sees it: a directory of their tree, or of another's they reach
 // (shared: ErrNotFound when they do not).
 func (a *Access) LevelOf(ctx context.Context, u uuid.UUID, space string, dir uuid.UUID) (*Level, error) {
+	return a.levelOf(ctx, u, space, dir, true)
+}
+
+// levelOf is LevelOf; viaLinks: the way to another's directory under the
+// place of the user's link to it (in their own tree).
+func (a *Access) levelOf(ctx context.Context, u uuid.UUID, space string, dir uuid.UUID, viaLinks bool) (*Level, error) {
 	mine := Key{Space: space, Owner: u}
 	l := &Level{Tree: mine, Organize: true, Owned: true, Path: []Crumb{{}}}
 	if dir != uuid.Nil {
@@ -71,7 +77,7 @@ func (a *Access) LevelOf(ctx context.Context, u uuid.UUID, space string, dir uui
 			}
 			l.Organize = on.Allows(ActionOrganize)
 		}
-		if l.Path, err = a.pathOf(ctx, u, d); err != nil {
+		if l.Path, err = a.pathOf(ctx, u, d, viaLinks); err != nil {
 			return nil, err
 		}
 	}
@@ -140,7 +146,7 @@ func (a *Access) dirOf(ctx context.Context, u uuid.UUID, space string, id uuid.U
 // the root; of another's, from the one of its ancestors they reach first —
 // under the place of their link to it, when they have one —, its names as
 // they see them.
-func (a *Access) pathOf(ctx context.Context, u uuid.UUID, d *Directory) ([]Crumb, error) {
+func (a *Access) pathOf(ctx context.Context, u uuid.UUID, d *Directory, viaLinks bool) ([]Crumb, error) {
 	k := keyOf(*d)
 	ds, err := a.Store.Path(k, d.ID)
 	if err != nil {
@@ -161,6 +167,9 @@ func (a *Access) pathOf(ctx context.Context, u uuid.UUID, d *Directory) ([]Crumb
 		// a link of theirs to one of them: the way to it first
 		mine := Key{Space: d.Space, Owner: u}
 		for i, x := range ds {
+			if !viaLinks {
+				break
+			}
 			var it Item
 			if a.Store.DB.WithContext(ctx).Limit(1).Find(&it, "tree = ? AND model = ? AND record_id = ?", mine.String(),
 				LinkModel, x.ID.String()).RowsAffected == 0 {
@@ -191,6 +200,22 @@ func (a *Access) pathOf(ctx context.Context, u uuid.UUID, d *Directory) ([]Crumb
 		out = append(out, Crumb{ID: x.ID, Name: names[x.ID]})
 	}
 	return out, nil
+}
+
+// PathOf is the way the user u sees to the place of the record of model and
+// id in their tree (nil: at its root — in none of its directories —, or
+// none of theirs): the root, then its directories.
+func (a *Access) PathOf(ctx context.Context, u uuid.UUID, space, model_, id string) ([]Crumb, error) {
+	k := Key{Space: space, Owner: u}
+	dir, err := a.Store.PlaceOf(k, model_, id)
+	if err != nil || dir == uuid.Nil {
+		return nil, err
+	}
+	d, err := a.Store.Get(k, dir)
+	if err != nil {
+		return nil, err
+	}
+	return a.pathOf(ctx, u, d, true)
 }
 
 // linksIn are the directories the links of the tree k in dir (zero: its
