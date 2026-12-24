@@ -58,6 +58,24 @@ describe('a floating drawer over an open dialog', () => {
     w.unmount()
   })
 
+  it('not over a message (a snackbar), a tooltip, a menu', async () => {
+    for (const cls of ['v-snackbar', 'v-tooltip', 'v-menu']) {
+      const overlay = document.createElement('div')
+      overlay.className = 'v-overlay v-overlay--active ' + cls
+      overlay.style.zIndex = '1000000'
+      overlay.setAttribute('data-test-overlay', '')
+      document.body.appendChild(overlay)
+    }
+    const open = ref(false)
+    const w = page(open)
+    open.value = true
+    await nextTick()
+    await nextTick()
+    expect(w.find('.vx-navigation-drawer').attributes('style') || '').not.toContain('z-index: 1000002')
+    expect(w.find('.vx-navigation-drawer').classes()).not.toContain('vx-navigation-drawer--over')
+    w.unmount()
+  })
+
   it('with no overlay, the layout\'s', async () => {
     const open = ref(false)
     const w = page(open)

@@ -331,6 +331,9 @@ func (reg *Registry) put(w http.ResponseWriter, r *http.Request) {
 		if rep.Kind == mediaguard.KindSVG {
 			data = rep.Clean
 		}
+		// kept by the extension of what it was checked as (a PNG named
+		// x.html, x.png): served by it, never as another thing
+		name = rep.SafeName(name)
 		it, err := st.Put(r, p, name, data, rep)
 		if err != nil {
 			refused = append(refused, Refused{Name: name, Error: err.Error()})
@@ -386,8 +389,12 @@ func (reg *Registry) file(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=300")
-	if ct == "image/svg+xml" {
-		w.Header().Set("Content-Security-Policy", svgPolicy)
+	// of no script whatever it is; an image or an SVG inline, anything
+	// else (a store's file of another kind) a download, never a page
+	w.Header().Set("Content-Security-Policy", svgPolicy)
+	if !mediaguard.ImageType(ct) {
+		ct = "application/octet-stream"
+		w.Header().Set("Content-Disposition", "attachment")
 	}
 	w.Header().Set("Content-Type", ct)
 	_, _ = w.Write(data)

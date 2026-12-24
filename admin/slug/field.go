@@ -118,6 +118,7 @@ func SlugEditingComponentFunc(field *presets.FieldContext, ctx *web.EventContext
 			web.Portal(
 				VTextField().
 					Type("text").
+					Variant(FieldVariantUnderlined).
 					Attr(web.VField(slugFieldName, reflectutils.MustGet(field.Obj, slugFieldName).(Slug))...).
 					Label(slugLabel),
 			).Name(portalName(slugFieldName)),
@@ -129,6 +130,18 @@ func SlugEditingComponentFunc(field *presets.FieldContext, ctx *web.EventContext
 				Label(fmt.Sprintf(msgr.Sync, strings.ToLower(strings.TrimSpace(strings.TrimSuffix(field.Label, "*"))))),
 		).Cols(4),
 	)
+
+	// the field itself the presets' text field (the same component as any
+	// other: its variant, its hint, its errors), marked required on its input
+	// (the presets mark the component a field returns: this one's a wrapper)
+	title := presets.TextFieldComponentFunc(field, ctx)
+	if t, ok := title.(h.TagGetter); ok {
+		tb := t.GetHTMLTagBuilder()
+		tb.Attr("@update:modelValue", `(e) => sync(e)`)
+		if field.Required {
+			tb.Attr("aria-required", "true")
+		}
+	}
 
 	var slugPart h.HTMLComponent = slugRow
 	if hideCond != "" {
@@ -146,13 +159,8 @@ func SlugEditingComponentFunc(field *presets.FieldContext, ctx *web.EventContext
 				}
 			}, 300)
 		}`).
-		AppendChild(VSheet(
-			VTextField().
-				Type("text").
-				Attr(web.VField(field.Name, field.Value())...).
-				Label(field.Label).
-				Attr("@update:modelValue", `(e) => sync(e)`),
-
+		AppendChild(h.Div(
+			title,
 			slugPart,
 		))
 }
@@ -181,6 +189,7 @@ func sync(ctx *web.EventContext) (r web.EventResponse, err error) {
 		portalName(slugFieldName),
 		VTextField().
 			Type("text").
+			Variant(FieldVariantUnderlined).
 			Attr(web.VField(slugFieldName, Slugify(ctx.R.FormValue(fieldName)))...).
 			Label(ctx.R.FormValue("slug_label")),
 	)

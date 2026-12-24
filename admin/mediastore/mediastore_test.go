@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -46,8 +48,11 @@ func (s *memStore) Open(ctx context.Context, p url.Values, path string) ([]byte,
 		return nil, "", ErrNotFound
 	}
 	ct := "image/png"
-	if strings.HasSuffix(path, ".svg") {
+	switch {
+	case strings.HasSuffix(path, ".svg"):
 		ct = "image/svg+xml"
+	case strings.HasSuffix(path, ".html"):
+		ct = "text/html"
 	}
 	return d, ct, nil
 }
@@ -143,6 +148,21 @@ func TestService(t *testing.T) {
 	}
 	if w := serve(reg, "GET", "", "/local/"+read+"/file/none.png", nil, ""); w.Code != 404 {
 		t.Errorf("none: %d", w.Code)
+	}
+
+	// a PNG named x.html: kept as x.png (by what it was checked as)
+	var pb2 bytes.Buffer
+	_ = png.Encode(&pb2, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+	w = put(write, map[string]string{"x.html": pb2.String()})
+	if _, ok := st.files["x.png"]; !ok || st.files["x.html"] != nil || !strings.Contains(w.Body.String(), `"name":"x.png"`) {
+		t.Errorf("a PNG named .html: %s %v", w.Body, len(st.files))
+	}
+	// a file of a store not an image: a download, never a page
+	st.files["old.html"] = []byte("<script>x()</script>")
+	w = serve(reg, "GET", "", "/local/"+read+"/file/old.html", nil, "")
+	if ct := w.Header().Get("Content-Type"); ct != "application/octet-stream" || w.Header().Get("Content-Disposition") != "attachment" ||
+		w.Header().Get("Content-Security-Policy") != svgPolicy {
+		t.Errorf("not an image served: %v", w.Header())
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http/httptest"
@@ -161,5 +163,18 @@ func TestGlobalStore(t *testing.T) {
 	data, ct, err := st.Open(context.Background(), nil, it.Path)
 	if err != nil || ct != "image/svg+xml" || !strings.Contains(string(data), `width="4"`) {
 		t.Errorf("open: %s %s %v", data, ct, err)
+	}
+}
+
+// GuardImage: an image named by what it is (a PNG named .html, .png); not an
+// image, refused.
+func TestGuardImage(t *testing.T) {
+	var b bytes.Buffer
+	_ = png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+	if name, _, err := GuardImage("x.html", b.Bytes()); err != nil || name != "x.png" {
+		t.Errorf("a PNG named .html: %q %v", name, err)
+	}
+	if _, _, err := GuardImage("x.html", []byte("<script>x()</script>")); err == nil {
+		t.Error("an HTML taken as an image")
 	}
 }

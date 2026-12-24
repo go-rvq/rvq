@@ -29,9 +29,32 @@ func checkArchive(r *Report, name string, data []byte, l Limits) {
 			return
 		}
 		defer gz.Close()
-		in = gz
+		// what it inflates to: MaxTotal and the headers of MaxFiles at
+		// most (a stream past that, refused — whatever its headers say)
+		in = &capReader{r: gz, left: l.MaxTotal + int64(l.MaxFiles+2)*1024 + 1<<20}
 	}
 	checkTar(r, in, l)
+}
+
+// errInflated is a stream that inflates past its ceiling.
+var errInflated = errors.New("mediaguard: an archive that inflates past its limits")
+
+// capReader reads left bytes of r at most; past them, errInflated.
+type capReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (c *capReader) Read(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, errInflated
+	}
+	if int64(len(p)) > c.left {
+		p = p[:c.left]
+	}
+	n, err := c.r.Read(p)
+	c.left -= int64(n)
+	return n, err
 }
 
 // safePath says the path p of a file of an archive stays inside it.
@@ -61,14 +84,15 @@ func checkZip(r *Report, data []byte, l Limits) {
 		if !safePath(f.Name) {
 			r.add(ProblemArchivePath, f.Name, "")
 		}
+		// summed checked before it is added: never a total overflowed
+		if f.UncompressedSize64 > uint64(l.MaxTotal)-total {
+			r.add(ProblemArchiveTooBig, f.Name, strconv.FormatUint(f.UncompressedSize64, 10))
+			return
+		}
 		total += f.UncompressedSize64
 	}
 	if r.Entries > l.MaxFiles {
 		r.add(ProblemArchiveTooMany, "", strconv.Itoa(r.Entries))
-		return
-	}
-	if total > uint64(l.MaxTotal) {
-		r.add(ProblemArchiveTooBig, "", strconv.FormatUint(total, 10))
 		return
 	}
 	for _, f := range z.File {
@@ -100,16 +124,31 @@ func checkZip(r *Report, data []byte, l Limits) {
 func checkTar(r *Report, in io.Reader, l Limits) {
 	t := tar.NewReader(in)
 	var total int64
+	headers := 0
 	for {
 		hd, err := t.Next()
 		if err == io.EOF {
+			return
+		}
+		if errors.Is(err, errInflated) {
+			r.add(ProblemArchiveTooBig, "", "")
 			return
 		}
 		if err != nil {
 			r.add(ProblemArchiveInvalid, "", err.Error())
 			return
 		}
+		// every header counted (a stream of links, of folders, too)
+		if headers++; headers > l.MaxFiles*2 {
+			r.add(ProblemArchiveTooMany, "", strconv.Itoa(headers))
+			return
+		}
+		if hd.Size < 0 || hd.Size > l.MaxTotal-total {
+			r.add(ProblemArchiveTooBig, hd.Name, strconv.FormatInt(hd.Size, 10))
+			return
+		}
 		if hd.Typeflag != tar.TypeReg {
+			total += hd.Size
 			continue
 		}
 		r.Entries++
@@ -120,10 +159,7 @@ func checkTar(r *Report, in io.Reader, l Limits) {
 		if !safePath(hd.Name) {
 			r.add(ProblemArchivePath, hd.Name, "")
 		}
-		if total += hd.Size; total > l.MaxTotal {
-			r.add(ProblemArchiveTooBig, "", strconv.FormatInt(total, 10))
-			return
-		}
+		total += hd.Size
 		if !inner(hd.Name) {
 			continue
 		}

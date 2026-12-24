@@ -5,8 +5,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"errors"
+	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"strings"
 	"testing"
 )
@@ -43,6 +46,18 @@ func TestSVG(t *testing.T) {
 		"huge":         {`<svg xmlns="http://www.w3.org/2000/svg" width="50000" height="50000"/>`, ProblemPixels},
 		"huge in cm":   {`<svg xmlns="http://www.w3.org/2000/svg" width="2000cm" height="2000cm"/>`, ProblemPixels},
 		"huge viewbox": {`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60000 60000"/>`, ProblemPixels},
+		// the product of two sizes past an int: never overflowed to a small one
+		"overflow": {`<svg xmlns="http://www.w3.org/2000/svg" width="1e300" height="1e300"/>`, ProblemPixels},
+		"nan box":  {`<svg xmlns="http://www.w3.org/2000/svg" width="1e999" height="10"/>`, ProblemPixels},
+		"inf box":  {`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 Inf 10"/>`, ProblemPixels},
+		// a style read whole: a comment between its pieces (not written), an
+		// escape, a function that fetches
+		"css comment split": {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url(<!-- -->http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"css comment":       {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url/**/(http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"css escape":        {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:u\72l(http://evil/p)}</style></svg>`, ProblemSVGExternal},
+		"css image-set":     {`<svg xmlns="http://www.w3.org/2000/svg"><style>rect{background:image-set("http://evil/p" 1x)}</style></svg>`, ProblemSVGExternal},
+		"attr escape":       {`<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:u\72l(http://evil/p)"/></svg>`, ProblemSVGExternal},
+		"style child":       {`<svg xmlns="http://www.w3.org/2000/svg"><style><g/>rect{}</style></svg>`, ProblemSVGInvalid},
 	} {
 		r := Check(name+".svg", []byte(c.svg), l)
 		if r.Kind != KindSVG || !strings.Contains(codes(r), c.want) || r.Clean != nil {
@@ -204,6 +219,48 @@ func TestArchive(t *testing.T) {
 	if r := Check("src.tar.gz", tb.Bytes(), small); !strings.Contains(codes(r), ProblemArchiveTooBig) {
 		t.Errorf("tar.gz too big: %s", codes(r))
 	}
+
+	// a stream of headers of no file (folders): counted, stopped
+	var hb bytes.Buffer
+	gz = gzip.NewWriter(&hb)
+	tw = tar.NewWriter(gz)
+	for i := 0; i < 50; i++ {
+		_ = tw.WriteHeader(&tar.Header{Name: fmt.Sprintf("d%d/", i), Mode: 0o755, Typeflag: tar.TypeDir})
+	}
+	_ = tw.Close()
+	_ = gz.Close()
+	small = l
+	small.MaxFiles = 10
+	if r := Check("dirs.tar.gz", hb.Bytes(), small); codes(r) != ProblemArchiveTooMany {
+		t.Errorf("headers: %s", codes(r))
+	}
+	// a link that says it holds bytes: summed too, stopped past the total
+	var lb bytes.Buffer
+	tw = tar.NewWriter(&lb)
+	_ = tw.WriteHeader(&tar.Header{Name: "big.bin", Mode: 0o644, Size: 4 << 10, Typeflag: tar.TypeReg})
+	_, _ = tw.Write(make([]byte, 4<<10))
+	_ = tw.Close()
+	small = l
+	small.MaxTotal = 1 << 10
+	if r := Check("big.tar", lb.Bytes(), small); codes(r) != ProblemArchiveTooBig {
+		t.Errorf("past the total: %s", codes(r))
+	}
+	// capReader: past its ceiling, errInflated
+	c := &capReader{r: bytes.NewReader(make([]byte, 100)), left: 10}
+	if _, err := io.ReadAll(c); !errors.Is(err, errInflated) {
+		t.Errorf("capReader: %v", err)
+	}
+	// a zip whose sizes summed would overflow
+	huge := zipOf(t, map[string]string{"a.md": "a", "b.md": "b"})
+	zr, _ = zip.NewReader(bytes.NewReader(huge), int64(len(huge)))
+	for _, f := range zr.File {
+		for _, size := range []uint32{uint32(f.UncompressedSize64)} {
+			huge = bytes.Replace(huge, le32(size), le32(0xfffffff0), -1)
+		}
+	}
+	if r := Check("huge.zip", huge, l); r.OK() {
+		t.Errorf("sizes past the total: %v", r.Problems)
+	}
 }
 
 func le32(v uint32) []byte {
@@ -224,5 +281,26 @@ func TestVerdicts(t *testing.T) {
 	v.Check("d.png", pngOf(2, 1), DefaultLimits())
 	if v.order.Len() != 2 {
 		t.Errorf("its size: %d", v.order.Len())
+	}
+}
+
+// A file kept by the extension of what it was checked as: a PNG named
+// x.html, x.png; its own kept; an SVG named .xml, .svg.
+func TestSafeName(t *testing.T) {
+	png := Check("x.html", pngOf(2, 2), DefaultLimits())
+	svg := Check("a.xml", []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), DefaultLimits())
+	for _, c := range []struct {
+		r          *Report
+		name, want string
+	}{
+		{png, "x.html", "x.png"}, {png, "a.PNG", "a.PNG"}, {png, ".html", "image.png"},
+		{svg, "a.xml", "a.svg"}, {svg, "b.svg", "b.svg"},
+	} {
+		if got := c.r.SafeName(c.name); got != c.want {
+			t.Errorf("%s (%s): %s, want %s", c.name, c.r.Type, got, c.want)
+		}
+	}
+	if !ImageType("image/svg+xml") || ImageType("text/html") {
+		t.Error("ImageType")
 	}
 }

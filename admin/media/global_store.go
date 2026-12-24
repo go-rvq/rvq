@@ -89,6 +89,14 @@ func (s *globalStore) Open(ctx context.Context, _ url.Values, p string) ([]byte,
 	if err := s.b.db.WithContext(ctx).Where("id = ?", p).Limit(1).Find(&m).Error; err != nil || m.File.Url == "" {
 		return nil, "", mediastore.ErrNotFound
 	}
+	// the images of the library only (its other files are not this store's)
+	ct := mime.TypeByExtension(strings.ToLower(path.Ext(m.File.Url)))
+	if i := strings.IndexByte(ct, ';'); i >= 0 {
+		ct = ct[:i]
+	}
+	if m.SelectedType != media_library.ALLOW_TYPE_IMAGE || !mediaguard.ImageType(ct) {
+		return nil, "", mediastore.ErrNotFound
+	}
 	f, err := oss.Storage.GetStream(m.File.Url)
 	if err != nil {
 		return nil, "", mediastore.ErrNotFound
@@ -98,5 +106,5 @@ func (s *globalStore) Open(ctx context.Context, _ url.Values, p string) ([]byte,
 	if err != nil {
 		return nil, "", err
 	}
-	return data, mime.TypeByExtension(path.Ext(m.File.Url)), nil
+	return data, ct, nil
 }

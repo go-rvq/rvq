@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"io"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -37,8 +38,20 @@ var svgRefused = map[string]string{
 }
 
 // cssOut is what of a style reaches out: an @import, a url() not of an
-// anchor, a binding, an expression.
-var cssOut = regexp.MustCompile(`(?i)@import|url\s*\(\s*['"]?\s*[^#'"\s)]|expression\s*\(|-moz-binding|behavior\s*:|javascript:`)
+// anchor, an image-set(), an image(), a cross-fade(), an element(), a src(),
+// a binding, an expression.
+var cssOut = regexp.MustCompile(`(?i)@import|url\s*\(\s*['"]?\s*[^#'"\s)]|image-set\s*\(|\bimage\s*\(|cross-fade\s*\(|\belement\s*\(|\bsrc\s*\(|expression\s*\(|-moz-binding|behavior\s*:|javascript:`)
+
+// cssComment is a comment of CSS (/* … */), out before a style is matched:
+// `url/**/(` is a url( too.
+var cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+
+// cssReaches says the CSS s reaches out (cssOut, its comments out); an
+// escape of CSS (`u\72l(`), never read as what it escapes, refused whole.
+func cssReaches(s string) bool {
+	s = cssComment.ReplaceAllString(s, "")
+	return strings.Contains(s, `\`) || strings.Contains(s, "/*") || cssOut.MatchString(s)
+}
 
 // dataImage is a data: image allowed in an href (a raster's, never an
 // SVG's nor HTML).
@@ -88,11 +101,14 @@ func sanitizeSVG(data []byte, l Limits) ([]byte, int, int, []Problem) {
 		depth    int
 		elements int
 		// skip is the depth of an element dropped (its subtree not kept)
-		skip     = -1
-		root     = true
-		width    int
-		height   int
-		inStyle  bool
+		skip    = -1
+		root    = true
+		width   int
+		height  int
+		inStyle bool
+		// style is the text of the <style> open, checked whole at its end
+		// (never in pieces: a comment between them is not written)
+		style    bytes.Buffer
 		problem1 = map[string]bool{}
 	)
 	once := func(code, detail string) {
@@ -125,6 +141,10 @@ func sanitizeSVG(data []byte, l Limits) ([]byte, int, int, []Problem) {
 				return nil, 0, 0, problems
 			}
 			name := t.Name.Local
+			if inStyle {
+				// an element inside a <style>: not CSS
+				once(ProblemSVGInvalid, "style")
+			}
 			if code, bad := svgRefused[name]; bad {
 				once(code, name)
 			}
@@ -134,8 +154,11 @@ func sanitizeSVG(data []byte, l Limits) ([]byte, int, int, []Problem) {
 					once(ProblemSVGInvalid, name)
 					return nil, 0, 0, problems
 				}
-				width, height = svgSize(t.Attr)
-				if l.MaxPixels > 0 && int64(width)*int64(height) > l.MaxPixels {
+				var fw, fh float64
+				fw, fh, width, height = svgSize(t.Attr)
+				// of floats (never an int overflowed); of no number (NaN,
+				// Inf), refused
+				if fw < 0 || fh < 0 || (l.MaxPixels > 0 && fw*fh > float64(l.MaxPixels)) {
 					once(ProblemPixels, strconv.Itoa(width)+"×"+strconv.Itoa(height))
 				}
 			}
@@ -150,20 +173,32 @@ func sanitizeSVG(data []byte, l Limits) ([]byte, int, int, []Problem) {
 				}
 				continue
 			}
-			inStyle = name == "style"
+			if name == "style" {
+				inStyle = true
+				style.Reset()
+			}
 			writeStart(&out, t, depth == 1)
 		case xml.EndElement:
+			if inStyle && t.Name.Local == "style" {
+				inStyle = false
+				if cssReaches(style.String()) {
+					once(ProblemSVGExternal, "style")
+				}
+				if skip < 0 {
+					_ = xml.EscapeText(&out, style.Bytes())
+				}
+			}
 			if skip < 0 {
 				out.WriteString("</" + t.Name.Local + ">")
 			}
 			if skip == depth {
 				skip = -1
 			}
-			inStyle = false
 			depth--
 		case xml.CharData:
-			if inStyle && cssOut.Match(t) {
-				once(ProblemSVGExternal, "style")
+			if inStyle {
+				style.Write(t)
+				continue
 			}
 			if skip < 0 && depth > 0 {
 				_ = xml.EscapeText(&out, t)
@@ -192,12 +227,12 @@ func attrProblem(a xml.Attr) string {
 			return ProblemSVGExternal
 		}
 	case name == "style":
-		if cssOut.MatchString(v) {
+		if cssReaches(v) {
 			return ProblemSVGExternal
 		}
 	default:
 		// a url() of a paint, a filter, a mask…: of an anchor only
-		if strings.Contains(strings.ToLower(v), "url(") && cssOut.MatchString(v) {
+		if lv := strings.ToLower(v); (strings.Contains(lv, "url") || strings.Contains(lv, `\`)) && cssReaches(v) {
 			return ProblemSVGExternal
 		}
 		if strings.Contains(strings.ToLower(v), "javascript:") {
@@ -240,16 +275,16 @@ func writeStart(out *bytes.Buffer, t xml.StartElement, root bool) {
 }
 
 // svgSize is the size the root of an SVG is drawn at (px): its width and
-// height, else its viewBox's.
-func svgSize(attrs []xml.Attr) (int, int) {
-	var w, h float64
+// height, else its viewBox's — as floats (-1: not a number, NaN or Inf) and
+// as ints (clamped: never overflowed).
+func svgSize(attrs []xml.Attr) (fw, fh float64, w, h int) {
 	var vb string
 	for _, a := range attrs {
 		switch a.Name.Local {
 		case "width":
-			w = length(a.Value)
+			fw = length(a.Value)
 		case "height":
-			h = length(a.Value)
+			fh = length(a.Value)
 		case "viewBox":
 			vb = a.Value
 		}
@@ -257,14 +292,33 @@ func svgSize(attrs []xml.Attr) (int, int) {
 	if f := strings.Fields(strings.ReplaceAll(vb, ",", " ")); len(f) == 4 {
 		vw, _ := strconv.ParseFloat(f[2], 64)
 		vh, _ := strconv.ParseFloat(f[3], 64)
-		if w <= 0 {
-			w = vw
+		if fw == 0 {
+			fw = finite(vw)
 		}
-		if h <= 0 {
-			h = vh
+		if fh == 0 {
+			fh = finite(vh)
 		}
 	}
-	return int(w + .5), int(h + .5)
+	return fw, fh, clampInt(fw), clampInt(fh)
+}
+
+// finite is n, -1 of a number that is not (NaN, Inf) or negative.
+func finite(n float64) float64 {
+	if math.IsNaN(n) || math.IsInf(n, 0) || n < 0 {
+		return -1
+	}
+	return n
+}
+
+// clampInt is the pixels n as an int: 0 of none, at most MaxInt32.
+func clampInt(n float64) int {
+	switch {
+	case n <= 0:
+		return 0
+	case n >= math.MaxInt32:
+		return math.MaxInt32
+	}
+	return int(n + .5)
 }
 
 // units are the pixels of a unit of length (CSS: 96 dpi).
@@ -277,10 +331,17 @@ func length(s string) float64 {
 	for i > 0 && (s[i-1] < '0' || s[i-1] > '9') && s[i-1] != '.' {
 		i--
 	}
-	n, err := strconv.ParseFloat(s[:i], 64)
-	u, ok := units[strings.ToLower(strings.TrimSpace(s[i:]))]
-	if err != nil || !ok || n < 0 {
+	if i == 0 {
 		return 0
 	}
-	return n * u
+	n, err := strconv.ParseFloat(s[:i], 64)
+	u, ok := units[strings.ToLower(strings.TrimSpace(s[i:]))]
+	if err != nil {
+		// "NaN", "Inf", "1e999": not a length
+		return -1
+	}
+	if !ok {
+		return 0
+	}
+	return finite(n * u)
 }

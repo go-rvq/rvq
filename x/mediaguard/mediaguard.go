@@ -232,3 +232,43 @@ func looksSVG(data []byte) bool {
 	}
 	return bytes.Contains(bytes.ToLower(head), []byte("<svg"))
 }
+
+// typeExts are the extensions of the media types of the images and SVGs
+// checked, the first the one given.
+var typeExts = map[string][]string{
+	"image/png":     {".png"},
+	"image/jpeg":    {".jpg", ".jpeg"},
+	"image/gif":     {".gif"},
+	"image/webp":    {".webp"},
+	"image/svg+xml": {".svg"},
+}
+
+// SafeName is name with the extension of what r checked it is (an image, an
+// SVG): its own when it is one of them, else that one in its place
+// (`x.html` of a PNG, `x.png`) — a file kept is served by its extension,
+// never as another thing than it was checked as. Of another kind, name as
+// it is.
+func (r *Report) SafeName(name string) string {
+	exts, ok := typeExts[r.Type]
+	if !ok || (r.Kind != KindImage && r.Kind != KindSVG) {
+		return name
+	}
+	ext := path.Ext(name)
+	for _, e := range exts {
+		if strings.EqualFold(ext, e) {
+			return name
+		}
+	}
+	base := strings.TrimSuffix(name, ext)
+	if base == "" {
+		base = "image"
+	}
+	return base + exts[0]
+}
+
+// ImageType says t is a media type of an image or an SVG checked (one that
+// is served inline).
+func ImageType(t string) bool {
+	_, ok := typeExts[t]
+	return ok
+}

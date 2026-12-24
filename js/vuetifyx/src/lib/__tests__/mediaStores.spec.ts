@@ -16,4 +16,10 @@ describe('mediaStores', () => {
     expect(toStored('<img src="/x.png">', [local])).toBe('<img src="/x.png">')
     expect(toDisplay(null, [local])).toBe(null)
   })
+  it('never lets a path decoded close the attribute', () => {
+    const shown = '<img src="/admin/!mediastore/local/cHViPTE/file/a%22%20onerror%3D%22alert(1).png">'
+    const back = toStored(shown, [local])
+    expect(back).toBe('<img src="store:local/a&quot; onerror=&quot;alert(1).png">')
+    expect(back).not.toContain('" onerror')
+  })
 })

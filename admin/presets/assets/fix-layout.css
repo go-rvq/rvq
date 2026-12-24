@@ -36,6 +36,13 @@
     opacity: 0.65;
 }
 
+/* a hint (an error) shown under a field: set apart from the next field —
+   its label, floating at its top and larger than Vuetify's (above), would
+   touch the hint's line; empty, the details keep their own room */
+.v-input__details:has(.v-messages__message) {
+    padding-bottom: 16px;
+}
+
 /* a field's warnings shown read-only (schemaform): hidden under
    .schemaform-hide-warnings — a switch of who shows them */
 .schemaform-hide-warnings .schemaform-warning {

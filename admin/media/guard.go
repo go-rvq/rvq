@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"mime/multipart"
 
@@ -52,6 +53,9 @@ func guardFile(name string, open func() (io.ReadCloser, error)) (fh base.File, s
 	if r.Kind == mediaguard.KindSVG {
 		data = r.Clean
 	}
+	// kept by the extension of what it was checked as (a PNG named x.html,
+	// x.png): served by it, never as another thing
+	name = r.SafeName(name)
 	return base.NewFileHeader(name, func() (base.Reader, error) { return bytes.NewReader(data), nil }), r.Kind == mediaguard.KindSVG, nil
 }
 
@@ -80,4 +84,22 @@ func GuardBytes(name string, data []byte) ([]byte, error) {
 		return data, r.Error()
 	}
 	return data, nil
+}
+
+// GuardImage checks the image name of data as an upload to the media
+// library is checked, an image or an SVG only (another file, refused): the
+// name to keep it by (of the extension of what it is: Report.SafeName), its
+// bytes (an SVG rewritten).
+func GuardImage(name string, data []byte) (string, []byte, error) {
+	r := guardVerdicts.Check(name, data, guardLimits)
+	if r.Kind != mediaguard.KindImage && r.Kind != mediaguard.KindSVG {
+		return "", nil, fmt.Errorf("media: %s: not an image (%s)", name, r.Type)
+	}
+	if err := r.Error(); err != nil {
+		return "", nil, err
+	}
+	if r.Kind == mediaguard.KindSVG {
+		data = r.Clean
+	}
+	return r.SafeName(name), data, nil
 }

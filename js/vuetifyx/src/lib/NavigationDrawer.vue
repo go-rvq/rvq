@@ -221,7 +221,7 @@ export default defineComponent({
       this.overZ = null
     },
     // raiseOverOverlays: a temporary drawer opened while an overlay is open
-    // (a dialog) comes over it, its scrim between them — else it is under
+    // (a dialog; not a message, a tooltip, a menu) comes over it, its scrim between them — else it is under
     // the dialog's scrim (a layout item's z-index), and a click on it is one
     // on that scrim, which closes the dialog (VOverlay closeConditional)
     raiseOverOverlays() {
@@ -229,6 +229,12 @@ export default defineComponent({
       let top = 0
       document.querySelectorAll('.v-overlay.v-overlay--active').forEach((el) => {
         if (nav && el.contains(nav)) {
+          return
+        }
+        // a message (a snackbar: of z-index 1000000, over everything), a
+        // tooltip, a menu: not what it comes over — raised over them, it
+        // stays there after they close, over the dialogs opened from it
+        if (el.matches('.v-snackbar, .v-tooltip, .v-menu')) {
           return
         }
         const z = parseInt(getComputedStyle(el).zIndex, 10)

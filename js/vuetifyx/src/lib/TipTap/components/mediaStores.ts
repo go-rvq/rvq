@@ -38,6 +38,11 @@ const decodePath = (p: string) => {
   }
 }
 
+// attrEscape: a text put back in an attribute of the HTML (a path decoded
+// may hold a quote: never closes the attribute)
+const attrEscape = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
 // toDisplay: the references of the stores (src="store:<name>/<path>") at
 // their display addresses
 export function toDisplay(html: any, stores: MediaStore[]): any {
@@ -55,7 +60,7 @@ export function toStored(html: any, stores: MediaStore[]): any {
   for (const s of stores) {
     if (!html.includes(s.display)) continue
     const re = new RegExp('(src=["\'])' + reEscape(s.display) + '([^"\'?#]*)', 'g')
-    html = html.replace(re, (_m: string, q: string, p: string) => q + 'store:' + s.name + '/' + decodePath(p))
+    html = html.replace(re, (_m: string, q: string, p: string) => q + 'store:' + s.name + '/' + attrEscape(decodePath(p)))
   }
   return html
 }
