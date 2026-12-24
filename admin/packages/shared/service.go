@@ -188,7 +188,9 @@ func New(o Options) (*Service, error) {
 func (s *Service) UserName(ctx context.Context, id string) string { return s.o.Users.Name(ctx, id) }
 
 // Members are the users of the group id (the ids of the Users).
-func (s *Service) Members(ctx context.Context, group string) []string { return s.o.Users.Members(ctx, group) }
+func (s *Service) Members(ctx context.Context, group string) []string {
+	return s.o.Users.Members(ctx, group)
+}
 
 // Register makes a resource shared.
 func (s *Service) Register(r Resource) {
