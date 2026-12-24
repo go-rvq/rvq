@@ -11,6 +11,7 @@ import (
 	"github.com/a8m/envsubst"
 	"github.com/go-rvq/rvq/x/appconfig"
 	"github.com/go-rvq/rvq/x/features"
+	"github.com/go-rvq/rvq/x/memlimit"
 	"github.com/go-rvq/rvq/x/osenv"
 	"github.com/go-rvq/rvq/x/security"
 	"github.com/joho/godotenv"
@@ -282,4 +283,22 @@ func init() {
 			panic(err)
 		}
 	}
+
+	// the soft limit of the memory: GOMEMLIMIT of the configuration (the
+	// runtime read the process's only), else of the container's limit
+	if n, from, err := memlimit.Apply(); err != nil {
+		fmt.Fprintln(os.Stderr, "WARNING:", err)
+	} else if n > 0 && !isTest() {
+		fmt.Fprintf(os.Stderr, "memory: soft limit %d MiB (%s)\n", n>>20, from)
+	}
+}
+
+// isTest says the program is a test's (go test): nothing said.
+func isTest() bool {
+	for _, a := range os.Args {
+		if strings.HasPrefix(a, "-test.") {
+			return true
+		}
+	}
+	return false
 }
