@@ -12,6 +12,7 @@ import (
 	"github.com/go-rvq/rvq/x/nestedset"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // The errors of the trees.
@@ -95,7 +96,7 @@ func (s *Store) Create(k Key, parent uuid.UUID, name string, by uuid.UUID) (*Dir
 		return nil, ErrSpace
 	}
 	d := &Directory{Space: k.Space, OwnerID: model.UUID(k.Owner), Tree: k.String(), ParentID: model.UUID(parent), Name: name,
-		CreatedByID: model.UUID(by)}
+		CreatedByID: model.UUID(by), OwnedAt: time.Now()}
 	err = s.DB.Transaction(func(tx *gorm.DB) error {
 		p, err := parentIn(tx, k, parent)
 		if err != nil {
@@ -411,7 +412,11 @@ func (s *Store) SetName(u, id uuid.UUID, name string) error {
 	if d.ID == uuid.Nil {
 		return ErrNotFound
 	}
-	return s.DB.Save(&Name{UserID: u, DirectoryID: id, Name: name, UpdatedAt: time.Now()}).Error
+	// a name of before renamed: when it was given as it was
+	now := time.Now()
+	return s.DB.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "directory_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "updated_at"})}).
+		Create(&Name{UserID: u, DirectoryID: id, Name: name, CreatedAt: now, UpdatedAt: now}).Error
 }
 
 // NamesOf are the names the user u sees of the directories ds: the user's

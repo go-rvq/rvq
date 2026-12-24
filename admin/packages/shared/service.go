@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -22,8 +23,11 @@ import (
 )
 
 // Resource is a model whose records are shared: its table, the column of
-// its id, of its owner ("" none: the owner is its parent's) and its parent
-// (the records it inherits its access from).
+// its id, of its owner ("" none: the owner is its parent's), of its author
+// and its parent (the records it inherits its access from). The author (who
+// made it) and when it was made never change — a new owner neither —; the
+// owner is who it is of (a record made in another's directory: of its
+// owner, its author who made it).
 type Resource struct {
 	// Name is the resource's (the model's id).
 	Name string
@@ -32,12 +36,38 @@ type Resource struct {
 	// OwnerColumn is the column of the owner's id; empty: the owner is the
 	// parent's.
 	OwnerColumn string
+	// ByColumn is the column of the author's id (who made it: never written
+	// here, a new owner neither); empty: none known (Author "").
+	ByColumn string
+	// OwnedAtColumn is the column of when its owner became it (made, or a
+	// new owner: written by the transfer); empty: none.
+	OwnedAtColumn string
 	// Parent is the resource it inherits from and the column of its id.
 	Parent       string
 	ParentColumn string
 	// Label is the name of a record (in the mails); nil: its id.
 	Label func(ctx context.Context, db *gorm.DB, recordID string) string
+	// TransferModes are the modes of a new owner of a record (a directory
+	// alone, or all in it: admin/packages/directories), the first the
+	// default; nil: none to choose. Told to the hooks (OnTransfer).
+	TransferModes func(ctx context.Context) []Choice
 }
+
+// Transfer is a record made another's: its resource and id, its former owner
+// and its new one, the mode chosen (Resource.TransferModes), the role the
+// former owner keeps (nil none), who made it and from where.
+type Transfer struct {
+	Resource, RecordID string
+	Former, Owner      string
+	Mode               string
+	Keep               *uuid.UUID
+	By                 string
+	Origin             Origin
+}
+
+// TransferHook is told of a record made another's, in its transaction (its
+// error undoes it): what goes with it (a directory, the records in it).
+type TransferHook func(tx *gorm.DB, t Transfer) error
 
 // Users are the users of the application, to the sharing.
 type Users interface {
@@ -92,6 +122,10 @@ type Service struct {
 	installed []installedModel
 	// support are the models read as support (Support)
 	support supportModels
+	// vias are the ways of the resources reached through others (AddVia)
+	vias map[string][]Via
+	// transferHooks are told of a record made another's (OnTransfer)
+	transferHooks map[string][]TransferHook
 	// eventHooks are told of each event of the history (OnEvent)
 	eventHooks []EventHook
 }
@@ -235,7 +269,9 @@ func (s *Service) chainIn(db *gorm.DB, resource, id string) ([]level, error) {
 		if r.Parent == "" {
 			break
 		}
-		var parents []*string
+		// a parent of NULL: at the top (a tree of the resource itself, its
+		// root: Parent its own)
+		var parents []sql.NullString
 		if err := db.Table(r.Table).Where(r.IDColumn+" = ?", id).
 			Pluck(r.ParentColumn, &parents).Error; err != nil {
 			return nil, err
@@ -244,10 +280,10 @@ func (s *Service) chainIn(db *gorm.DB, resource, id string) ([]level, error) {
 		if len(parents) == 0 {
 			return nil, ErrNoRecord
 		}
-		if parents[0] == nil || *parents[0] == "" {
+		if !parents[0].Valid || parents[0].String == "" {
 			break
 		}
-		resource, id = r.Parent, *parents[0]
+		resource, id = r.Parent, parents[0].String
 	}
 	return out, nil
 }
@@ -330,7 +366,67 @@ func (s *Service) subjects(ctx context.Context, user string) []string {
 	return out
 }
 
-// RoleOf is the role of user on the record.
+// Via is a way a user reaches the records of a resource through another
+// resource (a directory shared that holds them: admin/packages/directories):
+// RolesVia, the roles the user has on the record id by it — each a role of
+// the record's resource, where it comes from (Effective.Resource,
+// RecordID, Subject) —; IDsVia, the records of the resource the user reaches
+// by it. Never asked within a Via's own reading (WithoutVia): a way is never
+// followed through another way.
+type Via interface {
+	RolesVia(ctx context.Context, user, id string) ([]*Effective, error)
+	IDsVia(ctx context.Context, user string) ([]string, error)
+}
+
+// OnTransfer tells h of each record of resource made another's (in its
+// transaction).
+func (s *Service) OnTransfer(resource string, h TransferHook) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.transferHooks == nil {
+		s.transferHooks = map[string][]TransferHook{}
+	}
+	s.transferHooks[resource] = append(s.transferHooks[resource], h)
+}
+
+// AddVia adds the way v to the records of resource (RoleOf, AccessibleIDs).
+func (s *Service) AddVia(resource string, v Via) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.vias == nil {
+		s.vias = map[string][]Via{}
+	}
+	s.vias[resource] = append(s.vias[resource], v)
+}
+
+// SubjectsOf are the subjects of the user, in their order: the user, their
+// groups (the subjects of the accesses: UserSubject, GroupSubject).
+func (s *Service) SubjectsOf(ctx context.Context, user string) []string { return s.subjects(ctx, user) }
+
+func (s *Service) viasOf(resource string) []Via {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.vias[resource]
+}
+
+type noViaKey struct{}
+
+// WithoutVia is ctx in which no way is followed (RoleOf, AccessibleIDs of
+// the owner and the accesses alone): what a Via reads by it, never a way
+// through another way — never a cycle (a directory of one shared with
+// another, of the other's shared back).
+func WithoutVia(ctx context.Context) context.Context { return context.WithValue(ctx, noViaKey{}, true) }
+
+func viaAllowed(ctx context.Context) bool { return ctx.Value(noViaKey{}) == nil }
+
+// stronger says the role a gives more than b and b nothing a does not.
+func stronger(a, b *ShareTemplate) bool { return More(b, a) && !More(a, b) }
+
+// RoleOf is the role of user on the record: the owner's (of it or above
+// it); else the access that decides (the most specific record's, of the
+// user first, then of their groups); else — or stronger — a role by a way
+// (AddVia): the strongest of them. An access of None (the record taken out)
+// decides alone.
 func (s *Service) RoleOf(ctx context.Context, user, resource, id string) (*Effective, error) {
 	ch, err := s.chain(ctx, resource, id)
 	if err != nil {
@@ -344,6 +440,8 @@ func (s *Service) RoleOf(ctx context.Context, user, resource, id string) (*Effec
 		}
 	}
 	subs := s.subjects(ctx, user)
+	var best *Effective
+access:
 	for _, l := range ch {
 		var acc []Access
 		if err := s.o.DB.WithContext(ctx).Preload("Role").
@@ -353,12 +451,32 @@ func (s *Service) RoleOf(ctx context.Context, user, resource, id string) (*Effec
 		for _, sub := range subs {
 			for _, a := range acc {
 				if a.Subject == sub {
-					return &Effective{Role: a.Role, Resource: l.res.Name, RecordID: l.id, Subject: sub}, nil
+					best = &Effective{Role: a.Role, Resource: l.res.Name, RecordID: l.id, Subject: sub}
+					break access
 				}
 			}
 		}
 	}
-	return &Effective{}, nil
+	if best != nil && best.Role != nil && best.Role.None {
+		return best, nil
+	}
+	if viaAllowed(ctx) {
+		for _, v := range s.viasOf(resource) {
+			gs, err := v.RolesVia(WithoutVia(ctx), user, id)
+			if err != nil {
+				return nil, err
+			}
+			for _, g := range gs {
+				if g.Visible() && (best == nil || stronger(g.Role, best.Role)) {
+					best = g
+				}
+			}
+		}
+	}
+	if best == nil {
+		return &Effective{}, nil
+	}
+	return best, nil
 }
 
 // Can says whether user may do action on the record.
@@ -422,9 +540,32 @@ func (s *Service) accessible(ctx context.Context, user, resource string, support
 			add(id)
 		}
 	}
+	// a tree of the resource itself (Parent its own): under a record seen,
+	// every one below it — level by level, until none comes —, but the ones
+	// taken out (None) and theirs
+	if r.Parent == r.Name {
+		level := append([]string{}, out...)
+		for len(level) > 0 {
+			var rows []string
+			if err := db.Table(r.Table).Where(r.ParentColumn+" IN ?", level).Pluck(r.IDColumn, &rows).Error; err != nil {
+				return nil, err
+			}
+			level = level[:0]
+			for _, id := range rows {
+				if seen[id] {
+					continue
+				}
+				if a := decide[id]; a != nil && a.Role != nil && a.Role.None {
+					continue
+				}
+				add(id)
+				level = append(level, id)
+			}
+		}
+	}
 	// under a record seen: the parent's, but the ones taken out (None);
 	// under a record owned, every one
-	if r.Parent != "" {
+	if r.Parent != "" && r.Parent != r.Name {
 		parents, err := s.accessible(ctx, user, r.Parent, false)
 		if err != nil {
 			return nil, err
@@ -456,6 +597,21 @@ func (s *Service) accessible(ctx context.Context, user, resource string, support
 			add(id)
 		}
 	}
+	// reached by a way (AddVia): a directory shared that holds it
+	if viaAllowed(ctx) {
+		for _, v := range s.viasOf(resource) {
+			ids, err := v.IDsVia(WithoutVia(ctx), user)
+			if err != nil {
+				return nil, err
+			}
+			for _, id := range ids {
+				if a := decide[id]; a != nil && a.Role != nil && a.Role.None {
+					continue
+				}
+				add(id)
+			}
+		}
+	}
 	return out, nil
 }
 
@@ -467,7 +623,9 @@ func (s *Service) supportParents(ctx context.Context, subs []string, r *Resource
 	s.mu.RLock()
 	var children []*Resource
 	for _, c := range s.resources {
-		if c.Parent == r.Name {
+		// a tree of the resource itself: no record of it a support of
+		// another of it
+		if c.Parent == r.Name && c != r {
 			children = append(children, c)
 		}
 	}
@@ -483,7 +641,7 @@ func (s *Service) supportParents(ctx context.Context, subs []string, r *Resource
 			continue
 		}
 		var parents []string
-		if err := db.Table(c.Table).Where(c.IDColumn+" IN ?", ids).Distinct(c.ParentColumn).
+		if err := db.Table(c.Table).Where(c.IDColumn+" IN ? AND "+c.ParentColumn+" IS NOT NULL", ids).Distinct(c.ParentColumn).
 			Pluck(c.ParentColumn, &parents).Error; err != nil {
 			return nil, err
 		}
@@ -511,7 +669,9 @@ func (s *Service) ownedIDs(ctx context.Context, user, resource string) ([]string
 			return nil, err
 		}
 	}
-	if r.Parent != "" {
+	// a tree of the resource itself: its records owned are its owner
+	// column's (no recursion on it)
+	if r.Parent != "" && r.Parent != r.Name {
 		parents, err := s.ownedIDs(ctx, user, r.Parent)
 		if err != nil {
 			return nil, err
@@ -715,7 +875,7 @@ func (s *Service) Share(ctx context.Context, resource, id, subject string, roleI
 			return s.grant(tx, resource, id, subject, roleID, false, by, o)
 		})
 	}
-	return s.request(ctx, RequestShare, resource, id, subject, roleID, so.noParentRead, by, o)
+	return s.request(ctx, RequestShare, resource, id, subject, roleID, so.noParentRead, "", by, o)
 }
 
 // ShareOption is an option of a sharing (Share).
@@ -742,7 +902,7 @@ func (s *Service) ChangeRole(ctx context.Context, resource, id, subject string, 
 		return nil, err
 	}
 	if More(a.Role, to) {
-		return s.request(ctx, RequestRoleChange, resource, id, subject, roleID, false, by, o)
+		return s.request(ctx, RequestRoleChange, resource, id, subject, roleID, false, "", by, o)
 	}
 	return nil, db.Transaction(func(tx *gorm.DB) error { return s.setRole(tx, &a, to, by, o) })
 }
@@ -779,9 +939,25 @@ func (s *Service) Revoke(ctx context.Context, resource, id, subject, by string, 
 	})
 }
 
+// TransferOption is an option of a new owner (TransferMode).
+type TransferOption func(*transferOptions)
+
+type transferOptions struct{ mode string }
+
+// TransferMode is the mode of a new owner (one of Resource.TransferModes).
+func TransferMode(mode string) TransferOption { return func(o *transferOptions) { o.mode = mode } }
+
+// ErrTransferMode is a mode of a new owner not of the resource's.
+var ErrTransferMode = errors.New("shared: a mode of a new owner not of the resource")
+
 // TransferOwner asks the owner — by e-mail — to make the user the record's
-// owner; the former owner keeps the role keep.
-func (s *Service) TransferOwner(ctx context.Context, resource, id, user string, keep uuid.UUID, by string, o Origin) (*Request, error) {
+// owner; the former owner keeps the role keep; its mode (TransferMode: of
+// Resource.TransferModes; none, the first) told to the hooks (OnTransfer).
+func (s *Service) TransferOwner(ctx context.Context, resource, id, user string, keep uuid.UUID, by string, o Origin, opts ...TransferOption) (*Request, error) {
+	var to transferOptions
+	for _, opt := range opts {
+		opt(&to)
+	}
 	owner, err := s.Owner(ctx, resource, id)
 	if err != nil {
 		return nil, err
@@ -789,11 +965,43 @@ func (s *Service) TransferOwner(ctx context.Context, resource, id, user string, 
 	if user == owner || !s.o.Users.Exists(ctx, user) {
 		return nil, ErrOwnerIsUser
 	}
-	return s.request(ctx, RequestOwnerTransfer, resource, id, UserSubject(user), keep, false, by, o)
+	r, err := s.resource(resource)
+	if err != nil {
+		return nil, err
+	}
+	mode, err := modeOf(ctx, r, to.mode)
+	if err != nil {
+		return nil, err
+	}
+	return s.request(ctx, RequestOwnerTransfer, resource, id, UserSubject(user), keep, false, mode, by, o)
+}
+
+// modeOf is the mode asked of the resource r: one of its modes; "" its
+// first; of none, "".
+func modeOf(ctx context.Context, r *Resource, mode string) (string, error) {
+	if r.TransferModes == nil {
+		if mode != "" {
+			return "", ErrTransferMode
+		}
+		return "", nil
+	}
+	modes := r.TransferModes(ctx)
+	if mode == "" {
+		if len(modes) > 0 {
+			return modes[0].Value, nil
+		}
+		return "", nil
+	}
+	for _, m := range modes {
+		if m.Value == mode {
+			return mode, nil
+		}
+	}
+	return "", ErrTransferMode
 }
 
 // request makes the request and mails the owner the link to confirm it.
-func (s *Service) request(ctx context.Context, kind, resource, id, subject string, roleID uuid.UUID, noParentRead bool, by string, o Origin) (*Request, error) {
+func (s *Service) request(ctx context.Context, kind, resource, id, subject string, roleID uuid.UUID, noParentRead bool, mode, by string, o Origin) (*Request, error) {
 	owner, err := s.Owner(ctx, resource, id)
 	if err != nil {
 		return nil, err
@@ -814,7 +1022,7 @@ func (s *Service) request(ctx context.Context, kind, resource, id, subject strin
 		return nil, err
 	}
 	req := &Request{Kind: kind, Resource: resource, RecordID: id, Subject: subject, RoleID: rolePtr(roleID),
-		NoParentRead: noParentRead, Owner: owner, By: by, TokenHash: hash, ExpiresAt: s.o.Now().Add(s.o.TTL), State: StatePending, CreatedAt: s.o.Now()}
+		NoParentRead: noParentRead, Mode: mode, Owner: owner, By: by, TokenHash: hash, ExpiresAt: s.o.Now().Add(s.o.TTL), State: StatePending, CreatedAt: s.o.Now()}
 	ev := map[string]string{RequestShare: EventConfirmationRequested, RequestRoleChange: EventRoleChangeRequested,
 		RequestOwnerTransfer: EventOwnerTransferRequest}[kind]
 	err = db.Transaction(func(tx *gorm.DB) error {
@@ -977,7 +1185,7 @@ func (s *Service) confirm(ctx context.Context, cond string, arg any, by string, 
 			return s.grant(tx, r.Resource, r.RecordID, r.Subject, *r.RoleID, r.NoParentRead, r.By, o)
 		default:
 			inv := &AccessInvite{RequestID: r.ID, Kind: r.Kind, Resource: r.Resource, RecordID: r.RecordID, Subject: r.Subject,
-				RoleID: r.RoleID, NoParentRead: r.NoParentRead, By: r.By, State: StatePending, CreatedAt: now}
+				RoleID: r.RoleID, NoParentRead: r.NoParentRead, Mode: r.Mode, By: r.By, State: StatePending, CreatedAt: now}
 			if err := tx.Create(inv).Error; err != nil {
 				return err
 			}
@@ -1069,12 +1277,12 @@ func (s *Service) Accept(ctx context.Context, inviteID uuid.UUID, user string, o
 		if inv.Kind != RequestOwnerTransfer {
 			return s.grant(tx, inv.Resource, inv.RecordID, inv.Subject, *inv.RoleID, inv.NoParentRead, inv.By, o)
 		}
-		return s.transfer(tx, inv, user, o)
+		return s.transfer(tx, inv, user, user, o)
 	})
 }
 
-// transfer makes user the owner of the record of inv.
-func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user string, o Origin) error {
+// transfer makes user the owner of the record of inv, by the user by.
+func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user, by string, o Origin) error {
 	r, err := s.resource(inv.Resource)
 	if err != nil {
 		return err
@@ -1087,7 +1295,12 @@ func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user string, o Origin
 	if err != nil {
 		return err
 	}
-	if err := tx.Table(r.Table).Where(r.IDColumn+" = ?", inv.RecordID).Update(r.OwnerColumn, user).Error; err != nil {
+	// the owner (and since when) only: its author and its dates never change
+	set := map[string]any{r.OwnerColumn: user}
+	if r.OwnedAtColumn != "" {
+		set[r.OwnedAtColumn] = s.o.Now()
+	}
+	if err := tx.Table(r.Table).Where(r.IDColumn+" = ?", inv.RecordID).UpdateColumns(set).Error; err != nil {
 		return err
 	}
 	// the new owner's access, if any, is no more: they own it
@@ -1102,13 +1315,61 @@ func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user string, o Origin
 		}
 	}
 	if err := s.event(tx, Event{Resource: inv.Resource, RecordID: inv.RecordID, Subject: UserSubject(user),
-		Event: EventOwnerTransferred, By: user, Note: "from " + former}, o); err != nil {
+		Event: EventOwnerTransferred, By: by, Note: "from " + former}, o); err != nil {
 		return err
 	}
+	// what goes with it (OnTransfer), before the role the former keeps
+	s.mu.RLock()
+	hooks := s.transferHooks[inv.Resource]
+	s.mu.RUnlock()
+	for _, h := range hooks {
+		if err := h(tx, Transfer{Resource: inv.Resource, RecordID: inv.RecordID, Former: former, Owner: user, Mode: inv.Mode,
+			Keep: inv.RoleID, By: by, Origin: o}); err != nil {
+			return err
+		}
+	}
 	if former != "" && inv.RoleID != nil {
-		return s.grant(tx, inv.Resource, inv.RecordID, UserSubject(former), *inv.RoleID, false, user, o)
+		return s.grant(tx, inv.Resource, inv.RecordID, UserSubject(former), *inv.RoleID, false, by, o)
 	}
 	return nil
+}
+
+// Author is who made the record of resource (Resource.ByColumn; "" none
+// known): never another for a new owner.
+func (s *Service) Author(ctx context.Context, resource, id string) (string, error) {
+	r, err := s.resource(resource)
+	if err != nil || r.ByColumn == "" {
+		return "", err
+	}
+	var by []*string
+	if err := s.o.DB.WithContext(ctx).Table(r.Table).Where(r.IDColumn+" = ?", id).Pluck(r.ByColumn, &by).Error; err != nil {
+		return "", err
+	}
+	if len(by) == 0 {
+		return "", ErrNoRecord
+	}
+	if by[0] == nil {
+		return "", nil
+	}
+	return *by[0], nil
+}
+
+// OwnerIn is the owner of the record of resource itself, in tx ("" none: no
+// owner column, or none set; not its parents').
+func (s *Service) OwnerIn(tx *gorm.DB, resource, id string) (string, error) {
+	r, err := s.resource(resource)
+	if err != nil {
+		return "", err
+	}
+	return ownerIn(tx, level{r, id})
+}
+
+// TransferIn makes user the owner of the record of resource in tx — at once,
+// no request (a record that goes with another made the user's: a hook's,
+// OnTransfer) —; the user's own access no more, the former owner with the
+// role keep (nil none).
+func (s *Service) TransferIn(tx *gorm.DB, resource, id, user string, keep *uuid.UUID, by string, o Origin) error {
+	return s.transfer(tx, &AccessInvite{Kind: RequestOwnerTransfer, Resource: resource, RecordID: id, RoleID: keep, By: by}, user, by, o)
 }
 
 // Decline is the user refusing the invite.

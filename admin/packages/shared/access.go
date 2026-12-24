@@ -137,10 +137,13 @@ type Request struct {
 	TokenHash string     `gorm:"size:64;uniqueIndex"`
 	// NoParentRead is the Access's, asked
 	NoParentRead bool `gorm:"not null;default:false"`
-	ExpiresAt    time.Time
-	State        string `gorm:"size:12;not null;index"`
-	CreatedAt    time.Time
-	AnsweredAt   *time.Time
+	// Mode is the mode of a new owner asked (Resource.TransferModes: a
+	// directory alone, or all in it); "" the resource's first
+	Mode       string `gorm:"size:32;not null;default:''"`
+	ExpiresAt  time.Time
+	State      string `gorm:"size:12;not null;index"`
+	CreatedAt  time.Time
+	AnsweredAt *time.Time
 }
 
 func (Request) TableName() string { return "shared_requests" }
@@ -164,10 +167,12 @@ type AccessInvite struct {
 	RoleID    *uuid.UUID `gorm:"type:uuid"`
 	By        string     `gorm:"column:invited_by;size:128"`
 	// NoParentRead is the Access's, confirmed
-	NoParentRead bool   `gorm:"not null;default:false"`
-	State        string `gorm:"size:12;not null;index"`
-	CreatedAt    time.Time
-	AnsweredAt   *time.Time
+	NoParentRead bool `gorm:"not null;default:false"`
+	// Mode is the request's (a new owner's)
+	Mode       string `gorm:"size:32;not null;default:''"`
+	State      string `gorm:"size:12;not null;index"`
+	CreatedAt  time.Time
+	AnsweredAt *time.Time
 }
 
 func (AccessInvite) TableName() string { return "shared_access_invites" }

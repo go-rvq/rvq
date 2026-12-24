@@ -5,6 +5,8 @@
 package sharedtest
 
 import (
+	"time"
+
 	"context"
 	"regexp"
 	"slices"
@@ -19,6 +21,11 @@ type Pasta struct {
 	ID      string `gorm:"primaryKey;size:64"`
 	Nome    string
 	OwnerID string `gorm:"size:64"`
+	// CreatedBy is its author and CreatedAt when it was made (never
+	// changed); OwnedAt when its owner became it.
+	CreatedBy string `gorm:"size:64"`
+	CreatedAt time.Time
+	OwnedAt   time.Time
 }
 
 func (Pasta) TableName() string { return "sharedtest_pastas" }
@@ -37,7 +44,7 @@ func Migrate(db *gorm.DB) error { return db.AutoMigrate(&Pasta{}, &Documento{}) 
 
 // NewPasta is a folder of the owner.
 func NewPasta(db *gorm.DB, nome, owner string) *Pasta {
-	p := &Pasta{ID: uuid.NewString(), Nome: nome, OwnerID: owner}
+	p := &Pasta{ID: uuid.NewString(), Nome: nome, OwnerID: owner, CreatedBy: owner}
 	if err := db.Create(p).Error; err != nil {
 		panic(err)
 	}

@@ -91,6 +91,7 @@ const (
 	fieldParentRead = "shared_parent_read"
 	fieldKeep       = "shared_keep"
 	fieldNewOwner   = "shared_new_owner"
+	fieldMode       = "shared_transfer_mode"
 )
 
 // originOf is where the request came from.
@@ -366,12 +367,25 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 				for _, c := range s.listUsers(ctx.R.Context()) {
 					users = append(users, map[string]string{"title": c.Title, "value": c.Value})
 				}
-				return h.Div(
+				body := h.Div(
 					v.VAutocomplete().Label(m.Owner).Items(users).ItemTitle("title").ItemValue("value").
 						Attr(web.VField(fieldNewOwner, "")...),
 					v.VSelect().Label(m.KeepRole).Items(s.roleChoices(ctx.R.Context(), res.Name)).ItemTitle("title").
 						ItemValue("value").Attr(web.VField(fieldKeep, "")...),
-				), nil
+				)
+				// its modes (a directory alone, or all in it), the first
+				// chosen
+				if res.TransferModes != nil {
+					if modes := res.TransferModes(ctx.R.Context()); len(modes) > 0 {
+						var items []map[string]string
+						for _, c := range modes {
+							items = append(items, map[string]string{"title": c.Title, "value": c.Value})
+						}
+						body.AppendChildren(v.VRadioGroup(radios(items)...).Label(m.TransferMode).
+							Attr(web.VField(fieldMode, modes[0].Value)...).Attr("data-shared-transfer-mode", true))
+					}
+				}
+				return body, nil
 			}).
 			UpdateFunc(func(id string, ctx *web.EventContext) error {
 				if err := may(ctx, id, ActionTransferOwner); err != nil {
@@ -379,7 +393,7 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 				}
 				keep, _ := uuid.Parse(ctx.R.FormValue(fieldKeep))
 				if _, err := s.TransferOwner(ctx.R.Context(), res.Name, recordOf(id), ctx.R.FormValue(fieldNewOwner), keep,
-					currentUser(ctx.R), originOf(ctx.R)); err != nil {
+					currentUser(ctx.R), originOf(ctx.R), TransferMode(ctx.R.FormValue(fieldMode))); err != nil {
 					return err
 				}
 				ctx.Flash = msgs(ctx.Context()).RequestSent
@@ -387,6 +401,15 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 			})
 	}
 	return nil
+}
+
+// radios are the radios of the choices items (title, value).
+func radios(items []map[string]string) []h.HTMLComponent {
+	var out []h.HTMLComponent
+	for _, it := range items {
+		out = append(out, v.VRadio().Label(it["title"]).Value(it["value"]).Density(v.DensityCompact))
+	}
+	return out
 }
 
 // listUsers are the users to choose (the Directory's).

@@ -14,6 +14,12 @@
 // name a directory of another's apart (Name: the user's own name, the
 // original as it was).
 //
-// The Store keeps the rules of the trees; who may do what (the owner, the
-// roles of a directory shared: admin/packages/shared) is the next layer's.
+// The Store keeps the rules of the trees; Access, who reaches what: a
+// directory shared whole (admin/packages/shared: Leitor, Editor, Gestor) —
+// its subdirectories, its records, the ones placed later too —, a record of
+// it reached by a role of its own model never stronger than its owner's on
+// it (access.go). A directory made another's (the action of a new owner of
+// shared) goes to their tree alone or with all in it; a record made in a
+// directory (Access.Adopt) is of its owner, who made it its author: an
+// author and when it was made never change, an owner does (transfer.go).
 package directories

@@ -7,10 +7,14 @@ import (
 )
 
 // Space is a set of models filed together: its name (an application's:
-// "publications"), its models (their ids, as the items name them).
+// "publications"), its models (their ids, as the items name them, as the
+// sharing names their resources), and RoleOf — the role of a model a role of
+// a directory shared gives (RoleReader, RoleEditor, RoleManager; "" none);
+// nil, the role of the same name.
 type Space struct {
 	Name   string
 	Models []string
+	RoleOf func(model, dirRole string) string
 }
 
 var (

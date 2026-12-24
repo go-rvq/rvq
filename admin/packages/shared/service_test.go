@@ -71,6 +71,7 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f.s.Register(shared.Resource{Name: "pastas", Table: "sharedtest_pastas", OwnerColumn: "owner_id",
+		ByColumn: "created_by", OwnedAtColumn: "owned_at",
 		Label: func(_ context.Context, db *gorm.DB, id string) string {
 			var p sharedtest.Pasta
 			db.First(&p, "id = ?", id)
@@ -444,6 +445,62 @@ func TestOwnerTransfer(t *testing.T) {
 	}
 	if got := f.events("pastas", p.ID); !slices.Contains(got, shared.EventOwnerTransferred) {
 		t.Errorf("history %v", got)
+	}
+}
+
+// A new owner by a mode of the resource's (the first when none is told; one
+// not of its, refused): told to the hooks in the transaction; the owner and
+// since when changed, never its author nor when it was made.
+func TestOwnerTransferModes(t *testing.T) {
+	f := newFixture(t)
+	p := sharedtest.NewPasta(f.db, "P", "ana")
+	var made sharedtest.Pasta
+	f.db.First(&made, "id = ?", p.ID)
+	if _, err := f.s.TransferOwner(f.ctx, "pastas", p.ID, "bia", uuid.Nil, "ana", origin, shared.TransferMode("all")); !errors.Is(err, shared.ErrTransferMode) {
+		t.Errorf("a mode of none: %v", err)
+	}
+	f.s.Register(shared.Resource{Name: "pastas", Table: "sharedtest_pastas", OwnerColumn: "owner_id",
+		ByColumn: "created_by", OwnedAtColumn: "owned_at",
+		TransferModes: func(context.Context) []shared.Choice {
+			return []shared.Choice{{Value: "one", Title: "One"}, {Value: "all", Title: "All"}}
+		}})
+	var got []shared.Transfer
+	f.s.OnTransfer("pastas", func(tx *gorm.DB, tr shared.Transfer) error {
+		var now sharedtest.Pasta
+		tx.First(&now, "id = ?", tr.RecordID)
+		if now.OwnerID != tr.Owner {
+			t.Errorf("the hook before the owner: %q", now.OwnerID)
+		}
+		got = append(got, tr)
+		return nil
+	})
+	if _, err := f.s.TransferOwner(f.ctx, "pastas", p.ID, "bia", uuid.Nil, "ana", origin, shared.TransferMode("some")); !errors.Is(err, shared.ErrTransferMode) {
+		t.Errorf("a mode not of its: %v", err)
+	}
+	f.now = f.now.Add(time.Hour)
+	if _, err := f.s.TransferOwner(f.ctx, "pastas", p.ID, "bia", f.role("pastas", "Viewer"), "ana", origin); err != nil {
+		t.Fatal(err)
+	}
+	f.confirmLast()
+	f.acceptAll("bia")
+	if len(got) != 1 || got[0].Mode != "one" || got[0].Former != "ana" || got[0].Owner != "bia" || got[0].Keep == nil {
+		t.Fatalf("told: %+v", got)
+	}
+	if _, err := f.s.TransferOwner(f.ctx, "pastas", p.ID, "caio", uuid.Nil, "bia", origin, shared.TransferMode("all")); err != nil {
+		t.Fatal(err)
+	}
+	f.confirmLast()
+	f.acceptAll("caio")
+	if len(got) != 2 || got[1].Mode != "all" || got[1].Former != "bia" {
+		t.Fatalf("told: %+v", got)
+	}
+	var now sharedtest.Pasta
+	f.db.First(&now, "id = ?", p.ID)
+	if now.OwnerID != "caio" || now.CreatedBy != "ana" || !now.CreatedAt.Equal(made.CreatedAt) || !now.OwnedAt.Equal(f.now) {
+		t.Errorf("owner %q author %q made %v (was %v) owned %v", now.OwnerID, now.CreatedBy, now.CreatedAt, made.CreatedAt, now.OwnedAt)
+	}
+	if by, _ := f.s.Author(f.ctx, "pastas", p.ID); by != "ana" {
+		t.Errorf("author %q", by)
 	}
 }
 

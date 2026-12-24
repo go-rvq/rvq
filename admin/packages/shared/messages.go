@@ -46,6 +46,7 @@ type Messages struct {
 	Who               string `i18n:"hint='Label of who did an event.'"`
 	NoHistory         string `i18n:"hint='Shown when a history is empty.'"`
 	TransferOwner     string `i18n:"hint='Button that asks a new owner of a record.'"`
+	TransferMode      string `i18n:"hint='Label of the choice of what goes to the new owner (a directory alone, or all in it).'"`
 	KeepRole          string `i18n:"hint='Label of the role the former owner keeps.'"`
 	InviteFrom        string `i18n:"label='Invited by', hint='Label of who invited the user to a shared record.'"`
 
@@ -143,6 +144,7 @@ var Messages_en_US = &Messages{
 	Who:                   "By",
 	NoHistory:             "Nothing yet.",
 	TransferOwner:         "Transfer ownership",
+	TransferMode:          "What goes to the new owner",
 	KeepRole:              "Role you keep",
 
 	EventConfirmationRequested: "confirmation asked to the owner",
@@ -220,6 +222,7 @@ var Messages_pt_BR = &Messages{
 	Who:                   "Por",
 	NoHistory:             "Nada ainda.",
 	TransferOwner:         "Transferir propriedade",
+	TransferMode:          "O que passa ao novo dono",
 	KeepRole:              "Papel que você mantém",
 
 	EventConfirmationRequested: "confirmação pedida ao proprietário",

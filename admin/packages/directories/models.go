@@ -37,7 +37,11 @@ type Directory struct {
 	Rgt      int        `gorm:"not null;default:0"`
 	Depth    int        `gorm:"not null;default:0"`
 
+	// CreatedByID is its author and CreatedAt when it was made: never
+	// changed (a new owner neither); OwnedAt is when its owner became it
+	// (made, or a new owner).
 	CreatedByID     model.UUID `gorm:"type:uuid"`
+	OwnedAt         time.Time
 	DeletedParentID model.UUID `gorm:"type:uuid"`
 	DeletedWithID   model.UUID `gorm:"type:uuid;index"`
 	softdelete.Deletion
@@ -99,6 +103,7 @@ type Name struct {
 	UserID      uuid.UUID `gorm:"type:uuid;primaryKey"`
 	DirectoryID uuid.UUID `gorm:"type:uuid;primaryKey"`
 	Name        string    `gorm:"size:200;not null"`
+	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
