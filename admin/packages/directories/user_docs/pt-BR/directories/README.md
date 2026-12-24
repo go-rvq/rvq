@@ -49,8 +49,10 @@ subdiretórios e os registros dele, inclusive os que forem colocados depois —
 a um usuário ou grupo, com um papel:
 
 - **Leitor**: vê o diretório e o que há nele;
-- **Editor**: também organiza — cria subdiretórios, coloca e move registros
-  nele;
+- **Editor**: também organiza — cria subdiretórios e põe registros nele;
+  levar um registro para outro diretório (ou trazer um de fora) pede que você
+  possa compartilhar esse registro, porque outras pessoas podem passar a
+  vê-lo; mover um subdiretório é do Gestor;
 - **Gestor**: também compartilha.
 
 O dono confirma por e-mail, como no compartilhamento de um registro.

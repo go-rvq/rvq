@@ -50,8 +50,10 @@ subdirectories and their records, the ones placed later too — to a user or a
 group, with a role:
 
 - **Leitor** (reader): sees the directory and what is in it;
-- **Editor**: also organizes it — makes subdirectories, places and moves
-  records in it;
+- **Editor**: also organizes it — makes subdirectories and puts records in
+  it; taking a record to another directory (or bringing one from outside)
+  asks that you may share that record, as others may come to see it; moving
+  a subdirectory is the Gestor's;
 - **Gestor** (manager): also shares it.
 
 The owner confirms by e-mail, as in the sharing of a record. **Accesses**

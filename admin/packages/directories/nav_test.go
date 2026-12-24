@@ -137,8 +137,14 @@ func TestOps(t *testing.T) {
 	if err := f.acc.DeleteDir(f.ctx, bia, "books", sis.ID); err != ErrOrganize {
 		t.Errorf("another's deleted: %v", err)
 	}
-	// records: ana's b1 (in Teologia: bia reaches it) moved by bia within
+	// records: ana's b1 (in Teologia: bia, its editor, reaches it) moved by
+	// bia to another directory — who reaches it there, maybe others —: who
+	// may share it only
 	_ = f.st.Place(ka, "books", "b1", teo.ID, ana)
+	if err := f.acc.MoveRecords(f.ctx, bia, "books", "books", []string{"b1"}, sis.ID); err != ErrRecord {
+		t.Errorf("moved by who may not share it: %v", err)
+	}
+	f.grant("books", "b1", bia, "Gestor", ana)
 	if err := f.acc.MoveRecords(f.ctx, bia, "books", "books", []string{"b1"}, sis.ID); err != nil {
 		t.Fatal(err)
 	}

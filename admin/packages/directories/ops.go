@@ -139,8 +139,9 @@ func (a *Access) MoveRecords(ctx context.Context, u uuid.UUID, space, model_ str
 		}
 		if others {
 			// in another's tree: out of its directory, who organizes it
-			// only; into it from out of the tree (who reaches the directory
-			// reaches it), who may share it only
+			// only; into another directory (who reaches it reaches the
+			// record: others than the ones of where it was, maybe), who may
+			// share it only
 			cur, err := a.Store.PlaceOf(k, model_, id)
 			if err != nil {
 				return err
@@ -149,7 +150,8 @@ func (a *Access) MoveRecords(ctx context.Context, u uuid.UUID, space, model_ str
 				if _, err := a.MayOrganize(ctx, u, space, cur); err != nil {
 					return err
 				}
-			} else if dir != uuid.Nil && !unknown && !on.Allows(shared.PermShare) {
+			}
+			if dir != uuid.Nil && dir != cur && !unknown && !on.Allows(shared.PermShare) {
 				return ErrRecord
 			}
 		}
