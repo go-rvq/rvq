@@ -199,6 +199,7 @@ var (
 	ErrNotOwner        = errors.New("shared: only the owner confirms")
 	ErrNotYours        = errors.New("shared: the invite is another's")
 	ErrOwnerIsUser     = errors.New("shared: the new owner must be another user")
+	ErrOwnerChanged    = errors.New("shared: the record has another owner since it was confirmed")
 )
 
 // New is a service on the database of o, its tables made.
@@ -923,20 +924,26 @@ func (s *Service) setRole(tx *gorm.DB, a *Access, to *ShareTemplate, by string, 
 // Revoke takes the subject's access to the record away, at once.
 func (s *Service) Revoke(ctx context.Context, resource, id, subject, by string, o Origin) error {
 	return s.o.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var a Access
-		if err := tx.Preload("Role").Where("resource = ? AND record_id = ? AND subject = ?", resource, id, subject).
-			First(&a).Error; err != nil {
-			return ErrNotShared
-		}
-		if err := tx.Delete(&a).Error; err != nil {
-			return err
-		}
-		if err := s.accessChanged(tx, &a, a.Role, true); err != nil {
-			return err
-		}
-		return s.event(tx, Event{Resource: resource, RecordID: id, Subject: subject, Event: EventRevoked,
-			RoleBefore: rolePtr(a.RoleID), ActionsBefore: a.Role.Actions, By: by}, o)
+		return s.RevokeIn(tx, resource, id, subject, by, o)
 	})
+}
+
+// RevokeIn is Revoke in tx (a hook's, OnTransfer): the access, its policies
+// (OnAccess) and the event.
+func (s *Service) RevokeIn(tx *gorm.DB, resource, id, subject, by string, o Origin) error {
+	var a Access
+	if err := tx.Preload("Role").Where("resource = ? AND record_id = ? AND subject = ?", resource, id, subject).
+		First(&a).Error; err != nil {
+		return ErrNotShared
+	}
+	if err := tx.Delete(&a).Error; err != nil {
+		return err
+	}
+	if err := s.accessChanged(tx, &a, a.Role, true); err != nil {
+		return err
+	}
+	return s.event(tx, Event{Resource: resource, RecordID: id, Subject: subject, Event: EventRevoked,
+		RoleBefore: rolePtr(a.RoleID), ActionsBefore: a.Role.Actions, By: by}, o)
 }
 
 // TransferOption is an option of a new owner (TransferMode).
@@ -1067,9 +1074,14 @@ func (s *Service) mailData(ctx context.Context, req *Request, role *ShareTemplat
 		"Role":       gad.Str(""),
 		"Expires":    gad.Str(req.ExpiresAt.Format("2006-01-02 15:04 MST")),
 		"ConfirmURL": gad.Str(""),
+		"Mode":       gad.Str(""),
 	}
 	if role != nil {
 		d["Role"] = gad.Str(role.Name)
+	}
+	// the mode of a new owner, by its title: what the owner confirms
+	if req.Mode != "" {
+		d["Mode"] = gad.Str(s.modeTitle(ctx, req.Resource, req.Mode))
 	}
 	return d
 }
@@ -1185,7 +1197,7 @@ func (s *Service) confirm(ctx context.Context, cond string, arg any, by string, 
 			return s.grant(tx, r.Resource, r.RecordID, r.Subject, *r.RoleID, r.NoParentRead, r.By, o)
 		default:
 			inv := &AccessInvite{RequestID: r.ID, Kind: r.Kind, Resource: r.Resource, RecordID: r.RecordID, Subject: r.Subject,
-				RoleID: r.RoleID, NoParentRead: r.NoParentRead, Mode: r.Mode, By: r.By, State: StatePending, CreatedAt: now}
+				RoleID: r.RoleID, NoParentRead: r.NoParentRead, Mode: r.Mode, Owner: r.Owner, By: r.By, State: StatePending, CreatedAt: now}
 			if err := tx.Create(inv).Error; err != nil {
 				return err
 			}
@@ -1295,6 +1307,11 @@ func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user, by string, o Or
 	if err != nil {
 		return err
 	}
+	// an invite's: the owner who confirmed it its owner still (another
+	// since, never theirs to give)
+	if inv.ID != uuid.Nil && inv.Owner != "" && former != inv.Owner {
+		return ErrOwnerChanged
+	}
 	// the owner (and since when) only: its author and its dates never change
 	set := map[string]any{r.OwnerColumn: user}
 	if r.OwnedAtColumn != "" {
@@ -1316,6 +1333,10 @@ func (s *Service) transfer(tx *gorm.DB, inv *AccessInvite, user, by string, o Or
 	}
 	if err := s.event(tx, Event{Resource: inv.Resource, RecordID: inv.RecordID, Subject: UserSubject(user),
 		Event: EventOwnerTransferred, By: by, Note: "from " + former}, o); err != nil {
+		return err
+	}
+	// the new owners asked of it before, of the former: no more
+	if err := s.cancelTransfers(tx, inv); err != nil {
 		return err
 	}
 	// what goes with it (OnTransfer), before the role the former keeps
@@ -1352,6 +1373,27 @@ func (s *Service) Author(ctx context.Context, resource, id string) (string, erro
 		return "", nil
 	}
 	return *by[0], nil
+}
+
+// cancelTransfers expires the requests and the invites of a new owner of the
+// record of inv pending (but inv): asked of its former owner.
+func (s *Service) cancelTransfers(tx *gorm.DB, inv *AccessInvite) error {
+	now := s.o.Now()
+	set := map[string]any{"state": StateExpired, "answered_at": &now}
+	q := tx.Model(&Request{}).Where("kind = ? AND resource = ? AND record_id = ? AND state = ?",
+		RequestOwnerTransfer, inv.Resource, inv.RecordID, StatePending)
+	if inv.RequestID != uuid.Nil {
+		q = q.Where("id <> ?", inv.RequestID)
+	}
+	if err := q.Updates(set).Error; err != nil {
+		return err
+	}
+	q = tx.Model(&AccessInvite{}).Where("kind = ? AND resource = ? AND record_id = ? AND state = ?",
+		RequestOwnerTransfer, inv.Resource, inv.RecordID, StatePending)
+	if inv.ID != uuid.Nil {
+		q = q.Where("id <> ?", inv.ID)
+	}
+	return q.Updates(set).Error
 }
 
 // OwnerIn is the owner of the record of resource itself, in tx ("" none: no

@@ -494,6 +494,9 @@ func TestOwnerTransferModes(t *testing.T) {
 	if len(got) != 2 || got[1].Mode != "all" || got[1].Former != "bia" {
 		t.Fatalf("told: %+v", got)
 	}
+	if !strings.Contains(f.last().Body(), "All") {
+		t.Error("the mode not in the mail of the confirmation")
+	}
 	var now sharedtest.Pasta
 	f.db.First(&now, "id = ?", p.ID)
 	if now.OwnerID != "caio" || now.CreatedBy != "ana" || !now.CreatedAt.Equal(made.CreatedAt) || !now.OwnedAt.Equal(f.now) {
@@ -501,6 +504,37 @@ func TestOwnerTransferModes(t *testing.T) {
 	}
 	if by, _ := f.s.Author(f.ctx, "pastas", p.ID); by != "ana" {
 		t.Errorf("author %q", by)
+	}
+}
+
+// A new owner confirmed by an owner who is not one any more (another taken
+// it since): refused; a new owner's other pending asks expired.
+func TestOwnerTransferStale(t *testing.T) {
+	f := newFixture(t)
+	p := sharedtest.NewPasta(f.db, "P", "ana")
+	// ana asks bia and caio; both confirmed
+	for _, to := range []string{"bia", "caio"} {
+		if _, err := f.s.TransferOwner(f.ctx, "pastas", p.ID, to, uuid.Nil, "ana", origin); err != nil {
+			t.Fatal(err)
+		}
+		f.confirmLast()
+	}
+	f.acceptAll("bia")
+	if o, _ := f.s.Owner(f.ctx, "pastas", p.ID); o != "bia" {
+		t.Fatalf("owner %q", o)
+	}
+	if invs, _ := f.s.Invites(f.ctx, "caio"); len(invs) != 0 {
+		t.Errorf("caio's invite pending still: %d", len(invs))
+	}
+	// an invite of before, accepted anyway: refused
+	var inv shared.AccessInvite
+	f.db.Where("subject = ?", shared.UserSubject("caio")).First(&inv)
+	f.db.Model(&inv).Update("state", shared.StatePending)
+	if err := f.s.Accept(f.ctx, inv.ID, "caio", origin); !errors.Is(err, shared.ErrOwnerChanged) {
+		t.Errorf("an invite of another owner: %v", err)
+	}
+	if o, _ := f.s.Owner(f.ctx, "pastas", p.ID); o != "bia" {
+		t.Errorf("owner %q", o)
 	}
 }
 

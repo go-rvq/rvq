@@ -169,7 +169,10 @@ type AccessInvite struct {
 	// NoParentRead is the Access's, confirmed
 	NoParentRead bool `gorm:"not null;default:false"`
 	// Mode is the request's (a new owner's)
-	Mode       string `gorm:"size:32;not null;default:''"`
+	Mode string `gorm:"size:32;not null;default:''"`
+	// Owner is who confirmed it (the request's owner): a new owner's taken
+	// of them only (another owner since, refused)
+	Owner      string `gorm:"column:confirmed_owner;size:128;not null;default:''"`
 	State      string `gorm:"size:12;not null;index"`
 	CreatedAt  time.Time
 	AnsweredAt *time.Time

@@ -62,6 +62,7 @@ func newShareFixture(t *testing.T, users ...uuid.UUID) *shareFixture {
 	sh.Register(shared.Resource{Name: "books", Table: "dirs_test_books", OwnerColumn: "owner_id", ByColumn: "created_by_id"})
 	if err := shared.SeedRoles(db, uuid.Nil, "books",
 		shared.RoleSeed{Name: "Leitor", Actions: []string{"get"}},
+		shared.RoleSeed{Name: "Divulgador", Actions: []string{"get", "!share"}},
 		shared.RoleSeed{Name: "Revisor", Actions: []string{"get", "!review"}},
 		shared.RoleSeed{Name: "Editor", Actions: []string{"get", "!review", "!edit"}},
 		shared.RoleSeed{Name: "Gestor", Actions: []string{"get", "!review", "!edit", "!share"}}); err != nil {
@@ -179,11 +180,19 @@ func TestShareDirectory(t *testing.T) {
 	if got := f.reached(bia); !slices.Equal(got, []string{"b2", "b3"}) {
 		t.Errorf("placed, taken out: %v", got)
 	}
-	// another's record in it: never more than its owner (ana reads c1)
+	// another's record in it: none when its owner may not share it (ana
+	// reads c1); else never more than they have (ana reads and shares c2:
+	// bia, an editor of the directory, reads it)
 	f.grant("books", "c1", ana, "Leitor", caio)
 	_ = f.st.Place(ka, "books", "c1", teo.ID, ana)
-	if r := f.role(bia, "c1"); r != "Leitor" {
+	if r := f.role(bia, "c1"); r != "" {
 		t.Errorf("c1, ana a reader of it: %q", r)
+	}
+	f.db.Create(&book{ID: "c2", OwnerID: caio.String()})
+	f.grant("books", "c2", ana, "Divulgador", caio)
+	_ = f.st.Place(ka, "books", "c2", teo.ID, ana)
+	if r := f.role(bia, "c2"); r != "Leitor" {
+		t.Errorf("c2, ana its sharer: %q", r)
 	}
 	// an access of the record itself, stronger, decides
 	f.grant("books", "b2", bia, "Gestor", ana)

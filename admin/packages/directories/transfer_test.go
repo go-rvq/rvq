@@ -222,6 +222,11 @@ func TestTransferRecursive(t *testing.T) {
 	if n != 0 {
 		t.Errorf("bia's accesses left: %d", n)
 	}
+	var revoked int64
+	f.db.Model(&shared.Event{}).Where("resource = ? AND record_id = ? AND event = ?", Resource, sis.ID.String(), shared.EventRevoked).Count(&revoked)
+	if revoked != 1 {
+		t.Errorf("the revocation of bia's access of Sistemática in the history: %d", revoked)
+	}
 	if on, _ := f.acc.RoleOn(f.ctx, ana, sis.ID); on.Visible() {
 		t.Error("ana kept no role")
 	}
@@ -258,6 +263,14 @@ func TestAdopt(t *testing.T) {
 	}
 	if f.role(bia, "n1") != "Editor" || f.role(ana, "n1") != "owner" {
 		t.Errorf("roles: bia %q ana %q", f.role(bia, "n1"), f.role(ana, "n1"))
+	}
+	// another's record (bia an editor: c9 is caio's), never taken
+	f.db.Create(&book{ID: "c9", OwnerID: caio.String(), CreatedByID: caio.String()})
+	if err := f.acc.Adopt(f.ctx, bia, sis.ID, "books", "c9", shared.Origin{}); err != ErrNotYours {
+		t.Errorf("another's record: %v", err)
+	}
+	if f.bookOwner("c9") != caio.String() {
+		t.Error("c9 taken")
 	}
 	if err := f.acc.Adopt(f.ctx, caio, sis.ID, "books", "n2", shared.Origin{}); err != ErrOrganize {
 		t.Errorf("a reader: %v", err)

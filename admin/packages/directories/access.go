@@ -60,8 +60,7 @@ type Access struct {
 // roles — and a way (shared.Via) to the records of each model of the spaces
 // registered (Register them before).
 func (a *Access) Install() error {
-	a.Sharing.Register(shared.Resource{Name: Resource, Table: "dirs_directories", OwnerColumn: "owner_id",
-		ByColumn: "created_by_id", OwnedAtColumn: "owned_at", Parent: Resource, ParentColumn: "parent_id", TransferModes: transferModes})
+	a.Sharing.Register(resource())
 	a.Sharing.OnTransfer(Resource, a.transferred)
 	if err := shared.SeedRoles(a.Store.DB, uuid.Nil, Resource, Roles()...); err != nil {
 		return err
@@ -74,6 +73,20 @@ func (a *Access) Install() error {
 		}
 	}
 	return nil
+}
+
+// resource is the directories' in the sharing.
+func resource() shared.Resource {
+	return shared.Resource{Name: Resource, Table: "dirs_directories", OwnerColumn: "owner_id",
+		ByColumn: "created_by_id", OwnedAtColumn: "owned_at", Parent: Resource, ParentColumn: "parent_id",
+		TransferModes: transferModes,
+		Label: func(_ context.Context, db *gorm.DB, id string) string {
+			var d Directory
+			if db.Unscoped().Limit(1).Find(&d, "id = ?", id).Error != nil || d.ID == uuid.Nil {
+				return id
+			}
+			return d.Name
+		}}
 }
 
 // RoleOn is the role of the user u on the directory id (its owner, an
@@ -137,7 +150,8 @@ type via struct {
 // RolesVia: of each directory of another's tree holding the record id that
 // the user reaches, the strongest role of the model within the role of the
 // directory (as the model names it: Space.RoleOf) and the role of the
-// owner of the directory on the record (its owner: the role itself).
+// owner of the directory on the record (its owner: the role itself; one
+// who may not share it: none).
 func (v *via) RolesVia(ctx context.Context, user, id string) ([]*shared.Effective, error) {
 	db := v.a.Store.DB.WithContext(ctx)
 	var items []Item
@@ -169,7 +183,9 @@ func (v *via) RolesVia(ctx context.Context, user, id string) ([]*shared.Effectiv
 			continue
 		}
 		if !owner.Owner {
-			if !owner.Visible() {
+			// another's record: by the directory only if its owner may
+			// share it (never more than they may give)
+			if !owner.Allows(shared.PermShare) {
 				continue
 			}
 			roles, err := shared.RolesOf(db, uuid.Nil, v.model)

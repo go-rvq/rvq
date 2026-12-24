@@ -5,6 +5,9 @@ div[style="font-family:Arial,sans-serif;font-size:14px;color:#222"]
         | {= By} asks:
     p
         strong {= Kind == "owner_transfer" ? "Make " + Subject + " the owner of " + Record + "." : (Kind == "role_change" ? Subject + " gets the role " + Role + " on " + Record + "." : "Share " + Record + " with " + Subject + ", as " + Role + ".") }
+    @if Mode
+        p
+            | What goes to the new owner: {= Mode}
     p
         | Nothing changes until you, its owner, confirm it.
     p

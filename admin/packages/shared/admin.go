@@ -403,6 +403,32 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 	return nil
 }
 
+// inviteLine is the line of an invite: who asks, and of a new owner its
+// kind and mode.
+func inviteLine(m *Messages, by, kind, mode string) string {
+	line := m.InviteFrom + ": " + by
+	if kind == RequestOwnerTransfer {
+		line += " — " + m.KindName(kind)
+		if mode != "" {
+			line += " (" + mode + ")"
+		}
+	}
+	return line
+}
+
+// modeTitle is the title of the mode of a new owner of resource (the mode
+// itself when unknown).
+func (s *Service) modeTitle(ctx context.Context, resource, mode string) string {
+	if r, err := s.resource(resource); err == nil && r.TransferModes != nil {
+		for _, c := range r.TransferModes(ctx) {
+			if c.Value == mode {
+				return c.Title
+			}
+		}
+	}
+	return mode
+}
+
 // radios are the radios of the choices items (title, value).
 func radios(items []map[string]string) []h.HTMLComponent {
 	var out []h.HTMLComponent
@@ -593,6 +619,9 @@ func (s *Service) InstallConfirm(pb *presets.Builder, path string) {
 				h.Tr(h.Th(m.Role), h.Td(h.Text(role))),
 				h.Tr(h.Th(m.RequestedBy), h.Td(h.Text(s.o.Users.Name(c, req.By)))),
 				h.Tr(h.Th(m.Event), h.Td(h.Text(m.KindName(req.Kind)+" — "+m.StateName(req.State)))),
+				// a new owner's mode: what the owner confirms goes
+				h.If(req.Mode != "", h.Tr(h.Th(m.TransferMode), h.Td(h.Text(s.modeTitle(c, req.Resource, req.Mode))).
+					Attr("data-shared-transfer-mode", req.Mode))),
 			)).Density(v.DensityCompact)
 			var buttons h.HTMLComponent
 			if req.State == StatePending {
@@ -645,7 +674,7 @@ func (s *Service) InstallInvites(pb *presets.Builder) {
 			id := inv.ID.String()
 			items = append(items, v.VListItem(
 				v.VListItemTitle(h.Text(label)),
-				v.VListItemSubtitle(h.Text(m.InviteFrom+": "+s.o.Users.Name(c, inv.By))),
+				v.VListItemSubtitle(h.Text(inviteLine(m, s.o.Users.Name(c, inv.By), inv.Kind, s.modeTitle(c, inv.Resource, inv.Mode)))),
 				web.Slot(
 					v.VBtn(m.AcceptInvite).Size(v.SizeSmall).Color("primary").Variant(v.VariantTonal).Class("mr-1").
 						Attr("@click", web.Plaid().EventFunc(evAccept).Query("id", id).Go()),

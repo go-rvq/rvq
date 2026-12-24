@@ -38,6 +38,9 @@ const (
 // ErrOrganize is a user who may not organize the directory.
 var ErrOrganize = errors.New("directories: the user may not organize the directory")
 
+// ErrNotYours is a record adopted that is not of the user who made it.
+var ErrNotYours = errors.New("directories: the record is not the user's")
+
 // transferModes are the modes of a new owner of a directory (the first the
 // default).
 func transferModes(ctx context.Context) []shared.Choice {
@@ -129,9 +132,15 @@ func (a *Access) transferred(tx *gorm.DB, t shared.Transfer) error {
 	}
 	// the subdirectories are the new owner's (its owner column above): an
 	// access of theirs, no more; the records the former owned, theirs
-	if err := tx.Where("resource = ? AND record_id IN ? AND subject = ?", Resource, ids[1:], shared.UserSubject(t.Owner)).
-		Delete(&shared.Access{}).Error; err != nil {
+	var mine []string
+	if err := tx.Model(&shared.Access{}).Where("resource = ? AND record_id IN ? AND subject = ?", Resource, ids[1:],
+		shared.UserSubject(t.Owner)).Pluck("record_id", &mine).Error; err != nil {
 		return err
+	}
+	for _, sub := range mine {
+		if err := a.Sharing.RevokeIn(tx, Resource, sub, shared.UserSubject(t.Owner), t.By, t.Origin); err != nil {
+			return err
+		}
 	}
 	for _, it := range items {
 		if it.Model == LinkModel {
@@ -173,6 +182,10 @@ func (a *Access) Adopt(ctx context.Context, by, dir uuid.UUID, model_, recordID 
 			return ErrOrganize
 		}
 	}
+	// made by them (its author, when known)
+	if author, err := a.Sharing.Author(ctx, model_, recordID); err != nil || (author != "" && author != by.String()) {
+		return ErrNotYours
+	}
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := (&Store{DB: tx}).place(k, model_, recordID, dir, by); err != nil {
 			return err
@@ -180,6 +193,10 @@ func (a *Access) Adopt(ctx context.Context, by, dir uuid.UUID, model_, recordID 
 		owner, err := a.Sharing.OwnerIn(tx, model_, recordID)
 		if err != nil || owner == d.OwnerID.String() {
 			return err
+		}
+		// the user's own (made by them): another's record never taken
+		if owner != by.String() {
+			return ErrNotYours
 		}
 		return a.Sharing.TransferIn(tx, model_, recordID, d.OwnerID.String(), nil, by.String(), o)
 	})
