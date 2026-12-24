@@ -61,6 +61,12 @@ Always run native Go tooling to verify compliance and correctness:
 
 - **Full gate (use this)**: `make check`
 - **Run all tests**: `go test ./...` (inclui pacotes quebrados de longa data)
+- **Tests against PostgreSQL**: a test opens its database by `x/dbtest`
+  (`dbtest.Open(t)`: PostgreSQL when `RVQ_TEST_DB` is set, else SQLite;
+  `dbtest.Postgres(t)`: PostgreSQL or skipped) — each test a schema of its own,
+  dropped after. `make check RVQ_TEST_DB="user=… dbname=… host=… port=…
+  sslmode=disable"` runs the gate on PostgreSQL. See `developer.md` ("Tests
+  against PostgreSQL").
 - **Run benchmarks**: `go test -bench=. ./...`
 - **Code formatting**: `go fmt ./...`
 - **Static analysis / Linting**: `go vet ./...` (or golangci-lint if configured)

@@ -17,6 +17,9 @@ GO_TEST_PKGS := \
 	./x/i18n \
 	./x/perm \
 	./x/login \
+	./x/dbtest \
+	./x/memlimit \
+	./x/mediaguard/... \
 	./admin/login \
 	./admin/utils/uuidkey \
 	./admin/l10n \
@@ -79,6 +82,12 @@ check-fmt:
 	@echo "== gofmt =="
 	@out=$$(gofmt -s -l admin cmd web thirdpart x js/api 2>/dev/null); \
 	if [ -n "$$out" ]; then echo "arquivos não formatados:"; echo "$$out"; exit 1; fi
+
+# RVQ_TEST_DB: the params of a PostgreSQL (key=value) for the tests that open
+# their database by x/dbtest — each a schema of its own, dropped after —;
+# empty, those run on SQLite (dbtest.Open) or are skipped (dbtest.Postgres).
+# make check RVQ_TEST_DB="user=… dbname=… host=… port=… sslmode=disable".
+export RVQ_TEST_DB
 
 check-go:
 	@echo "== go build =="

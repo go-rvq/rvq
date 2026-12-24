@@ -155,6 +155,48 @@ matches nothing — ask `IS NULL` for none.
 Primary keys that are a `uuid.UUID` today stay so; a new model may use
 `model.UUID` for its key too.
 
+## Tests against PostgreSQL
+
+The applications run on PostgreSQL; SQLite in memory is what most tests use,
+because it needs nothing. When what is tested depends on the database — a type
+(`uuid`, `jsonb`, arrays), a constraint, a function, SQL that SQLite reads
+differently — test it against PostgreSQL too, with `x/dbtest`:
+
+```go
+func testStore(t *testing.T) *Store {
+	db := dbtest.Open(t) // PostgreSQL when RVQ_TEST_DB is set, else SQLite
+	if err := AutoMigrate(db); err != nil {
+		t.Fatal(err)
+	}
+	return &Store{DB: db}
+}
+```
+
+| Call | The database |
+|---|---|
+| `dbtest.Open(t)` | PostgreSQL when `RVQ_TEST_DB` is set, else SQLite in memory — for code that is the same in both |
+| `dbtest.Postgres(t)` | PostgreSQL, the test skipped when `RVQ_TEST_DB` is not set — for what only PostgreSQL has |
+| `dbtest.SQLite(t)` | SQLite in memory, always |
+| `dbtest.IsPostgres(db)` | whether a test runs on PostgreSQL (a check of its own) |
+
+`RVQ_TEST_DB` holds the params of a PostgreSQL (a DSN of `key=value`):
+
+```sh
+RVQ_TEST_DB="user=rvq password=rvq dbname=rvq_test host=127.0.0.1 port=5432 sslmode=disable" \
+	go test ./admin/packages/directories/
+make check RVQ_TEST_DB="…"   # the whole gate, the tests of dbtest.Open on PostgreSQL
+```
+
+**Each test gets a schema of its own** (`dbtest_<random>`), made when it
+starts and dropped with everything in it when it ends. Tests in parallel, and
+packages run at once, never see each other's rows; nothing is left in the
+database, which can be any you have (the test database of an application, a
+container of your own).
+
+**Never** open a PostgreSQL of your own in a test (`gorm.Open(postgres.Open(…))`
+with a database of fixed tables): the rows of one test would be another's, a
+run interrupted would leave them, and the next run would fail on them.
+
 ## Checklist for a new package
 
 - [ ] Every `TableName()` starts with the package prefix.
@@ -166,4 +208,6 @@ Primary keys that are a `uuid.UUID` today stay so; a new model may use
 - [ ] `AutoMigrate` runs behind a `renameLegacy` for anything you renamed.
 - [ ] The i18n module ships `Messages_en_US` and `Messages_pt_BR`, both
       registered (see the [README](README.md) conventions).
+- [ ] Its tests open their database by `x/dbtest` (`Open`, `Postgres`), never a
+      PostgreSQL of fixed tables; run once with `RVQ_TEST_DB` set.
 - [ ] `make check` passes.
