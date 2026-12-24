@@ -98,6 +98,12 @@ func (lcb *ListingComponentBuilder) GetTableComponents(ctx *web.EventContext) (
 	if aggs := lcb.b.aggregatesComponent(ctx, sr.Aggregates); aggs != nil && sr.TotalCount > 0 {
 		dataTable = h.Components(aggs, dataTable)
 	}
+	// what the listing puts above it (AboveList), the first on top
+	for i := len(lcb.b.aboveList) - 1; i >= 0; i-- {
+		if c := lcb.b.aboveList[i](ctx, &sr); c != nil {
+			dataTable = h.Components(c, dataTable)
+		}
+	}
 	return
 }
 
@@ -508,11 +514,26 @@ func (b *ListingBuilder) columns(ctx *web.EventContext, fields []*FieldBuilder) 
 			// with its own (a trailing one a layout left out) keeps it
 			f = b.GetFieldOrDefault(f.name)
 		}
+		cell := b.cellComponentFunc(f)
+		// the first column: the record's icon at its start (RowIcon)
+		if len(cols) == 0 && b.rowIcon != nil {
+			inner := cell
+			cell = func(obj interface{}, fieldName string, ctx *web.EventContext) h.HTMLComponent {
+				c := inner(obj, fieldName, ctx)
+				if icon := b.rowIcon(ctx, obj); icon != "" {
+					if td, ok := c.(*h.HTMLTagBuilder); ok {
+						td.PrependChildren(VIcon(icon).Size(SizeSmall).Class("me-2 text-medium-emphasis").
+							Attr("data-listing-row-icon", icon))
+					}
+				}
+				return c
+			}
+		}
 		cols = append(cols, &ListingColumn{
 			Name:  f.name,
 			Label: fctx.Label,
 			Field: f,
-			cell:  b.cellComponentFunc(f),
+			cell:  cell,
 			ctx:   ctx,
 		})
 	}

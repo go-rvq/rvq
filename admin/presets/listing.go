@@ -25,7 +25,12 @@ type ListingBuilder struct {
 	mb *ModelBuilder
 	// newFromKeyword: the field the New opened from the listing takes the
 	// text searched (NewFromKeyword)
-	newFromKeyword     string
+	newFromKeyword string
+	// rowIcon: the icon of a record in the first column of the table
+	// (RowIcon)
+	rowIcon func(ctx *web.EventContext, obj any) string
+	// aboveList: what goes above the list, in its portal (AboveList)
+	aboveList          []func(ctx *web.EventContext, sr *SearchResult) h.HTMLComponent
 	bulkActions        []*BulkActionBuilder
 	footerActions      []*FooterActionBuilder
 	actions            []*ActionBuilder
@@ -165,6 +170,15 @@ func (mb *ModelBuilder) Listing(vs ...any) (r *ListingBuilder) {
 	return r
 }
 
+// AboveList adds f, what goes above the list — of every view, beside the
+// totals and the switcher of the views, above them —: in the portal of the
+// list, a reload of it draws it again (a navigator of folders: its level of
+// the records). nil from f: nothing.
+func (b *ListingBuilder) AboveList(f func(ctx *web.EventContext, sr *SearchResult) h.HTMLComponent) *ListingBuilder {
+	b.aboveList = append(b.aboveList, f)
+	return b
+}
+
 func (b *ListingBuilder) ModelBuilder() *ModelBuilder {
 	return b.mb
 }
@@ -198,6 +212,18 @@ func (b *ListingBuilder) RowWrapperFunc(rwf vx.RowWrapperFunc) (r *ListingBuilde
 	b.rowWrapperFunc = rwf
 	return b
 }
+
+// RowIcon is the icon of a record at the start of the first column of the
+// table (an icon name, as "mdi-file"; "" none): what it is, beside other
+// things the listing shows (the folders of a navigator above it).
+func (b *ListingBuilder) RowIcon(f func(ctx *web.EventContext, obj any) string) *ListingBuilder {
+	b.rowIcon = f
+	return b
+}
+
+// GetRowWrapperFunc is the RowWrapperFunc set (nil none): to wrap it, as a
+// package that adds its attributes to the rows of another's listing.
+func (b *ListingBuilder) GetRowWrapperFunc() vx.RowWrapperFunc { return b.rowWrapperFunc }
 
 func (b *ListingBuilder) DisablePagination(v bool) (r *ListingBuilder) {
 	b.disablePagination = v

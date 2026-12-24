@@ -22,4 +22,13 @@
 // shared) goes to their tree alone or with all in it; a record made in a
 // directory (Access.Adopt) is of its owner, who made it its author: an
 // author and when it was made never change, an owner does (transfer.go).
+//
+// The screens (admin.go): Access.Navigator puts the navigator above the
+// listing of a model of a space — the way to the directory of the query
+// (ParamDir), its directories, then its records; the dialogs, Move to… on a
+// row and on the records marked, the dragging —; Access.Admin, the model of
+// the directories out of the menu, the dialogs of their sharing. The levels
+// and what a user may do there, apart from the screens: nav.go, ops.go. The
+// guide of the users: user_docs (Under: the application hangs it under the
+// model of the listing).
 package directories
