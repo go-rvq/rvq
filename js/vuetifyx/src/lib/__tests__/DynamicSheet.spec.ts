@@ -21,10 +21,10 @@ const columns = [
   {name: 'qtd'}
 ]
 
-async function mount(value = '') {
+async function mount(value = '', header: any = null) {
   const got: string[] = []
   const w = vmount(DynamicSheet, {
-    props: {modelValue: value, columns, 'onUpdate:modelValue': (v: string) => got.push(v)} as any,
+    props: {modelValue: value, columns, header, 'onUpdate:modelValue': (v: string) => got.push(v)} as any,
     global: {plugins: [vuetify], components: {VxTreeDraggable: TreeDraggable}}
   })
   await nextTick()

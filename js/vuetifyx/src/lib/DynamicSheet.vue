@@ -59,14 +59,14 @@
         <table>
           <thead>
             <tr>
-              <th v-for="n in shown" :key="n">{{ labelOf(n) }}</th>
+              <th v-for="n in shown" :key="n">{{ shownLabel(n) }}</th>
               <th />
             </tr>
           </thead>
           <tbody>
             <tr v-for="(r, i) in state[side]" :key="side + i">
               <td v-for="(n, j) in shown" :key="n">
-                <input v-model="r[j]" class="vx-dynamic-sheet__in" :aria-label="labelOf(n)" @change="changed" />
+                <input v-model="r[j]" class="vx-dynamic-sheet__in" :aria-label="shownLabel(n)" @change="changed" />
               </td>
               <td><v-btn icon="mdi-delete-outline" size="x-small" variant="text" :title="L.remove" @click="removeRow(side, i)" /></td>
             </tr>
@@ -186,7 +186,8 @@ const toNode = (i: TreeItem): Node => {
 // the header shown when the overrides tell none: the export's, then the
 // calculated columns
 const defaultHeader = (): Node[] => {
-  const out: Node[] = props.header.length ? JSON.parse(JSON.stringify(props.header)) : props.columns.map((c) => ({column: c.name}))
+  // (null from the host: none)
+  const out: Node[] = props.header?.length ? JSON.parse(JSON.stringify(props.header)) : (props.columns || []).map((c) => ({column: c.name}))
   for (const c of state.computed) if (c.name) out.push({column: c.name})
   return out
 }
@@ -232,12 +233,18 @@ const shown = computed(() => leavesOf(tree.value))
 
 const byName = computed(() => {
   const m: Record<string, Column> = {}
-  for (const c of props.columns) m[c.name] = c
+  for (const c of props.columns || []) m[c.name] = c
   for (const c of state.computed) if (c.name) m[c.name] = {name: c.name, title: c.title, hint: c.hint}
   return m
 })
 const labelOf = (n: string) => byName.value[n]?.title || n
 const hintOf = (n: string) => byName.value[n]?.hint || ''
+// shownLabel: a column's title as the header shows it (the tree's, else its own)
+const shownLabel = (n: string) => {
+  const find = (list: TreeItem[]): string =>
+    list.reduce((t, x) => t || (x.leaf ? (x.column === n ? x.title : '') : find(x.children)), '')
+  return find(tree.value) || labelOf(n)
+}
 const missing = (n?: string) => !!n && !byName.value[n]
 const unused = computed(() => Object.values(byName.value).filter((c) => !shown.value.includes(c.name)))
 
