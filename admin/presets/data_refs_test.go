@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -100,5 +101,42 @@ func TestDataEvents(t *testing.T) {
 	if !strings.Contains(out, `<div class="mdkit-data mdkit-data-sheet mdkit-data-l" data-data-ref="sheet:pub:pop"><table>`) ||
 		strings.Contains(out, markup.DataRefClass) {
 		t.Fatalf("expanded: %s", out)
+	}
+}
+
+// makerProvider makes Sheets of tables: the scope pub only.
+type makerProvider struct {
+	testDataProvider
+	got string
+}
+
+func (p *makerProvider) SheetFromTable(ctx *web.EventContext, dctx, scope, name, title, table string) (*DataItem, error) {
+	if scope != "pub" {
+		return nil, errors.New("not here")
+	}
+	p.got = table
+	return &DataItem{Kind: markup.DataSheet, Ref: scope + ":" + name, Title: title}, nil
+}
+
+// A table made a Sheet (Markdown: the table builder's), the item made or
+// why not; a provider that makes none, said.
+func TestDataSheetFromTable(t *testing.T) {
+	b := &Builder{}
+	b.DataProvider(&testDataProvider{})
+	res, _ := b.dataSheetFromTable(dataEventCtx(url.Values{"scope": {"pub"}, "name": {"x"}, "table": {"| a |\n|---|\n| 1 |"}}))
+	if res.Data.(map[string]any)["error"] == nil {
+		t.Fatal("no maker: made")
+	}
+	p := &makerProvider{}
+	b.DataProvider(p)
+	res, _ = b.dataSheetFromTable(dataEventCtx(url.Values{"scope": {"pub"}, "name": {" vendas "}, "title": {"Vendas"},
+		"table": {"| Mês |\n|---|\n| Jan |"}}))
+	it, _ := res.Data.(map[string]any)["item"].(*DataItem)
+	if it == nil || it.Ref != "pub:vendas" || !strings.Contains(p.got, "| Mês |") {
+		t.Fatalf("made: %#v, table %q", res.Data, p.got)
+	}
+	res, _ = b.dataSheetFromTable(dataEventCtx(url.Values{"scope": {"global"}, "name": {"x"}, "table": {"| a |"}}))
+	if res.Data.(map[string]any)["error"] != "not here" {
+		t.Fatalf("refused: %#v", res.Data)
 	}
 }

@@ -26,6 +26,9 @@ const (
 	DataSearchEvent = "presets_DataSearch"
 	DataItemsEvent  = "presets_DataItems"
 	DataDrawEvent   = "presets_DataDraw"
+	// DataSheetFromTableEvent makes a table of a text a Sheet of a scope
+	// (DataSheetMaker): "Transformar em Sheet"
+	DataSheetFromTableEvent = "presets_DataSheetFromTable"
 )
 
 // dataRefsMax is how many references an event answers.
@@ -85,6 +88,42 @@ type DataProvider interface {
 	// Draw is r drawn: the HTML of the Sheet, the SVG of the chart, or a
 	// notice — safe (the cells escaped, the SVG the renderer's).
 	Draw(ctx *web.EventContext, dctx string, r markup.DataRef) string
+}
+
+// DataSheetMaker is a provider that makes Sheets of the tables of the texts
+// ("Transformar em Sheet"): in the context dctx, of the scope, its name and
+// title, of the table (Markdown: the table builder's, its formulas and
+// values) — for the request's user, who may make one there —; the item
+// made, or why not (an error said to the user).
+type DataSheetMaker interface {
+	SheetFromTable(ctx *web.EventContext, dctx, scope, name, title, table string) (*DataItem, error)
+}
+
+// dataTableMax is the most bytes of a table made a Sheet.
+const dataTableMax = 1 << 20
+
+// dataSheetFromTable is DataSheetFromTableEvent: the table posted (table:
+// Markdown, the table builder's — the rich text's made so by the editor)
+// made a Sheet of the scope (scope, name, title): {item} or {error}.
+func (b *Builder) dataSheetFromTable(ctx *web.EventContext) (r web.EventResponse, err error) {
+	mk, ok := b.dataProvider.(DataSheetMaker)
+	if !ok {
+		r.Data = map[string]any{"error": "no Sheets here"}
+		return
+	}
+	table := ctx.R.FormValue("table")
+	if len(table) > dataTableMax {
+		r.Data = map[string]any{"error": "the table is too large"}
+		return
+	}
+	it, err := mk.SheetFromTable(ctx, ctx.R.FormValue("context"), ctx.R.FormValue("scope"),
+		strings.TrimSpace(ctx.R.FormValue("name")), strings.TrimSpace(ctx.R.FormValue("title")), table)
+	if err != nil {
+		r.Data = map[string]any{"error": err.Error()}
+		return r, nil
+	}
+	r.Data = map[string]any{"item": it}
+	return
 }
 
 // DataProvider sets the provider of the data of the texts (nil: none, the
@@ -218,5 +257,6 @@ func (b *Builder) dataMeta(prefix string) string {
 	e := stdhtml.EscapeString
 	return `<meta name="mdkit-data" content="` + e(prefix+"?__execute_event__="+DataItemsEvent) +
 		`" data-search="` + e(prefix+"?__execute_event__="+DataSearchEvent) +
-		`" data-draw="` + e(prefix+"?__execute_event__="+DataDrawEvent) + `">`
+		`" data-draw="` + e(prefix+"?__execute_event__="+DataDrawEvent) +
+		`" data-make="` + e(prefix+"?__execute_event__="+DataSheetFromTableEvent) + `">`
 }

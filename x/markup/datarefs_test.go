@@ -11,12 +11,12 @@ import (
 // rich text's block kept (never another attribute); made Markdown again,
 // its line; drawn in its place by the host (ExpandDataRefs).
 func TestDataRefs(t *testing.T) {
-	md := "Antes\n\n[[data:sheet:pub:populacao]]\n\n[[data:chart:global:inflacao-anual caption=\"Inflação anual\" size=m columns=ano,ipca max-rows=12 bad=x]]\n\n" +
+	md := "Antes\n\n[[data:sheet:pub:populacao]]\n\n[[data:chart:global:inflacao-anual caption=\"Inflação anual\" size=m columns=ano,variação max-rows=12 bad=x]]\n\n" +
 		"```\n[[data:sheet:pub:in-code]]\n```\n\nveja [[data:sheet:pub:inline]] aqui\n\n[[data:table:pub:x]]\n\n[[data:sheet:Pub:x]]\n"
 	got := Render(Markdown, md)
 	for _, want := range []string{
 		`<div class="mdkit-data-ref" data-kind="sheet" data-ref="pub:populacao">sheet:pub:populacao</div>`,
-		`data-kind="chart" data-ref="global:inflacao-anual" data-caption="Inflação anual" data-columns="ano,ipca" data-max-rows="12" data-size="m"`,
+		`data-kind="chart" data-ref="global:inflacao-anual" data-caption="Inflação anual" data-columns="ano,variação" data-max-rows="12" data-size="m"`,
 		"[[data:sheet:pub:in-code]]", "veja [[data:sheet:pub:inline]] aqui", "[[data:table:pub:x]]", "[[data:sheet:Pub:x]]",
 	} {
 		if !strings.Contains(got, want) {
@@ -41,7 +41,7 @@ func TestDataRefs(t *testing.T) {
 		t.Fatalf("refs: %+v", refs)
 	}
 	if back := HTMLToMarkdown(got); !strings.Contains(back, "[[data:sheet:pub:populacao]]\n") ||
-		!strings.Contains(back, `[[data:chart:global:inflacao-anual caption="Inflação anual" columns=ano,ipca max-rows=12 size=m]]`) {
+		!strings.Contains(back, `[[data:chart:global:inflacao-anual caption="Inflação anual" columns=ano,variação max-rows=12 size=m]]`) {
 		t.Errorf("to Markdown: %q", back)
 	}
 	drawn := ExpandDataRefs(got, func(r DataRef) string { return "<figure>" + r.Kind + ":" + r.Name + "</figure>" })

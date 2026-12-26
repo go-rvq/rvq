@@ -22,6 +22,7 @@ declare module '@rvq/mdkit' {
   export const LinkCard: any
   // the data of a text (go-rvq/rvq#38)
   export const DataRef: any
+  export function dataTableAt(editor: any): { from: number, to: number, html: string, markdown: string } | null
   export const DataPicker: any
   export const DataPickerForm: any
   export const DataPickerPanel: any

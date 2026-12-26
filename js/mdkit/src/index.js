@@ -30,8 +30,8 @@ export { linkCards, watchLinkCards, metaResolver, drawCard, safeHref, cardClass,
 export { LinkCard } from './link-card-tiptap.js'
 // the data of a text (go-rvq/rvq#38): its Sheets and charts, the
 // application's models referred to
-export { dataRefs, watchDataRefs, dataMeta, dataRef, dataRefOf, dataLine, parseDataLine, dataContext, drawDataCard, searchData, forgetData, dataRefClass } from './data-refs.js'
-export { DataRef } from './data-ref-tiptap.js'
+export { dataRefs, watchDataRefs, dataMeta, dataRef, dataRefOf, dataLine, parseDataLine, dataContext, drawDataCard, searchData, sheetFromTable, forgetData, dataRefClass } from './data-refs.js'
+export { DataRef, dataTableAt } from './data-ref-tiptap.js'
 export { default as DataPicker, DataPickerForm, DataPickerPanel } from './data-picker.js'
 // the formulas and diagrams of a text (KaTeX, Mermaid)
 export { watchBlocks, drawBlocks, vendorOf, load as loadVendor } from './blocks.js'

@@ -6,6 +6,8 @@
 // thumbnail: asked of the server, in the context of the editor), with a bin
 // that takes it out; read only, its drawing.
 import { Node } from '@tiptap/core'
+import { DOMSerializer } from '@tiptap/pm/model'
+import { fromHTML, toMarkdown } from './table-model.js'
 import { dataAttrs, dataContext, dataDrawings, dataItems, dataMeta, dataRef, dataRefClass, dataRefOf, drawDataCard } from './data-refs.js'
 
 // style is the look of a reference in an editor, once for the page.
@@ -18,8 +20,32 @@ function style() {
     '.mdkit-data-edit.ProseMirror-selectednode .mdkit-data-card{outline:2px solid #3b82f6}' +
     '.mdkit-data-bin{position:absolute;top:.35rem;left:min(40rem,100%);transform:translateX(-2.1rem);width:1.7rem;height:1.7rem;border:0;' +
     'border-radius:50%;background:rgba(255,255,255,.9);color:#b91c1c;cursor:pointer;font-size:1rem;line-height:1.7rem;box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
-    '.mdkit-data-bin:hover{background:#fee2e2}'
+    '.mdkit-data-bin:hover{background:#fee2e2}' +
+    '.mdkit-data-gear{position:absolute;top:.35rem;left:min(40rem,100%);transform:translateX(-4rem);width:1.7rem;height:1.7rem;border:0;' +
+    'border-radius:50%;background:rgba(255,255,255,.9);color:#374151;cursor:pointer;font-size:1rem;line-height:1.7rem;box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
+    '.mdkit-data-opts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end;max-width:40rem;margin-top:.4rem;padding:.5rem;border:1px solid rgba(128,128,128,.35);border-radius:8px;font-size:.85em}' +
+    '.mdkit-data-opts label{display:flex;flex-direction:column;gap:.15rem}' +
+    '.mdkit-data-opts input,.mdkit-data-opts select{border:1px solid rgba(128,128,128,.5);border-radius:4px;padding:.15rem .35rem;font:inherit;color:inherit;background:transparent}' +
+    '.mdkit-data-opts button{border:0;border-radius:4px;padding:.3rem .7rem;background:#2563eb;color:#fff;cursor:pointer}'
   document.head.append(st)
+}
+
+// dataTableAt is the table around the cursor of the editor (tiptap), to be
+// made a Sheet: {from, to, html, markdown — the table builder's: its
+// formulas, its values, its options —}; null, none.
+export function dataTableAt(editor) {
+  const { $from } = editor.state.selection
+  for (let d = $from.depth; d > 0; d--) {
+    const node = $from.node(d)
+    if (node.type.name === 'table') {
+      const from = $from.before(d)
+      const div = document.createElement('div')
+      div.append(DOMSerializer.fromSchema(editor.schema).serializeNode(node))
+      const t = fromHTML(div.innerHTML)
+      return { from, to: from + node.nodeSize, html: div.innerHTML, markdown: t ? toMarkdown(t) : '' }
+    }
+  }
+  return null
 }
 
 // refOf is the reference of the attributes of a node.
@@ -74,6 +100,13 @@ export const DataRef = Node.create({
         const { selection } = state
         return selection.node ? commands.insertContentAt(selection.to, node) : commands.insertContent(node)
       },
+      // replaceWithDataRef puts the reference r in place of from…to (a table
+      // made a Sheet)
+      replaceWithDataRef: (r, from, to) => ({ commands }) => {
+        const attrs = dataRef(r)
+        if (!attrs) return false
+        return commands.insertContentAt({ from, to }, { type: this.name, attrs })
+      },
     }
   },
 
@@ -110,6 +143,66 @@ export const DataRef = Node.create({
           }
         })
       }
+      if (editor.isEditable && r) {
+        // its options (caption, columns, rows, size): a form under the card,
+        // applied to the node
+        const gear = document.createElement('button')
+        gear.type = 'button'
+        gear.className = 'mdkit-data-gear'
+        gear.title = words.options || 'Options'
+        gear.setAttribute('data-data-options', '')
+        gear.textContent = '⚙'
+        gear.addEventListener('mousedown', (e) => e.preventDefault())
+        gear.addEventListener('click', () => {
+          const open = dom.querySelector('.mdkit-data-opts')
+          if (open) return open.remove()
+          const form = document.createElement('div')
+          form.className = 'mdkit-data-opts'
+          form.setAttribute('data-data-options-form', '')
+          const field = (name, label, value, attrs = {}) => {
+            const l = document.createElement('label')
+            l.append(label)
+            const i = document.createElement('input')
+            i.name = name
+            i.value = value
+            for (const [k, v] of Object.entries(attrs)) i.setAttribute(k, v)
+            l.append(i)
+            form.append(l)
+            return i
+          }
+          const caption = field('caption', words.caption || 'Caption', r.caption, { size: 24 })
+          const columns = field('columns', words.columns || 'Columns', r.columns, { size: 16, placeholder: 'A,B' })
+          const rows = field('maxRows', words.maxRows || 'Rows', r.maxRows || '', { type: 'number', min: 1, style: 'width:5rem' })
+          const sl = document.createElement('label')
+          sl.append(words.size || 'Size')
+          const size = document.createElement('select')
+          for (const [v, t] of [['', '—'], ['s', 'S'], ['m', 'M'], ['l', 'L']]) {
+            const o = document.createElement('option')
+            o.value = v
+            o.textContent = t
+            o.selected = v === r.size
+            size.append(o)
+          }
+          sl.append(size)
+          form.append(sl)
+          const apply = document.createElement('button')
+          apply.type = 'button'
+          apply.textContent = words.apply || 'Apply'
+          apply.addEventListener('click', () => {
+            const pos = getPos()
+            const next = dataRef({ kind: r.kind, ref: r.ref, caption: caption.value, columns: columns.value.replace(/\s*,\s*/g, ','),
+              maxRows: rows.value, size: size.value })
+            if (typeof pos === 'number' && next) {
+              editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, next))
+              editor.commands.focus()
+            }
+          })
+          form.append(apply)
+          dom.append(form)
+          caption.focus()
+        })
+        dom.append(gear)
+      }
       if (editor.isEditable) {
         const bin = document.createElement('button')
         bin.type = 'button'
@@ -128,7 +221,8 @@ export const DataRef = Node.create({
         dom,
         // the card drawn in it is not the editor's
         ignoreMutation: () => true,
-        stopEvent: (e) => !!(e.target && e.target.closest && e.target.closest('.mdkit-data-bin')),
+        // its buttons and its form are not the editor's
+        stopEvent: (e) => !!(e.target && e.target.closest && e.target.closest('.mdkit-data-bin, .mdkit-data-gear, .mdkit-data-opts')),
       }
     }
   },

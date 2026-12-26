@@ -678,6 +678,28 @@ export interface VxMessages {
   mdkitDataCancel: string
   /** Editors of a text (mdkit), data: remove. */
   mdkitDataRemove: string
+  /** Editors of a text (mdkit), data: make. */
+  mdkitDataMake: string
+  /** Editors of a text (mdkit), data: scope. */
+  mdkitDataScope: string
+  /** Editors of a text (mdkit), data: name. */
+  mdkitDataName: string
+  /** Editors of a text (mdkit), data: caption. */
+  mdkitDataCaption: string
+  /** Editors of a text (mdkit), data: makeGo. */
+  mdkitDataMakeGo: string
+  /** Editors of a text (mdkit), data: makeHint. */
+  mdkitDataMakeHint: string
+  /** Editors of a text (mdkit), data: options. */
+  mdkitDataOptions: string
+  /** Editors of a text (mdkit), data: columns. */
+  mdkitDataColumns: string
+  /** Editors of a text (mdkit), data: maxRows. */
+  mdkitDataMaxRows: string
+  /** Editors of a text (mdkit), data: size. */
+  mdkitDataSize: string
+  /** Editors of a text (mdkit), data: apply. */
+  mdkitDataApply: string
   /** Editors of a text (mdkit), card: button. */
   mdkitCardButton: string
   /** Editors of a text (mdkit), card: title. */

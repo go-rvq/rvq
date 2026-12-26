@@ -22,7 +22,7 @@ export const dataKinds = ['sheet', 'chart']
 
 const scopeRe = /^[a-z][a-z0-9_-]{0,39}$/
 const nameRe = /^[a-z][a-z0-9_-]{0,99}$/
-const colsRe = /^[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*$/
+const colsRe = /^[\p{L}_][\p{L}\p{N}_]*(,[\p{L}_][\p{L}\p{N}_]*)*$/u
 
 // lineRe is a line of a reference in Markdown (x/markup's dataLineRe)
 const lineRe = /^[ ]{0,3}\[\[data:(sheet|chart):([a-z][a-z0-9_-]{0,39}):([a-z][a-z0-9_-]{0,99})((?:\s+[a-z-]+(?:=(?:"[^"\n]*"|[^\s"\]]+))?)*)\s*\]\][ \t]*$/
@@ -102,7 +102,8 @@ export function dataMeta(doc = (typeof document !== 'undefined' ? document : nul
   const meta = doc && doc.querySelector('meta[name="mdkit-data"]')
   const items = meta && meta.getAttribute('content')
   if (!items) return null
-  return { items, search: meta.getAttribute('data-search') || '', draw: meta.getAttribute('data-draw') || '' }
+  return { items, search: meta.getAttribute('data-search') || '', draw: meta.getAttribute('data-draw') || '',
+    make: meta.getAttribute('data-make') || '' }
 }
 
 // post is the answer of url to a POST of params ({k: v | [v]}): its data;
@@ -123,6 +124,15 @@ export async function searchData(ctx, q, kind = '', meta = dataMeta()) {
   if (!meta || !meta.search) return none
   const out = await post(meta.search, { context: ctx, q: q || '', kind: kind || '' }).catch(() => null)
   return out && Array.isArray(out.items) ? { scopes: out.scopes || [], items: out.items } : none
+}
+
+// sheetFromTable makes a table of a text a Sheet ("Transformar em Sheet"):
+// of the scope, its name and title, the table (Markdown: the table
+// builder's): {item} made, or {error}.
+export async function sheetFromTable(ctx, { scope, name, title, table }, meta = dataMeta()) {
+  if (!meta || !meta.make) return { error: 'no Sheets here' }
+  const out = await post(meta.make, { context: ctx, scope, name, title: title || '', table }).catch(() => null)
+  return out || { error: 'not made' }
 }
 
 // dataItems are the cards of refs (references) of the context ctx, by

@@ -51,8 +51,9 @@ var (
 	dataOptRe = regexp.MustCompile(`([a-z-]+)(?:=(?:"([^"\n]*)"|([^\s"\]]+)))?`)
 	// dataRefRe is the reference of a block: <scope>:<name>
 	dataRefRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}:[a-z][a-z0-9_-]{0,99}$`)
-	// dataColsRe are the columns of a block: names of a Sheet's columns
-	dataColsRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*$`)
+	// dataColsRe are the columns of a block: names of a Sheet's columns (its
+	// headers' or internal names: letters of any language, digits, _)
+	dataColsRe = regexp.MustCompile(`^[\p{L}_][\p{L}\p{N}_]*(,[\p{L}_][\p{L}\p{N}_]*)*$`)
 	dataSizeRe = regexp.MustCompile(`^(s|m|l)$`)
 	// dataBlockRe is a block of a reference in HTML (as markup makes it,
 	// or the rich text editor's), its attributes

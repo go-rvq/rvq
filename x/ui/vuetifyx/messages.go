@@ -349,6 +349,17 @@ type Messages struct {
 	MdkitDataMissing            string `json:"mdkitDataMissing" i18n:"hint='Editors of a text (mdkit), data: missing.'"`
 	MdkitDataCancel             string `json:"mdkitDataCancel" i18n:"hint='Editors of a text (mdkit), data: cancel.'"`
 	MdkitDataRemove             string `json:"mdkitDataRemove" i18n:"hint='Editors of a text (mdkit), data: remove.'"`
+	MdkitDataMake               string `json:"mdkitDataMake" i18n:"hint='Editors of a text (mdkit), data: make.'"`
+	MdkitDataScope              string `json:"mdkitDataScope" i18n:"hint='Editors of a text (mdkit), data: scope.'"`
+	MdkitDataName               string `json:"mdkitDataName" i18n:"hint='Editors of a text (mdkit), data: name.'"`
+	MdkitDataCaption            string `json:"mdkitDataCaption" i18n:"hint='Editors of a text (mdkit), data: caption.'"`
+	MdkitDataMakeGo             string `json:"mdkitDataMakeGo" i18n:"hint='Editors of a text (mdkit), data: makeGo.'"`
+	MdkitDataMakeHint           string `json:"mdkitDataMakeHint" i18n:"hint='Editors of a text (mdkit), data: makeHint.'"`
+	MdkitDataOptions            string `json:"mdkitDataOptions" i18n:"hint='Editors of a text (mdkit), data: options.'"`
+	MdkitDataColumns            string `json:"mdkitDataColumns" i18n:"hint='Editors of a text (mdkit), data: columns.'"`
+	MdkitDataMaxRows            string `json:"mdkitDataMaxRows" i18n:"hint='Editors of a text (mdkit), data: maxRows.'"`
+	MdkitDataSize               string `json:"mdkitDataSize" i18n:"hint='Editors of a text (mdkit), data: size.'"`
+	MdkitDataApply              string `json:"mdkitDataApply" i18n:"hint='Editors of a text (mdkit), data: apply.'"`
 	MdkitCardButton             string `json:"mdkitCardButton" i18n:"hint='Editors of a text (mdkit), card: button.'"`
 	MdkitCardTitle              string `json:"mdkitCardTitle" i18n:"hint='Editors of a text (mdkit), card: title.'"`
 	MdkitCardSearch             string `json:"mdkitCardSearch" i18n:"hint='Editors of a text (mdkit), card: search.'"`
@@ -811,6 +822,17 @@ var Messages_en_US = &Messages{
 	MdkitDataMissing:            "Not found",
 	MdkitDataCancel:             "Cancel",
 	MdkitDataRemove:             "Remove the reference",
+	MdkitDataMake:               "Make the table a Sheet",
+	MdkitDataScope:              "Where",
+	MdkitDataName:               "Name",
+	MdkitDataCaption:            "Title",
+	MdkitDataMakeGo:             "Make",
+	MdkitDataMakeHint:           "The table leaves the text: its reference in its place, its Sheet reused anywhere.",
+	MdkitDataOptions:            "Options",
+	MdkitDataColumns:            "Columns",
+	MdkitDataMaxRows:            "Rows",
+	MdkitDataSize:               "Size",
+	MdkitDataApply:              "Apply",
 	MdkitCardButton:             "Link card",
 	MdkitCardTitle:              "Link card",
 	MdkitCardSearch:             "Search, or type an address (/…, https://…)",
@@ -1273,6 +1295,17 @@ var Messages_pt_BR = &Messages{
 	MdkitDataMissing:            "Não encontrado",
 	MdkitDataCancel:             "Cancelar",
 	MdkitDataRemove:             "Tirar a referência",
+	MdkitDataMake:               "Transformar a tabela em Sheet",
+	MdkitDataScope:              "Onde",
+	MdkitDataName:               "Nome",
+	MdkitDataCaption:            "Título",
+	MdkitDataMakeGo:             "Transformar",
+	MdkitDataMakeHint:           "A tabela sai do texto: a referência fica no lugar, e a Sheet pode ser reusada em outros textos.",
+	MdkitDataOptions:            "Opções",
+	MdkitDataColumns:            "Colunas",
+	MdkitDataMaxRows:            "Linhas",
+	MdkitDataSize:               "Tamanho",
+	MdkitDataApply:              "Aplicar",
 	MdkitCardButton:             "Cartão de link",
 	MdkitCardTitle:              "Cartão de link",
 	MdkitCardSearch:             "Busque, ou digite um endereço (/…, https://…)",

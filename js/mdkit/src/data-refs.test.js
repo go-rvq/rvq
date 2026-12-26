@@ -4,10 +4,10 @@ import { dataAttrs, dataLine, dataPost, dataRef, parseDataLine } from './data-re
 
 describe('data refs', () => {
   test('a line of Markdown read back, its options', () => {
-    const r = parseDataLine('[[data:chart:global:inflacao caption="Inflação anual" size=m max-rows=12 columns=ano,ipca]]')
-    expect(r).toEqual({ kind: 'chart', ref: 'global:inflacao', caption: 'Inflação anual', columns: 'ano,ipca', maxRows: 12, size: 'm' })
-    expect(dataLine(r)).toBe('[[data:chart:global:inflacao caption="Inflação anual" columns=ano,ipca max-rows=12 size=m]]')
-    expect(dataPost(r)).toBe('chart:global:inflacao caption="Inflação anual" columns=ano,ipca max-rows=12 size=m')
+    const r = parseDataLine('[[data:chart:global:inflacao caption="Inflação anual" size=m max-rows=12 columns=ano,variação]]')
+    expect(r).toEqual({ kind: 'chart', ref: 'global:inflacao', caption: 'Inflação anual', columns: 'ano,variação', maxRows: 12, size: 'm' })
+    expect(dataLine(r)).toBe('[[data:chart:global:inflacao caption="Inflação anual" columns=ano,variação max-rows=12 size=m]]')
+    expect(dataPost(r)).toBe('chart:global:inflacao caption="Inflação anual" columns=ano,variação max-rows=12 size=m')
   })
   test('not a reference', () => {
     expect(parseDataLine('[[data:table:pub:x]]')).toBeNull()

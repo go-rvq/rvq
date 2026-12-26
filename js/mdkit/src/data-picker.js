@@ -7,7 +7,7 @@
 // its reference ({kind, ref}) given to done.
 import { wordsOf } from './config.js'
 import { DEBOUNCE } from './link-search.js'
-import { dataMeta, searchData } from './data-refs.js'
+import { dataMeta, searchData, sheetFromTable } from './data-refs.js'
 import { dialogOf, formMixin, panelOf } from './shell.js'
 
 export const DataPickerForm = {
@@ -20,8 +20,12 @@ export const DataPickerForm = {
     context: { type: String, default: '' },
     // search: (context, q, kind) → {scopes, items}; by default the page's meta's
     search: { type: Function, default: null },
+    // table: the table under the editor's cursor ({text}: Markdown, the
+    // table builder's): offered to be made a Sheet ("Transformar em Sheet"); its
+    // reference given to done with made: true
+    table: { type: Object, default: null },
   },
-  data: () => ({ dataOn: true, q: '', kind: '', scopes: [], items: [], loading: false, searched: false, timer: null, seq: 0 }),
+  data: () => ({ dataOn: true, q: '', kind: '', scopes: [], items: [], loading: false, searched: false, timer: null, seq: 0, mkScope: '', mkName: '', mkTitle: '', mkError: '', making: false }),
   computed: {
     // groups are the items by scope, in the order of the scopes (a scope
     // with none still shown: its New buttons)
@@ -39,6 +43,8 @@ export const DataPickerForm = {
       return { title: w.title || 'Data', icon: 'mdi-database-outline', width: 680, closeTitle: w.cancel || 'Cancel',
         actions: [{ id: 'cancel', title: w.cancel || 'Cancel', onClick: () => this.cancel() }] }
     },
+    // makeScopes are the scopes where a Sheet may be made (a table made one)
+    makeScopes() { return this.scopes.filter((s) => s.newSheet).map((s) => ({ value: s.key, title: s.title })) },
     kinds() {
       const w = this.words
       return [{ value: '', title: w.all || 'All' }, { value: 'sheet', title: w.sheets || 'Sheets' }, { value: 'chart', title: w.charts || 'Charts' }]
@@ -46,6 +52,21 @@ export const DataPickerForm = {
   },
   template: `
 <div data-data-picker-form>
+  <v-card v-if="table && makeScopes.length" variant="tonal" color="primary" class="mb-3 pa-3" data-data-make>
+    <div class="text-subtitle-2 mb-2 d-flex align-center ga-1"><v-icon icon="mdi-table-arrow-right" size="small"></v-icon>{{ words.make || 'Make the table a Sheet' }}</div>
+    <div class="d-flex flex-wrap ga-2">
+      <v-select v-model="mkScope" :items="makeScopes" density="compact" variant="outlined" hide-details style="max-width: 14rem"
+        :label="words.scope || 'Where'" data-data-make-scope></v-select>
+      <v-text-field v-model="mkName" density="compact" variant="outlined" hide-details style="max-width: 12rem"
+        :label="words.name || 'Name'" placeholder="vendas-2025" data-data-make-name></v-text-field>
+      <v-text-field v-model="mkTitle" density="compact" variant="outlined" hide-details style="min-width: 12rem"
+        :label="words.caption || 'Title'" data-data-make-title></v-text-field>
+      <v-btn color="primary" variant="flat" :loading="making" :disabled="!mkScope || !mkName" class="text-none" @click="make"
+        data-data-make-go>{{ words.makeGo || 'Make' }}</v-btn>
+    </div>
+    <div v-if="mkError" class="text-caption text-error mt-1" data-data-make-error>{{ mkError }}</div>
+    <div class="text-caption text-medium-emphasis mt-1">{{ words.makeHint || 'The table leaves the text: its reference in its place.' }}</div>
+  </v-card>
   <v-text-field v-model="q" autofocus density="compact" variant="outlined" hide-details clearable
     prepend-inner-icon="mdi-magnify" :loading="loading" :placeholder="words.search || 'Search the Sheets and the charts'"
     @update:model-value="later()" @keydown.enter.prevent="enter" data-data-q></v-text-field>
@@ -97,7 +118,23 @@ export const DataPickerForm = {
       this.done = done
       this.formOpen = true
       this.q = ''
+      this.mkName = ''
+      this.mkTitle = ''
+      this.mkError = ''
       this.run()
+    },
+    // make makes the table a Sheet of the scope chosen: its reference given
+    async make() {
+      this.making = true
+      this.mkError = ''
+      const out = await sheetFromTable(this.context, { scope: this.mkScope, name: this.mkName.trim(), title: this.mkTitle.trim(),
+        table: this.table.text })
+      this.making = false
+      if (!out.item) {
+        this.mkError = out.error || 'not made'
+        return
+      }
+      this.finish({ kind: 'sheet', ref: out.item.ref, made: true })
     },
     later() {
       clearTimeout(this.timer)
@@ -118,6 +155,7 @@ export const DataPickerForm = {
       if (seq !== this.seq) return
       this.scopes = out.scopes || []
       this.items = out.items || []
+      if (!this.mkScope && this.makeScopes.length) this.mkScope = this.makeScopes[0].value
       this.loading = false
       this.searched = true
     },

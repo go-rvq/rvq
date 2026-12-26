@@ -197,6 +197,7 @@ func New(i18nB *i18n.Builder) *Builder {
 	r.GetWebBuilder().RegisterEventHandler(DataSearchEvent, web.EventFunc(r.dataSearch))
 	r.GetWebBuilder().RegisterEventHandler(DataItemsEvent, web.EventFunc(r.dataItems))
 	r.GetWebBuilder().RegisterEventHandler(DataDrawEvent, web.EventFunc(r.dataDraw))
+	r.GetWebBuilder().RegisterEventHandler(DataSheetFromTableEvent, web.EventFunc(r.dataSheetFromTable))
 	r.GetWebBuilder().RegisterEventHandler(LinkCardSearchEvent, web.EventFunc(r.linkCardSearch))
 	r.GetWebBuilder().RegisterEventHandler(LinkTitleEvent, web.EventFunc(r.linkTitle))
 	// the words of the vuetifyx components: the page's vue-i18n's (vx)

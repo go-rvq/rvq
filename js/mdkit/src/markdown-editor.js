@@ -177,7 +177,7 @@ const MarkdownEditor = {
     openTool: { type: Function, default: null },
   },
   emits: ['update:modelValue', 'input', 'file'],
-  data: () => ({ notice: '', helping: false, dataCtx: '' }),
+  data: () => ({ notice: '', helping: false, dataCtx: '', dataTable: null }),
   computed: {
     // the editor of a tab's content: this one, as it is, without tabs
     selfEditor: () => MarkdownEditor,
@@ -212,7 +212,7 @@ const MarkdownEditor = {
   <mdkit-table-builder ref="tables" :image="canImage ? imageText : null" :render="preview ? renderHTML : null"
     :footnote="footnotePick"></mdkit-table-builder>
   <mdkit-link-card-picker ref="cards" :words="cardWords"></mdkit-link-card-picker>
-  <mdkit-data-picker ref="data" :words="dataWords" :context="dataCtx"></mdkit-data-picker>
+  <mdkit-data-picker ref="data" :words="dataWords" :context="dataCtx" :table="dataTable"></mdkit-data-picker>
   <mdkit-link-picker ref="links" :words="linkWords" :targets="false" icons></mdkit-link-picker>
   <mdkit-footnote-builder ref="footnotes" :render="preview ? renderHTML : null"></mdkit-footnote-builder>
   <mdkit-help-dialog ref="help" :href="helpHref" :words="helpWords"></mdkit-help-dialog>
@@ -463,7 +463,7 @@ const MarkdownEditor = {
             component: LinkCardPickerPanel, props: { words: this.cardWords } }
         case 'data':
           return { id: 'md-data', label: this.dataWords.button || 'Data', icon: 'mdi-database-outline',
-            component: DataPickerPanel, props: { words: this.dataWords, context: this.dataCtx } }
+            component: DataPickerPanel, props: { words: this.dataWords, context: this.dataCtx, table: this.dataTable } }
         case 'help':
           return { id: 'md-help', label: this.blockWords.editorGuide || 'Guide', icon: 'mdi-help-circle-outline',
             component: HelpPanel, props: { href: this.helpHref, words: this.helpWords } }
@@ -851,15 +851,24 @@ const MarkdownEditor = {
     // cursor, a line of its own
     openData() {
       const cm = this.mde.codemirror
-      const from = cm.getCursor('from')
-      const to = cm.getCursor('to')
+      let from = cm.getCursor('from')
+      let to = cm.getCursor('to')
       this.dataCtx = dataContext(this.$el)
+      // the table under the cursor: offered to be made a Sheet (its
+      // reference then in its place)
+      const lines = cm.getValue().split('\n')
+      const found = tableAt(lines, from.line)
+      this.dataTable = found ? { text: lines.slice(found.from, found.to + 1).join('\n'), format: 'markdown' } : null
       this.win('data', (r) => {
         const ref = dataRef(r)
         if (!ref) return
+        if (r.made && found) {
+          from = { line: found.from, ch: 0 }
+          to = { line: found.to, ch: lines[found.to].length }
+        }
         const line = cm.getLine(from.line) || ''
         const before = line.slice(0, from.ch).trim() ? '\n\n' : ''
-        const after = line.slice(to.ch).trim() ? '\n\n' : ''
+        const after = (cm.getLine(to.line) || '').slice(to.ch).trim() ? '\n\n' : ''
         cm.replaceRange(before + dataLine(ref) + after, from, to)
         cm.focus()
       })
