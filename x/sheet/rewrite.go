@@ -1,6 +1,7 @@
 package sheet
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -211,4 +212,66 @@ func escapeName(s string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// DataToA1 is the formula src with its structured references to the data
+// of the table (T[col], T[[a]:[b]], T[#Data]; of the table name, "" T) as
+// ranges of A1 over its rows first..last (0-based) — the columns by their
+// names in cols —: what a row out of the data (a total) says once its
+// table is written plain, with no rows out of the data (a static Sheet).
+// Its other references as they are; a formula that cannot be read, too.
+func DataToA1(src, table string, cols []string, first, last int) string {
+	if !IsFormula(src) || last < first {
+		return src
+	}
+	if table == "" {
+		table = "T"
+	}
+	at := map[string]int{}
+	for i, c := range cols {
+		if _, ok := at[strings.ToLower(c)]; !ok {
+			at[strings.ToLower(c)] = i
+		}
+	}
+	lead := src[:strings.Index(src, "=")+1]
+	body := src[len(lead):]
+	toks, err := lex(body)
+	if err != nil {
+		return src
+	}
+	var b strings.Builder
+	b.WriteString(lead)
+	last0 := 0
+	for _, t := range toks {
+		if t.kind != tStruct {
+			continue
+		}
+		n, ok := parseStruct(t.text).(structNode)
+		if !ok || n.bad || n.region != "data" || n.hasTable && !strings.EqualFold(n.table, table) {
+			continue
+		}
+		c0, c1 := 0, len(cols)-1
+		if n.from != "" {
+			a, ok1 := at[strings.ToLower(n.from)]
+			z, ok2 := at[strings.ToLower(n.to)]
+			if !ok1 || !ok2 {
+				continue
+			}
+			c0, c1 = min(a, z), max(a, z)
+		}
+		b.WriteString(body[last0:t.start])
+		b.WriteString(letters(c0) + strconv.Itoa(first+1) + ":" + letters(c1) + strconv.Itoa(last+1))
+		last0 = t.end
+	}
+	b.WriteString(body[last0:])
+	return b.String()
+}
+
+// letters are the letters of the column c (0-based) in A1: A, Z, AA.
+func letters(c int) string {
+	s := ""
+	for c++; c > 0; c = (c - 1) / 26 {
+		s = string(rune('A'+(c-1)%26)) + s
+	}
+	return s
 }

@@ -425,6 +425,8 @@ var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "
 func esc(s string) string { return escaper.Replace(s) }
 
 // HTML draws t: a <table> of its header (<thead>) and its rows (<tbody>),
+// (with formulas: those of its rows out of the data reading the data by A1
+// ranges, the table written plain having none),
 // its texts escaped, never read by Vue (v-pre: a {{ }} of a cell inert). Formulas: each formula cell carries its formula
 // (data-formula) and the table its style and name (data-formulas,
 // data-name) — what the table builder reads, unlinked (a static Sheet).
@@ -474,7 +476,15 @@ func (t *Table) HTML(formulas bool) string {
 				b.WriteString(` style="text-align: ` + t.Aligns[j] + `"`)
 			}
 			if formulas && t.Formulas != nil && t.Formulas[i][j] != "" {
-				b.WriteString(` data-formula="` + esc(t.Formulas[i][j]) + `"`)
+				f := t.Formulas[i][j]
+				if t.Style != "gad" && (i < t.Before || i >= len(t.Rows)-t.After) {
+					// a row out of the data: its references to the data
+					// as A1 over the data rows (written plain, the table
+					// has no rows out of the data: T[col] would reach it)
+					top := len(t.Head) + t.Before
+					f = sheet.DataToA1(f, t.Name, t.Columns, top, top+len(t.Rows)-t.Before-t.After-1)
+				}
+				b.WriteString(` data-formula="` + esc(f) + `"`)
 			}
 			b.WriteString(">" + esc(c) + "</td>")
 		}

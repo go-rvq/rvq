@@ -56,7 +56,7 @@ func TestBuildOverrides(t *testing.T) {
 		t.Fatalf("problems: %+v", tb.Problems)
 	}
 	h := tb.HTML(true)
-	for _, want := range []string{`colspan="3"`, `rowspan="2"`, `title="do mês"`, `class="sheet-after"`, `data-formula="=SUM(T[valor])"`, `data-cols="item,valor,qtd,total"`} {
+	for _, want := range []string{`colspan="3"`, `rowspan="2"`, `title="do mês"`, `class="sheet-after"`, `data-formula="=SUM(B4:B5)"`, `data-formula="=[@valor]*[@qtd]"`, `data-cols="item,valor,qtd,total"`} {
 		if !strings.Contains(h, want) {
 			t.Errorf("html lacks %s: %s", want, h)
 		}

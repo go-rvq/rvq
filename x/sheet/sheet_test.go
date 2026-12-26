@@ -350,3 +350,22 @@ func TestTextBound(t *testing.T) {
 		t.Fatalf("short: %v", v)
 	}
 }
+
+// The structured references to the data as A1 over its rows: of the table,
+// of no table, a range of columns, all of them; another table's and a row's
+// as they are.
+func TestDataToA1(t *testing.T) {
+	cols := []string{"item", "valor", "qtd"}
+	for src, want := range map[string]string{
+		"=SUM(T[valor])":            "=SUM(B2:B4)",
+		"=SUM([qtd])+1":             "=SUM(C2:C4)+1",
+		"=SUM(T[[valor]:[qtd]])":    "=SUM(B2:C4)",
+		"=COUNTA(T[#Data])":         "=COUNTA(A2:C4)",
+		"=SUM(Outra[valor])+[@qtd]": "=SUM(Outra[valor])+[@qtd]",
+		"texto":                     "texto",
+	} {
+		if got := DataToA1(src, "", cols, 1, 3); got != want {
+			t.Errorf("%s: %s, want %s", src, got, want)
+		}
+	}
+}
