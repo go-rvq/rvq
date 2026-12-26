@@ -435,7 +435,17 @@ function inlineMarkdown(html) {
 }
 
 // decode is text with its entities of HTML made characters.
-const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+// decode reads the entities of a text of HTML: the named ones written here
+// and the numeric ones (&#34;, &#x5B;) — &amp; last
+const decode = (s) =>
+  s
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&amp;/g, '&')
 
 // fromHTML is the table of the HTML of a table: its rows, its cells (th, td)
 // in place — their spans the merges —, its header (a first row of th), its

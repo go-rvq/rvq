@@ -56,7 +56,7 @@ func TestBuildOverrides(t *testing.T) {
 		t.Fatalf("problems: %+v", tb.Problems)
 	}
 	h := tb.HTML(true)
-	for _, want := range []string{`colspan="3"`, `rowspan="2"`, `title="do mês"`, `class="sheet-after"`, `data-formula="=SUM(B4:B5)"`, `data-formula="=[@valor]*[@qtd]"`, `data-cols="item,valor,qtd,total"`} {
+	for _, want := range []string{`colspan="3"`, `rowspan="2"`, `title="do mês"`, `class="sheet-after"`, `data-formula="=SUM(B4:B5)"`, `data-formula="=&#91;@valor&#93;*&#91;@qtd&#93;"`, `data-cols="item,valor,qtd,total"`} {
 		if !strings.Contains(h, want) {
 			t.Errorf("html lacks %s: %s", want, h)
 		}
@@ -69,9 +69,9 @@ func TestBuildOverrides(t *testing.T) {
 // The texts escaped; a calculated column of a name taken told.
 func TestBuildEscapeAndTaken(t *testing.T) {
 	ex := sample()
-	ex.Rows[0][0] = `<b>{{x}}</b>`
+	ex.Rows[0][0] = `<b>{{x}}</b> R$ 2 e R$ 3 [[data:x]]`
 	tb := Build(ex, &Overrides{Computed: []Computed{{Name: "valor", Formula: "1"}}})
-	if h := tb.HTML(false); strings.Contains(h, "<b>") || !strings.HasPrefix(h, `<table v-pre=""`) {
+	if h := tb.HTML(false); strings.Contains(h, "<b>") || strings.ContainsAny(h, "$[") || !strings.HasPrefix(h, `<table v-pre=""`) {
 		t.Fatalf("not escaped: %s", h)
 	}
 	if len(tb.Problems) != 1 || tb.Problems[0].Kind != ProblemTaken {

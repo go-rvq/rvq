@@ -420,7 +420,10 @@ func headRows(ns []Node, cols map[string]Column) [][]HeadCell {
 	return rows
 }
 
-var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;", "'", "&#39;")
+// escaper escapes a text of the table: its HTML, and what the Markdown the
+// table may be drawn by reads in it ($ of math, [ of references, ` of code)
+var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;", "'", "&#39;",
+	"$", "&#36;", "[", "&#91;", "]", "&#93;", "`", "&#96;", "\\", "&#92;")
 
 func esc(s string) string { return escaper.Replace(s) }
 

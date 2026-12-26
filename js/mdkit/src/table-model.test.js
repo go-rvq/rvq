@@ -301,3 +301,10 @@ test('collapsed: in the comment of GFM, data-collapsed in HTML; read back', () =
   expect(back.collapsed).toBe(true)
   expect(T.normalize(T.create(1, 1)).collapsed).toBe(false)
 })
+
+// The numeric entities of an HTML table read: a formula's quotes and
+// brackets (as a dynamic Sheet unlinked writes them).
+test('fromHTML reads numeric entities', () => {
+  const t = T.fromHTML('<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td data-formula="=&#91;@a&#93;&amp;&#34;x&#34;">1x</td></tr></table>')
+  expect(t.cells[1][1]).toBe('=[@a]&"x"')
+})
