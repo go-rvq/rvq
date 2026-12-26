@@ -182,3 +182,35 @@ func TestVMsReused(t *testing.T) {
 		t.Fatalf("free VMs: %d", len(e.free))
 	}
 }
+
+// Tables calculated at once, each by its own values (the builtins of the
+// process find each one's table by its run); rows read only — a script
+// that writes it fails, the next formula reads the rows as they are.
+func TestTablesAtOnce(t *testing.T) {
+	done := make(chan string, 16)
+	for i := 0; i < 16; i++ {
+		go func(i int) {
+			cells := [][]string{{"a", "b"}}
+			for r := 1; r <= 50; r++ {
+				cells = append(cells, []string{fmt.Sprint(r * i), "=row.a + sum(col.a) * 0 + len([x for x in rows]) * 0"})
+			}
+			cells = append(cells, []string{"", `=sum([r.a for r in rows if r.a != nil])`})
+			res := sheet.Evaluate(&sheet.Table{Header: true, Engine: New(), Cells: cells})
+			done <- fmt.Sprint(i, ":", res.Values[10][1].String(), ":", res.Values[51][1].String())
+		}(i)
+	}
+	for i := 0; i < 16; i++ {
+		var n, a int
+		var b, c string
+		got := <-done
+		fmt.Sscanf(strings.ReplaceAll(got, ":", " "), "%d %s %s", &n, &b, &c)
+		a = 10 * n
+		if b != fmt.Sprint(a) || c != fmt.Sprint(1275*n) {
+			t.Errorf("table %d: %s", n, got)
+		}
+	}
+	g := eval(t, "a|b", `1|=(func() { rows[0] = 5; return 1 })()`, "2|=row.a + len(col.a)")
+	if !strings.HasPrefix(g[1][1], "#") || g[2][1] != "4" {
+		t.Fatalf("rows read only: %v", g)
+	}
+}
