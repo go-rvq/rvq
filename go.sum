@@ -160,14 +160,6 @@ github.com/felixge/httpsnoop v1.0.4/go.mod h1:m8KPJKqk1gH5J9DgRY2ASl2lWCfGKXixSw
 github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
 github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.4.7/go.mod h1:jwhsz4b93w/PPRr/qN1Yymfu8t87LnFCMoQvtojpjFo=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261213190146-e41a03732374 h1:JDWHtU2bCFxn+52nPfVy7MgLwq296eqdr5eWLpMh1gY=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261213190146-e41a03732374/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261214004137-1b1a25b3e495 h1:rzOwMdVt1M5oQdUjY6wXYabOGSkLO/MH3jJn+ZR4qfQ=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261214004137-1b1a25b3e495/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261219004728-b8a1fe8c147c h1:ZfAx+FKVYPlg8ruxPxq/ZImAiM3ez5/qNexvNbloHl8=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261219004728-b8a1fe8c147c/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261219005348-5c60953adcc8 h1:B8f6VTspSnrpOjYsXnoNydkG7MYDJBAUmrppx/dH/uU=
-github.com/gad-lang/gad v0.1.0-rc.33.0.20261219005348-5c60953adcc8/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
 github.com/gad-lang/gad v0.1.0-rc.33.0.20261220115916-a828ef12277a h1:hoAb27vrYoAtaANxfAWA0bPn0LMnSc1f06lJFJJX3eQ=
 github.com/gad-lang/gad v0.1.0-rc.33.0.20261220115916-a828ef12277a/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
 github.com/go-chi/chi/v5 v5.0.12 h1:9euLV5sTrTNTRUU9POmDUvfxyj6LAABLUcEWO+JJb4s=
@@ -466,6 +458,10 @@ github.com/sourcegraph/syntaxhighlight v0.0.0-20170531221838-bd320f5d308e h1:qpG
 github.com/sourcegraph/syntaxhighlight v0.0.0-20170531221838-bd320f5d308e/go.mod h1:HuIsMU8RRBOtsCgI77wP899iHVBQpCmg4ErYMZB+2IA=
 github.com/spf13/cast v1.6.0 h1:GEiTHELF+vaR5dhz3VqZfFSzZjYbgeKDpBxQVS4GYJ0=
 github.com/spf13/cast v1.6.0/go.mod h1:ancEpBxwJDODSW/UG4rDrAqiKolqNNh2DX3mk86cAdo=
+github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c h1:km8GpoQut05eY3GiYWEedbTT0qnSxrCjsVbb7yKY1KE=
+github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c/go.mod h1:cNQ3dwVJtS5Hmnjxy6AgTPd0Inb3pW05ftPSX7NZO7Q=
+github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqdkI8FSpFyZDtCVBc2VmejdNrm5rRQ=
+github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef/go.mod h1:nXTWP6+gD5+LUJ8krVhhoeHjvHTutPxMYl5SvkcnJNE=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
 github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=

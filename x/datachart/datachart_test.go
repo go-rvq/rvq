@@ -1,7 +1,9 @@
 package datachart
 
 import (
+	"bytes"
 	"encoding/xml"
+	"image/png"
 	"errors"
 	"flag"
 	"io"
@@ -202,5 +204,30 @@ func TestSizes(t *testing.T) {
 		if _, err := Render(spec, TableOf(grid)); err != nil {
 			t.Errorf("%s: %v", typ, err)
 		}
+	}
+}
+
+// A chart's PNG: a picture of the width asked, its height in proportion.
+func TestPNG(t *testing.T) {
+	for _, c := range cases {
+		spec := c.spec
+		svg, err := Render(&spec, c.table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := PNG(svg, 240)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if b := img.Bounds(); b.Dx() != 240 || b.Dy() != 135 {
+			t.Errorf("%s: %v", c.name, b)
+		}
+	}
+	if _, err := PNG("<svg/>", 5); err == nil {
+		t.Error("a width too small")
 	}
 }
