@@ -3,9 +3,9 @@ package datachart
 import (
 	"bytes"
 	"encoding/xml"
-	"image/png"
 	"errors"
 	"flag"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -229,5 +229,8 @@ func TestPNG(t *testing.T) {
 	}
 	if _, err := PNG("<svg/>", 5); err == nil {
 		t.Error("a width too small")
+	}
+	if _, err := PNG(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 100000"></svg>`, 2000); err == nil {
+		t.Error("a picture too tall")
 	}
 }

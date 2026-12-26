@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"strings"
 
 	"github.com/srwiley/oksvg"
@@ -28,10 +29,12 @@ func PNG(svg string, width int) ([]byte, error) {
 	if vw <= 0 || vh <= 0 {
 		return nil, fmt.Errorf("chart png: no view box")
 	}
-	height := int(float64(width) * vh / vw)
-	if height < 1 {
-		height = 1
+	// its height in proportion, bounded before the picture is made
+	hf := float64(width) * vh / vw
+	if math.IsNaN(hf) || math.IsInf(hf, 0) || hf > 4000 || hf*float64(width) > 4_000_000 {
+		return nil, fmt.Errorf("chart png: a picture of %d × %.0f", width, hf)
 	}
+	height := max(int(hf), 1)
 	icon.SetTarget(0, 0, float64(width), float64(height))
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	for i := range img.Pix {
