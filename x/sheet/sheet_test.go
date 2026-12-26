@@ -334,3 +334,19 @@ func TestRagged(t *testing.T) {
 		t.Errorf("ragged: %d %q", len(res.Values[1]), res.Values[1][0].String())
 	}
 }
+
+// A text made longer than MaxText: #VALUE!, by & and by CONCAT; the bytes
+// of the texts spent of the work.
+func TestTextBound(t *testing.T) {
+	big := strings.Repeat("x", 20000)
+	res := Evaluate(&Table{Cells: [][]string{{big, "=A1&A1", "=CONCAT(A1, A1)", `=A1&"y"`}}})
+	if v := res.Values[0][1]; v.Kind != Error {
+		t.Fatalf("&: %v", v.Kind)
+	}
+	if v := res.Values[0][2]; v.Kind != Error {
+		t.Fatalf("CONCAT: %v", v.Kind)
+	}
+	if v := res.Values[0][3]; v.Kind != Text || len(v.Str) != 20001 {
+		t.Fatalf("short: %v", v)
+	}
+}

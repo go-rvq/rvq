@@ -280,6 +280,9 @@ func (e *evaluator) apply(name string, args []Value) Value {
 			if err != nil {
 				return *err
 			}
+			if sb.Len()+len(s) > MaxText || !e.spend(len(s)) {
+				return ErrorOf(ErrValue)
+			}
 			sb.WriteString(s)
 		}
 		return TextOf(sb.String())

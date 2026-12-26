@@ -113,6 +113,10 @@ type Result struct {
 	Errors map[[2]int]string
 }
 
+// MaxText is the most bytes of a text a formula makes (Excel's limit of
+// a cell): longer, #VALUE!; each text made spends its bytes of MaxWork.
+const MaxText = 32767
+
 // maxChain is how many cells wait for one another at most (A1 of A2 of A3…).
 const maxChain = 10000
 
@@ -341,7 +345,7 @@ func (e *evaluator) eval(n node, r, c int) Value {
 				return ErrorOf(ErrValue)
 			}
 		}
-		return binary(n.op, l, rv)
+		return e.binary(n.op, l, rv)
 	case callNode:
 		return e.call(n, r, c)
 	}
@@ -499,14 +503,14 @@ func mapValue(v Value, f func(Value) Value) Value {
 
 // binary is l op r, row by row over arrays (a value alone over every one
 // of the other's; arrays of other shapes: #VALUE!).
-func binary(op string, l, r Value) Value {
+func (e *evaluator) binary(op string, l, r Value) Value {
 	if l.Kind == Array || r.Kind == Array {
 		lr, rr := l.Rows, r.Rows
 		switch {
 		case l.Kind != Array:
-			return mapValue(r, func(x Value) Value { return binary(op, l, x) })
+			return mapValue(r, func(x Value) Value { return e.binary(op, l, x) })
 		case r.Kind != Array:
-			return mapValue(l, func(x Value) Value { return binary(op, x, r) })
+			return mapValue(l, func(x Value) Value { return e.binary(op, x, r) })
 		case len(lr) != len(rr) || len(lr[0]) != len(rr[0]):
 			return ErrorOf(ErrValue)
 		}
@@ -514,7 +518,7 @@ func binary(op string, l, r Value) Value {
 		for i := range lr {
 			rows[i] = make([]Value, len(lr[i]))
 			for j := range lr[i] {
-				rows[i][j] = binary(op, lr[i][j], rr[i][j])
+				rows[i][j] = e.binary(op, lr[i][j], rr[i][j])
 			}
 		}
 		return arrayOf(rows)
@@ -528,6 +532,10 @@ func binary(op string, l, r Value) Value {
 		b, err := toText(r)
 		if err != nil {
 			return *err
+		}
+		// a text made: MaxText at most, its bytes spent of the work
+		if len(a)+len(b) > MaxText || !e.spend(len(a)+len(b)) {
+			return ErrorOf(ErrValue)
 		}
 		return TextOf(a + b)
 	case "=", "<>", "<", ">", "<=", ">=":
