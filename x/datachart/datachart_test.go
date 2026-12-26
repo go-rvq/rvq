@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -127,8 +128,15 @@ func TestEscapeAndNumbers(t *testing.T) {
 			t.Errorf("Number(%q) = %v %v, want %v", in, v, ok, want)
 		}
 	}
-	if _, ok := Number("abc"); ok {
-		t.Error("abc a number")
+	for _, bad := range []string{"abc", "Item 3", "Sete 7", "3 de maio", "a1b2"} {
+		if _, ok := Number(bad); ok {
+			t.Errorf("%q a number", bad)
+		}
+	}
+	for in, want := range map[string]float64{"5 kg": 5, "US$ 3,50": 3.5, "€10": 10, "12 m²": 12} {
+		if v, ok := Number(in); !ok || v != want {
+			t.Errorf("Number(%q) = %v %v, want %v", in, v, ok, want)
+		}
 	}
 	if s := formatOf("pt-BR").format(1234.5, 1); s != "1.234,5" {
 		t.Errorf("pt: %s", s)
@@ -157,5 +165,36 @@ func TestPrepare(t *testing.T) {
 	}
 	if err := (&Spec{Type: "radar", X: "a", Y: []string{"b"}}).Check(); err == nil {
 		t.Fatal("a type not known")
+	}
+	// a filter of a column not there, an operator not known: errors (never
+	// the rows all shown)
+	if _, err := prepare(&Spec{Type: Bar, X: "Cat", Y: []string{"V"}, Filters: []Filter{{Column: "Nope", Op: "=", Value: "a"}}}, tb); err == nil {
+		t.Fatal("a filter of a column not there")
+	}
+	if err := (&Spec{Type: Bar, X: "a", Y: []string{"b"}, Filters: []Filter{{Column: "a", Op: "~", Value: "x"}}}).Check(); err == nil {
+		t.Fatal("an operator not known")
+	}
+}
+
+// A size too small refused; the smallest one drawn, its labels in a finite
+// loop, many categories.
+func TestSizes(t *testing.T) {
+	for _, w := range []int{1, 60, 72, 159} {
+		if err := (&Spec{Type: Bar, X: "Mês", Y: []string{"Vendas"}, Width: w}).Check(); err == nil {
+			t.Errorf("width %d accepted", w)
+		}
+	}
+	grid := [][]string{{"c", "v"}}
+	for i := 0; i < 400; i++ {
+		grid = append(grid, []string{"categoria " + strconv.Itoa(i), strconv.Itoa(i)})
+	}
+	for _, typ := range Types {
+		spec := &Spec{Type: typ, X: "c", Y: []string{"v"}, Width: MinSize, Height: MinSize, Axes: Axes{X: "x", Y: "y"}, Title: "t"}
+		if typ == Scatter {
+			spec.X = "v"
+		}
+		if _, err := Render(spec, TableOf(grid)); err != nil {
+			t.Errorf("%s: %v", typ, err)
+		}
 	}
 }

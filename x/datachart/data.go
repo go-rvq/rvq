@@ -3,10 +3,10 @@ package datachart
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 // Table is the data of a chart: the header (the names of the columns) and
@@ -42,28 +42,19 @@ func cell(row []string, i int) string {
 	return strings.TrimSpace(row[i])
 }
 
-// Number is the number of a text: 1234.5, 1.234,5, 1,234.5, R$ 10, 12%, -3
-// (its signs and units out); ok false, not one.
+// numberRe is a number as a table writes it: a currency or a short unit
+// before it (R$, US$, $, €, £), a unit or % after it (kg, m², %); its
+// digits, separators, sign and exponent.
+var numberRe = regexp.MustCompile(`^(?:[A-Za-z]{0,3}\$|[$€£])?\s*([-+]?[0-9.,]*[0-9](?:[eE][-+]?[0-9]+)?)\s*(?:%|[\p{L}²³/]{1,6})?$`)
+
+// Number is the number of a text: 1234.5, 1.234,5, 1,234.5, R$ 10, 12%,
+// 5 kg, -3; ok false, not one (a word with a number in it is not).
 func Number(s string) (float64, bool) {
-	s = strings.TrimSpace(s)
-	if s == "" {
+	m := numberRe.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
 		return 0, false
 	}
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case r >= '0' && r <= '9', r == '.', r == ',', r == '-', r == '+', r == 'e', r == 'E':
-			b.WriteRune(r)
-		case unicode.IsSpace(r) || r == '%' || r == '$' || r == '€' || r == '£' || unicode.IsLetter(r):
-			// units and currencies out
-		default:
-			return 0, false
-		}
-	}
-	t := b.String()
-	if t == "" || !strings.ContainsAny(t, "0123456789") {
-		return 0, false
-	}
+	t := m[1]
 	dot, comma := strings.LastIndex(t, "."), strings.LastIndex(t, ",")
 	switch {
 	case dot >= 0 && comma >= 0:
@@ -126,7 +117,10 @@ func prepare(s *Spec, t Table) (*prepared, error) {
 			return nil, fmt.Errorf("chart: no column %q", y)
 		}
 	}
-	rows := filterRows(s, t)
+	rows, err := filterRows(s, t)
+	if err != nil {
+		return nil, err
+	}
 	if s.Type == Scatter {
 		return preparePoints(s, t, rows, xi, yi)
 	}
@@ -262,16 +256,26 @@ func sortCategories(s *Spec, p *prepared) {
 	}
 }
 
-// filterRows are the rows of t the filters keep.
-func filterRows(s *Spec, t Table) [][]string {
+// filterRows are the rows of t the filters keep; a filter of a column not
+// there, an error (never a filter left out: what it hides would show).
+func filterRows(s *Spec, t Table) ([][]string, error) {
 	if len(s.Filters) == 0 {
-		return t.Rows
+		return t.Rows, nil
+	}
+	cols := make([]int, len(s.Filters))
+	for i, f := range s.Filters {
+		if cols[i] = t.col(f.Column); cols[i] < 0 {
+			return nil, fmt.Errorf("chart: no column %q (a filter)", f.Column)
+		}
+		if !knownOp(f.Op) {
+			return nil, fmt.Errorf("chart: filter operator %q", f.Op)
+		}
 	}
 	var out [][]string
 	for _, row := range t.Rows {
 		keep := true
-		for _, f := range s.Filters {
-			if !match(f, cell(row, t.col(f.Column))) {
+		for i, f := range s.Filters {
+			if !match(f, cell(row, cols[i])) {
 				keep = false
 				break
 			}
@@ -280,7 +284,7 @@ func filterRows(s *Spec, t Table) [][]string {
 			out = append(out, row)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func match(f Filter, v string) bool {

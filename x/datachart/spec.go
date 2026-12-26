@@ -143,13 +143,31 @@ func (s *Spec) Check() error {
 	default:
 		return fmt.Errorf("chart definition: aggregate %q", s.Aggregate)
 	}
-	if s.Width < 0 || s.Width > 4000 || s.Height < 0 || s.Height > 4000 {
-		return fmt.Errorf("chart definition: size %d × %d", s.Width, s.Height)
+	// a size that leaves room for the plot: 0 (the default) or 160…4000
+	if (s.Width != 0 && (s.Width < MinSize || s.Width > 4000)) || (s.Height != 0 && (s.Height < MinSize || s.Height > 4000)) {
+		return fmt.Errorf("chart definition: size %d × %d (%d to 4000)", s.Width, s.Height, MinSize)
+	}
+	for _, f := range s.Filters {
+		if !knownOp(f.Op) {
+			return fmt.Errorf("chart definition: filter operator %q", f.Op)
+		}
 	}
 	if s.Limit < 0 {
 		return fmt.Errorf("chart definition: limit %d", s.Limit)
 	}
 	return nil
+}
+
+// MinSize is the least width and height of a chart.
+const MinSize = 160
+
+// knownOp says op is an operator of a filter.
+func knownOp(op string) bool {
+	switch op {
+	case "=", "==", "", "!=", "<>", ">", ">=", "<", "<=", "contains":
+		return true
+	}
+	return false
 }
 
 // size is the SVG's width and height.

@@ -77,6 +77,10 @@ func newCanvas(s *Spec, p *prepared) *canvas {
 	if c.showLegend() {
 		c.b -= 22
 	}
+	// a box of the plot always (a size too small for its parts: theirs
+	// drawn over)
+	c.r = math.Max(c.r, c.l+40)
+	c.b = math.Max(c.b, c.t+40)
 	return c
 }
 
@@ -411,6 +415,9 @@ func (c *canvas) gridY(sc scale, y func(float64) float64) {
 // that fit (every k-th), each cut to its band.
 func (c *canvas) categoriesX(at func(i int) float64, band float64) {
 	n := len(c.p.Categories)
+	if n == 0 || band <= 0 || math.IsNaN(band) {
+		return
+	}
 	step := 1
 	longest := 0.0
 	for _, cat := range c.p.Categories {
@@ -418,7 +425,7 @@ func (c *canvas) categoriesX(at func(i int) float64, band float64) {
 	}
 	room := math.Min(longest, 90) + 6
 	if band < room {
-		step = int(math.Ceil(room / band))
+		step = min(max(int(math.Ceil(room/band)), 1), n)
 	}
 	for i := 0; i < n; i += step {
 		c.text(at(i), c.b+16, "middle", "dc-mute", clip(c.p.Categories[i], band*float64(step)-4, 11), `font-size="11"`)
