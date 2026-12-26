@@ -13,6 +13,7 @@ package dynamic
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -437,6 +438,29 @@ func headRows(ns []Node, cols map[string]Column) [][]HeadCell {
 
 // escaper escapes a text of the table: its HTML, and what the Markdown the
 // table may be drawn by reads in it ($ of math, [ of references, ` of code)
+// gadColRe is a call of gad's col of a column named by a text: col("pop").
+var gadColRe = regexp.MustCompile(`\bcol\(\s*(?:"([^"\\]*)"|'([^'\\]*)')\s*\)`)
+
+// gadColsToA1 is the gad formula f with its col("name") of the columns of
+// cols as range("B2:B4") over the rows first..last (0-based); another, as
+// it is.
+func gadColsToA1(f string, cols []string, first, last int) string {
+	if last < first {
+		return f
+	}
+	return gadColRe.ReplaceAllStringFunc(f, func(m string) string {
+		g := gadColRe.FindStringSubmatch(m)
+		name := g[1] + g[2]
+		for i, c := range cols {
+			if strings.EqualFold(c, name) {
+				col := sheet.ColName(i)
+				return fmt.Sprintf(`range("%s%d:%s%d")`, col, first+1, col, last+1)
+			}
+		}
+		return m
+	})
+}
+
 var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;", "'", "&#39;",
 	"$", "&#36;", "[", "&#91;", "]", "&#93;", "`", "&#96;", "\\", "&#92;")
 
@@ -495,12 +519,18 @@ func (t *Table) HTML(formulas bool) string {
 			}
 			if formulas && t.Formulas != nil && t.Formulas[i][j] != "" {
 				f := t.Formulas[i][j]
-				if t.Style != "gad" && (i < t.Before || i >= len(t.Rows)-t.After) {
+				if i < t.Before || i >= len(t.Rows)-t.After {
 					// a row out of the data: its references to the data
 					// as A1 over the data rows (written plain, the table
-					// has no rows out of the data: T[col] would reach it)
+					// has no rows out of the data: T[col], col("x") would
+					// reach it)
 					top := len(t.Head) + t.Before
-					f = sheet.DataToA1(f, t.Name, t.Columns, top, top+len(t.Rows)-t.Before-t.After-1)
+					last := top + len(t.Rows) - t.Before - t.After - 1
+					if t.Style == "gad" {
+						f = gadColsToA1(f, t.Columns, top, last)
+					} else {
+						f = sheet.DataToA1(f, t.Name, t.Columns, top, last)
+					}
 				}
 				b.WriteString(` data-formula="` + esc(f) + `"`)
 			}

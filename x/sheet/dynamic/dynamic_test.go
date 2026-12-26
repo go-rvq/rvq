@@ -3,6 +3,8 @@ package dynamic
 import (
 	"strings"
 	"testing"
+
+	"github.com/go-rvq/rvq/x/sheet/sheetjs"
 )
 
 func sample() *Export {
@@ -96,5 +98,21 @@ func TestRowsByName(t *testing.T) {
 	tb := Build(sample(), o)
 	if r := tb.Rows[2]; r[0] != "6" || r[1] != "Soma" || r[2] != "" {
 		t.Fatalf("after: %v", tb.Rows)
+	}
+}
+
+// Unlinked, a row of gad's formulas out of the data reads the data by
+// range("…"), its col("x") never reaching it.
+func TestGadUnlinked(t *testing.T) {
+	tb := Build(sample(), &Overrides{Formulas: "gad", After: []Row{{"item": "Soma", "valor": `=sum(col("valor"))`, "qtd": `=sum(col('outra'))`}}})
+	h := tb.HTML(true)
+	if !strings.Contains(h, `data-formula="=sum(range(&#34;B2:B3&#34;))"`) || !strings.Contains(h, `col(&#39;outra&#39;)`) {
+		t.Fatalf("gad unlinked: %s", h)
+	}
+	// the static table calculates it: the data's sum, no cycle
+	res := sheetjs.Calculate(sheetjs.Request{Style: "gad", Header: true, Cells: [][]string{
+		{"item", "valor"}, {"a", "10"}, {"b", "5"}, {"Soma", `=sum(range("B2:B3"))`}}})
+	if res.Values[3][1] != "15" {
+		t.Fatalf("static: %v %v", res.Values, res.Errors)
 	}
 }
