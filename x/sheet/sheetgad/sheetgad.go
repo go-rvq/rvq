@@ -5,7 +5,7 @@
 //	rows          the rows of the data, each by the names of its columns
 //	              (r.valor, r["valor"])
 //	row           the row of the cell (in the data)
-//	col("x")      the values of the column x (of the data)
+//	col.x         the values of the column x (of the data); col["x y"]
 //	cell("B2")    the value of a cell
 //	range("B2:C9") the values of a range (one row or one column: an array
 //	              of them; else an array of its rows)
@@ -50,9 +50,10 @@ const (
 // spent, the formulas left are #VALUE!, not run.
 const Budget = 2 * time.Second
 
-// params are the names the table gives a formula, in the order they are
-// passed.
-var params = []string{"rows", "row", "col", "cell", "range", "sum", "avg", "min", "max", "count"}
+// given are the names the table gives a formula: builtins of its VM
+// (Engine.builtinsOf), made once for the table — none made for each
+// formula.
+var given = []string{"rows", "row", "col", "cell", "range", "sum", "avg", "min", "max", "count"}
 
 // allowed are the builtins of gad a formula may use: none that makes a
 // result larger than its arguments without charging the quota (no
@@ -85,28 +86,120 @@ type Engine struct {
 	// formula
 	allocLeft int64
 	allocSet  bool
+	// the builtins of its VMs: gad's allowed and col (of the formula
+	// running), and their names (made once)
+	vmBuiltins *gad.StaticBuiltins
+	vmNames    gad.BuiltinsNameSet
+	// free are VMs that ran a formula, cleared, for the next ones (a VM is
+	// large: made once, not once a formula; one in each formula running at
+	// once — a formula runs inside another's read of a cell —; a VM killed
+	// at its deadline never again)
+	free []*gad.VM
 }
 
 // New is an Engine.
 func New() *Engine { return &Engine{} }
 
-var (
-	builtins = gad.NewBuiltins().Build()
-	nameSet  gad.BuiltinsNameSet
-)
-
-func init() {
-	all := builtins.Builtins().NameSet
-	nameSet = make(gad.BuiltinsNameSet, len(allowed))
-	for _, n := range allowed {
-		if t, ok := all[n]; ok {
-			nameSet[n] = t
+// builtinsOf are the builtins of g's VMs: gad's allowed and what the
+// table gives (given) — made once, at the first formula (cx: its rows):
+//
+//	rows   the rows of the data (each read when asked, by the formula running)
+//	row    the row of the formula running (out of the data: an error read)
+//	col    the columns by their names (col.valor, col["valor"]), each the
+//	       array of its values, made when asked
+//	cell, range   of the formula running's table
+//	sum, avg, min, max, count   pure
+//
+// and their names for the compiler.
+func (g *Engine) builtinsOf(cx *sheet.Context) (*gad.StaticBuiltins, gad.BuiltinsNameSet) {
+	if g.vmBuiltins != nil {
+		return g.vmBuiltins, g.vmNames
+	}
+	first, last := cx.DataRows()
+	// the rows, once for the table (shared by its formulas: read only)
+	rows := gad.Array{}
+	for r := first; r <= last; r++ {
+		rows = append(rows, g.rowOf(r))
+	}
+	g.rows = rows
+	cur := func() (*host, error) {
+		if g.cur == nil {
+			return nil, errors.New("sheetgad: out of a formula")
+		}
+		return g.cur, nil
+	}
+	row := &gad.IndexGetProxy{
+		GetIndexFunc: func(vm *gad.VM, index gad.Object) (gad.Object, error) {
+			h, err := cur()
+			if err != nil {
+				return nil, err
+			}
+			i := h.cx.Row - first
+			if i < 0 || i >= len(rows) {
+				return nil, errors.New("sheetgad: row: the cell is out of the data")
+			}
+			return rows[i].(*gad.IndexGetProxy).GetIndexFunc(vm, index)
+		},
+		ToStrFunc: func() string { return "row" },
+	}
+	col := &gad.IndexGetProxy{
+		GetIndexFunc: func(vm *gad.VM, index gad.Object) (gad.Object, error) {
+			h, err := cur()
+			if err != nil {
+				return nil, err
+			}
+			ci, ok := h.cx.Column(index.ToString())
+			if !ok {
+				return nil, fmt.Errorf("sheetgad: no column %q", index.ToString())
+			}
+			// the array of the column, charged before it is made
+			if vm != nil && !vm.Charge(int64(max(last-first+1, 0))*16) {
+				return nil, gad.ErrAllocLimit
+			}
+			out := make(gad.Array, 0, max(last-first+1, 0))
+			for r := first; r <= last; r++ {
+				out = append(out, h.object(h.cx.Cell(r, ci)))
+			}
+			return out, nil
+		},
+		ToStrFunc: func() string { return "col" },
+	}
+	ref := func(name string) gad.Object {
+		return gad.NewFunction(name, func(c gad.Call) (gad.Object, error) {
+			h, err := cur()
+			if err != nil {
+				return nil, err
+			}
+			if c.Args.Length() != 1 {
+				return nil, fmt.Errorf("sheetgad: %s(ref)", name)
+			}
+			v, ok := h.cx.Ref(c.Args.Get(0).ToString())
+			if ok && v.Kind == sheet.Array && len(v.Rows) > 0 && !c.VM.Charge(int64(len(v.Rows)*len(v.Rows[0]))*16) {
+				return nil, gad.ErrAllocLimit
+			}
+			if !ok || name == "cell" && v.Kind == sheet.Array || name == "range" && v.Kind != sheet.Array {
+				return nil, fmt.Errorf("sheetgad: %s(%q)", name, c.Args.Get(0).ToString())
+			}
+			return h.object(v), nil
+		})
+	}
+	bb := gad.NewBuiltins().Set("rows", rows).Set("row", row).Set("col", col).
+		Set("cell", ref("cell")).Set("range", ref("range"))
+	for _, n := range []string{"sum", "avg", "min", "max", "count"} {
+		bb = bb.Set(n, aggregate(n))
+	}
+	names := make(gad.BuiltinsNameSet, len(allowed)+len(given))
+	for _, n := range append(append([]string{}, allowed...), given...) {
+		if t, ok := bb.NameSet[n]; ok {
+			names[n] = t
 		}
 	}
+	g.vmBuiltins, g.vmNames = bb.Build(), names
+	return g.vmBuiltins, names
 }
 
 // compile is the bytecode of the formula src (cached).
-func (g *Engine) compile(src string) (*gad.Bytecode, error) {
+func (g *Engine) compile(src string, cx *sheet.Context) (*gad.Bytecode, error) {
 	if g.cache == nil {
 		g.cache, g.errs = map[string]*gad.Bytecode{}, map[string]error{}
 	}
@@ -121,8 +214,9 @@ func (g *Engine) compile(src string) (*gad.Bytecode, error) {
 		g.errs[src] = err
 		return nil, err
 	}
-	code := "param (" + strings.Join(params, ", ") + ")\nreturn (" + src + "\n)"
-	res, err := gad.Compile(gad.NewSymbolTable(nameSet), []byte(code), gad.CompileOptions{})
+	code := "return (" + src + "\n)"
+	_, names := g.builtinsOf(cx)
+	res, err := gad.Compile(gad.NewSymbolTable(names), []byte(code), gad.CompileOptions{})
 	if err != nil {
 		err = fmt.Errorf("sheetgad: %w", err)
 		g.errs[src] = err
@@ -136,7 +230,7 @@ func (g *Engine) compile(src string) (*gad.Bytecode, error) {
 // error #NAME? (its reason told), a division by zero #DIV/0!, another
 // error or its deadline #VALUE!; an error of a cell it read, that error.
 func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
-	bc, err := g.compile(src)
+	bc, err := g.compile(src, cx)
 	if err != nil {
 		cx.Fail(err.Error())
 		return sheet.ErrorOf(sheet.ErrName)
@@ -175,19 +269,19 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	prev := g.cur
 	g.cur = h
 	defer func() { g.cur = prev }()
-	vm := gad.NewVM(builtins, bc)
+	vm := g.acquire(cx, bc)
 	timer := time.AfterFunc(timeout, vm.Kill)
 	ret, err := vm.RunOpts(&gad.RunOpts{
-		Args:     h.args(),
 		MaxAlloc: quota,
 		StdIn:    strings.NewReader(""),
 		StdOut:   discard{},
 		StdErr:   discard{},
 		ReadFile: func(string) ([]byte, error) { return nil, errors.New("sheetgad: no files") },
 	})
-	timer.Stop()
+	stopped := timer.Stop()
 	// what it did not use, back to the table
 	g.allocLeft += max(quota-vm.Allocated(), 0)
+	g.release(vm, stopped)
 	if h.err != nil {
 		return *h.err
 	}
@@ -204,6 +298,30 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 		return sheet.ErrorOf(sheet.ErrValue)
 	}
 	return valueOf(ret)
+}
+
+// acquire is a VM of the formula bc: one freed by another formula, else a
+// new one.
+func (g *Engine) acquire(cx *sheet.Context, bc *gad.Bytecode) *gad.VM {
+	if n := len(g.free); n > 0 {
+		vm := g.free[n-1]
+		g.free = g.free[:n-1]
+		return vm.SetBytecode(bc)
+	}
+	bb, _ := g.builtinsOf(cx)
+	return gad.NewVM(bb, bc)
+}
+
+// maxFree is how many VMs an Engine keeps for the next formulas.
+const maxFree = 8
+
+// release gives the VM back, cleared, for the next formulas — not one
+// killed (its timer fired: stopped false), never run again.
+func (g *Engine) release(vm *gad.VM, stopped bool) {
+	if !stopped || vm.Killed() || len(g.free) >= maxFree {
+		return
+	}
+	g.free = append(g.free, vm.Clear())
 }
 
 type discard struct{}
@@ -274,98 +392,50 @@ func (g *Engine) rowOf(r int) gad.Object {
 	}
 }
 
-func (h *host) args() gad.Args {
-	first, last := h.cx.DataRows()
-	// the rows, once for the table (shared by its formulas: read only)
-	if h.g.rows == nil {
-		h.g.rows = gad.Array{}
-		for r := first; r <= last; r++ {
-			h.g.rows = append(h.g.rows, h.g.rowOf(r))
+// aggregate is the function name (sum, avg, min, max, count) over the
+// numbers of its arguments (arrays read 16 deep).
+func aggregate(name string) gad.Object {
+	return gad.NewFunction(name, func(c gad.Call) (gad.Object, error) {
+		var ns []float64
+		seen := 0
+		for i := 0; i < c.Args.Length(); i++ {
+			if err := numbersIn(c.Args.Get(i), &ns, 0, &seen); err != nil {
+				return nil, err
+			}
 		}
-	}
-	rows := h.g.rows
-	var row gad.Object = gad.Nil
-	if h.cx.Row >= first && h.cx.Row-first < len(rows) {
-		row = rows[h.cx.Row-first]
-	}
-	fn := func(name string, f func(c gad.Call) (gad.Object, error)) gad.Object { return gad.NewFunction(name, f) }
-	col := fn("col", func(c gad.Call) (gad.Object, error) {
-		if c.Args.Length() != 1 {
-			return nil, errors.New("sheetgad: col(name)")
-		}
-		ci, ok := h.cx.Column(c.Args.Get(0).ToString())
-		if !ok {
-			return nil, fmt.Errorf("sheetgad: no column %q", c.Args.Get(0).ToString())
-		}
-		// the array of the column, charged before it is made
-		if !c.VM.Charge(int64(last-first+1) * 16) {
+		// the numbers read, charged
+		if !c.VM.Charge(int64(len(ns)) * 8) {
 			return nil, gad.ErrAllocLimit
 		}
-		out := gad.Array{}
-		for r := first; r <= last; r++ {
-			out = append(out, h.object(h.cx.Cell(r, ci)))
-		}
-		return out, nil
-	})
-	ref := func(name string) gad.Object {
-		return fn(name, func(c gad.Call) (gad.Object, error) {
-			if c.Args.Length() != 1 {
-				return nil, fmt.Errorf("sheetgad: %s(ref)", name)
+		switch name {
+		case "count":
+			return gad.Int(len(ns)), nil
+		case "sum", "avg":
+			s := 0.0
+			for _, x := range ns {
+				s += x
 			}
-			v, ok := h.cx.Ref(c.Args.Get(0).ToString())
-			if ok && v.Kind == sheet.Array && len(v.Rows) > 0 && !c.VM.Charge(int64(len(v.Rows)*len(v.Rows[0]))*16) {
-				return nil, gad.ErrAllocLimit
-			}
-			if !ok || name == "cell" && v.Kind == sheet.Array || name == "range" && v.Kind != sheet.Array {
-				return nil, fmt.Errorf("sheetgad: %s(%q)", name, c.Args.Get(0).ToString())
-			}
-			return h.object(v), nil
-		})
-	}
-	agg := func(name string) gad.Object {
-		return fn(name, func(c gad.Call) (gad.Object, error) {
-			var ns []float64
-			seen := 0
-			for i := 0; i < c.Args.Length(); i++ {
-				if err := numbersIn(c.Args.Get(i), &ns, 0, &seen); err != nil {
-					return nil, err
-				}
-			}
-			// the numbers read, charged
-			if !c.VM.Charge(int64(len(ns)) * 8) {
-				return nil, gad.ErrAllocLimit
-			}
-			switch name {
-			case "count":
-				return gad.Int(len(ns)), nil
-			case "sum", "avg":
-				s := 0.0
-				for _, x := range ns {
-					s += x
-				}
-				if name == "sum" {
-					return gad.Float(s), nil
-				}
-				if len(ns) == 0 {
-					return nil, gad.ErrZeroDivision
-				}
-				return gad.Float(s / float64(len(ns))), nil
+			if name == "sum" {
+				return gad.Float(s), nil
 			}
 			if len(ns) == 0 {
-				return gad.Nil, nil
+				return nil, gad.ErrZeroDivision
 			}
-			m := ns[0]
-			for _, x := range ns[1:] {
-				if name == "min" {
-					m = math.Min(m, x)
-				} else {
-					m = math.Max(m, x)
-				}
+			return gad.Float(s / float64(len(ns))), nil
+		}
+		if len(ns) == 0 {
+			return gad.Nil, nil
+		}
+		m := ns[0]
+		for _, x := range ns[1:] {
+			if name == "min" {
+				m = math.Min(m, x)
+			} else {
+				m = math.Max(m, x)
 			}
-			return gad.Float(m), nil
-		})
-	}
-	return gad.Args{gad.Array{rows, row, col, ref("cell"), ref("range"), agg("sum"), agg("avg"), agg("min"), agg("max"), agg("count")}}
+		}
+		return gad.Float(m), nil
+	})
 }
 
 // numbers adds the numbers of o (an array's, one by one; nil, texts and

@@ -33,7 +33,7 @@ func TestFormulas(t *testing.T) {
 		"item|valor|quantidade|total|resumo",
 		"a|10|2|=row.valor * row.quantidade|=sum([r.valor * r.quantidade for r in rows])",
 		`b|5|4|=row["valor"] * row.quantidade|=avg(range("B2:B3")) + cell("C2")`,
-		`c|1|1|=row.total + 0|=count(col("valor"))`,
+		`c|1|1|=row.total + 0|=count(col.valor)`,
 	)
 	want := [][]string{
 		{"item", "valor", "quantidade", "total", "resumo"},
@@ -50,7 +50,7 @@ func TestFormulas(t *testing.T) {
 		}
 	}
 	// the totals in a column of their own, of the other columns
-	g = eval(t, "valor|resumo", "10|=sum(col(\"valor\"))", "5|=max(col(\"valor\")) - min(col(\"valor\"))")
+	g = eval(t, "valor|resumo", "10|=sum(col.valor)", "5|=max(col[\"valor\"]) - min(col.valor)")
 	if g[1][1] != "15" || g[2][1] != "5" {
 		t.Errorf("the totals: %v", g)
 	}
@@ -155,5 +155,30 @@ func TestCyclicArray(t *testing.T) {
 	g := eval(t, "a|b", `1|=(func() { a := [1]; a[0] = a; return sum(a) })()`)
 	if !strings.HasPrefix(g[1][1], "#") {
 		t.Fatalf("cyclic: %v", g)
+	}
+}
+
+// The VMs reused: a formula after one killed at its deadline, after one
+// aborted by its quota, after one that failed — each right, nothing of the
+// one before left (its globals, its stack); a formula inside another's read
+// of a cell on a VM of its own.
+func TestVMsReused(t *testing.T) {
+	e := New()
+	e.Timeout = 50 * time.Millisecond
+	res := sheet.Evaluate(&sheet.Table{Header: true, Engine: e, Cells: [][]string{
+		{"a", "b"},
+		{"1", `=(func() { for { } })()`},
+		{"2", "=row.a * 10"},
+		{"3", `=(func() { x := []; for { x += [1, 2, 3, 4, 5, 6, 7, 8] } })()`},
+		{"4", "=row.a * 10"},
+		{"5", "=nope + 1"},
+		{"6", "=row.a * 10 + cell(\"B3\")"},
+	}})
+	got := func(r int) string { return res.Values[r][1].String() }
+	if got(1) != sheet.ErrValue || got(2) != "20" || got(3) != sheet.ErrValue || got(4) != "40" || got(5) != sheet.ErrName || got(6) != "80" {
+		t.Fatalf("reused: %v %v", res.Values, res.Errors)
+	}
+	if len(e.free) == 0 || len(e.free) > maxFree {
+		t.Fatalf("free VMs: %d", len(e.free))
 	}
 }

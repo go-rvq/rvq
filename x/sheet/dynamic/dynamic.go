@@ -438,10 +438,10 @@ func headRows(ns []Node, cols map[string]Column) [][]HeadCell {
 
 // escaper escapes a text of the table: its HTML, and what the Markdown the
 // table may be drawn by reads in it ($ of math, [ of references, ` of code)
-// gadColRe is a call of gad's col of a column named by a text: col("pop").
-var gadColRe = regexp.MustCompile(`\bcol\(\s*(?:"([^"\\]*)"|'([^'\\]*)')\s*\)`)
+// gadColRe is gad's col of a column: col.pop, col["pop"], col['pop'].
+var gadColRe = regexp.MustCompile(`\bcol(?:\.([\p{L}_][\p{L}\p{N}_]*)|\[\s*(?:"([^"\\]*)"|'([^'\\]*)')\s*\])`)
 
-// gadColsToA1 is the gad formula f with its col("name") of the columns of
+// gadColsToA1 is the gad formula f with its col.name of the columns of
 // cols as range("B2:B4") over the rows first..last (0-based); another, as
 // it is.
 func gadColsToA1(f string, cols []string, first, last int) string {
@@ -450,7 +450,7 @@ func gadColsToA1(f string, cols []string, first, last int) string {
 	}
 	return gadColRe.ReplaceAllStringFunc(f, func(m string) string {
 		g := gadColRe.FindStringSubmatch(m)
-		name := g[1] + g[2]
+		name := g[1] + g[2] + g[3]
 		for i, c := range cols {
 			if strings.EqualFold(c, name) {
 				col := sheet.ColName(i)
@@ -522,7 +522,7 @@ func (t *Table) HTML(formulas bool) string {
 				if i < t.Before || i >= len(t.Rows)-t.After {
 					// a row out of the data: its references to the data
 					// as A1 over the data rows (written plain, the table
-					// has no rows out of the data: T[col], col("x") would
+					// has no rows out of the data: T[col], col.x would
 					// reach it)
 					top := len(t.Head) + t.Before
 					last := top + len(t.Rows) - t.Before - t.After - 1

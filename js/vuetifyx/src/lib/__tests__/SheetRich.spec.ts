@@ -15,14 +15,14 @@ afterEach(() => editor?.destroy())
 describe('a Sheet in the rich text editor', () => {
   it('keeps its formulas and its options', () => {
     const html = '<table data-formulas="gad" data-name="Vendas" data-pinned=""><tbody><tr><th>v</th></tr>' +
-      '<tr><td data-formula="=sum(col(&quot;v&quot;))">10</td></tr></tbody></table>'
+      '<tr><td data-formula="=sum(col.v)">10</td></tr></tbody></table>'
     editor = new Editor({element: document.createElement('div'),
       extensions: [Document, Paragraph, Text, Table, TableRow, TableHeader, TableCell, TableBuilderButton], content: html})
     const out = editor.getHTML()
     expect(out).toContain('data-formulas="gad"')
     expect(out).toContain('data-name="Vendas"')
     expect(out).toContain('data-pinned=""')
-    expect(out).toContain('data-formula="=sum(col(&quot;v&quot;))"')
+    expect(out).toContain('data-formula="=sum(col.v)"')
     expect(out).toContain('<p>10</p>')
   })
 })

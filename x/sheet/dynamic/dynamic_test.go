@@ -84,7 +84,7 @@ func TestBuildEscapeAndTaken(t *testing.T) {
 // A structure of gad's formulas: the row by its names, the column summed.
 func TestBuildGad(t *testing.T) {
 	tb := Build(sample(), &Overrides{Formulas: "gad", Computed: []Computed{{Name: "total", Formula: "=row.valor * row.qtd"}},
-		After: []Row{{"item": "Soma", "valor": `=sum(col("valor"))`}}})
+		After: []Row{{"item": "Soma", "valor": `=sum(col.valor)`}}})
 	if len(tb.Problems) != 0 || tb.Rows[0][4] != "20" || tb.Rows[2][1] != "15" {
 		t.Fatalf("gad: %v %+v", tb.Rows, tb.Problems)
 	}
@@ -102,11 +102,11 @@ func TestRowsByName(t *testing.T) {
 }
 
 // Unlinked, a row of gad's formulas out of the data reads the data by
-// range("…"), its col("x") never reaching it.
+// range("…"), its col.x never reaching it.
 func TestGadUnlinked(t *testing.T) {
-	tb := Build(sample(), &Overrides{Formulas: "gad", After: []Row{{"item": "Soma", "valor": `=sum(col("valor"))`, "qtd": `=sum(col('outra'))`}}})
+	tb := Build(sample(), &Overrides{Formulas: "gad", After: []Row{{"item": "Soma", "valor": `=sum(col.valor)`, "qtd": `=sum(col["valor"]) + sum(col.outra)`}}})
 	h := tb.HTML(true)
-	if !strings.Contains(h, `data-formula="=sum(range(&#34;B2:B3&#34;))"`) || !strings.Contains(h, `col(&#39;outra&#39;)`) {
+	if !strings.Contains(h, `data-formula="=sum(range(&#34;B2:B3&#34;))"`) || !strings.Contains(h, `data-formula="=sum(range(&#34;B2:B3&#34;)) + sum(col.outra)"`) {
 		t.Fatalf("gad unlinked: %s", h)
 	}
 	// the static table calculates it: the data's sum, no cycle

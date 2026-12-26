@@ -126,7 +126,7 @@ Cada fórmula é uma expressão da linguagem gad, com o que a Sheet fornece:
 |---|---|
 | `rows` | as linhas dos dados, cada uma pelo nome das colunas: `r.valor`, `r["valor"]` |
 | `row` | a linha da fórmula |
-| `col("valor")` | os valores da coluna |
+| `col.valor` | os valores da coluna (um nome com espaço ou acento: `col["valor total"]`) |
 | `cell("B2")` | o valor de uma célula |
 | `range("B2:C9")` | os valores de um intervalo (uma linha ou uma coluna: uma lista; mais, uma lista de linhas) |
 | `sum`, `avg`, `min`, `max`, `count` | sobre listas (o gad não tem soma própria) |
@@ -136,8 +136,8 @@ Exemplos:
 ```text
 =row.valor * row.quantidade
 =sum([r.valor * r.quantidade for r in rows])
-=avg(col("nota"))
-=count(filter(col("status"), func(s) { return s == "pago" }))
+=avg(col.nota)
+=count(filter(col.status, func(s) { return s == "pago" }))
 ```
 
 - Um número é decimal; uma célula vazia é `nil`.

@@ -125,7 +125,7 @@ gives it:
 |---|---|
 | `rows` | the rows of the data, each by the names of its columns: `r.price`, `r["price"]` |
 | `row` | the formula's row |
-| `col("price")` | the values of the column |
+| `col.price` | the values of the column (a name with a space: `col["unit price"]`) |
 | `cell("B2")` | the value of a cell |
 | `range("B2:C9")` | the values of a range (one row or column: a list; more, a list of rows) |
 | `sum`, `avg`, `min`, `max`, `count` | over lists (gad has no sum of its own) |
@@ -135,8 +135,8 @@ Examples:
 ```text
 =row.price * row.quantity
 =sum([r.price * r.quantity for r in rows])
-=avg(col("grade"))
-=count(filter(col("status"), func(s) { return s == "paid" }))
+=avg(col.grade)
+=count(filter(col.status, func(s) { return s == "paid" }))
 ```
 
 - A number is a float; an empty cell is `nil`.
