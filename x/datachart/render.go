@@ -1,6 +1,7 @@
 package datachart
 
 import (
+	"hash/fnv"
 	stdhtml "html"
 	"math"
 	"strconv"
@@ -156,13 +157,19 @@ func (c *canvas) svg() string {
 	if title == "" {
 		title = c.s.Alt
 	}
+	// the ids of its title and description: of its content (two charts of
+	// a page never the same; the same chart, the same SVG)
+	body := c.out.String()
+	h := fnv.New32a()
+	h.Write([]byte(title + "\x00" + c.s.Alt + "\x00" + body))
+	id := "dc" + strconv.FormatUint(uint64(h.Sum32()), 36)
 	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ` + f(c.w) + ` ` + f(c.h) + `" width="` + f(c.w) + `" height="` + f(c.h) +
-		`" role="img" aria-labelledby="dc-t dc-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12" v-pre="">`)
-	b.WriteString(`<title id="dc-t">` + esc(title) + `</title><desc id="dc-d">` + esc(c.s.Alt) + `</desc>`)
+		`" role="img" aria-labelledby="` + id + `-t ` + id + `-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12" v-pre="">`)
+	b.WriteString(`<title id="` + id + `-t">` + esc(title) + `</title><desc id="` + id + `-d">` + esc(c.s.Alt) + `</desc>`)
 	if c.s.Title != "" {
 		b.WriteString(`<text x="` + f(c.w/2) + `" y="20" text-anchor="middle" ` + textStyles["dc-ttl"] + `>` + esc(c.s.Title) + `</text>`)
 	}
-	b.WriteString(c.out.String())
+	b.WriteString(body)
 	if c.showLegend() && len(c.legend) > 0 {
 		b.WriteString(c.legendSVG())
 	}

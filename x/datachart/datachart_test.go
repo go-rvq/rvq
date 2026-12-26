@@ -80,7 +80,7 @@ func TestRender(t *testing.T) {
 				t.Fatal("not deterministic")
 			}
 			wellFormed(t, got)
-			if !strings.Contains(got, "<desc id=\"dc-d\">"+esc(spec.Alt)+"</desc>") {
+			if !strings.Contains(got, "-d\">"+esc(spec.Alt)+"</desc>") {
 				t.Error("no description")
 			}
 			file := filepath.Join("testdata", c.name+".svg")
