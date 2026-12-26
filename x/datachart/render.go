@@ -157,7 +157,7 @@ func (c *canvas) svg() string {
 		title = c.s.Alt
 	}
 	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ` + f(c.w) + ` ` + f(c.h) + `" width="` + f(c.w) + `" height="` + f(c.h) +
-		`" role="img" aria-labelledby="dc-t dc-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12" v-pre>`)
+		`" role="img" aria-labelledby="dc-t dc-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12" v-pre="">`)
 	b.WriteString(`<title id="dc-t">` + esc(title) + `</title><desc id="dc-d">` + esc(c.s.Alt) + `</desc>`)
 	if c.s.Title != "" {
 		b.WriteString(`<text x="` + f(c.w/2) + `" y="20" text-anchor="middle" ` + textStyles["dc-ttl"] + `>` + esc(c.s.Title) + `</text>`)
