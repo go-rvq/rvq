@@ -39,6 +39,7 @@ declare module 'vue' {
     DiffHunks: typeof import('./src/lib/DiffHunks.vue')['default']
     DragListener: typeof import('./src/lib/DragListener.vue')['default']
     DragListenerExample: typeof import('./src/demo/components/DragListenerExample.vue')['default']
+    DynamicSheet: typeof import('./src/lib/DynamicSheet.vue')['default']
     EditorJS: typeof import('./src/lib/EditorJS/EditorJS.vue')['default']
     FieldsAction: typeof import('./src/lib/TipTap/components/FieldsAction.vue')['default']
     FileUpload: typeof import('./src/lib/upload/FileUpload.vue')['default']

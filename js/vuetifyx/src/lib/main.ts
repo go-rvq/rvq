@@ -19,6 +19,7 @@ import TreeDataTable from '@/lib/TreeDataTable.vue'
 import PermissionInput from '@/lib/PermissionInput.vue'
 import TreeRows from '@/lib/TreeRows.vue'
 import TreeDraggable from '@/lib/TreeDraggable.vue'
+import DynamicSheet from '@/lib/DynamicSheet.vue'
 import Swipe from '@/lib/Swipe.vue'
 import ActionBar from '@/lib/ActionBar.vue'
 import ActionBarItem from '@/lib/ActionBarItem.vue'
@@ -83,6 +84,7 @@ const vuetifyx = {
     // a tree of nodes dragged and dropped, among their siblings or into
     // another node (a child): the folders of a file system
     app.component('vx-tree-draggable', TreeDraggable)
+    app.component('vx-dynamic-sheet', DynamicSheet)
     // a content swiped to a side: the action of that side (archive, delete)
     app.component('vx-swipe', Swipe)
     // a row of actions: what does not fit, from the end, in a menu at its end

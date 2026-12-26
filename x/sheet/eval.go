@@ -19,6 +19,10 @@ type Table struct {
 	// the header's texts; empty, the header's.
 	Columns []string
 	Cells   [][]string
+	// Before and After are rows out of the data, after the header and at
+	// the end (titles, totals, notes): T[col] and [@col] never reach them;
+	// their formulas read the data as any other.
+	Before, After int
 	// Now is the clock (TODAY): time.Now when nil.
 	Now func() time.Time
 	// Engine calculates the formulas of another style (gad's: sheetgad);
@@ -94,7 +98,7 @@ func (cx *Context) Names() []string {
 
 // DataRows are the first and the last rows of the data (the header's out);
 // last < first: none.
-func (cx *Context) DataRows() (first, last int) { return cx.e.first, len(cx.e.t.Cells) - 1 }
+func (cx *Context) DataRows() (first, last int) { return cx.e.first, cx.e.last }
 
 // Width is the number of columns.
 func (cx *Context) Width() int { return cx.e.width }
@@ -138,6 +142,7 @@ type evaluator struct {
 	circ   map[[2]int]bool
 	width  int
 	first  int // the first row of the data
+	last   int // its last row (Table.After out)
 	now    time.Time
 	nowSet bool
 	// tooLarge: more than MaxCells, no formula calculated
@@ -171,6 +176,8 @@ func Evaluate(t *Table) Result {
 	if t.Header {
 		e.first = 1
 	}
+	e.first += max(t.Before, 0)
+	e.last = len(t.Cells) - 1 - max(t.After, 0)
 	for c := 0; c < e.width; c++ {
 		name := ""
 		if c < len(t.Columns) {
@@ -393,17 +400,17 @@ func (e *evaluator) structValue(n structNode, r int) Value {
 	if e.width == 0 {
 		return ErrorOf(ErrRef)
 	}
-	r0, r1 := e.first, len(e.t.Cells)-1
+	r0, r1 := e.first, e.last
 	switch n.region {
 	case "all":
-		r0 = 0
+		r0, r1 = 0, len(e.t.Cells)-1
 	case "headers":
 		if !e.t.Header {
 			return ErrorOf(ErrRef)
 		}
 		r0, r1 = 0, 0
 	case "row":
-		if r < e.first {
+		if r < e.first || r > e.last {
 			return ErrorOf(ErrValue)
 		}
 		r0, r1 = r, r

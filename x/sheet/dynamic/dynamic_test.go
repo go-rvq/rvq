@@ -1,0 +1,80 @@
+package dynamic
+
+import (
+	"strings"
+	"testing"
+)
+
+func sample() *Export {
+	return &Export{
+		Columns: []Column{{Name: "item", Title: "Item"}, {Name: "valor", Title: "Valor", Align: "right"}, {Name: "qtd", Title: "Qtd."}, {Name: "nota"}},
+		Rows:    [][]string{{"a", "10", "2", "x"}, {"b", "5", "4", "=1+1"}},
+	}
+}
+
+// No overrides: the export as it is (its columns, its rows); a text of =
+// never calculated.
+func TestBuildPlain(t *testing.T) {
+	tb := Build(sample(), nil)
+	if len(tb.Head) != 1 || len(tb.Head[0]) != 4 || tb.Head[0][1].Text != "Valor" || tb.Rows[1][3] != "=1+1" || tb.Formulas != nil {
+		t.Fatalf("plain: %+v", tb)
+	}
+}
+
+// The header rewritten (a group, a title, a column hidden), a calculated
+// column, rows before and after with structured references — T[col] never
+// reaching them —, a column missing told.
+func TestBuildOverrides(t *testing.T) {
+	o, err := Parse(`{
+		"header": [
+			{"column": "item", "title": "Produto"},
+			{"title": "Vendas", "hint": "do mês", "children": [{"column": "valor"}, {"column": "qtd"}, {"column": "total", "title": "Total"}]},
+			{"column": "sumiu"}
+		],
+		"computed": [{"name": "total", "formula": "[@valor]*[@qtd]"}],
+		"before": [["Tabela de vendas"]],
+		"after": [["Soma", "=SUM(T[valor])", "=SUM(T[qtd])", "=SUM(T[valor]*T[qtd])"], ["Linhas", "=COUNT(T[valor])"]]
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb := Build(sample(), o)
+	if got := strings.Join(tb.Columns, ","); got != "item,valor,qtd,total" {
+		t.Fatalf("columns: %s", got)
+	}
+	if len(tb.Head) != 2 || tb.Head[0][0].Text != "Produto" || tb.Head[0][0].Rowspan != 2 || tb.Head[0][1].Colspan != 3 ||
+		tb.Head[1][2].Text != "Total" {
+		t.Fatalf("head: %+v", tb.Head)
+	}
+	if tb.Rows[0][0] != "Tabela de vendas" || tb.Rows[1][3] != "20" || tb.Rows[2][3] != "20" {
+		t.Fatalf("rows: %v", tb.Rows)
+	}
+	if r := tb.Rows[3]; r[1] != "15" || r[2] != "6" || r[3] != "40" || tb.Rows[4][1] != "2" {
+		t.Fatalf("after: %v (%+v)", tb.Rows, tb.Problems)
+	}
+	if len(tb.Problems) != 1 || tb.Problems[0].Kind != ProblemMissing || tb.Problems[0].Column != "sumiu" {
+		t.Fatalf("problems: %+v", tb.Problems)
+	}
+	h := tb.HTML(true)
+	for _, want := range []string{`colspan="3"`, `rowspan="2"`, `title="do mês"`, `class="sheet-after"`, `data-formula="=SUM(T[valor])"`, `data-cols="item,valor,qtd,total"`} {
+		if !strings.Contains(h, want) {
+			t.Errorf("html lacks %s: %s", want, h)
+		}
+	}
+	if strings.Contains(tb.HTML(false), "data-formula") {
+		t.Error("formulas drawn")
+	}
+}
+
+// The texts escaped; a calculated column of a name taken told.
+func TestBuildEscapeAndTaken(t *testing.T) {
+	ex := sample()
+	ex.Rows[0][0] = `<b>{{x}}</b>`
+	tb := Build(ex, &Overrides{Computed: []Computed{{Name: "valor", Formula: "1"}}})
+	if h := tb.HTML(false); strings.Contains(h, "<b>") {
+		t.Fatalf("not escaped: %s", h)
+	}
+	if len(tb.Problems) != 1 || tb.Problems[0].Kind != ProblemTaken {
+		t.Fatalf("taken: %+v", tb.Problems)
+	}
+}

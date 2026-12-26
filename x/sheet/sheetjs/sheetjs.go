@@ -24,6 +24,9 @@ type Request struct {
 	Header  bool       `json:"header"`
 	Columns []string   `json:"columns"`
 	Cells   [][]string `json:"cells"`
+	// Before and After are rows out of the data (sheet.Table's).
+	Before int `json:"before,omitempty"`
+	After  int `json:"after,omitempty"`
 	// Now is the day of TODAY (2006-01-02); empty, today.
 	Now string `json:"now"`
 }
@@ -51,7 +54,7 @@ func Evaluate(req []byte) []byte {
 
 // Calculate is the Response of r.
 func Calculate(r Request) Response {
-	t := &sheet.Table{Name: r.Name, Header: r.Header, Columns: r.Columns, Cells: r.Cells}
+	t := &sheet.Table{Name: r.Name, Header: r.Header, Columns: r.Columns, Cells: r.Cells, Before: r.Before, After: r.After}
 	if r.Now != "" {
 		if day, err := time.Parse("2006-01-02", r.Now); err == nil {
 			t.Now = func() time.Time { return day }
