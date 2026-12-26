@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gad-lang/gad"
 	"github.com/go-rvq/rvq/x/sheet"
 )
 
@@ -215,6 +216,22 @@ func TestTablesAtOnce(t *testing.T) {
 	}
 }
 
+// A formula that adds a method (met, met ~, in a function of it too): #NAME?
+// with why; another table's builtins as they are, at once too (-race).
+func TestMethodsRefused(t *testing.T) {
+	for _, f := range []string{
+		`=(func() { met ~str(x int) => "HACK"; return str(1) })()`,
+		`=(func() { met str(x []int) => "HACK"; return 1 })()`,
+		`=(func() { f := func() { met ~len(x str) => 7; return 1 }; return f() })()`,
+	} {
+		tb := &sheet.Table{Header: true, Engine: New(), Cells: [][]string{{"a", "b"}, {"1", f}}}
+		res := sheet.Evaluate(tb)
+		if res.Values[1][1].String() != sheet.ErrName || !strings.Contains(res.Errors[[2]int{1, 1}], "met") {
+			t.Errorf("%s: %v %v", f, res.Values[1][1], res.Errors)
+		}
+	}
+}
+
 // What a formula adds to a builtin (met) stays in its table: another
 // table's builtins as they are, at once too (-race).
 func TestMethodsStayInTable(t *testing.T) {
@@ -230,7 +247,7 @@ func TestMethodsStayInTable(t *testing.T) {
 	}
 	for i := 0; i < 8; i++ {
 		g := <-done
-		if g[1] != "HACK" && g[1] != "3 1 2" {
+		if g[1] != sheet.ErrName && g[1] != "3 1 2" {
 			t.Errorf("a table changed another's builtins: %v", g)
 		}
 	}
@@ -239,5 +256,23 @@ func TestMethodsStayInTable(t *testing.T) {
 func TestPanicText(t *testing.T) {
 	if got := panicText("boom\nGo Stack:\nruntime/debug.Stack()"); got != "boom" {
 		t.Fatalf("panic text: %q", got)
+	}
+}
+
+// A method added in a module imported: found too.
+func TestAddsMethodsInModule(t *testing.T) {
+	mm := gad.NewModuleMap()
+	mm.AddSourceModule("m", []byte("met ~len(x str) => 7\nexport a = 1\n"))
+	res, err := gad.Compile(gad.NewSymbolTable(vmNames), []byte(`return import("m")`),
+		gad.CompileOptions{CompilerOptions: gad.CompilerOptions{ModuleMap: mm}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !AddsMethods(res.Bytecode) {
+		t.Fatal("a method in a module not found")
+	}
+	clean, _ := gad.Compile(gad.NewSymbolTable(vmNames), []byte(`return 1 + len("a")`), gad.CompileOptions{})
+	if AddsMethods(clean.Bytecode) {
+		t.Fatal("a method found where none is")
 	}
 }

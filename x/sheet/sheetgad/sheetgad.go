@@ -280,8 +280,47 @@ func (g *Engine) compile(src string) (*gad.Bytecode, error) {
 		g.errs[src] = err
 		return nil, err
 	}
+	if AddsMethods(res.Bytecode) {
+		err := errors.New("sheetgad: a formula adds no method (met): the builtins are of every table")
+		g.errs[src] = err
+		return nil, err
+	}
 	g.cache[src] = res.Bytecode
 	return res.Bytecode, nil
+}
+
+// AddsMethods says the code of bc adds a method to a function (met, met ~):
+// what a script running among others' never does — gad's copies of the
+// builtins share their tables of methods (a method added to str is every
+// run's).
+func AddsMethods(bc *gad.Bytecode) bool {
+	adds := func(cf *gad.CompiledFunction) (found bool) {
+		if cf == nil {
+			return false
+		}
+		gad.IterateInstructions(cf.Instructions, func(_ int, op gad.Opcode, _ []int, _ int) bool {
+			if op == gad.OpAddMethod || op == gad.OpAddMethodOverride {
+				found = true
+			}
+			return !found
+		})
+		return found
+	}
+	if adds(bc.Main) {
+		return true
+	}
+	// the modules it imports (their code), and every function of it
+	for _, m := range bc.Modules {
+		if m != nil && adds(m.InitCompiledFunc) {
+			return true
+		}
+	}
+	for _, c := range bc.Constants {
+		if cf, ok := c.(*gad.CompiledFunction); ok && adds(cf) {
+			return true
+		}
+	}
+	return false
 }
 
 // Formula is the value of the formula src in the cell of cx: a compile
