@@ -65,8 +65,8 @@
           </thead>
           <tbody>
             <tr v-for="(r, i) in state[side]" :key="side + i">
-              <td v-for="(n, j) in shown" :key="n">
-                <input v-model="r[j]" class="vx-dynamic-sheet__in" :aria-label="shownLabel(n)" @change="changed" />
+              <td v-for="n in shown" :key="n">
+                <input v-model="r[n]" class="vx-dynamic-sheet__in" :aria-label="shownLabel(n)" @change="changed" />
               </td>
               <td><v-btn icon="mdi-delete-outline" size="x-small" variant="text" :title="L.remove" @click="removeRow(side, i)" /></td>
             </tr>
@@ -96,8 +96,9 @@
 // the JSON of v-model (x/sheet/dynamic's Overrides): its header rewritten (a
 // tree of groups over the columns by their names: renamed, grouped,
 // reordered; a column out of it hidden), calculated columns, rows before and
-// after the data, the style of its formulas and the table's name. The rows
-// are never here: the host makes them (its source), and the same overrides
+// after the data (their cells by the names of the columns: reordered or
+// hidden, each under its column still), the style of its formulas and the
+// table's name. The rows of the data are never here: the host makes them (its source), and the same overrides
 // apply when they are made again.
 import {computed, reactive, ref, watch} from 'vue'
 
@@ -106,6 +107,7 @@ defineOptions({name: 'VxDynamicSheet'})
 type Column = {name: string; title?: string; hint?: string}
 type Node = {column?: string; title?: string; hint?: string; children?: Node[]}
 type Computed = {name: string; title?: string; hint?: string; formula: string}
+type Row = Record<string, string>
 type TreeItem = {id: string; leaf: boolean; icon: string; column?: string; title: string; hint: string; children: TreeItem[]}
 
 const props = withDefaults(
@@ -164,8 +166,8 @@ const parse = (s: string) => {
 const state = reactive({
   header: [] as Node[],
   computed: [] as Computed[],
-  before: [] as string[][],
-  after: [] as string[][],
+  before: [] as Row[],
+  after: [] as Row[],
   formulas: 'sheet',
   name: ''
 })
@@ -199,8 +201,9 @@ let last: string | null = null
 const load = (s: string) => {
   const o = parse(s)
   state.computed = Array.isArray(o.computed) ? o.computed : []
-  state.before = Array.isArray(o.before) ? o.before : []
-  state.after = Array.isArray(o.after) ? o.after : []
+  const rows = (x: any): Row[] => (Array.isArray(x) ? x.filter((r) => r && typeof r === 'object' && !Array.isArray(r)) : [])
+  state.before = rows(o.before)
+  state.after = rows(o.after)
   state.formulas = o.formulas === 'gad' ? 'gad' : 'sheet'
   state.name = o.name || ''
   custom.value = Array.isArray(o.header) && o.header.length > 0
@@ -253,15 +256,11 @@ const emitNow = () => {
   if (custom.value) o.header = tree.value.map(toNode)
   const comp = state.computed.filter((c) => c.name || c.formula)
   if (comp.length) o.computed = comp
-  // each row as wide as the columns shown, its empty cells at the end out
-  const trim = (rows: string[][]) =>
+  // each row its cells written (an empty one out), a row of none out
+  const trim = (rows: Row[]) =>
     rows
-      .map((r) => {
-        const x = r.slice(0, shown.value.length)
-        while (x.length && !x[x.length - 1]) x.pop()
-        return x
-      })
-      .filter((r) => r.length)
+      .map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v)))
+      .filter((r) => Object.keys(r).length)
   if (trim(state.before).length) o.before = trim(state.before)
   if (trim(state.after).length) o.after = trim(state.after)
   if (state.formulas === 'gad') o.formulas = 'gad'
@@ -351,7 +350,7 @@ const setStyle = (s: string) => {
 }
 
 const addRow = (side: 'before' | 'after') => {
-  state[side].push(Array(shown.value.length).fill(''))
+  state[side].push({})
 }
 const removeRow = (side: 'before' | 'after', i: number) => {
   state[side].splice(i, 1)

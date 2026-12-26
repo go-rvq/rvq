@@ -32,8 +32,8 @@ func TestBuildOverrides(t *testing.T) {
 			{"column": "sumiu"}
 		],
 		"computed": [{"name": "total", "formula": "[@valor]*[@qtd]"}],
-		"before": [["Tabela de vendas"]],
-		"after": [["Soma", "=SUM(T[valor])", "=SUM(T[qtd])", "=SUM(T[valor]*T[qtd])"], ["Linhas", "=COUNT(T[valor])"]]
+		"before": [{"item": "Tabela de vendas"}],
+		"after": [{"item": "Soma", "valor": "=SUM(T[valor])", "qtd": "=SUM(T[qtd])", "total": "=SUM(T[valor]*T[qtd])"}, {"item": "Linhas", "valor": "=COUNT(T[valor])"}]
 	}`)
 	if err != nil {
 		t.Fatal(err)
@@ -82,8 +82,19 @@ func TestBuildEscapeAndTaken(t *testing.T) {
 // A structure of gad's formulas: the row by its names, the column summed.
 func TestBuildGad(t *testing.T) {
 	tb := Build(sample(), &Overrides{Formulas: "gad", Computed: []Computed{{Name: "total", Formula: "=row.valor * row.qtd"}},
-		After: [][]string{{"Soma", `=sum(col("valor"))`}}})
+		After: []Row{{"item": "Soma", "valor": `=sum(col("valor"))`}}})
 	if len(tb.Problems) != 0 || tb.Rows[0][4] != "20" || tb.Rows[2][1] != "15" {
 		t.Fatalf("gad: %v %+v", tb.Rows, tb.Problems)
+	}
+}
+
+// A row after the data follows its columns: reordered, its cells under
+// them still.
+func TestRowsByName(t *testing.T) {
+	o := &Overrides{Header: []Node{{Column: "qtd"}, {Column: "item"}, {Column: "valor"}},
+		After: []Row{{"item": "Soma", "qtd": "=SUM(T[qtd])"}}}
+	tb := Build(sample(), o)
+	if r := tb.Rows[2]; r[0] != "6" || r[1] != "Soma" || r[2] != "" {
+		t.Fatalf("after: %v", tb.Rows)
 	}
 }

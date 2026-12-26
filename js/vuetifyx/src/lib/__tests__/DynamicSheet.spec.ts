@@ -52,7 +52,7 @@ describe('vx-dynamic-sheet', () => {
   it('reads its overrides, rows under the columns shown', async () => {
     const value = JSON.stringify({
       header: [{column: 'item', title: 'Produto'}, {title: 'Vendas', children: [{column: 'valor'}, {column: 'sumiu'}]}],
-      after: [['Total', '=SUM(T[valor])']],
+      after: [{item: 'Total', valor: '=SUM(T[valor])'}],
       formulas: 'gad',
       name: 'V'
     })
@@ -61,12 +61,12 @@ describe('vx-dynamic-sheet', () => {
     expect(w.html()).toContain('missing')
     expect(vm.state.formulas).toBe('gad')
     await w.find('[data-act="row-before"]').trigger('click')
-    vm.state.before[0][0] = 'Título'
+    vm.state.before[0].item = 'Título'
     await w.find('[data-act="restore"]').trigger('click')
     const o = last()
     expect(o.header).toBeUndefined()
-    expect(o.before).toEqual([['Título']])
-    expect(o.after).toEqual([['Total', '=SUM(T[valor])']])
+    expect(o.before).toEqual([{item: 'Título'}])
+    expect(o.after).toEqual([{item: 'Total', valor: '=SUM(T[valor])'}])
     expect(o.name).toBe('V')
     expect(vm.shown).toEqual(['item', 'valor', 'qtd'])
   })

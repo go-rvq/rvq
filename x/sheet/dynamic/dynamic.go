@@ -75,6 +75,10 @@ type Computed struct {
 	Formula string `json:"formula"`
 }
 
+// Row is a row before or after the data: its cells by the names of their
+// columns.
+type Row map[string]string
+
 // Overrides is what the writer of a dynamic Sheet tells of its export.
 type Overrides struct {
 	// Header is the tree of its header; none, the export's (its columns,
@@ -82,10 +86,11 @@ type Overrides struct {
 	Header []Node `json:"header,omitempty"`
 	// Computed are its calculated columns.
 	Computed []Computed `json:"computed,omitempty"`
-	// Before and After are rows before and after the data, a cell a column
-	// shown (Header's leaves, in order): texts or formulas.
-	Before [][]string `json:"before,omitempty"`
-	After  [][]string `json:"after,omitempty"`
+	// Before and After are rows before and after the data, their cells by
+	// the names of the columns (reordered, hidden, missing: each cell under
+	// its column still): texts or formulas.
+	Before []Row `json:"before,omitempty"`
+	After  []Row `json:"after,omitempty"`
 	// Formulas is the style of its formulas: "sheet" (Excel's, the
 	// default) or "gad".
 	Formulas string `json:"formulas,omitempty"`
@@ -255,9 +260,11 @@ func Build(ex *Export, o *Overrides) *Table {
 	}
 	cells := make([][]string, 0, 1+len(before)+len(ex.Rows)+len(after))
 	cells = append(cells, order)
-	extra := func(r []string) []string {
+	extra := func(r Row) []string {
 		row := make([]string, len(order))
-		copy(row, r[:min(len(r), len(shown))])
+		for j, n := range order {
+			row[j] = r[n]
+		}
 		return row
 	}
 	for _, r := range before {
