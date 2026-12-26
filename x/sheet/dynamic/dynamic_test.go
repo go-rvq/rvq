@@ -8,7 +8,7 @@ import (
 func sample() *Export {
 	return &Export{
 		Columns: []Column{{Name: "item", Title: "Item"}, {Name: "valor", Title: "Valor", Align: "right"}, {Name: "qtd", Title: "Qtd."}, {Name: "nota"}},
-		Rows:    [][]string{{"a", "10", "2", "x"}, {"b", "5", "4", "=1+1"}},
+		Rows:    [][]string{{"a", "10.0", "2", "x"}, {"b", "5", "4", "=1+1"}},
 	}
 }
 
@@ -16,7 +16,7 @@ func sample() *Export {
 // never calculated.
 func TestBuildPlain(t *testing.T) {
 	tb := Build(sample(), nil)
-	if len(tb.Head) != 1 || len(tb.Head[0]) != 4 || tb.Head[0][1].Text != "Valor" || tb.Rows[1][3] != "=1+1" || tb.Formulas != nil {
+	if len(tb.Head) != 1 || len(tb.Head[0]) != 4 || tb.Head[0][1].Text != "Valor" || tb.Rows[0][1] != "10.0" || tb.Rows[1][3] != "=1+1" || tb.Formulas != nil {
 		t.Fatalf("plain: %+v", tb)
 	}
 }

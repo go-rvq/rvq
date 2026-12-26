@@ -255,7 +255,8 @@ func Build(ex *Export, o *Overrides) *Table {
 	for _, r := range before {
 		cells = append(cells, extra(r))
 	}
-	quoted := map[[2]int]bool{}
+	// the export's cells shown as it wrote them (its format: 23.0, 46%)
+	original := map[[2]int]string{}
 	for _, r := range ex.Rows {
 		row := make([]string, len(order))
 		for j, n := range order {
@@ -263,9 +264,7 @@ func Build(ex *Export, o *Overrides) *Table {
 				row[j] = formulaOf(f)
 			} else if i, ok := at[n]; ok && i < len(r) {
 				row[j] = literal(r[i])
-				if row[j] != r[i] {
-					quoted[[2]int{len(cells), j}] = true
-				}
+				original[[2]int{len(cells), j}] = r[i]
 			}
 		}
 		cells = append(cells, row)
@@ -292,8 +291,8 @@ func Build(ex *Export, o *Overrides) *Table {
 		row := make([]string, len(shown))
 		frow := make([]string, len(shown))
 		for j := range shown {
-			if quoted[[2]int{i, j}] {
-				row[j] = cells[i][j][1:] // a text of the export as it is
+			if text, ok := original[[2]int{i, j}]; ok {
+				row[j] = text
 			} else if i < len(res.Values) && j < len(res.Values[i]) {
 				row[j] = res.Values[i][j]
 			} else {
