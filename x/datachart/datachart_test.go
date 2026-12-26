@@ -124,7 +124,7 @@ func TestEscapeAndNumbers(t *testing.T) {
 		t.Fatalf("not escaped: %s", got)
 	}
 	// no {{ }} of a title, a category, a series (a page compiled by Vue)
-	tb = TableOf([][]string{{"c", "{{ s }}"}, {"{{ constructor }}", "1"}})
+	tb = TableOf([][]string{{"c", "{{ s }}"}, {"{{ constructor }}", "1"}, {"{{{ x }}}", "2"}, {"{{{{ y }}}}", "3"}})
 	got, _ = Render(&Spec{Type: Bar, X: "c", Y: []string{"{{ s }}"}, Title: "{{ t }}", Alt: "{{a}}", Axes: Axes{X: "{{x}}"}}, tb)
 	if strings.Contains(got, "{{") || strings.Contains(got, "}}") {
 		t.Fatalf("mustaches: %s", got)

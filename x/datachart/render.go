@@ -108,7 +108,18 @@ func f(v float64) string {
 // width space between the braces) — a page that compiles its HTML, Vue's,
 // never reads a title or a category as its own.
 func esc(s string) string {
-	s = strings.NewReplacer("{{", "{\u200b{", "}}", "}\u200b}").Replace(s)
+	if strings.Contains(s, "{{") || strings.Contains(s, "}}") {
+		// every brace followed by its like: a zero width space between them
+		var b strings.Builder
+		rs := []rune(s)
+		for i, r := range rs {
+			b.WriteRune(r)
+			if (r == '{' || r == '}') && i+1 < len(rs) && rs[i+1] == r {
+				b.WriteRune('\u200b')
+			}
+		}
+		s = b.String()
+	}
 	return stdhtml.EscapeString(s)
 }
 
@@ -146,7 +157,7 @@ func (c *canvas) svg() string {
 		title = c.s.Alt
 	}
 	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ` + f(c.w) + ` ` + f(c.h) + `" width="` + f(c.w) + `" height="` + f(c.h) +
-		`" role="img" aria-labelledby="dc-t dc-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12">`)
+		`" role="img" aria-labelledby="dc-t dc-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12" v-pre>`)
 	b.WriteString(`<title id="dc-t">` + esc(title) + `</title><desc id="dc-d">` + esc(c.s.Alt) + `</desc>`)
 	if c.s.Title != "" {
 		b.WriteString(`<text x="` + f(c.w/2) + `" y="20" text-anchor="middle" ` + textStyles["dc-ttl"] + `>` + esc(c.s.Title) + `</text>`)
