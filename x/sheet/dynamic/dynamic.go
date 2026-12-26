@@ -17,8 +17,16 @@ import (
 	"strings"
 
 	"github.com/go-rvq/rvq/x/sheet"
+	"github.com/go-rvq/rvq/x/sheet/sheetgad"
 	"github.com/go-rvq/rvq/x/sheet/sheetjs"
 )
+
+// the formulas of gad's style calculated here too (the server draws them)
+func init() {
+	if sheetjs.Engines["gad"] == nil {
+		sheetjs.Engines["gad"] = func() sheet.Engine { return sheetgad.New() }
+	}
+}
 
 // Column is a column of an export: its name (what the overrides and the
 // formulas say), its title and hint, its alignment.

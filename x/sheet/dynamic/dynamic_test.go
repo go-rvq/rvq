@@ -78,3 +78,12 @@ func TestBuildEscapeAndTaken(t *testing.T) {
 		t.Fatalf("taken: %+v", tb.Problems)
 	}
 }
+
+// A structure of gad's formulas: the row by its names, the column summed.
+func TestBuildGad(t *testing.T) {
+	tb := Build(sample(), &Overrides{Formulas: "gad", Computed: []Computed{{Name: "total", Formula: "=row.valor * row.qtd"}},
+		After: [][]string{{"Soma", `=sum(col("valor"))`}}})
+	if len(tb.Problems) != 0 || tb.Rows[0][4] != "20" || tb.Rows[2][1] != "15" {
+		t.Fatalf("gad: %v %+v", tb.Rows, tb.Problems)
+	}
+}
