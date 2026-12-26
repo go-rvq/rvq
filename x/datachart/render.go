@@ -106,9 +106,25 @@ func f(v float64) string {
 
 func esc(s string) string { return stdhtml.EscapeString(s) }
 
+// The looks of the parts, as attributes — no <style> (a page that compiles
+// its HTML, Vue's, takes it out) —: the texts and lines in currentColor.
+var textStyles = map[string]string{
+	"dc-txt":  `fill="currentColor"`,
+	"dc-mute": `fill="currentColor" fill-opacity=".7"`,
+	"dc-ttl":  `fill="currentColor" font-size="14" font-weight="600"`,
+	"dc-lbl":  `fill="currentColor" font-size="10"`,
+	// on a slice
+	"dc-white": `fill="#fff" font-size="10"`,
+}
+
+const (
+	gridAttrs = `stroke="currentColor" stroke-opacity=".15"`
+	axisAttrs = `stroke="currentColor" stroke-opacity=".5"`
+)
+
 // text writes a text at x, y (anchor: start, middle, end).
 func (c *canvas) text(x, y float64, anchor, cls, s string, extra ...string) {
-	c.out.WriteString(`<text x="` + f(x) + `" y="` + f(y) + `" text-anchor="` + anchor + `" class="` + cls + `"`)
+	c.out.WriteString(`<text x="` + f(x) + `" y="` + f(y) + `" text-anchor="` + anchor + `" ` + textStyles[cls])
 	for _, e := range extra {
 		c.out.WriteString(" " + e)
 	}
@@ -126,10 +142,8 @@ func (c *canvas) svg() string {
 	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ` + f(c.w) + ` ` + f(c.h) + `" width="` + f(c.w) + `" height="` + f(c.h) +
 		`" role="img" aria-labelledby="dc-t dc-d" class="datachart datachart-` + c.s.Type + `" font-family="inherit" font-size="12">`)
 	b.WriteString(`<title id="dc-t">` + esc(title) + `</title><desc id="dc-d">` + esc(c.s.Alt) + `</desc>`)
-	b.WriteString(`<style>.dc-txt{fill:currentColor}.dc-mute{fill:currentColor;opacity:.7}.dc-grid{stroke:currentColor;stroke-opacity:.15}` +
-		`.dc-axis{stroke:currentColor;stroke-opacity:.5}.dc-ttl{fill:currentColor;font-size:14px;font-weight:600}.dc-lbl{fill:currentColor;font-size:10px}</style>`)
 	if c.s.Title != "" {
-		b.WriteString(`<text x="` + f(c.w/2) + `" y="20" text-anchor="middle" class="dc-ttl">` + esc(c.s.Title) + `</text>`)
+		b.WriteString(`<text x="` + f(c.w/2) + `" y="20" text-anchor="middle" ` + textStyles["dc-ttl"] + `>` + esc(c.s.Title) + `</text>`)
 	}
 	b.WriteString(c.out.String())
 	if c.showLegend() && len(c.legend) > 0 {
@@ -160,7 +174,7 @@ func (c *canvas) legendSVG() string {
 			break
 		}
 		b.WriteString(`<rect x="` + f(x) + `" y="` + f(y-9) + `" width="10" height="10" rx="2" fill="` + color(i) + `"/>`)
-		b.WriteString(`<text x="` + f(x+14) + `" y="` + f(y) + `" class="dc-txt">` + esc(n) + `</text>`)
+		b.WriteString(`<text x="` + f(x+14) + `" y="` + f(y) + `" ` + textStyles["dc-txt"] + `>` + esc(n) + `</text>`)
 		x += widths[i]
 	}
 	b.WriteString(`</g>`)
@@ -324,7 +338,7 @@ func (c *canvas) barsV() {
 		}
 		c.out.WriteString(`</g>`)
 	}
-	c.out.WriteString(`<line x1="` + f(c.l) + `" y1="` + f(y(0)) + `" x2="` + f(c.r) + `" y2="` + f(y(0)) + `" class="dc-axis"/>`)
+	c.out.WriteString(`<line x1="` + f(c.l) + `" y1="` + f(y(0)) + `" x2="` + f(c.r) + `" y2="` + f(y(0)) + `" ` + axisAttrs + `/>`)
 	c.axisTitles(c.s.Axes.X, c.s.Axes.Y)
 }
 
@@ -342,7 +356,7 @@ func (c *canvas) barsH() {
 	x := func(v float64) float64 { return c.l + (v-sc.lo)/(sc.hi-sc.lo)*(c.r-c.l) }
 	for _, tv := range sc.ticks {
 		xv := x(tv)
-		c.out.WriteString(`<line x1="` + f(xv) + `" y1="` + f(c.t) + `" x2="` + f(xv) + `" y2="` + f(c.b) + `" class="dc-grid"/>`)
+		c.out.WriteString(`<line x1="` + f(xv) + `" y1="` + f(c.t) + `" x2="` + f(xv) + `" y2="` + f(c.b) + `" ` + gridAttrs + `/>`)
 		label := c.nf.format(tv, sc.decimals)
 		if c.s.Stack == StackPercent {
 			label += "%"
@@ -394,7 +408,7 @@ func (c *canvas) barsH() {
 		}
 		c.out.WriteString(`</g>`)
 	}
-	c.out.WriteString(`<line x1="` + f(x(0)) + `" y1="` + f(c.t) + `" x2="` + f(x(0)) + `" y2="` + f(c.b) + `" class="dc-axis"/>`)
+	c.out.WriteString(`<line x1="` + f(x(0)) + `" y1="` + f(c.t) + `" x2="` + f(x(0)) + `" y2="` + f(c.b) + `" ` + axisAttrs + `/>`)
 	c.axisTitles(c.s.Axes.Y, c.s.Axes.X)
 }
 
@@ -402,7 +416,7 @@ func (c *canvas) barsH() {
 func (c *canvas) gridY(sc scale, y func(float64) float64) {
 	for _, tv := range sc.ticks {
 		yv := y(tv)
-		c.out.WriteString(`<line x1="` + f(c.l) + `" y1="` + f(yv) + `" x2="` + f(c.r) + `" y2="` + f(yv) + `" class="dc-grid"/>`)
+		c.out.WriteString(`<line x1="` + f(c.l) + `" y1="` + f(yv) + `" x2="` + f(c.r) + `" y2="` + f(yv) + `" ` + gridAttrs + `/>`)
 		label := c.nf.format(tv, sc.decimals)
 		if c.s.Stack == StackPercent {
 			label += "%"
@@ -510,7 +524,7 @@ func (c *canvas) lines(area bool) {
 		}
 	}
 	if sc.lo <= 0 && sc.hi >= 0 {
-		c.out.WriteString(`<line x1="` + f(c.l) + `" y1="` + f(y(0)) + `" x2="` + f(c.r) + `" y2="` + f(y(0)) + `" class="dc-axis"/>`)
+		c.out.WriteString(`<line x1="` + f(c.l) + `" y1="` + f(y(0)) + `" x2="` + f(c.r) + `" y2="` + f(y(0)) + `" ` + axisAttrs + `/>`)
 	}
 	c.axisTitles(c.s.Axes.X, c.s.Axes.Y)
 }
@@ -588,7 +602,7 @@ func (c *canvas) pie(donut bool) {
 			if donut {
 				lr = (rad + inner) / 2
 			}
-			c.text(cx+lr*math.Cos(mid), cy+lr*math.Sin(mid)+4, "middle", "dc-lbl", c.nf.format(share*100, 0)+"%", `fill="#fff" style="fill:#fff"`)
+			c.text(cx+lr*math.Cos(mid), cy+lr*math.Sin(mid)+4, "middle", "dc-white", c.nf.format(share*100, 0)+"%")
 		}
 		angle = a1
 	}
@@ -646,12 +660,12 @@ func (c *canvas) scatter() {
 	y := func(v float64) float64 { return c.b - (v-sy.lo)/(sy.hi-sy.lo)*(c.b-c.t) }
 	for _, tv := range sy.ticks {
 		yv := y(tv)
-		c.out.WriteString(`<line x1="` + f(l) + `" y1="` + f(yv) + `" x2="` + f(r) + `" y2="` + f(yv) + `" class="dc-grid"/>`)
+		c.out.WriteString(`<line x1="` + f(l) + `" y1="` + f(yv) + `" x2="` + f(r) + `" y2="` + f(yv) + `" ` + gridAttrs + `/>`)
 		c.text(l-6, yv+4, "end", "dc-mute", c.nf.format(tv, sy.decimals))
 	}
 	for _, tv := range sx.ticks {
 		xv := x(tv)
-		c.out.WriteString(`<line x1="` + f(xv) + `" y1="` + f(t) + `" x2="` + f(xv) + `" y2="` + f(b) + `" class="dc-grid"/>`)
+		c.out.WriteString(`<line x1="` + f(xv) + `" y1="` + f(t) + `" x2="` + f(xv) + `" y2="` + f(b) + `" ` + gridAttrs + `/>`)
 		c.text(xv, b+16, "middle", "dc-mute", c.nf.format(tv, sx.decimals))
 	}
 	for k, pts := range c.p.Points {

@@ -7,7 +7,7 @@
 // its reference ({kind, ref}) given to done.
 import { wordsOf } from './config.js'
 import { DEBOUNCE } from './link-search.js'
-import { dataMeta, searchData, sheetFromTable } from './data-refs.js'
+import { dataMeta, searchData, sheetFromTable, thumbSrcOk } from './data-refs.js'
 import { dialogOf, formMixin, panelOf } from './shell.js'
 
 export const DataPickerForm = {
@@ -162,7 +162,7 @@ export const DataPickerForm = {
     // svgOf is the thumbnail of a chart (an address of the site); '', none
     svgOf(it) {
       const s = String(it.thumbSVG || '')
-      return /^\/(?![/\\])/.test(s) ? s : ''
+      return thumbSrcOk(s) ? s : ''
     },
     // enter takes the first item
     enter() {

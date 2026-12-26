@@ -176,13 +176,19 @@ function style() {
   document.head.append(st)
 }
 
+// thumbSrcOk says src may be a thumbnail's: an address of the site, or an
+// SVG in a data address (an image: nothing of it runs).
+export function thumbSrcOk(src) {
+  return /^\/(?![/\\])/.test(src) || /^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/.test(src)
+}
+
 // thumbOf is the thumbnail of item: a chart's SVG (its address, of the
-// site), a Sheet's grid (its texts as text), else its kind's icon.
+// site, or its data address), a Sheet's grid (its texts as text), else its kind's icon.
 function thumbOf(doc, item, kind) {
   const t = doc.createElement('span')
   t.className = 'mdkit-data-thumb'
   const svg = item && String(item.thumbSVG || '')
-  if (svg && /^\/(?![/\\])/.test(svg)) {
+  if (svg && thumbSrcOk(svg)) {
     const img = doc.createElement('img')
     img.src = svg
     img.alt = ''

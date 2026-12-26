@@ -1,6 +1,6 @@
 // bun test: the references to data — a line read back, its options, the block's attributes.
 import { describe, expect, test } from 'bun:test'
-import { dataAttrs, dataLine, dataPost, dataRef, parseDataLine } from './data-refs.js'
+import { dataAttrs, dataLine, dataPost, dataRef, parseDataLine, thumbSrcOk } from './data-refs.js'
 
 describe('data refs', () => {
   test('a line of Markdown read back, its options', () => {
@@ -19,5 +19,12 @@ describe('data refs', () => {
     const r = dataRef({ kind: 'sheet', ref: 'pub:populacao', size: 'xl', maxRows: -1, columns: 'a b' })
     expect(r).toEqual({ kind: 'sheet', ref: 'pub:populacao', caption: '', columns: '', maxRows: 0, size: '' })
     expect(dataAttrs(r)).toEqual({ class: 'mdkit-data-ref', 'data-kind': 'sheet', 'data-ref': 'pub:populacao' })
+  })
+  test('a thumbnail of the site, or an SVG of a data address; never another', () => {
+    expect(thumbSrcOk('/admin/x.svg')).toBe(true)
+    expect(thumbSrcOk('data:image/svg+xml;base64,PHN2Zz4=')).toBe(true)
+    for (const bad of ['//evil.com/x.svg', 'javascript:alert(1)', 'data:text/html;base64,PHA+', 'https://evil.com/a.svg', 'data:image/svg+xml,<svg onload=x>']) {
+      expect(thumbSrcOk(bad)).toBe(false)
+    }
   })
 })
