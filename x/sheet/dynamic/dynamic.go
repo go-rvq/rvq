@@ -426,12 +426,12 @@ var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "
 func esc(s string) string { return escaper.Replace(s) }
 
 // HTML draws t: a <table> of its header (<thead>) and its rows (<tbody>),
-// its texts escaped. Formulas: each formula cell carries its formula
+// its texts escaped, never read by Vue (v-pre: a {{ }} of a cell inert). Formulas: each formula cell carries its formula
 // (data-formula) and the table its style and name (data-formulas,
 // data-name) — what the table builder reads, unlinked (a static Sheet).
 func (t *Table) HTML(formulas bool) string {
 	var b strings.Builder
-	b.WriteString("<table")
+	b.WriteString(`<table v-pre=""`)
 	if formulas && t.Formulas != nil {
 		if t.Style == "gad" {
 			b.WriteString(` data-formulas="gad"`)

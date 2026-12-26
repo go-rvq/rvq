@@ -71,7 +71,7 @@ func TestBuildEscapeAndTaken(t *testing.T) {
 	ex := sample()
 	ex.Rows[0][0] = `<b>{{x}}</b>`
 	tb := Build(ex, &Overrides{Computed: []Computed{{Name: "valor", Formula: "1"}}})
-	if h := tb.HTML(false); strings.Contains(h, "<b>") {
+	if h := tb.HTML(false); strings.Contains(h, "<b>") || !strings.HasPrefix(h, `<table v-pre=""`) {
 		t.Fatalf("not escaped: %s", h)
 	}
 	if len(tb.Problems) != 1 || tb.Problems[0].Kind != ProblemTaken {
