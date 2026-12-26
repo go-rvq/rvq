@@ -112,7 +112,7 @@ func (b *Builder) WrapEditor(f func(ctx *presets.FieldContext, comp *vx.VXTipTap
 }
 
 // Plugins are the plugins of its editors (vx VXTipTapEditorBuilder.Plugins):
-// "footnotes", "tables", "cards", "math", "diagrams", "details", an
+// "footnotes", "tables", "cards", "data", "math", "diagrams", "details", an
 // application's.
 func (b *Builder) Plugins(names ...string) *Builder {
 	b.plugins = append(b.plugins, names...)
@@ -173,6 +173,9 @@ func (b *Builder) DetailComponentFunc(field *presets.FieldContext, ctx *web.Even
 
 	var (
 		comp = b.editor().
+			// the context of the data of its text (its Sheets and charts:
+			// the record's), read by its cards and drawings
+			Attr("data-mdkit-data-context", b.mb.Builder().DataContext(ctx, field.Obj)).
 			Label(field.Label).
 			Lang("pt").
 			Output("html").
@@ -209,6 +212,9 @@ func (b *Builder) AutoComponentFunc(field *presets.FieldContext, ctx *web.EventC
 	var (
 		ro   = field.ReadOnly || !field.Mode.IsWrite()
 		comp = b.editor().
+			// the context of the data of its text (its Sheets and charts:
+			// the record's), read by its cards and drawings
+			Attr("data-mdkit-data-context", b.mb.Builder().DataContext(ctx, field.Obj)).
 			Label(field.Label).
 			Lang("pt").
 			Output("html").

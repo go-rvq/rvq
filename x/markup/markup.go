@@ -42,6 +42,15 @@ var policy = func() *bluemonday.Policy {
 	// a link card: its class, its target (a path of the site, a record's)
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^` + LinkCardClass + `$`)).OnElements("div")
 	p.AllowAttrs("data-href").Matching(cardTargetRe).OnElements("div")
+	// a reference to data (datarefs.go): its class, its kind, its
+	// reference and options
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^` + DataRefClass + `$`)).OnElements("div")
+	p.AllowAttrs("data-kind").Matching(regexp.MustCompile(`^(sheet|chart)$`)).OnElements("div")
+	p.AllowAttrs("data-ref").Matching(dataRefRe).OnElements("div")
+	p.AllowAttrs("data-columns").Matching(dataColsRe).OnElements("div")
+	p.AllowAttrs("data-size").Matching(dataSizeRe).OnElements("div")
+	p.AllowAttrs("data-max-rows").Matching(regexp.MustCompile(`^[1-9][0-9]{0,5}$`)).OnElements("div")
+	p.AllowAttrs("data-caption").Matching(regexp.MustCompile(`^[^\x00]{0,300}$`)).OnElements("div")
 	// the language of a block of code: a diagram (```mermaid) is drawn by
 	// the page
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^language-[A-Za-z0-9_+-]+$`)).OnElements("code")
@@ -124,7 +133,7 @@ func Render(format, body string) string {
 		return linkIcons(policy.Sanitize(sheets(body)))
 	}
 	var buf bytes.Buffer
-	if err := md.Convert([]byte(linkCards(inlineMath(mathBlocks(body)))), &buf); err != nil {
+	if err := md.Convert([]byte(linkCards(dataRefs(inlineMath(mathBlocks(body))))), &buf); err != nil {
 		return policy.Sanitize("<p>" + stdhtml.EscapeString(body) + "</p>")
 	}
 	// its Sheets drawn of their values (sheets.go)
@@ -275,6 +284,17 @@ func (w *mdWriter) block(n *html.Node, prefix string) {
 			// a formula of its own
 			w.b.WriteString(prefix + "$$\n" + prefix + attr(n, "data-latex") + "\n" + prefix + "$$\n\n")
 			return
+		}
+		if attr(n, "class") == DataRefClass {
+			// a reference to data: its line
+			attrs := map[string]string{}
+			for _, a := range n.Attr {
+				attrs[strings.ToLower(a.Key)] = a.Val
+			}
+			if r, ok := dataRefOf(attrs); ok {
+				w.b.WriteString(prefix + r.Line() + "\n\n")
+				return
+			}
 		}
 		if attr(n, "class") == LinkCardClass && LinkCardTarget(attr(n, "data-href")) {
 			// a link card: its line

@@ -332,6 +332,23 @@ type Messages struct {
 	MdkitMarkdownRule           string `json:"mdkitMarkdownRule" i18n:"hint='Editors of a text (mdkit), markdown: rule.'"`
 	MdkitMarkdownFullscreen     string `json:"mdkitMarkdownFullscreen" i18n:"hint='Editors of a text (mdkit), markdown: fullscreen.'"`
 	MdkitMarkdownHelpUrl        string `json:"mdkitMarkdownHelpUrl" i18n:"hint='Editors of a text (mdkit), markdown: helpUrl.'"`
+	MdkitDataButton             string `json:"mdkitDataButton" i18n:"hint='Editors of a text (mdkit), data: button.'"`
+	MdkitDataTitle              string `json:"mdkitDataTitle" i18n:"hint='Editors of a text (mdkit), data: title.'"`
+	MdkitDataSearch             string `json:"mdkitDataSearch" i18n:"hint='Editors of a text (mdkit), data: search.'"`
+	MdkitDataAll                string `json:"mdkitDataAll" i18n:"hint='Editors of a text (mdkit), data: all.'"`
+	MdkitDataSheets             string `json:"mdkitDataSheets" i18n:"hint='Editors of a text (mdkit), data: sheets.'"`
+	MdkitDataCharts             string `json:"mdkitDataCharts" i18n:"hint='Editors of a text (mdkit), data: charts.'"`
+	MdkitDataSheet              string `json:"mdkitDataSheet" i18n:"hint='Editors of a text (mdkit), data: sheet.'"`
+	MdkitDataChart              string `json:"mdkitDataChart" i18n:"hint='Editors of a text (mdkit), data: chart.'"`
+	MdkitDataNewSheet           string `json:"mdkitDataNewSheet" i18n:"hint='Editors of a text (mdkit), data: newSheet.'"`
+	MdkitDataNewChart           string `json:"mdkitDataNewChart" i18n:"hint='Editors of a text (mdkit), data: newChart.'"`
+	MdkitDataOpen               string `json:"mdkitDataOpen" i18n:"hint='Editors of a text (mdkit), data: open.'"`
+	MdkitDataNone               string `json:"mdkitDataNone" i18n:"hint='Editors of a text (mdkit), data: none.'"`
+	MdkitDataOff                string `json:"mdkitDataOff" i18n:"hint='Editors of a text (mdkit), data: off.'"`
+	MdkitDataHint               string `json:"mdkitDataHint" i18n:"hint='Editors of a text (mdkit), data: hint.'"`
+	MdkitDataMissing            string `json:"mdkitDataMissing" i18n:"hint='Editors of a text (mdkit), data: missing.'"`
+	MdkitDataCancel             string `json:"mdkitDataCancel" i18n:"hint='Editors of a text (mdkit), data: cancel.'"`
+	MdkitDataRemove             string `json:"mdkitDataRemove" i18n:"hint='Editors of a text (mdkit), data: remove.'"`
 	MdkitCardButton             string `json:"mdkitCardButton" i18n:"hint='Editors of a text (mdkit), card: button.'"`
 	MdkitCardTitle              string `json:"mdkitCardTitle" i18n:"hint='Editors of a text (mdkit), card: title.'"`
 	MdkitCardSearch             string `json:"mdkitCardSearch" i18n:"hint='Editors of a text (mdkit), card: search.'"`
@@ -777,6 +794,23 @@ var Messages_en_US = &Messages{
 	MdkitMarkdownRule:           "Horizontal line",
 	MdkitMarkdownFullscreen:     "Full screen",
 	MdkitMarkdownHelpUrl:        "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+	MdkitDataButton:             "Data",
+	MdkitDataTitle:              "Data: Sheets and charts",
+	MdkitDataSearch:             "Search the Sheets and the charts",
+	MdkitDataAll:                "All",
+	MdkitDataSheets:             "Sheets",
+	MdkitDataCharts:             "Charts",
+	MdkitDataSheet:              "Sheet",
+	MdkitDataChart:              "Chart",
+	MdkitDataNewSheet:           "New Sheet",
+	MdkitDataNewChart:           "New chart",
+	MdkitDataOpen:               "Open",
+	MdkitDataNone:               "Nothing found.",
+	MdkitDataOff:                "This page has no data.",
+	MdkitDataHint:               "In the editor, a card; where the text is read, the Sheet or the chart drawn.",
+	MdkitDataMissing:            "Not found",
+	MdkitDataCancel:             "Cancel",
+	MdkitDataRemove:             "Remove the reference",
 	MdkitCardButton:             "Link card",
 	MdkitCardTitle:              "Link card",
 	MdkitCardSearch:             "Search, or type an address (/…, https://…)",
@@ -1222,6 +1256,23 @@ var Messages_pt_BR = &Messages{
 	MdkitMarkdownRule:           "Linha horizontal",
 	MdkitMarkdownFullscreen:     "Tela cheia",
 	MdkitMarkdownHelpUrl:        "https://docs.github.com/pt/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+	MdkitDataButton:             "Dados",
+	MdkitDataTitle:              "Dados: Sheets e gráficos",
+	MdkitDataSearch:             "Buscar Sheets e gráficos",
+	MdkitDataAll:                "Todos",
+	MdkitDataSheets:             "Sheets",
+	MdkitDataCharts:             "Gráficos",
+	MdkitDataSheet:              "Sheet",
+	MdkitDataChart:              "Gráfico",
+	MdkitDataNewSheet:           "Nova Sheet",
+	MdkitDataNewChart:           "Novo gráfico",
+	MdkitDataOpen:               "Abrir",
+	MdkitDataNone:               "Nada encontrado.",
+	MdkitDataOff:                "Esta página não tem dados.",
+	MdkitDataHint:               "No editor, um cartão; onde o texto é lido, a Sheet ou o gráfico desenhado.",
+	MdkitDataMissing:            "Não encontrado",
+	MdkitDataCancel:             "Cancelar",
+	MdkitDataRemove:             "Tirar a referência",
 	MdkitCardButton:             "Cartão de link",
 	MdkitCardTitle:              "Cartão de link",
 	MdkitCardSearch:             "Busque, ou digite um endereço (/…, https://…)",

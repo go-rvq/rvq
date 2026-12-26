@@ -36,7 +36,7 @@ import VXTipTapEditor from '@/lib/TipTap/VXTipTapEditor'
 import VXMarkdownEditor from '@/lib/MarkdownEditor/VXMarkdownEditor.vue'
 import VXContentEditor from '@/lib/ContentEditor/VXContentEditor.vue'
 import {registerTiptapPlugin} from '@/lib/TipTap/plugins'
-import {install as installMdKit, watchLinkCards, watchBlocks, footnoteBalloons} from '@rvq/mdkit'
+import {install as installMdKit, watchLinkCards, watchBlocks, watchDataRefs, footnoteBalloons} from '@rvq/mdkit'
 import {VuetifyViewer} from 'vuetify-pro-tiptap'
 import {VXBtn} from '@/lib/VXBtn'
 import VXIconInput from '@/lib/VXIconInput'
@@ -138,6 +138,9 @@ const vuetifyx = {
     if (typeof document !== 'undefined') {
       const start = () => {
         watchLinkCards()
+        // its Sheets and charts (mdkit-data: the admin's presets_DataItems,
+        // presets_DataDraw): cards in an editor and its preview, drawn out of one
+        watchDataRefs()
         // its formulas and diagrams (mdkit-vendor: KaTeX, Mermaid)
         watchBlocks()
       }

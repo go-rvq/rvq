@@ -229,3 +229,30 @@ func sheetCalc(cells []*sheetCell, grid [][]string, header bool, o sheetOpts) {
 		c.value = v
 	}
 }
+
+// SheetGrid is the grid of the first table of html (a text rendered: its
+// Sheets drawn) as text — each cell's, its tags out, unescaped; a merged
+// cell in its first position, the ones it covers empty —, and whether its
+// first row is the header (of th). No table, nil.
+func SheetGrid(html string) (rows [][]string, header bool) {
+	m := sheetTableRe.FindStringSubmatch(sheets(html))
+	if m == nil {
+		return nil, false
+	}
+	cells, grid, header := sheetGrid(m[4])
+	if grid == nil {
+		return nil, false
+	}
+	width := 0
+	for _, row := range grid {
+		width = max(width, len(row))
+	}
+	rows = make([][]string, len(grid))
+	for i := range grid {
+		rows[i] = make([]string, width)
+	}
+	for _, c := range cells {
+		rows[c.r][c.c] = strings.TrimSpace(stdhtml.UnescapeString(tags.ReplaceAllString(strings.ReplaceAll(c.value, "<br>", " "), "")))
+	}
+	return rows, header
+}

@@ -234,6 +234,9 @@ func (b *Builder) EditorWith(field *presets.FieldContext, ctx *web.EventContext,
 			ErrorMessages(field.Errors).
 			Preview(`(body) => plaid().url(` + url + `).eventFunc(` + h.JSONString(b.eventID("preview")) + `).formData({body}).go().then((r) => (r && r.data && r.data.html) || "")`)
 	)
+	// the context of the data of its text (its Sheets and charts: the
+	// record's), read by the editor's cards (rvq mdkit data refs)
+	comp.Attr("data-mdkit-data-context", b.mb.Builder().DataContext(ctx, field.Obj))
 	if b.store != nil {
 		id := ""
 		if rid, err := b.mb.RecordID(field.Obj); err == nil && !rid.IsZero() {
@@ -279,7 +282,9 @@ func (b *Builder) Detail(field *presets.FieldContext, ctx *web.EventContext) h.H
 	}
 	var r h.HTMLComponent = h.Div(
 		h.Div(h.Text(field.Label)).Class("text-caption text-medium-emphasis"),
-		h.Div(h.RawHTML(b.HTML(ctx, value))).Class(web.StdContentClass),
+		// its Sheets and charts drawn in their places (the record's context)
+		h.Div(h.RawHTML(b.mb.Builder().ExpandDataRefs(ctx, b.mb.Builder().DataContext(ctx, field.Obj), b.HTML(ctx, value)))).
+			Class(web.StdContentClass),
 	).Class("mb-4").Attr("data-markdown-detail", field.Name)
 	if b.wrapComp != nil {
 		r = b.wrapComp(field, r)

@@ -99,3 +99,17 @@ func TestCollapsedDrawnWhole(t *testing.T) {
 		t.Errorf("rich: %s", out)
 	}
 }
+
+// The grid of a Sheet as text: its values drawn (the formulas out), its
+// header.
+func TestSheetGrid(t *testing.T) {
+	html := Render(Markdown, "| Ano | Valor |\n|---|---|\n| 2024 | **10** |\n| 2025 | <!--=B2*2-->20 |\n")
+	rows, header := SheetGrid(html)
+	want := [][]string{{"Ano", "Valor"}, {"2024", "10"}, {"2025", "20"}}
+	if !header || len(rows) != 3 || rows[2][1] != "20" || rows[1][1] != "10" || rows[0][0] != want[0][0] {
+		t.Fatalf("grid: %v %v", rows, header)
+	}
+	if rows, _ := SheetGrid("<p>none</p>"); rows != nil {
+		t.Fatalf("no table: %v", rows)
+	}
+}

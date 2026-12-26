@@ -644,6 +644,40 @@ export interface VxMessages {
   mdkitMarkdownFullscreen: string
   /** Editors of a text (mdkit), markdown: helpUrl. */
   mdkitMarkdownHelpUrl: string
+  /** Editors of a text (mdkit), data: button. */
+  mdkitDataButton: string
+  /** Editors of a text (mdkit), data: title. */
+  mdkitDataTitle: string
+  /** Editors of a text (mdkit), data: search. */
+  mdkitDataSearch: string
+  /** Editors of a text (mdkit), data: all. */
+  mdkitDataAll: string
+  /** Editors of a text (mdkit), data: sheets. */
+  mdkitDataSheets: string
+  /** Editors of a text (mdkit), data: charts. */
+  mdkitDataCharts: string
+  /** Editors of a text (mdkit), data: sheet. */
+  mdkitDataSheet: string
+  /** Editors of a text (mdkit), data: chart. */
+  mdkitDataChart: string
+  /** Editors of a text (mdkit), data: newSheet. */
+  mdkitDataNewSheet: string
+  /** Editors of a text (mdkit), data: newChart. */
+  mdkitDataNewChart: string
+  /** Editors of a text (mdkit), data: open. */
+  mdkitDataOpen: string
+  /** Editors of a text (mdkit), data: none. */
+  mdkitDataNone: string
+  /** Editors of a text (mdkit), data: off. */
+  mdkitDataOff: string
+  /** Editors of a text (mdkit), data: hint. */
+  mdkitDataHint: string
+  /** Editors of a text (mdkit), data: missing. */
+  mdkitDataMissing: string
+  /** Editors of a text (mdkit), data: cancel. */
+  mdkitDataCancel: string
+  /** Editors of a text (mdkit), data: remove. */
+  mdkitDataRemove: string
   /** Editors of a text (mdkit), card: button. */
   mdkitCardButton: string
   /** Editors of a text (mdkit), card: title. */

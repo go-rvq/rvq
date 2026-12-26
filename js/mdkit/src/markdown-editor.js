@@ -29,6 +29,8 @@ import { tableAt, hasFormulas, optionsCommentRe } from './table-model.js'
 import LinkCardPicker, { LinkCardPickerPanel } from './link-card-picker.js'
 import LinkPicker, { LinkPickerPanel } from './link-picker.js'
 import { cardTarget } from './link-cards.js'
+import DataPicker, { DataPickerPanel } from './data-picker.js'
+import { dataContext, dataLine, dataMeta, dataRef } from './data-refs.js'
 import * as F from './footnote-model.js'
 import { config, wordsOf } from './config.js'
 import HelpDialog, { HelpPanel, helpOf } from './help-dialog.js'
@@ -142,6 +144,9 @@ const MarkdownEditor = {
     barWords: { type: Object, default: () => wordsOf('rich') },
     // the words of the link card (its button, its picker)
     cardWords: { type: Object, default: () => wordsOf('card') },
+    // the words of the data (go-rvq/rvq#38: the Sheets and the charts of the
+    // application, the panel Dados)
+    dataWords: { type: Object, default: () => wordsOf('data') },
     // the words of the link (its picker)
     linkWords: { type: Object, default: () => wordsOf('link') },
     // the words of the formulas, diagrams and sections that fold
@@ -172,7 +177,7 @@ const MarkdownEditor = {
     openTool: { type: Function, default: null },
   },
   emits: ['update:modelValue', 'input', 'file'],
-  data: () => ({ notice: '', helping: false }),
+  data: () => ({ notice: '', helping: false, dataCtx: '' }),
   computed: {
     // the editor of a tab's content: this one, as it is, without tabs
     selfEditor: () => MarkdownEditor,
@@ -200,13 +205,14 @@ const MarkdownEditor = {
       ]
     },
   },
-  components: { MdkitTableBuilder: TableBuilder, MdkitFootnoteBuilder: FootnoteBuilder, MdkitLinkCardPicker: LinkCardPicker, MdkitLinkPicker: LinkPicker, MdkitHelpDialog: HelpDialog, MdkitButtonsDialog: ButtonsDialog, MdkitTabsDialog: TabsDialog },
+  components: { MdkitTableBuilder: TableBuilder, MdkitFootnoteBuilder: FootnoteBuilder, MdkitLinkCardPicker: LinkCardPicker, MdkitDataPicker: DataPicker, MdkitLinkPicker: LinkPicker, MdkitHelpDialog: HelpDialog, MdkitButtonsDialog: ButtonsDialog, MdkitTabsDialog: TabsDialog },
   template: `
 <div class="mdkit-markdown-editor" :class="{ invalid, disabled }" data-markdown-editor>
   <textarea ref="area" :id="inputId || undefined" :data-path="path || undefined"></textarea>
   <mdkit-table-builder ref="tables" :image="canImage ? imageText : null" :render="preview ? renderHTML : null"
     :footnote="footnotePick"></mdkit-table-builder>
   <mdkit-link-card-picker ref="cards" :words="cardWords"></mdkit-link-card-picker>
+  <mdkit-data-picker ref="data" :words="dataWords" :context="dataCtx"></mdkit-data-picker>
   <mdkit-link-picker ref="links" :words="linkWords" :targets="false" icons></mdkit-link-picker>
   <mdkit-footnote-builder ref="footnotes" :render="preview ? renderHTML : null"></mdkit-footnote-builder>
   <mdkit-help-dialog ref="help" :href="helpHref" :words="helpWords"></mdkit-help-dialog>
@@ -271,6 +277,9 @@ const MarkdownEditor = {
       button('link', () => this.openLink(), 'mdi-link-variant', t('link', 'Link')),
       // a page of the site or a record of the admin, as its card: [[target]]
       button('card', () => this.openCard(), 'mdi-card-text-outline', this.cardWords.button || 'Link card'),
+      // a Sheet or a chart of the application (where the page has them):
+      // [[data:kind:scope:name]]
+      ...(dataMeta() ? [button('data', () => this.openData(), 'mdi-database-outline', this.dataWords.button || 'Data')] : []),
       ...(this.canImage ? [button('image', () => this.chooseImages(), 'mdi-image-plus', t('image', 'Picture'))] : []),
       // the table under the cursor, or a new one: built as a sheet
       button('table', (editor) => this.openTable(editor), 'mdi-table', t('table', 'Table')),
@@ -452,6 +461,9 @@ const MarkdownEditor = {
         case 'cards':
           return { id: 'md-card', label: this.cardWords.button || 'Card', icon: 'mdi-card-text-outline',
             component: LinkCardPickerPanel, props: { words: this.cardWords } }
+        case 'data':
+          return { id: 'md-data', label: this.dataWords.button || 'Data', icon: 'mdi-database-outline',
+            component: DataPickerPanel, props: { words: this.dataWords, context: this.dataCtx } }
         case 'help':
           return { id: 'md-help', label: this.blockWords.editorGuide || 'Guide', icon: 'mdi-help-circle-outline',
             component: HelpPanel, props: { href: this.helpHref, words: this.helpWords } }
@@ -832,6 +844,23 @@ const MarkdownEditor = {
         const label = link.text || link.title || link.href
         const html = iconLinkHTML(link.href, label, link.icon)
         cm.replaceRange(html || '[' + label.replace(/[[\]]/g, '') + '](' + link.href.replace(/[\s)]/g, (c) => encodeURIComponent(c)) + ')', from, to)
+        cm.focus()
+      })
+    },
+    // openData picks a Sheet or a chart (the panel Dados); its line at the
+    // cursor, a line of its own
+    openData() {
+      const cm = this.mde.codemirror
+      const from = cm.getCursor('from')
+      const to = cm.getCursor('to')
+      this.dataCtx = dataContext(this.$el)
+      this.win('data', (r) => {
+        const ref = dataRef(r)
+        if (!ref) return
+        const line = cm.getLine(from.line) || ''
+        const before = line.slice(0, from.ch).trim() ? '\n\n' : ''
+        const after = line.slice(to.ch).trim() ? '\n\n' : ''
+        cm.replaceRange(before + dataLine(ref) + after, from, to)
         cm.focus()
       })
     },

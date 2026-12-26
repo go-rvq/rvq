@@ -118,6 +118,8 @@ func (b *VXTipTapEditorBuilder) Translator(v any) *VXTipTapEditorBuilder {
 // Plugins are the plugins of the editor, by name — rvq's: "footnotes" (the
 // footnotes builder of mdkit), "tables" (its table builder, a sheet),
 // "cards" (its link cards: a page of the site, a record of the admin),
+// "data" (its Sheets and charts: the application's, go-rvq/rvq#38; the
+// presets Builder's DataProvider),
 // "math" (formulas: LaTeX, KaTeX), "diagrams" (Mermaid), "details" (sections
 // that fold); an
 // application's (window.vxRegisterTiptapPlugin) —.

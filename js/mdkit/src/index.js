@@ -11,6 +11,7 @@ import MarkdownEditor from './markdown-editor.js'
 import TableBuilder, { TableBuilderForm, TableBuilderPanel } from './table-builder.js'
 import FootnoteBuilder, { FootnoteBuilderForm, FootnoteBuilderPanel } from './footnote-builder.js'
 import LinkCardPicker from './link-card-picker.js'
+import DataPickerC from './data-picker.js'
 import LinkPicker, { LinkForm } from './link-picker.js'
 import HelpDialogC from './help-dialog.js'
 import { config, configure, wordsOf } from './config.js'
@@ -27,6 +28,11 @@ export { tiptapFootnoteAdapter } from './footnote-adapter.js'
 // the link cards of a text (a page, a record linked on a line of its own)
 export { linkCards, watchLinkCards, metaResolver, drawCard, safeHref, cardClass, cardTarget } from './link-cards.js'
 export { LinkCard } from './link-card-tiptap.js'
+// the data of a text (go-rvq/rvq#38): its Sheets and charts, the
+// application's models referred to
+export { dataRefs, watchDataRefs, dataMeta, dataRef, dataRefOf, dataLine, parseDataLine, dataContext, drawDataCard, searchData, forgetData, dataRefClass } from './data-refs.js'
+export { DataRef } from './data-ref-tiptap.js'
+export { default as DataPicker, DataPickerForm, DataPickerPanel } from './data-picker.js'
 // the formulas and diagrams of a text (KaTeX, Mermaid)
 export { watchBlocks, drawBlocks, vendorOf, load as loadVendor } from './blocks.js'
 export { Diagram, drawInto as drawDiagramInto } from './diagram-tiptap.js'
@@ -52,6 +58,7 @@ export const components = {
   'table-builder': TableBuilder,
   'footnote-builder': FootnoteBuilder,
   'link-card-picker': LinkCardPicker,
+  'data-picker': DataPickerC,
   'link-picker': LinkPicker,
   'link-form': LinkForm,
   'help-dialog': HelpDialogC,

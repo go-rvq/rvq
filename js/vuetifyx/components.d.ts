@@ -23,6 +23,7 @@ declare module 'vue' {
     CitationForm: typeof import('./src/lib/TipTap/components/CitationForm.vue')['default']
     CitationsPanel: typeof import('./src/lib/TipTap/components/CitationsPanel.vue')['default']
     CodeView: typeof import('./src/lib/CodeView.vue')['default']
+    DataRefAction: typeof import('./src/lib/TipTap/components/DataRefAction.vue')['default']
     DateItem: typeof import('./src/lib/Filter/components/DateItem.vue')['default']
     Datepicker: typeof import('./src/lib/Datepicker.vue')['default']
     DatepickerExample: typeof import('./src/demo/components/DatepickerExample.vue')['default']

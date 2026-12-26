@@ -20,6 +20,15 @@ declare module '@rvq/mdkit' {
   export function install(app: any, options?: { prefix?: string }): void
   export const components: Record<string, any>
   export const LinkCard: any
+  // the data of a text (go-rvq/rvq#38)
+  export const DataRef: any
+  export const DataPicker: any
+  export const DataPickerForm: any
+  export const DataPickerPanel: any
+  export function dataMeta(doc?: Document): { items: string, search: string, draw: string } | null
+  export function dataContext(el: Element | null): string
+  export function watchDataRefs(root?: Element, meta?: any, words?: Record<string, string>): void
+  export function forgetData(): void
   export function watchBlocks(root?: Element, assets?: Record<string, any>): void
   export function drawBlocks(root: Element, assets?: Record<string, any>): Promise<any>
   export function loadVendor(name: string, global: string, assets?: Record<string, any>): Promise<any>

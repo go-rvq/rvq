@@ -105,6 +105,8 @@ type Builder struct {
 	verifiers           perm.PermVerifiers
 	pagesRegistrator    *PagesRegistrator
 	formSigner          FormSigner
+	// dataProvider: the application's data of the texts (data_refs.go)
+	dataProvider DataProvider
 	// linkCardResolvers: the application's (link_cards.go)
 	linkCardResolvers []LinkCardResolver
 	// externalCards keeps the cards of pages of other sites (link_external.go)
@@ -191,6 +193,10 @@ func New(i18nB *i18n.Builder) *Builder {
 	r.GetWebBuilder().RegisterEventHandler(GlobalSearchEvent, web.EventFunc(r.globalSearch))
 	// the cards of the links of a text (link_cards.go)
 	r.GetWebBuilder().RegisterEventHandler(LinkCardsEvent, web.EventFunc(r.linkCards))
+	// the data of the texts (data_refs.go)
+	r.GetWebBuilder().RegisterEventHandler(DataSearchEvent, web.EventFunc(r.dataSearch))
+	r.GetWebBuilder().RegisterEventHandler(DataItemsEvent, web.EventFunc(r.dataItems))
+	r.GetWebBuilder().RegisterEventHandler(DataDrawEvent, web.EventFunc(r.dataDraw))
 	r.GetWebBuilder().RegisterEventHandler(LinkCardSearchEvent, web.EventFunc(r.linkCardSearch))
 	r.GetWebBuilder().RegisterEventHandler(LinkTitleEvent, web.EventFunc(r.linkTitle))
 	// the words of the vuetifyx components: the page's vue-i18n's (vx)
@@ -1559,6 +1565,11 @@ func (b *Builder) InjectAssets(ctx *web.EventContext) {
 	ctx.Injector.HeadHTML(`<meta name="mdkit-link-cards" content="` + stdhtml.EscapeString(prefix+"?__execute_event__="+LinkCardsEvent) +
 		`" data-search="` + stdhtml.EscapeString(prefix+"?__execute_event__="+LinkCardSearchEvent) +
 		`" data-title="` + stdhtml.EscapeString(prefix+"?__execute_event__="+LinkTitleEvent) + `">`)
+	// where the data of the texts (their Sheets and charts) are asked
+	// (data_refs.go): the editors' cards, the pages' drawings
+	if m := b.dataMeta(prefix); m != "" {
+		ctx.Injector.HeadHTML(m)
+	}
 	// where the formulas and diagrams of the texts load KaTeX and Mermaid
 	ctx.Injector.HeadHTML(mdkit.VendorMeta())
 

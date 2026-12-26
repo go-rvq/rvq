@@ -2,7 +2,7 @@
 // VXTipTapEditorBuilder.Plugins and TiptapBuilder.Plugins), each its
 // extensions — with their buttons on the bar — and what it makes of the HTML
 // the field keeps (output). Registered here: footnotes, tables (rvq mdkit's
-// builders), cards (its link cards), math (formulas), diagrams (Mermaid),
+// builders), cards (its link cards), data (its Sheets and charts, go-rvq/rvq#38), math (formulas), diagrams (Mermaid),
 // details (sections that fold), buttons, tabs (their dialogs), citations
 // (Pandoc's, of the editor's references), fields (go-rvq/rvq#45: what the
 // application replaces when it draws); an application registers its own (registerTiptapPlugin).
@@ -57,6 +57,7 @@ export function tiptapPlugins(names: readonly string[] = []): TiptapPlugin[] {
 import footnotes from './footnotes'
 import tablesPlugin from './tables'
 import cards from './cards'
+import data from './data'
 import math from './math'
 import diagrams from './diagrams'
 import details from './details'
@@ -69,6 +70,7 @@ import fields from './fields'
 registerTiptapPlugin('footnotes', footnotes)
 registerTiptapPlugin('tables', tablesPlugin)
 registerTiptapPlugin('cards', cards)
+registerTiptapPlugin('data', data)
 registerTiptapPlugin('math', math)
 registerTiptapPlugin('diagrams', diagrams)
 registerTiptapPlugin('details', details)
