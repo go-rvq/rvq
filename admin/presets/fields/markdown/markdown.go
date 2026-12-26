@@ -283,8 +283,9 @@ func (b *Builder) Detail(field *presets.FieldContext, ctx *web.EventContext) h.H
 	var r h.HTMLComponent = h.Div(
 		h.Div(h.Text(field.Label)).Class("text-caption text-medium-emphasis"),
 		// its Sheets and charts drawn in their places (the record's context)
+		// v-pre: the page never compiles the text ({{ }} written in it)
 		h.Div(h.RawHTML(b.mb.Builder().ExpandDataRefs(ctx, b.mb.Builder().DataContext(ctx, field.Obj), b.HTML(ctx, value)))).
-			Class(web.StdContentClass),
+			Class(web.StdContentClass).Attr("v-pre", true),
 	).Class("mb-4").Attr("data-markdown-detail", field.Name)
 	if b.wrapComp != nil {
 		r = b.wrapComp(field, r)

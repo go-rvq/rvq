@@ -164,7 +164,9 @@ func dataFigure(r markup.DataRef, drawn string) string {
 	if r.Size != "" {
 		size = " mdkit-data-" + r.Size
 	}
-	return `<div class="mdkit-data mdkit-data-` + r.Kind + size + `" data-data-ref="` + stdhtml.EscapeString(r.Kind+":"+r.Ref()) + `">` +
+	// v-pre: a page that compiles its HTML (the admin's: Vue) never reads
+	// its texts (a cell, a title with {{ }}) as its own
+	return `<div class="mdkit-data mdkit-data-` + r.Kind + size + `" data-data-ref="` + stdhtml.EscapeString(r.Kind+":"+r.Ref()) + `" v-pre>` +
 		drawn + `</div>`
 }
 

@@ -98,7 +98,7 @@ func TestDataEvents(t *testing.T) {
 
 	html := markup.Render(markup.Markdown, "Before\n\n[[data:sheet:pub:pop size=l]]\n\nAfter")
 	out := b.ExpandDataRefs(nil, "pub-1", html)
-	if !strings.Contains(out, `<div class="mdkit-data mdkit-data-sheet mdkit-data-l" data-data-ref="sheet:pub:pop"><table>`) ||
+	if !strings.Contains(out, `<div class="mdkit-data mdkit-data-sheet mdkit-data-l" data-data-ref="sheet:pub:pop" v-pre><table>`) ||
 		strings.Contains(out, markup.DataRefClass) {
 		t.Fatalf("expanded: %s", out)
 	}

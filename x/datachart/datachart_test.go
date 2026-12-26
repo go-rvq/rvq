@@ -123,6 +123,12 @@ func TestEscapeAndNumbers(t *testing.T) {
 	if strings.Contains(got, "<script>") || strings.Contains(got, "<b>") {
 		t.Fatalf("not escaped: %s", got)
 	}
+	// no {{ }} of a title, a category, a series (a page compiled by Vue)
+	tb = TableOf([][]string{{"c", "{{ s }}"}, {"{{ constructor }}", "1"}})
+	got, _ = Render(&Spec{Type: Bar, X: "c", Y: []string{"{{ s }}"}, Title: "{{ t }}", Alt: "{{a}}", Axes: Axes{X: "{{x}}"}}, tb)
+	if strings.Contains(got, "{{") || strings.Contains(got, "}}") {
+		t.Fatalf("mustaches: %s", got)
+	}
 	for in, want := range map[string]float64{"1.234,5": 1234.5, "1,234.5": 1234.5, "12,5": 12.5, "1,234": 1234, "R$ 10": 10, "12%": 12, "-3": -3, "1.000.000": 1e6} {
 		if v, ok := Number(in); !ok || v != want {
 			t.Errorf("Number(%q) = %v %v, want %v", in, v, ok, want)

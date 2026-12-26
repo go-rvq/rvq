@@ -104,7 +104,13 @@ func f(v float64) string {
 	return s
 }
 
-func esc(s string) string { return stdhtml.EscapeString(s) }
+// esc is s as text of the SVG: escaped, and its {{ and }} broken (a zero
+// width space between the braces) — a page that compiles its HTML, Vue's,
+// never reads a title or a category as its own.
+func esc(s string) string {
+	s = strings.NewReplacer("{{", "{\u200b{", "}}", "}\u200b}").Replace(s)
+	return stdhtml.EscapeString(s)
+}
 
 // The looks of the parts, as attributes — no <style> (a page that compiles
 // its HTML, Vue's, takes it out) —: the texts and lines in currentColor.
