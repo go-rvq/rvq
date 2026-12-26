@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gad-lang/gad"
@@ -93,6 +94,8 @@ type Engine struct {
 	// once — a formula runs inside another's read of a cell —; a VM killed
 	// at its deadline never again)
 	free []*gad.VM
+	// static is its copy of the builtins (builtinsOf)
+	static *gad.StaticBuiltins
 }
 
 // New is an Engine.
@@ -141,9 +144,27 @@ func (g *Engine) ensureRows(cx *sheet.Context) {
 //	       array of its values, made when asked
 //	cell, range   of the formula running's table
 //	sum, avg, min, max, count   pure
-var vmBuiltins, vmNames = makeBuiltins()
+//
+// The table of them is of the process; each Engine builds its own copy of it
+// (builtinsOf): what a formula adds to a builtin (met ~str(…)) stays in its
+// table's.
+var vmTable, vmNames = makeBuiltins()
 
-func makeBuiltins() (*gad.StaticBuiltins, gad.BuiltinsNameSet) {
+// buildMu serialises the copies of vmTable (gad's Build writes to the
+// objects it copies).
+var buildMu sync.Mutex
+
+// builtinsOf is g's copy of the builtins (made once).
+func (g *Engine) builtinsOf() *gad.StaticBuiltins {
+	if g.static == nil {
+		buildMu.Lock()
+		g.static = vmTable.Build()
+		buildMu.Unlock()
+	}
+	return g.static
+}
+
+func makeBuiltins() (*gad.Builtins, gad.BuiltinsNameSet) {
 	rows := &gad.IndexGetProxy{
 		GetIndexFunc: func(vm *gad.VM, index gad.Object) (gad.Object, error) {
 			g, _, err := engineOf(vm)
@@ -233,7 +254,7 @@ func makeBuiltins() (*gad.StaticBuiltins, gad.BuiltinsNameSet) {
 			names[n] = t
 		}
 	}
-	return bb.Build(), names
+	return bb, names
 }
 
 // compile is the bytecode of the formula src (cached).
@@ -348,7 +369,7 @@ func (g *Engine) acquire(bc *gad.Bytecode) *gad.VM {
 		g.free = g.free[:n-1]
 		return vm.SetBytecode(bc)
 	}
-	return gad.NewVM(vmBuiltins, bc).SetRecover(true)
+	return gad.NewVM(g.builtinsOf(), bc).SetRecover(true)
 }
 
 // maxFree is how many VMs an Engine keeps for the next formulas.

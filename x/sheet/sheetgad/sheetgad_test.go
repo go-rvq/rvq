@@ -214,3 +214,24 @@ func TestTablesAtOnce(t *testing.T) {
 		t.Fatalf("rows read only: %v", g)
 	}
 }
+
+// What a formula adds to a builtin (met) stays in its table: another
+// table's builtins as they are, at once too (-race).
+func TestMethodsStayInTable(t *testing.T) {
+	done := make(chan []string, 8)
+	for i := 0; i < 8; i++ {
+		go func(i int) {
+			if i%2 == 0 {
+				done <- eval(t, "a|b", "1|"+`=(func() { met ~str(x int) => "HACK"; met ~len(x str) => 777; return str(1) })()`)[1]
+				return
+			}
+			done <- eval(t, "a|b", `1|=str(sum([1, 2])) + " " + str(1) + " " + str(len("ab"))`)[1]
+		}(i)
+	}
+	for i := 0; i < 8; i++ {
+		g := <-done
+		if g[1] != "HACK" && g[1] != "3 1 2" {
+			t.Errorf("a table changed another's builtins: %v", g)
+		}
+	}
+}
