@@ -149,3 +149,11 @@ func TestAllocChain(t *testing.T) {
 		t.Errorf("the tail: %q (%s)", s, res.Errors[[2]int{len(cells) - 2, 0}])
 	}
 }
+
+// An array that holds itself, aggregated: an error, never read forever.
+func TestCyclicArray(t *testing.T) {
+	g := eval(t, "a|b", `1|=(func() { a := [1]; a[0] = a; return sum(a) })()`)
+	if !strings.HasPrefix(g[1][1], "#") {
+		t.Fatalf("cyclic: %v", g)
+	}
+}

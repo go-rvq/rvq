@@ -260,18 +260,9 @@ func DataToA1(src, table string, cols []string, first, last int) string {
 			c0, c1 = min(a, z), max(a, z)
 		}
 		b.WriteString(body[last0:t.start])
-		b.WriteString(letters(c0) + strconv.Itoa(first+1) + ":" + letters(c1) + strconv.Itoa(last+1))
+		b.WriteString(ColName(c0) + strconv.Itoa(first+1) + ":" + ColName(c1) + strconv.Itoa(last+1))
 		last0 = t.end
 	}
 	b.WriteString(body[last0:])
 	return b.String()
-}
-
-// letters are the letters of the column c (0-based) in A1: A, Z, AA.
-func letters(c int) string {
-	s := ""
-	for c++; c > 0; c = (c - 1) / 26 {
-		s = string(rune('A'+(c-1)%26)) + s
-	}
-	return s
 }

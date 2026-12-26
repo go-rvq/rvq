@@ -325,8 +325,15 @@ func (h *host) args() gad.Args {
 	agg := func(name string) gad.Object {
 		return fn(name, func(c gad.Call) (gad.Object, error) {
 			var ns []float64
+			seen := 0
 			for i := 0; i < c.Args.Length(); i++ {
-				numbers(c.Args.Get(i), &ns)
+				if err := numbersIn(c.Args.Get(i), &ns, 0, &seen); err != nil {
+					return nil, err
+				}
+			}
+			// the numbers read, charged
+			if !c.VM.Charge(int64(len(ns)) * 8) {
+				return nil, gad.ErrAllocLimit
 			}
 			switch name {
 			case "count":
@@ -363,11 +370,26 @@ func (h *host) args() gad.Args {
 
 // numbers adds the numbers of o (an array's, one by one; nil, texts and
 // the rest left out).
-func numbers(o gad.Object, out *[]float64) {
+// maxNumbersDepth is how deep the arrays an aggregate reads nest at most
+// (an array holding itself: refused, never read forever).
+const maxNumbersDepth = 16
+
+// maxNumbers is how many values an aggregate reads at most.
+const maxNumbers = 1_000_000
+
+func numbersIn(o gad.Object, out *[]float64, depth int, seen *int) error {
+	if *seen++; *seen > maxNumbers {
+		return fmt.Errorf("sheetgad: more than %d values aggregated", maxNumbers)
+	}
 	switch v := o.(type) {
 	case gad.Array:
+		if depth >= maxNumbersDepth {
+			return fmt.Errorf("sheetgad: arrays nested deeper than %d", maxNumbersDepth)
+		}
 		for _, x := range v {
-			numbers(x, out)
+			if err := numbersIn(x, out, depth+1, seen); err != nil {
+				return err
+			}
 		}
 	case gad.Float:
 		*out = append(*out, float64(v))
@@ -376,6 +398,7 @@ func numbers(o gad.Object, out *[]float64) {
 	case gad.Uint:
 		*out = append(*out, float64(v))
 	}
+	return nil
 }
 
 // valueOf is a formula's result as a cell's value: a number, a text, a
