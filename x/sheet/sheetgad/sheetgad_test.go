@@ -235,3 +235,9 @@ func TestMethodsStayInTable(t *testing.T) {
 		}
 	}
 }
+
+func TestPanicText(t *testing.T) {
+	if got := panicText("boom\nGo Stack:\nruntime/debug.Stack()"); got != "boom" {
+		t.Fatalf("panic text: %q", got)
+	}
+}

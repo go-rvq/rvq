@@ -351,7 +351,7 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 			cx.Fail(fmt.Sprintf("sheetgad: the formula allocates more than %d bytes", quota))
 			return sheet.ErrorOf(sheet.ErrValue)
 		}
-		cx.Fail(err.Error())
+		cx.Fail(panicText(err.Error()))
 		var ge *gad.Error
 		if errors.As(err, &ge) && ge.Name == gad.ErrZeroDivision.Name {
 			return sheet.ErrorOf(sheet.ErrDiv0)
@@ -382,6 +382,15 @@ func (g *Engine) release(vm *gad.VM, stopped bool) {
 		return
 	}
 	g.free = append(g.free, vm.Clear())
+}
+
+// panicText is the message msg without what a recovered panic adds to it
+// (Go's stack: never shown to the writer of a formula).
+func panicText(msg string) string {
+	if i := strings.Index(msg, "\nGo Stack:"); i >= 0 {
+		msg = msg[:i]
+	}
+	return msg
 }
 
 type discard struct{}
