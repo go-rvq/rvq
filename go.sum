@@ -166,6 +166,8 @@ github.com/gad-lang/gad v0.1.0-rc.33.0.20261227004448-3003db6ca702 h1:JhVq7LgxNv
 github.com/gad-lang/gad v0.1.0-rc.33.0.20261227004448-3003db6ca702/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
 github.com/gad-lang/gad v0.1.0-rc.33.0.20261227023044-768fc425b8d5 h1:GxY1t8tWRt3W7JsbJgkANr8sv2E+nqyKPEClTaU2zZ4=
 github.com/gad-lang/gad v0.1.0-rc.33.0.20261227023044-768fc425b8d5/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
+github.com/gad-lang/gad v0.1.0-rc.33.0.20261227095910-e7f46712fb40 h1:RSKA9Zf5ndO14Z8eN7OVBQwlbIe3uEe/lNjw/dLGlMQ=
+github.com/gad-lang/gad v0.1.0-rc.33.0.20261227095910-e7f46712fb40/go.mod h1:j9qv/7YUHVLA1n3WERPrPTU727FTNrIB6YfDg9bjM9Q=
 github.com/go-chi/chi/v5 v5.0.12 h1:9euLV5sTrTNTRUU9POmDUvfxyj6LAABLUcEWO+JJb4s=
 github.com/go-chi/chi/v5 v5.0.12/go.mod h1:DslCQbL2OYiznFReuXYUmQ2hGd1aDpCnlMNITLSKoi8=
 github.com/go-gl/glfw v0.0.0-20190409004039-e6da0acd62b1/go.mod h1:vR7hzQXu2zJy9AVAgeJqvqgH9Q5CA+iKCZ2gyEVpxRU=
