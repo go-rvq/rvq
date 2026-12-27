@@ -24,7 +24,6 @@ import (
 	"fmt"
 	"math"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gad-lang/gad"
@@ -101,22 +100,12 @@ type Engine struct {
 // New is an Engine.
 func New() *Engine { return &Engine{} }
 
-// runState is the globals of a formula's run (RunOpts.Globals, the VMs it
-// forks too): the script's, and its Engine — what the builtins of the table
-// find it by; a script never makes one.
-type runState struct {
-	gad.Dict
-	g *Engine
-}
-
-// engineOf is the Engine of the formula vm runs, and the formula running.
-func engineOf(vm *gad.VM) (*Engine, *host, error) {
-	if vm != nil {
-		if st, ok := vm.GetGlobals().(*runState); ok && st.g != nil && st.g.cur != nil {
-			return st.g, st.g.cur, nil
-		}
+// current is the formula g runs (its cell), or an error out of one.
+func (g *Engine) current() (*host, error) {
+	if g.cur == nil {
+		return nil, errors.New("sheetgad: out of a formula of a table")
 	}
-	return nil, nil, errors.New("sheetgad: out of a formula of a table")
+	return g.cur, nil
 }
 
 // ensureRows makes the rows of the data of the table of cx, once.
@@ -133,62 +122,74 @@ func (g *Engine) ensureRows(cx *sheet.Context) {
 	}
 }
 
-// The builtins of the VMs of the formulas — made once for the process (the
-// ids of gad's builtins are of the process: never made again for a table) —
-// gad's allowed and what the table gives (given), each finding its table by
-// the run (engineOf):
+// The builtins of the VMs of the formulas — the table of them made once for
+// the process (gad's ids are of the process: never made again for a table) —:
+// gad's allowed, the aggregates (sum, avg, min, max, count: pure), and what
+// the table gives each VM, reserved (gad's Builtins.Reserve) — its objects
+// the Engine's, given to its VMs (StaticBuiltins.With, contextObjects):
 //
 //	rows   the rows of the data (rows[i], for r in rows), read only
 //	row    the row of the formula running (out of the data: an error read)
 //	col    the columns by their names (col.valor, col["valor"]), each the
 //	       array of its values, made when asked
 //	cell, range   of the formula running's table
-//	sum, avg, min, max, count   pure
-//
-// The table of them is of the process; each Engine builds its own copy of it
-// (builtinsOf): what a formula adds to a builtin (met ~str(…)) stays in its
-// table's.
 var vmTable, vmNames = makeBuiltins()
 
-// buildMu serialises the copies of vmTable (gad's Build writes to the
-// objects it copies).
-var buildMu sync.Mutex
+// vmStatic is the table built once: each Engine's copy of it, its context's
+// (With: a deep copy of its own).
+var vmStatic = vmTable.Build()
 
-// builtinsOf is g's copy of the builtins (made once).
+// contextual are the builtins each Engine gives its VMs.
+var contextual = []string{"rows", "row", "col", "cell", "range"}
+
+// builtinsOf is g's copy of the builtins (made once): with g's objects of
+// context (With copies the natives deep: a method added — refused,
+// AddsMethods — never another table's).
 func (g *Engine) builtinsOf() *gad.StaticBuiltins {
 	if g.static == nil {
-		buildMu.Lock()
-		g.static = vmTable.Build()
-		buildMu.Unlock()
+		s, err := vmStatic.WithNames(g.contextObjects())
+		if err != nil {
+			panic(err) // the reserved ones are the table's: never
+		}
+		g.static = s
 	}
 	return g.static
 }
 
 func makeBuiltins() (*gad.Builtins, gad.BuiltinsNameSet) {
+	bb := gad.NewBuiltins()
+	for _, n := range contextual {
+		bb.Reserve(n)
+	}
+	for _, n := range []string{"sum", "avg", "min", "max", "count"} {
+		bb = bb.Set(n, aggregate(n))
+	}
+	names := make(gad.BuiltinsNameSet, len(allowed)+len(given))
+	for _, n := range append(append([]string{}, allowed...), given...) {
+		if t, ok := bb.NameSet[n]; ok {
+			names[n] = t
+		}
+	}
+	return bb, names
+}
+
+// contextObjects are the objects of the builtins of context of g's VMs:
+// each of g (its rows; the formula running, g.cur).
+func (g *Engine) contextObjects() map[string]gad.Object {
 	rows := &gad.IndexGetProxy{
-		GetIndexFunc: func(vm *gad.VM, index gad.Object) (gad.Object, error) {
-			g, _, err := engineOf(vm)
-			if err != nil {
-				return nil, err
-			}
+		GetIndexFunc: func(_ *gad.VM, index gad.Object) (gad.Object, error) {
 			i, ok := index.(gad.Int)
 			if !ok || i < 0 || int(i) >= len(g.rows) {
 				return nil, fmt.Errorf("sheetgad: rows[%s]: no such row", index.ToString())
 			}
 			return g.rows[i], nil
 		},
-		IterateFunc: func(vm *gad.VM, na *gad.NamedArgs) gad.Iterator {
-			g, _, err := engineOf(vm)
-			if err != nil {
-				return gad.Array{}.Iterate(vm, na)
-			}
-			return g.rows.Iterate(vm, na)
-		},
-		ToStrFunc: func() string { return "rows" },
+		IterateFunc: func(vm *gad.VM, na *gad.NamedArgs) gad.Iterator { return g.rows.Iterate(vm, na) },
+		ToStrFunc:   func() string { return "rows" },
 	}
 	row := &gad.IndexGetProxy{
 		GetIndexFunc: func(vm *gad.VM, index gad.Object) (gad.Object, error) {
-			g, h, err := engineOf(vm)
+			h, err := g.current()
 			if err != nil {
 				return nil, err
 			}
@@ -203,7 +204,7 @@ func makeBuiltins() (*gad.Builtins, gad.BuiltinsNameSet) {
 	}
 	col := &gad.IndexGetProxy{
 		GetIndexFunc: func(vm *gad.VM, index gad.Object) (gad.Object, error) {
-			_, h, err := engineOf(vm)
+			h, err := g.current()
 			if err != nil {
 				return nil, err
 			}
@@ -226,7 +227,7 @@ func makeBuiltins() (*gad.Builtins, gad.BuiltinsNameSet) {
 	}
 	ref := func(name string) gad.Object {
 		return gad.NewFunction(name, func(c gad.Call) (gad.Object, error) {
-			_, h, err := engineOf(c.VM)
+			h, err := g.current()
 			if err != nil {
 				return nil, err
 			}
@@ -243,18 +244,7 @@ func makeBuiltins() (*gad.Builtins, gad.BuiltinsNameSet) {
 			return h.object(v), nil
 		})
 	}
-	bb := gad.NewBuiltins().Set("rows", rows).Set("row", row).Set("col", col).
-		Set("cell", ref("cell")).Set("range", ref("range"))
-	for _, n := range []string{"sum", "avg", "min", "max", "count"} {
-		bb = bb.Set(n, aggregate(n))
-	}
-	names := make(gad.BuiltinsNameSet, len(allowed)+len(given))
-	for _, n := range append(append([]string{}, allowed...), given...) {
-		if t, ok := bb.NameSet[n]; ok {
-			names[n] = t
-		}
-	}
-	return bb, names
+	return map[string]gad.Object{"rows": rows, "row": row, "col": col, "cell": ref("cell"), "range": ref("range")}
 }
 
 // compile is the bytecode of the formula src (cached).
@@ -370,8 +360,6 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	vm := g.acquire(bc)
 	timer := time.AfterFunc(timeout, vm.Kill)
 	ret, err := vm.RunOpts(&gad.RunOpts{
-		// the table's builtins find it by its globals (the VMs it forks too)
-		Globals:  &runState{Dict: gad.Dict{}, g: g},
 		MaxAlloc: quota,
 		StdIn:    strings.NewReader(""),
 		StdOut:   discard{},
