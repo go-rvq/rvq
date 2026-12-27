@@ -92,3 +92,12 @@ func TestParse(t *testing.T) {
 		t.Fatal("not sealed taken as sealed")
 	}
 }
+
+func TestRunKeyIfAsked(t *testing.T) {
+	if h, _ := RunKeyIfAsked([]string{"app", "secrets", "reseal"}); h {
+		t.Fatal("reseal taken")
+	}
+	if h, _ := RunKeyIfAsked([]string{"app"}); h {
+		t.Fatal("no command taken")
+	}
+}

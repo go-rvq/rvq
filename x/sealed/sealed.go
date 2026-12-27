@@ -210,3 +210,14 @@ func split(s string) (id, body string, ok bool) {
 	id, body, ok = strings.Cut(rest, ".")
 	return id, body, ok && len(id) == 8 && body != ""
 }
+
+// RunKeyIfAsked runs `app secrets key` when args (os.Args) ask it — before
+// the application boots: a new key, alone on the standard output (no log
+// of the boot with it). Handled, and the exit code.
+func RunKeyIfAsked(args []string) (handled bool, code int) {
+	if len(args) != 3 || args[1] != "secrets" || args[2] != "key" {
+		return false, 0
+	}
+	fmt.Println(NewKey())
+	return true, 0
+}
