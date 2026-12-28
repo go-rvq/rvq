@@ -253,11 +253,9 @@ func chipsOf(sel *vx.VXAdvancedSelectBuilder, mb *presets.ModelBuilder, parents 
 		sel.Orderable(true)
 	}
 	if mb.Info().HasDetailing() {
-		sel.ItemHref(mb.Info().DetailingHref("{id}", parents...)).
-			Attr("@open-item", web.Plaid().URL(mb.Info().ListingHref(parents...)).
-				EventFunc(actions.Detailing).
-				Query(presets.ParamID, web.Var("$event.ID")).
-				Query(presets.ParamOverlay, actions.Dialog).
-				Query(presets.ParamTargetPortal, actions.Dialog.PortalName()).Go())
+		if href := mb.Info().DetailingHref("{id}", parents...); href != "" {
+			sel.ItemHref(href).
+				Attr("@open-item", RecordOpenEvent(href, web.Var("$event.ID")).Go())
+		}
 	}
 }

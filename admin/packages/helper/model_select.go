@@ -734,52 +734,16 @@ const ListSeparator = " \u2022 "
 // drawn as their labels (SetListingLabels).
 const ListLabelsSeparator = ", "
 
+// ReadonlyComponentOfRecord draws the records chosen (record, one or a
+// slice; text their titles): with link, the chip of each (RecordChip), else
+// their titles as text (a listing's cell).
 func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []string, ctx *web.EventContext, link bool) h.HTMLComponent {
 	var (
-		om = presets.GetOverlay(ctx)
-
 		each = func(record any, text string) h.HTMLComponent {
-			var (
-				id           = b.foreignModel.MustRecordID(record)
-				detailingUri string
-			)
-
 			if !link {
 				return h.Text(text)
 			}
-
-			if b.foreignModel.HasDetailing() {
-				detailingUri = b.foreignModel.Info().ListingHref(id)
-			} else {
-				detailingUri = b.foreignModel.Info().EditingHref(id)
-			}
-
-			comp := v.VChip(h.Text(text))
-
-			if !om.IsDialog() {
-				var (
-					uri     = b.foreignModel.Info().ListingHref()
-					onclick = web.Plaid().URL(uri).
-						Query(presets.ParamID, id.String())
-				)
-
-				if b.foreignModel.HasDetailing() {
-					onclick.EventFunc(actions.Detailing)
-				} else {
-					onclick.EventFunc(actions.EditForm)
-				}
-
-				if om.IsDrawer() {
-					onclick.Query(presets.ParamOverlay, actions.Dialog)
-				} else {
-					onclick.Query(presets.ParamOverlay, actions.RightDrawer)
-				}
-
-				comp.SetAttr("@click.self.prevent", onclick.Go())
-				comp.SetAttr("@click.middle",
-					fmt.Sprintf(`(e) => e.view.window.open(%q, "_blank")`, detailingUri))
-			}
-			return comp
+			return RecordChip(ctx, b.foreignModel, b.foreignModel.MustRecordID(record), text, b.readonlyParents(ctx)...)
 		}
 	)
 
@@ -811,6 +775,17 @@ func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []stri
 		return comp
 	}
 	return each(record, text[0])
+}
+
+// readonlyParents are the parents of the records chosen: the selector's
+// (SetParents), else the request's cut to the foreign model's depth
+// (RecordChip).
+func (b *ModelSelectorBuilder) readonlyParents(ctx *web.EventContext) []model.ID {
+	if b.parents == nil {
+		return nil
+	}
+	parents, _ := presets.ResolveParentsModelID(b.parents, ctx.R)
+	return parents
 }
 
 // foreignKeyFields returns the owner's foreign-key field names for the belongs-to

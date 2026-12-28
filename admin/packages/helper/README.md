@@ -102,11 +102,15 @@ types** all work, and **composite keys (two or more columns)** are supported.
        &active_filter_tab=!consolidado&f_!!tb_peso=4&selectedEvent=helper_recordsChosen&…
   POST /admin/tabelas-de-pesos/4/relacoes?__execute_event__=presets_OpenListingDialogForSelection&…
   ```
-- **The chip of a chosen record** in the read-only mode (detailing) is
-  `RecordChip` ([go-rvq/rvq#50](https://github.com/go-rvq/rvq/issues/50)):
-  its click opens the record's detail in the overlay after the current one,
-  its middle click the address of its detail. A detailing or a form that
-  shows, at its top, the record this one belongs to uses the same chip — the
+- **The chip of a chosen record** in the read-only mode is `RecordChip`
+  ([go-rvq/rvq#50](https://github.com/go-rvq/rvq/issues/50)) — and the chips
+  of the read-only select of a dialog open the same way
+  (`RecordOpenEvent`): the click, the record's detail (else its form) in a
+  dialog; the link (middle click), the address of its detail
+  (`DetailingHref`, `SetDetailingHrefFunc` followed), under the parents of
+  the request cut to the model's depth. No read permission: its title alone.
+  A detailing or a form that shows, at its top, the record this one belongs
+  to uses the same chip — the
   [convention](../../presets/docs/conventions.md#the-record-a-record-belongs-to-a-chip-at-the-top).
 - **`ModelFilterItem(mb, ctx, key, label, column, many)`** is the filter item of
   a listing by records of `mb`, chosen in the same dialog
@@ -128,6 +132,9 @@ these selector-oriented builders. See `admin/presets/listeditor_partition.go` an
 
 - `nestedslice_test.go` — non-integer (UUID-like) m2m link; composite related-key
   m2m filter + link/unlink via the Association API.
+- `record_chip_test.go` — `RecordChip`: its link and event, nested parents
+  (the request's cut, the ones given), `SetDetailingHrefFunc`, the form when
+  no detail, no permission; `ReadonlyComponentOfRecord` drawing it.
 - `model_select_test.go` — composite belongs-to foreign-key resolution and the
   `model.ID.Related` mapping onto the owner columns.
 

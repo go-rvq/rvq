@@ -11,16 +11,17 @@ the top of its detailing and of its editing**: a field with the label of the
 relation and, as its value, the **chip of the record** (its title).
 
 - **The chip is the helper's** — `helper.RecordChip`
-  ([go-rvq/rvq#50](https://github.com/go-rvq/rvq/issues/50)) —, the same chip
-  the read-only `ModelSelectorBuilder` draws in the detailing
-  (`ReadonlyComponentOfRecord`). Never a link or a chip of its own: one chip,
-  one behavior.
-- **Its click opens the record's detail in the overlay after the current
-  one** — a page: a right drawer; a drawer: a dialog; a dialog: no click —,
-  else its form when the model has no detailing; its middle click (or
-  Ctrl/Cmd) opens the address of its detail in a new tab
-  (`ModelInfo.DetailingHref`, which follows `SetDetailingHrefFunc`). In a form,
-  the detail opens over the form, which keeps what was typed.
+  ([go-rvq/rvq#50](https://github.com/go-rvq/rvq/issues/50)) —, the chip of
+  a record chosen of the read-only `ModelSelectorBuilder` in the detailing
+  (the select of a dialog, read only), and the chips of its other read-only
+  mode (`ReadonlyComponentOfRecord`). Both open by `helper.RecordOpenEvent`.
+  Never a link or a chip of its own: one chip, one behavior.
+- **Its click opens the record's detail in a dialog** over whatever is open
+  — a page, a drawer, a form, which keeps what was typed —, else its form
+  when the model has no detailing; its link (the middle click: a new tab) is
+  the address of its detail (`ModelInfo.DetailingHref`, which follows
+  `SetDetailingHrefFunc`). Its parents: the ones given, else the request's
+  cut to the model's depth (a nested model).
 - **Without read permission** on that record, the chip is its title alone,
   no click.
 - **First in the layout**, above the tabs (`FieldsGroup`s), so it is seen
