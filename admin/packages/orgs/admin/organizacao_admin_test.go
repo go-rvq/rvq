@@ -33,6 +33,7 @@ type fakeUser struct {
 
 func (f *fakeUser) GetID() uuid.UUID              { return f.id }
 func (f *fakeUser) GetName() string               { return "Test" }
+func (f *fakeUser) String() string                { return f.GetName() }
 func (f *fakeUser) SetName(string)                {}
 func (f *fakeUser) SetEmail(string)               {}
 func (f *fakeUser) SetRegistrationDate(time.Time) {}

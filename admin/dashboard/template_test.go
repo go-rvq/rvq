@@ -32,6 +32,7 @@ type tplUser struct {
 
 func (f *tplUser) GetID() uuid.UUID              { return f.id }
 func (f *tplUser) GetName() string               { return "Test" }
+func (f *tplUser) String() string                { return f.GetName() }
 func (f *tplUser) SetName(string)                {}
 func (f *tplUser) SetEmail(string)               {}
 func (f *tplUser) SetRegistrationDate(time.Time) {}

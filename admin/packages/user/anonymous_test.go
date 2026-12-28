@@ -25,6 +25,7 @@ func (u *anonUser) GetID() uuid.UUID                { return u.ID }
 func (u *anonUser) SetID(v uuid.UUID)               { u.ID = v }
 func (u *anonUser) Anonymous() bool                 { return IsAnonymous(u.ID) }
 func (u *anonUser) GetName() string                 { return u.Name }
+func (u *anonUser) String() string                  { return u.GetName() }
 func (u *anonUser) SetName(v string)                { u.Name = v }
 func (u *anonUser) SetEmail(v string)               { u.Account = v }
 func (u *anonUser) SetRegistrationDate(v time.Time) {}

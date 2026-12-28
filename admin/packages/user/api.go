@@ -1,6 +1,7 @@
 package user
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/go-rvq/rvq/admin/role"
@@ -10,6 +11,9 @@ import (
 
 type User interface {
 	login.UserPasser
+	// String is who the user is in words — a history's author, a record's
+	// title —: its name, else its account; the anonymous user, "".
+	fmt.Stringer
 	GetID() uuid.UUID
 	SetID(v uuid.UUID)
 	// Anonymous reports whether this is the anonymous user — no id

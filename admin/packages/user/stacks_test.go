@@ -33,6 +33,7 @@ func (u *stackUser) GetID() uuid.UUID                { return u.ID }
 func (u *stackUser) SetID(v uuid.UUID)               { u.ID = v }
 func (u *stackUser) Anonymous() bool                 { return IsAnonymous(u.ID) }
 func (u *stackUser) GetName() string                 { return u.Name }
+func (u *stackUser) String() string                  { return u.GetName() }
 func (u *stackUser) SetName(v string)                { u.Name = v }
 func (u *stackUser) SetEmail(v string)               { u.Account = v }
 func (u *stackUser) SetRegistrationDate(v time.Time) {}
