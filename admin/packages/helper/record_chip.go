@@ -48,7 +48,8 @@ func RecordChip(ctx *web.EventContext, mb *presets.ModelBuilder, id model.ID, te
 			parents = parents[:n]
 		}
 	}
-	chip := v.VChip(h.Text(text)).Variant(v.VariantTonal).Attr("base-color", "primary")
+	// the title text alone (v-pre: not a Vue template)
+	chip := v.VChip(h.Span(text).Attr("v-pre", true)).Variant(v.VariantTonal).Attr("base-color", "primary")
 	if id.IsZero() || mb.Permissioner().Reader(ctx.R, id, parents...).Denied() {
 		return chip
 	}

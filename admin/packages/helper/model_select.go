@@ -741,7 +741,7 @@ func (b *ModelSelectorBuilder) ReadonlyComponentOfRecord(record any, text []stri
 	var (
 		each = func(record any, text string) h.HTMLComponent {
 			if !link {
-				return h.Text(text)
+				return h.Span(text).Attr("v-pre", true)
 			}
 			return RecordChip(ctx, b.foreignModel, b.foreignModel.MustRecordID(record), text, b.readonlyParents(ctx)...)
 		}

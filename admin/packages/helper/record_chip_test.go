@@ -132,3 +132,17 @@ func TestModelSelector_ReadonlyComponentOfRecordIsTheChip(t *testing.T) {
 		t.Errorf("not the chip of the record: %s", got)
 	}
 }
+
+// A title is text, not a Vue template: v-pre on it, in the chip and as the
+// text of a listing's cell.
+func TestRecordChip_TitleNotATemplate(t *testing.T) {
+	_, _, rootItems := chipAdmin(t, perm.New().AllowAll())
+	title := "{{ constructor }}"
+	if got := chipString(RecordChip(chipCtx(), rootItems, chipID("7"), title)); !strings.Contains(got, "<span v-pre>"+title) {
+		t.Errorf("the chip's title compiled: %s", got)
+	}
+	sel := &ModelSelectorBuilder{foreignModel: rootItems}
+	if got := chipString(sel.ReadonlyComponentOfRecord(&chipItem{ID: 7}, []string{title}, chipCtx(), false)); !strings.Contains(got, "v-pre") {
+		t.Errorf("the cell's title compiled: %s", got)
+	}
+}
