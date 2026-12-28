@@ -99,6 +99,14 @@ func railGroup(n *MenuNode, activated []string, active bool) h.HTMLComponent {
 func railItems(nodes []*MenuNode, activated []string, depth int) (items h.HTMLComponents) {
 	for _, n := range nodes {
 		href, _ := n.Props["href"].(string)
+		// a selector of a record (the organization, the project…): its chip
+		// — the record chosen, in its color; none, "Select" —, its click the
+		// choice, its items under it
+		if chip, ok := n.Props["chip"].(*MenuChip); ok && chip.Inline {
+			items = append(items, railChip(n, chip, depth))
+			items = append(items, railItems(n.Children, activated, depth+1)...)
+			continue
+		}
 		if len(n.Children) > 0 && href == "" {
 			items = append(items, VListSubheader(h.Text(n.Title)).Class("rvq-nav-rail__sub"))
 			items = append(items, railItems(n.Children, activated, depth+1)...)
@@ -118,6 +126,34 @@ func railItems(nodes []*MenuNode, activated []string, depth int) (items h.HTMLCo
 		}
 	}
 	return
+}
+
+// railChip is the item of a selector of a record in a floating menu: its
+// icon and its chip (the record chosen, primary; none, its "Select"), the
+// chip's click the choice (its event), its hint the tooltip.
+func railChip(n *MenuNode, chip *MenuChip, depth int) h.HTMLComponent {
+	c := VChip(h.Span(chip.Title).Attr("v-pre", true)).Size(SizeSmall).Variant(VariantTonal).
+		Attr("data-rail-record", n.Value)
+	if chip.Color != "" {
+		c.Color(chip.Color)
+	}
+	if chip.Icon != "" && chip.Color != ColorPrimary {
+		c.PrependIcon(chip.Icon)
+	}
+	if chip.Event != "" {
+		c.Attr("@click.stop.prevent", web.Plaid().URL(chip.URL).EventFunc(chip.Event).StringQuery(chip.Query).Go())
+	}
+	if chip.Hint != "" {
+		c.Attr("title", chip.Hint)
+	}
+	item := VListItem(
+		web.Slot(railIcon(n)).Name(VSlotPrepend),
+		VListItemTitle(c),
+	).Class("rvq-nav-rail__record")
+	if depth > 0 {
+		item.Class("rvq-nav-rail__nested")
+	}
+	return item
 }
 
 // navRailToggle is the button at the foot of the main menu: its icons alone,
