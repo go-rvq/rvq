@@ -434,3 +434,26 @@ func TestAddDiffsRecordCtx(t *testing.T) {
 		t.Errorf("the logs: %+v", logs)
 	}
 }
+
+// An operation of its own logged with its action and diffs: the action
+// kept (not Edit), the diffs with it; none, the action alone.
+func TestAddActionDiffsRecordCtx(t *testing.T) {
+	freshPresets()
+	builder := New(db, &TestActivityLog{})
+	builder.Install(pb)
+	builder.RegisterModel(pageModel)
+	resetDB()
+	ctx := ContextWithDB(context.Background(), db)
+	if err := builder.AddActionDiffsRecordCtx(ctx, "AdjustValues", Page{ID: 7}, []Diff{{Field: "Parcela 1", Old: "100", Now: "120"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := builder.AddActionDiffsRecordCtx(ctx, "Undo", Page{ID: 7}, nil); err != nil {
+		t.Fatal(err)
+	}
+	var logs []TestActivityLog
+	db.Order("id").Find(&logs)
+	if len(logs) != 2 || logs[0].Action != "AdjustValues" || !strings.Contains(logs[0].ModelDiffs, "120") ||
+		logs[1].Action != "Undo" || logs[1].ModelDiffs != "" {
+		t.Errorf("the logs: %+v", logs)
+	}
+}

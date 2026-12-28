@@ -345,6 +345,15 @@ func (ab *Builder) AddCustomizedRecord(action string, diff bool, ctx context.Con
 	return fmt.Errorf("can't find model builder for %v", obj)
 }
 
+// AddActionDiffsRecordCtx logs the action of obj with its diffs, by the
+// model builder of obj (ModelBuilder.AddActionDiffsRecordCtx).
+func (ab *Builder) AddActionDiffsRecordCtx(ctx context.Context, action string, obj interface{}, diffs []Diff) error {
+	if mb, ok := ab.GetModelBuilder(obj); ok {
+		return mb.AddActionDiffsRecordCtx(ctx, action, obj, diffs)
+	}
+	return fmt.Errorf("can't find model builder for %v", obj)
+}
+
 // AddViewRecord add view record
 func (ab *Builder) AddViewRecord(creator interface{}, v interface{}, db *gorm.DB) error {
 	if mb, ok := ab.GetModelBuilder(v); ok {

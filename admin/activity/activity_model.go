@@ -310,12 +310,23 @@ func (mb *ModelBuilder) AddDiffsRecordCtx(ctx context.Context, obj interface{}, 
 	if len(diffs) == 0 {
 		return nil
 	}
-	b, err := json.Marshal(diffs)
-	if err != nil {
-		return err
+	return mb.AddActionDiffsRecordCtx(ctx, ActivityEdit, obj, diffs)
+}
+
+// AddActionDiffsRecordCtx logs the action of obj with its diffs (none: the
+// action alone) — an operation of its own (a value adjusted, a change undone)
+// with what it changed —, resolving creator, db and request info from ctx.
+func (mb *ModelBuilder) AddActionDiffsRecordCtx(ctx context.Context, action string, obj interface{}, diffs []Diff) error {
+	var d string
+	if len(diffs) > 0 {
+		b, err := json.Marshal(diffs)
+		if err != nil {
+			return err
+		}
+		d = string(b)
 	}
-	return mb.saveWithInfo(RequestInfoFromContext(ctx), mb.activity.getCreatorFromContext(ctx), ActivityEdit, obj,
-		mb.activity.getDBFromContext(ctx), string(b), nil)
+	return mb.saveWithInfo(RequestInfoFromContext(ctx), mb.activity.getCreatorFromContext(ctx), action, obj,
+		mb.activity.getDBFromContext(ctx), d, nil)
 }
 
 func (mb *ModelBuilder) addDiff(action string, creator, old, now interface{}, db *gorm.DB) error {
@@ -403,7 +414,8 @@ func (mb *ModelBuilder) saveWithInfo(info *RequestInfo, creator interface{}, act
 		if diffs == "" && action == ActivityEdit {
 			return nil
 		}
-		if action == ActivityEdit {
+		// the diffs of any action (an edit, or an operation of its own)
+		if diffs != "" {
 			log.SetModelDiffs(diffs)
 		}
 	}
