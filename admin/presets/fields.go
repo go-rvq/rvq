@@ -2487,7 +2487,9 @@ func (b *ModifiedIndexesBuilder) FromHidden(req *http.Request) (r *ModifiedIndex
 		b.sortedValues = make(map[string][]string)
 	}
 	for k, vs := range req.Form {
-		if strings.HasPrefix(k, deletedHiddenNamePrefix) {
+		// a prefix, one separator (a list editor's ".", a section's "_"),
+		// and a field: a key of nothing after the prefix is none
+		if strings.HasPrefix(k, deletedHiddenNamePrefix) && len(k) > len(deletedHiddenNamePrefix)+1 {
 			m := make(map[int]bool)
 			for _, s := range strings.Split(vs[0], ",") {
 				if i, err := strconv.Atoi(s); err == nil {
@@ -2497,7 +2499,7 @@ func (b *ModifiedIndexesBuilder) FromHidden(req *http.Request) (r *ModifiedIndex
 			b.deletedValues[k[len(deletedHiddenNamePrefix)+1:]] = m
 		}
 
-		if strings.HasPrefix(k, sortedHiddenNamePrefix) {
+		if strings.HasPrefix(k, sortedHiddenNamePrefix) && len(k) > len(sortedHiddenNamePrefix)+1 {
 			b.sortedValues[k[len(sortedHiddenNamePrefix)+1:]] = strings.Split(vs[0], ",")
 		}
 	}
