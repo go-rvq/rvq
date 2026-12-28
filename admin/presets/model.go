@@ -1170,13 +1170,15 @@ func (mb *ModelBuilder) SetDetailingDisabled(v bool) *ModelBuilder {
 // record has none.
 type DetailingHrefFunc func(id any, parentID ...ID) string
 
-// SetDetailingHrefFunc makes f the address of the detail of a record of mb:
-// ModelInfo.DetailingHref, DetailingHrefCtx — and so every link that uses
-// them (the middle click of a row, the global search, the path of a record)
-// —, and the click of a row of its listing, which goes there instead of
-// opening its own detail. A child that lists records of another model opens
-// that model's detail. nil, the address of its own (its listing's and the
-// id).
+// SetDetailingHrefFunc makes f the address of the detail of a record of mb
+// — the detail of another model, "<its listing>/<id>" (its
+// ModelInfo.DetailingHref) —: ModelInfo.DetailingHref, DetailingHrefCtx, and
+// so every link that uses them (the middle click of a row, the global
+// search, the path of a record); the click of a row of its listing opens
+// that detail in the overlay of the listing (a drawer, a dialog), as its own
+// would be, and with Ctrl or Cmd the address in a new tab. A child that lists
+// records of another model opens that model's detail. nil, the address of
+// its own (its listing's and the id).
 func (mb *ModelBuilder) SetDetailingHrefFunc(f DetailingHrefFunc) *ModelBuilder {
 	mb.detailingHrefFunc = f
 	return mb

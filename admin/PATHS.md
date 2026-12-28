@@ -12,8 +12,9 @@ Every path of the admin — what follows its prefix (`/admin`) — is one of:
    a child that lists records of another model (the orders of a client,
    `/admin/clients/7/orders`) has the other model's detail
    (`/admin/orders/3`). `ModelInfo.DetailingHref` gives it, so every link of
-   a detail — the click of a row, the middle click, the global search, the
-   path of a record — goes there.
+   a detail — the middle click, the global search, the path of a record —
+   goes there; the click of a row opens that detail in the overlay of the
+   listing (a drawer, a dialog), as its own would be.
    A menu group's path (`/admin/<group>`, `/admin/orgs/{id}/<group>`
    under a record) is its page: the page it is made of
    (`PageMenuGroup`: the group's name, title and icon the page's), else its

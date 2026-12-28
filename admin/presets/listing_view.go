@@ -3,6 +3,7 @@ package presets
 import (
 	"context"
 	"fmt"
+	"path"
 	"reflect"
 	"slices"
 
@@ -353,9 +354,10 @@ func selectAllItem(vc *ListingViewContext) h.HTMLComponent {
 // itemFormHosts) —; ok false when it may not be opened.
 func (lcb *ListingComponentBuilder) recordOpen(ctx *web.EventContext, id string, obj any, overlayMode actions.OverlayMode, tempPortal, reloadCb string) (open string, ok bool) {
 	b := lcb.b
-	// a detail of an address of its own (SetDetailingHrefFunc): gone to
+	// a detail of another address (SetDetailingHrefFunc): that detail, in
+	// the overlay of the listing as its own would be
 	if b.mb.detailingHrefFunc != nil {
-		return detailingHrefOpen(b.mb.Info().DetailingHrefCtx(ctx, id))
+		return detailingHrefOpen(b.mb.Info().DetailingHrefCtx(ctx, id), overlayMode, tempPortal, reloadCb)
 	}
 	onclick := web.Plaid().
 		Query(ParamID, id).
@@ -557,12 +559,24 @@ func (lcb *ListingComponentBuilder) viewSwitcher(ctx *web.EventContext, cur *Lis
 }
 
 // detailingHrefOpen is the click of a row whose detail is the address href
-// (ModelBuilder.SetDetailingHrefFunc): it goes there (push state); with Ctrl
-// or Cmd, in a new tab. href "", none: the row opens nothing.
-func detailingHrefOpen(href string) (open string, ok bool) {
+// (ModelBuilder.SetDetailingHrefFunc): the detail there — the listing of its
+// model and the id, the address of a detail's being "<listing>/<id>" —
+// opened in the overlay of the listing (its Up: a drawer, a dialog), as the
+// row's own would be; with Ctrl or Cmd, the address in a new tab. href "",
+// none: the row opens nothing.
+func detailingHrefOpen(href string, overlayMode actions.OverlayMode, tempPortal, reloadCb string) (open string, ok bool) {
 	if href == "" {
 		return "", false
 	}
+	onclick := web.Plaid().
+		URL(path.Dir(href)).
+		EventFunc(actions.Detailing).
+		Query(ParamID, path.Base(href)).
+		Query(ParamPostChangeCallback, reloadCb).
+		Query(ParamOverlay, overlayMode.Up())
+	if overlayMode.Overlayed() {
+		onclick.Query(ParamTargetPortal, tempPortal)
+	}
 	return fmt.Sprintf(`($event.ctrlKey || $event.metaKey) ? $event.view.window.open(%s, "_blank") : %s`,
-		h.JSONString(href), web.Plaid().PushStateURL(href).Go()), true
+		h.JSONString(href), onclick.Go()), true
 }

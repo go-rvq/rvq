@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-rvq/rvq/admin/presets/actions"
+
 	"github.com/go-rvq/rvq/x/i18n"
 )
 
@@ -43,15 +45,25 @@ func TestDetailingHrefFunc(t *testing.T) {
 	}
 }
 
-// The click of a row of a detail of an address: goes there (push state),
-// with Ctrl or Cmd in a new tab; no address, the row opens nothing.
+// The click of a row of a detail of an address: that detail in the overlay
+// of the listing (the event Detailing of the listing of its model, the id,
+// the overlay's Up), with Ctrl or Cmd the address in a new tab; no address,
+// the row opens nothing.
 func TestDetailingHrefOpen(t *testing.T) {
-	open, ok := detailingHrefOpen("/admin/pedidos/3")
-	if !ok || !strings.Contains(open, `"/admin/pedidos/3"`) || !strings.Contains(open, "$event.ctrlKey || $event.metaKey") ||
-		!strings.Contains(open, "window.open") {
-		t.Fatalf("open: %s", open)
+	open, ok := detailingHrefOpen("/admin/pedidos/3", actions.Content, "", "")
+	if !ok {
+		t.Fatal("not opened")
 	}
-	if _, ok := detailingHrefOpen(""); ok {
+	for _, want := range []string{`"/admin/pedidos"`, actions.Detailing, `"3"`, string(actions.Content.Up()),
+		"$event.ctrlKey || $event.metaKey", `window.open("/admin/pedidos/3"`} {
+		if !strings.Contains(open, want) {
+			t.Errorf("no %s in %s", want, open)
+		}
+	}
+	if strings.Contains(open, "pushState") {
+		t.Errorf("gone to, not opened in the overlay: %s", open)
+	}
+	if _, ok := detailingHrefOpen("", actions.Content, "", ""); ok {
 		t.Fatal("a row with no address opens")
 	}
 }
