@@ -102,6 +102,12 @@ types** all work, and **composite keys (two or more columns)** are supported.
        &active_filter_tab=!consolidado&f_!!tb_peso=4&selectedEvent=helper_recordsChosen&…
   POST /admin/tabelas-de-pesos/4/relacoes?__execute_event__=presets_OpenListingDialogForSelection&…
   ```
+- **The chip of a chosen record** in the read-only mode (detailing) is
+  `RecordChip` ([go-rvq/rvq#50](https://github.com/go-rvq/rvq/issues/50)):
+  its click opens the record's detail in the overlay after the current one,
+  its middle click the address of its detail. A detailing or a form that
+  shows, at its top, the record this one belongs to uses the same chip — the
+  [convention](../../presets/docs/conventions.md#the-record-a-record-belongs-to-a-chip-at-the-top).
 - **`ModelFilterItem(mb, ctx, key, label, column, many)`** is the filter item of
   a listing by records of `mb`, chosen in the same dialog
   (`vx.ItemTypeRecordPicker`).

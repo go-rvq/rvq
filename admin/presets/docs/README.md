@@ -30,6 +30,9 @@ Reference notes for the `presets` admin package. See the package
 - [Field views and filling forms](field-view.md) — `FieldView` (a field of a
   record edited apart: the field's permissions, the parent's save) and `Fill`
   (a dialog, a drawer or a page whose form fills it, a field taking the room).
+- [Conventions](conventions.md) — what the models do the same way: the
+  record a record belongs to as a chip at the top of its detailing and
+  editing (`helper.RecordChip`, the read-only `ModelSelectorBuilder`'s).
 - [Form host](form-host.md) — how a page opens and destroys its edit/create
   overlays with a single variable (`VAR.show = true|false`): the NEW / row
   DETAIL-EDIT / detailing EDIT flows, the dialog & drawer closer, the re-renders
