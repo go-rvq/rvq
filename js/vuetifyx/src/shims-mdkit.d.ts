@@ -32,6 +32,7 @@ declare module '@rvq/mdkit' {
   export function forgetData(): void
   export function watchBlocks(root?: Element, assets?: Record<string, any>): void
   export function drawBlocks(root: Element, assets?: Record<string, any>): Promise<any>
+  export function mathTitle(el: HTMLElement, error: any, latex: string): void
   export function loadVendor(name: string, global: string, assets?: Record<string, any>): Promise<any>
   export const Diagram: any
   export const InlineMath: any

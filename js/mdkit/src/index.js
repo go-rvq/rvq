@@ -34,7 +34,7 @@ export { dataRefs, watchDataRefs, dataMeta, dataRef, dataRefOf, dataLine, parseD
 export { DataRef, dataTableAt } from './data-ref-tiptap.js'
 export { default as DataPicker, DataPickerForm, DataPickerPanel } from './data-picker.js'
 // the formulas and diagrams of a text (KaTeX, Mermaid)
-export { watchBlocks, drawBlocks, vendorOf, load as loadVendor } from './blocks.js'
+export { watchBlocks, drawBlocks, mathTitle, vendorOf, load as loadVendor } from './blocks.js'
 export { Diagram, drawInto as drawDiagramInto } from './diagram-tiptap.js'
 export { InlineMath, BlockMath, MathCommands, drawMath } from './math-tiptap.js'
 export { explain as explainMath } from './math-errors.js'

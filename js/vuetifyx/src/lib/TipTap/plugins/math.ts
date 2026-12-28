@@ -4,7 +4,9 @@
 // dialog (MathAction: the LaTeX, in the line or on its own, its preview); a
 // formula clicked, the same on it.
 import {Extension} from '@tiptap/core'
-import Mathematics from '@tiptap/extension-mathematics'
+import {BlockMath, InlineMath} from '@tiptap/extension-mathematics'
+import katex from 'katex'
+import {mathTitle} from '@rvq/mdkit'
 import MathAction from '../components/MathAction.vue'
 import type {TiptapPlugin} from './index'
 
@@ -24,6 +26,26 @@ export const MathButton = Extension.create({
   }
 })
 
+// told is tiptap's node of a formula with its error, when it does not draw,
+// in its title (mdkit's math-errors: the page's language, not KaTeX's words)
+const told = (node: any, displayMode: boolean) => node.extend({
+  addNodeView() {
+    const make = (this as any).parent?.()
+    return make && ((props: any) => {
+      const view = make(props)
+      const latex = props.node.attrs.latex || ''
+      let error: any = null
+      try {
+        katex.renderToString(latex, {displayMode, throwOnError: true, strict: 'ignore'})
+      } catch (e) {
+        error = e
+      }
+      mathTitle(view.dom, error, latex)
+      return view
+    })
+  }
+})
+
 const math: TiptapPlugin = {
   extensions: () => {
     let storage: any = null
@@ -34,11 +56,8 @@ const math: TiptapPlugin = {
       }
     })
     return [
-      Mathematics.configure({
-        inlineOptions: {onClick: open(false)},
-        blockOptions: {onClick: open(true)},
-        katexOptions: {throwOnError: false}
-      }),
+      told(BlockMath, true).configure({onClick: open(true), katexOptions: {displayMode: true, throwOnError: false}}),
+      told(InlineMath, false).configure({onClick: open(false), katexOptions: {throwOnError: false}}),
       button
     ]
   }
