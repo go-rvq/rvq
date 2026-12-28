@@ -23,6 +23,27 @@ No need to know LaTeX: the **palette**, above the field, builds the formula.
 - **Ready formulas**: whole templates (quadratic formula, Pythagoras, mean,
   standard deviation, compound interest, area of a circle) to adjust.
 
+## When the formula does not draw
+
+The preview says **why** and where, instead of only staying empty:
+
+- a **click on the message** selects, in the LaTeX, the piece in error;
+- for a command that does not exist, the panel suggests the nearest one
+  (`\alfa` → `\alpha`, `\frc` → `\frac`): **Use** puts it in its place;
+- the gaps (□) to fill are not an error: they are counted apart.
+
+In the text, the same explanation shows when the cursor is over the formula
+in error.
+
+| Message | What to do |
+|---|---|
+| this brace { has no closing } | close it: `` \frac{a}{b} `` |
+| there is a } too many | delete it |
+| two superscripts in a row | join them: `` x^{ab} `` |
+| \left without its \right | every `` \left( `` asks a `` \right) `` |
+| \end{pmatrix} is missing, to close the matrix | close it with the name of its `` \begin{pmatrix} `` |
+| \tag only works in a formula on a line of its own | choose **On a line of its own** |
+
 ## The symbols of each tab
 
 <!-- palette:begin -->

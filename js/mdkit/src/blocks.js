@@ -61,6 +61,38 @@ export function load(name, global, assets = vendorOf()) {
 // tiptap's, ProseMirror)
 export const own = (el) => !el.closest('[contenteditable="true"],.ProseMirror')
 
+// renderMath draws latex in el by katex; one that does not draw, as much of
+// it as KaTeX can (its command in red), and its error returned (null none).
+export function renderMath(katex, latex, el, displayMode) {
+  try {
+    katex.render(latex, el, { displayMode, throwOnError: true })
+    return null
+  } catch (e) {
+    katex.render(latex, el, { displayMode, throwOnError: false })
+    return e
+  }
+}
+
+// mathTitle tells the error of the formula drawn in el in its title, in the
+// page's language — by the editors' bundle (math-errors.js:
+// window.__mdkitMathErrors), where it is; not there (a page only read),
+// KaTeX's own. No error: the title it gave taken out.
+export function mathTitle(el, error, latex) {
+  const explain = typeof window !== 'undefined' && window.__mdkitMathErrors
+  if (!error || !explain) {
+    if (el.hasAttribute('data-math-error')) {
+      el.removeAttribute('data-math-error')
+      el.removeAttribute('title')
+    }
+    return
+  }
+  const { message } = explain(error, latex, document.documentElement.lang || 'pt')
+  el.title = message
+  el.setAttribute('data-math-error', '')
+  const own = el.querySelector('.katex-error')
+  if (own) own.title = message
+}
+
 // drawMath draws the formulas under root not drawn yet.
 export async function drawMath(root, assets = vendorOf()) {
   const els = [...root.querySelectorAll(mathSel)].filter((el) => !el.hasAttribute('data-drawn') && own(el))
@@ -76,9 +108,8 @@ export async function drawMath(root, assets = vendorOf()) {
   }
   for (const el of els) {
     try {
-      katex.render(el.getAttribute('data-latex') || '', el, {
-        displayMode: el.getAttribute('data-type') === 'block-math', throwOnError: false,
-      })
+      const latex = el.getAttribute('data-latex') || ''
+      mathTitle(el, renderMath(katex, latex, el, el.getAttribute('data-type') === 'block-math'), latex)
       el.setAttribute('data-drawn', 'drawn')
     } catch (e) {
       el.setAttribute('data-drawn', 'error')

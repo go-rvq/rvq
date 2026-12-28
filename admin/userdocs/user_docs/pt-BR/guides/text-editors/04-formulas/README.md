@@ -24,6 +24,27 @@ Não é preciso saber LaTeX: a **paleta**, acima do campo, monta a fórmula.
 - **Fórmulas prontas**: modelos completos (Bhaskara, Pitágoras, média, desvio
   padrão, juros compostos, área do círculo) para ajustar.
 
+## Quando a fórmula não desenha
+
+A prévia diz **por quê** e onde, em vez de só ficar vazia:
+
+- um **clique na mensagem** seleciona, no LaTeX, o trecho com o erro;
+- num comando que não existe, o painel sugere o mais parecido (`\alfa` →
+  `\alpha`, `\sen` → `\operatorname{sen}`): **Usar** o põe no lugar;
+- as lacunas (□) por preencher não são erro: são contadas à parte.
+
+No texto, a mesma explicação aparece ao passar o cursor sobre a fórmula com
+erro.
+
+| Mensagem | O que fazer |
+|---|---|
+| falta fechar esta chave { com } | feche a chave: `` \frac{a}{b} `` |
+| há uma chave } sobrando | apague-a |
+| dois expoentes seguidos | junte-os: `` x^{ab} `` |
+| \left sem o \right correspondente | todo `` \left( `` pede um `` \right) `` |
+| falta \end{pmatrix} para fechar a matriz | feche com o mesmo nome do `` \begin{pmatrix} `` |
+| \tag só vale com a fórmula em linha própria | escolha **Em linha própria** |
+
 ## Os símbolos de cada aba
 
 <!-- palette:begin -->

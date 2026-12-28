@@ -392,6 +392,8 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   mdkitBlocksPaletteUse: "Use",
   mdkitBlocksPaletteGuide: "The whole guide of the formulas",
   mdkitBlocksPaletteGaps: "{n} gap(s) to fill",
+  mdkitBlocksErrorShow: "Show it in the LaTeX",
+  mdkitBlocksErrorUse: "Use {x}",
   mdkitBlocksCitation: "Citation",
   mdkitBlocksCitationTitle: "Cite a reference",
   mdkitBlocksCitationKey: "Reference",

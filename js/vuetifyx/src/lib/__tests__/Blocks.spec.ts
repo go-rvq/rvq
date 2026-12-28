@@ -3,6 +3,7 @@
 // made its picture, its source kept; one that does not draw stays code);
 // what is in an editor is the editor's.
 import {afterEach, describe, expect, it} from 'vitest'
+import katex from 'katex'
 import {drawBlocks} from '@rvq/mdkit'
 
 const w = window as any
@@ -35,5 +36,21 @@ describe('blocks of a text', () => {
     expect(d.querySelector('svg')).not.toBeNull()
     expect(document.querySelector('pre.mdkit-diagram-error code')!.textContent).toBe('bad')
     expect(document.querySelector('[contenteditable] span')!.textContent).toBe('y')
+  })
+
+  it('a formula that does not draw: why, in its title, in the page\'s language', async () => {
+    w.katex = katex
+    document.documentElement.lang = 'pt-BR'
+    document.body.innerHTML = '<p><span data-type="inline-math" data-latex="x^a^b">x</span>' +
+      '<span data-type="inline-math" data-latex="\\frc + 1">x</span><span data-type="inline-math" data-latex="x^2">x</span></p>'
+    await (drawBlocks as any)(document.body, {katex: {src: 'x'}})
+    const [twice, unknown, fine] = [...document.querySelectorAll('[data-latex]')] as HTMLElement[]
+    expect(twice.title).toContain('dois expoentes')
+    expect((twice.querySelector('.katex-error') as HTMLElement).title).toBe(twice.title)
+    expect(unknown.title).toContain('\\frc não existe')
+    // what KaTeX can of it is drawn
+    expect(unknown.querySelector('.katex')).not.toBeNull()
+    expect(fine.hasAttribute('title')).toBe(false)
+    document.documentElement.lang = ''
   })
 })

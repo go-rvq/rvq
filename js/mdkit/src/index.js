@@ -37,6 +37,7 @@ export { default as DataPicker, DataPickerForm, DataPickerPanel } from './data-p
 export { watchBlocks, drawBlocks, vendorOf, load as loadVendor } from './blocks.js'
 export { Diagram, drawInto as drawDiagramInto } from './diagram-tiptap.js'
 export { InlineMath, BlockMath, MathCommands, drawMath } from './math-tiptap.js'
+export { explain as explainMath } from './math-errors.js'
 export { default as BlockDialog, BlockForm, BlockPanel } from './block-dialog.js'
 // the shells of a form: a dialog, a panel (go-rvq/rvq#37)
 export { dialogOf, panelOf, formMixin, actionsAt, primaryOf } from './shell.js'

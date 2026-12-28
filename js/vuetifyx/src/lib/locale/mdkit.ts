@@ -240,6 +240,8 @@ export const mdkitKeys: Record<string, Record<string, string>> = {
     paletteUse: 'mdkitBlocksPaletteUse',
     paletteGuide: 'mdkitBlocksPaletteGuide',
     paletteGaps: 'mdkitBlocksPaletteGaps',
+    errorShow: 'mdkitBlocksErrorShow',
+    errorUse: 'mdkitBlocksErrorUse',
     citation: 'mdkitBlocksCitation',
     citationTitle: 'mdkitBlocksCitationTitle',
     citationKey: 'mdkitBlocksCitationKey',

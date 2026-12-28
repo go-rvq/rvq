@@ -6,19 +6,31 @@
 // (editor.storage.mdkitMath.open: the page's dialog, given its LaTeX, place
 // and kind).
 import { Extension, Node } from '@tiptap/core'
-import { load } from './blocks.js'
+import { load, mathTitle, renderMath } from './blocks.js'
+import { explain } from './math-errors.js'
 
-// drawMath draws latex in el (KaTeX, its styles too); not drawn, its text.
-export async function drawMath(el, latex, block) {
+// the errors of the formulas the page draws (blocks.js, in a bundle of its
+// own) told as the editors'
+if (typeof window !== 'undefined') window.__mdkitMathErrors = explain
+
+// readMath draws latex in el (KaTeX, its styles too) — not drawn, its text —
+// and says { ok: drawn, error: what KaTeX says of it (null none) }.
+export async function readMath(el, latex, block) {
   el.textContent = latex
   try {
     load('katex-css', '').catch(() => {})
     const katex = await load('katex', 'katex')
-    katex.render(latex, el, { displayMode: block, throwOnError: false })
-    return true
+    return { ok: true, error: renderMath(katex, latex, el, block) }
   } catch (e) {
-    return false
+    return { ok: false, error: null }
   }
+}
+
+// drawMath draws latex in el, its error in its title; false: not drawn.
+export async function drawMath(el, latex, block) {
+  const { ok, error } = await readMath(el, latex, block)
+  mathTitle(el, error, latex)
+  return ok
 }
 
 const mathNode = (name, block) => Node.create({

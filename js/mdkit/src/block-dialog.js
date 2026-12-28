@@ -13,10 +13,15 @@
 // told by the preview; the help of the tab (its buttons: symbol, LaTeX, name,
 // an example with Use, which puts it in the LaTeX) and the guide of the
 // formulas (config formulasHelp).
+//
+// A formula that does not draw says why (go-rvq/rvq#43; math-errors.js) by
+// its preview, in the page's language: a click chooses its place in the
+// LaTeX; a command not known, the one meant put in its place.
 import { config, wordsOf } from './config.js'
 import { load } from './blocks.js'
 import * as P from './math-palette.js'
-import { drawMath } from './math-tiptap.js'
+import { explain } from './math-errors.js'
+import { readMath } from './math-tiptap.js'
 import { drawInto } from './diagram-tiptap.js'
 import { dialogOf, formMixin, panelOf } from './shell.js'
 
@@ -51,7 +56,7 @@ export const BlockForm = {
   props: {
     words: { type: Object, default: () => wordsOf('blocks') },
   },
-  data: () => ({ kind: 'math', text: '', block: false, there: false, invalid: false, timer: null,
+  data: () => ({ kind: 'math', text: '', block: false, there: false, invalid: false, error: null, timer: null,
     tab: 'basic', q: '', recent: [], helpOpen: false }),
   computed: {
     title() {
@@ -94,7 +99,8 @@ export const BlockForm = {
     },
   },
   watch: {
-    text() { this.schedule() },
+    // written: the error told no longer at its place
+    text() { this.error = null; this.schedule() },
     block() { this.schedule() },
     // the symbols of the palette drawn, as they are shown
     shown() { this.drawSymbols() },
@@ -153,6 +159,12 @@ export const BlockForm = {
     <div ref="preview" class="pa-3 border rounded" :class="kind === 'diagram' || block ? 'text-center' : ''"
       style="min-height: 4rem; overflow: auto" data-block-preview></div>
     <div v-if="gapsLeft" class="text-caption text-warning mt-1" data-math-gaps>{{ (words.paletteGaps || '{n} gap(s) to fill').replace('{n}', gapsLeft) }}</div>
+    <div v-if="error" class="d-flex align-center flex-wrap ga-1 text-body-2 text-error mt-1" role="status" data-block-error>
+      <span :style="error.from === null ? '' : 'cursor: pointer'" :title="error.from === null ? undefined : (words.errorShow || 'Show it in the LaTeX')"
+        data-block-error-message @click="showError">{{ error.message }}</span>
+      <v-btn v-if="error.suggestion" size="x-small" variant="tonal" color="primary" class="text-none" @click="useSuggestion"
+        data-block-error-fix>{{ (words.errorUse || 'Use {x}').replace('{x}', () => error.suggestion) }}</v-btn>
+    </div>
     <div v-if="invalid" class="text-caption text-error mt-1" data-block-invalid>{{ words.invalid || 'It does not draw: check the source.' }}</div>
   </div>
 </div>`,
@@ -166,6 +178,7 @@ export const BlockForm = {
       this.there = !!(value && value.there)
       this.done = done
       this.invalid = false
+      this.error = null
       this.formOpen = true
       this.recent = readRecent()
       this.q = ''
@@ -213,6 +226,26 @@ export const BlockForm = {
       e.preventDefault()
       el.setSelectionRange(g[0], g[1])
     },
+    // showError chooses the piece of the LaTeX in error
+    showError() {
+      const el = this.latexEl()
+      if (!el || !this.error || this.error.from === null) return
+      el.focus()
+      el.setSelectionRange(this.error.from, this.error.to)
+    },
+    // useSuggestion puts the command meant in the place of the one not known
+    useSuggestion() {
+      const { from, to, suggestion } = this.error
+      this.text = this.text.slice(0, from) + suggestion + this.text.slice(to)
+      this.error = null
+      const at = from + suggestion.length
+      this.$nextTick(() => {
+        const el = this.latexEl()
+        if (!el) return
+        el.focus()
+        el.setSelectionRange(at, at)
+      })
+    },
     // drawSymbols draws the symbols of the palette not drawn yet (KaTeX)
     drawSymbols() {
       this.$nextTick(async () => {
@@ -243,7 +276,17 @@ export const BlockForm = {
       this.timer = setTimeout(async () => {
         const el = this.$refs.preview
         if (!this.formOpen || !el) return
-        this.invalid = this.kind === 'math' ? !(await drawMath(el, this.text, this.block)) : !(await drawInto(el, this.text))
+        if (this.kind !== 'math') {
+          this.error = null
+          this.invalid = !(await drawInto(el, this.text))
+          return
+        }
+        const { text } = this
+        const { ok, error } = await readMath(el, text, this.block)
+        // written over meanwhile: the next preview tells
+        if (text !== this.text) return
+        this.invalid = !ok
+        this.error = error && text.trim() ? explain(error, text, this.pt ? 'pt' : 'en') : null
       }, wait)
     },
   },

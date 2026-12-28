@@ -766,6 +766,8 @@ export interface VxMessages {
   mdkitBlocksPaletteGuide: string
   /** The formula panel: the gaps left in a formula ({n}). */
   mdkitBlocksPaletteGaps: string
+  mdkitBlocksErrorShow: string
+  mdkitBlocksErrorUse: string
   /** Editors of a text (mdkit), blocks: citation. */
   mdkitBlocksCitation: string
   /** Editors of a text (mdkit), blocks: citationTitle. */
