@@ -110,7 +110,7 @@ func (mb *ModelBuilder) logItem(ctx *web.EventContext, msgr *Messages, log Activ
 
 	meta := h.HTMLComponents{}
 	if s, ok := log.(interface{ GetIP() string }); ok && s.GetIP() != "" {
-		meta = append(meta, chip(msgr.ModelIP+": "+s.GetIP()))
+		meta = append(meta, mb.originChip(msgr, s.GetIP()))
 	}
 	if s, ok := log.(interface{ GetUserAgent() string }); ok && s.GetUserAgent() != "" {
 		meta = append(meta, chip(msgr.ModelUserAgent+": "+s.GetUserAgent()))
@@ -139,7 +139,8 @@ func (mb *ModelBuilder) logItem(ctx *web.EventContext, msgr *Messages, log Activ
 }
 
 func chip(text string) h.HTMLComponent {
-	return v.VChip(h.Text(text)).Size(v.SizeXSmall).Variant(v.VariantOutlined)
+	// text, not a Vue template (v-pre: an address, a browser are the client's)
+	return v.VChip(h.Span(text).Attr("v-pre", true)).Size(v.SizeXSmall).Variant(v.VariantOutlined)
 }
 
 func actionColor(action string) string {
@@ -180,4 +181,23 @@ func diffTable(msgr *Messages, raw string) h.HTMLComponent {
 		))
 	}
 	return v.VTable(h.Tbody(rows...)).Density(v.DensityCompact).Class("mt-2")
+}
+
+// originChip is where the address ip of an action is: its place — linked to
+// its map with coordinates —, the address in its tooltip, when the
+// application locates addresses (Builder.PlaceFunc); else the address.
+func (mb *ModelBuilder) originChip(msgr *Messages, ip string) h.HTMLComponent {
+	if f := mb.activity.placeFunc; f != nil {
+		if p := f(ip); p.Located() {
+			// text, not a Vue template (v-pre: the address is the client's)
+			c := v.VChip(h.Span(msgr.ModelPlace+": "+p.String()).Attr("v-pre", true),
+				v.VTooltip(h.Span(msgr.ModelIP+": "+ip).Attr("v-pre", true)).Activator("parent").Location("top")).
+				Size(v.SizeXSmall).Variant(v.VariantOutlined).PrependIcon("mdi-map-marker-outline").Attr("data-activity-place", true)
+			if u := p.MapURL(); u != "" {
+				c.Href(u).Attr("target", "_blank").Attr("rel", "noopener")
+			}
+			return c
+		}
+	}
+	return chip(msgr.ModelIP + ": " + ip)
 }

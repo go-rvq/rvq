@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/go-rvq/rvq/x/migrate"
+	"github.com/go-rvq/rvq/x/place"
 	"reflect"
 
 	h "github.com/go-rvq/htmlgo"
@@ -44,6 +45,17 @@ type Builder struct {
 	tabHeading      func(ActivityLogInterface) string // tab heading format
 	permPolicy      *perm.PolicyBuilder               // permission policy
 	logModelInstall presets.ModelInstallFunc
+	// placeFunc is where an address is (PlaceFunc): the place of a log's IP
+	placeFunc func(ip string) place.Place
+}
+
+// PlaceFunc sets how the place of the address an action came from is
+// learned — an application that locates addresses (a GeoIP database) —: a
+// log shows the place (its map, with coordinates) and the address in its
+// tooltip. nil: the address alone.
+func (ab *Builder) PlaceFunc(f func(ip string) place.Place) *Builder {
+	ab.placeFunc = f
+	return ab
 }
 
 // @snippet_end

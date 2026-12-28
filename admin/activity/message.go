@@ -23,6 +23,7 @@ type Messages struct {
 	ModelDiffs     string `i18n:"label='Diffs', hint='Label of what an action changed.'"`
 	ModelIP        string `i18n:"label='IP address', hint='Label of the address an action came from.'"`
 	ModelUserAgent string `i18n:"label='Browser', hint='Label of the browser an action came from.'"`
+	ModelPlace     string `i18n:"label='Place', hint='Label of where the address an action came from is (the application locates addresses: PlaceFunc).'"`
 
 	LogAction string `i18n:"label='Activity log', hint='Action that shows the activity log of a record.'"`
 	LogEmpty  string `i18n:"hint='Shown when no activity was recorded for a record.'"`
@@ -78,6 +79,7 @@ var Messages_en_US = &Messages{
 	ModelDiffs:     "Diffs",
 	ModelIP:        "IP Address",
 	ModelUserAgent: "Browser",
+	ModelPlace:     "Place",
 
 	LogAction: "Activity Log",
 	LogEmpty:  "No activity recorded for this record.",
@@ -132,6 +134,7 @@ var Messages_zh_CN = &Messages{
 	ModelDiffs:     "差异",
 	ModelIP:        "IP 地址",
 	ModelUserAgent: "浏览器",
+	ModelPlace:     "位置",
 
 	LogAction: "活动日志",
 	LogEmpty:  "该记录没有活动记录。",
@@ -174,6 +177,7 @@ var Messages_pt_BR = &Messages{
 	ModelDiffs:     "Diferenças",
 	ModelIP:        "Endereço IP",
 	ModelUserAgent: "Navegador",
+	ModelPlace:     "Local",
 
 	LogAction: "Registro de atividade",
 	LogEmpty:  "Nenhuma atividade registrada para este registro.",
