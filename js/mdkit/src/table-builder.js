@@ -118,7 +118,7 @@ export const TableBuilderForm = {
       const w = this.words
       return {
         title: w.title || 'Table', subtitle: this.t.rows + ' × ' + this.t.cols, icon: 'mdi-table',
-        width: this.mode === 'split' ? 1400 : 960, fullscreen: this.expanded, closeTitle: w.cancel || 'Cancel',
+        width: this.mode === 'split' ? 1400 : 960, fullscreen: this.expanded, expand: (on) => { this.expanded = on }, closeTitle: w.cancel || 'Cancel',
         actions: [
           { id: 'expand', at: 'header', iconOnly: true, icon: this.expanded ? 'mdi-arrow-collapse' : 'mdi-arrow-expand',
             title: this.expanded ? (w.shrink || 'Back to the dialog') : (w.expand || 'Expand to the whole screen'),

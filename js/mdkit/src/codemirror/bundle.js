@@ -1,12 +1,15 @@
-// The CodeMirror of the code blocks of the rich text editor (built to rvq's
-// js/cdn/codemirror: loaded by mdkit's code-block-tiptap.js when a code
-// block is shown in an editor): window.RvqCodeMirror — its view, its state,
+// The CodeMirror of the code blocks of the rich text editor and of the
+// formula panel expanded (built to rvq's js/cdn/codemirror: loaded by mdkit's
+// code-block-tiptap.js when a code block is shown in an editor, by its
+// block-dialog.js when the panel is expanded): window.RvqCodeMirror — its view, its state,
 // its commands, the highlighting of its languages (languages[name]() its
 // extensions; the names the ones of a block's language-* class).
-import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view'
+import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection, Decoration, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view'
 import { EditorState, Compartment } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo } from '@codemirror/commands'
 import { syntaxHighlighting, defaultHighlightStyle, StreamLanguage, indentUnit, bracketMatching } from '@codemirror/language'
+import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { json } from '@codemirror/lang-json'
 import { javascript } from '@codemirror/lang-javascript'
 import { html } from '@codemirror/lang-html'
@@ -23,6 +26,7 @@ import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile'
 import { diff } from '@codemirror/legacy-modes/mode/diff'
 import { properties } from '@codemirror/legacy-modes/mode/properties'
 import { rust } from '@codemirror/legacy-modes/mode/rust'
+import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { gad, gadx } from '@gad-lang/codemirror-gad'
 
 const legacy = (mode) => () => [StreamLanguage.define(mode)]
@@ -49,6 +53,7 @@ const languages = {
   diff: legacy(diff),
   ini: legacy(properties), properties: legacy(properties),
   rust: legacy(rust), rs: legacy(rust),
+  latex: legacy(stex), tex: legacy(stex),
   gad: () => [gad()], gadx: () => [gadx()],
 }
 
@@ -56,5 +61,6 @@ window.RvqCodeMirror = {
   EditorView, EditorState, Compartment, keymap, lineNumbers, highlightActiveLine, drawSelection,
   defaultKeymap, history, historyKeymap, indentWithTab, undo, redo,
   syntaxHighlighting, defaultHighlightStyle, indentUnit, bracketMatching,
+  Decoration, MatchDecorator, ViewPlugin, WidgetType, closeBrackets, closeBracketsKeymap, lintGutter, setDiagnostics,
   languages,
 }

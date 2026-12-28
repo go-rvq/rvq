@@ -23,6 +23,21 @@ No need to know LaTeX: the **palette**, above the field, builds the formula.
 - **Ready formulas**: whole templates (quadratic formula, Pythagoras, mean,
   standard deviation, compound interest, area of a circle) to adjust.
 
+## Expanded
+
+The **⤢** of the header opens the panel over the whole screen (or over the
+editor, in the admin's rich text), for long formulas: matrices, systems.
+
+- The LaTeX is in a code editor: its commands in color, its lines numbered,
+  the pair of the brace at the cursor shown; writing `{`, `(`, `[` or
+  `\left(`, what closes it comes along.
+- The gaps show as **□**; **Tab** and **Shift+Tab** go between them.
+- **Every tab** of the palette is in sight, in columns, and the preview is
+  larger.
+- An error is **underlined** at its place, with a mark in the margin.
+- **Ctrl+Enter** applies; **Esc** cancels; **⤡** goes back to its size, the
+  text and what is selected the same.
+
 ## When the formula does not draw
 
 The preview says **why** and where, instead of only staying empty:

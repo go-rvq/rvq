@@ -10,7 +10,8 @@
 //
 // A form (formMixin): open(…, done) fills it and keeps done (this.done);
 // finish(value) calls done and closes, cancel() closes; `panel` is
-// { title, subtitle, icon, width, fullscreen (the dialog's), flush (no padding around the form), close (a ✕ in the dialog's header too), closeTitle,
+// { title, subtitle, icon, width, fullscreen (the dialog's; a panel's own header: over the page), expand(on) (the form told its host expanded it:
+// the host's ⤢ in place of the action expand), flush (no padding around the form), close (a ✕ in the dialog's header too), closeTitle,
 // lead (an action before the icon: Back), actions: [{ id, title, icon, onClick, primary,
 // disabled, color, variant, iconOnly, href, attrs, at: 'start'|'end'|'header' }] }.
 
@@ -124,9 +125,11 @@ export function panelOf(Form, { name, attrs = {} } = {}) {
     inheritAttrs: false,
     props: { chrome: { type: Boolean, default: true } },
     emits: ['open', 'close', 'panel'],
-    data: () => ({ show: false, panel: null, panelAttrs: attrs }),
+    // overPage: the panel expanded, over the page
+    data: () => ({ show: false, panel: null, panelAttrs: attrs,
+      overPage: 'position: fixed; inset: 0; z-index: 2000; background: rgb(var(--v-theme-surface, 255, 255, 255))' }),
     template: `
-<div v-show="show" class="mdkit-panel d-flex flex-column" style="min-height: 0; height: 100%" v-bind="panelAttrs"
+<div v-show="show" class="mdkit-panel d-flex flex-column" :style="chrome && panel && panel.fullscreen ? overPage : 'min-height: 0; height: 100%'" v-bind="panelAttrs"
   @keydown.esc.stop.prevent="cancel" @keydown.ctrl.enter.stop.prevent="primary">
   <div v-if="chrome && panel" class="mdkit-panel__header d-flex align-center ga-1 px-2 py-1 border-b">${btn('lead', 'text')}
     <v-icon v-if="panel.icon" :icon="panel.icon" size="small"></v-icon>

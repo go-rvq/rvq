@@ -768,6 +768,8 @@ export interface VxMessages {
   mdkitBlocksPaletteGaps: string
   mdkitBlocksErrorShow: string
   mdkitBlocksErrorUse: string
+  mdkitBlocksExpand: string
+  mdkitBlocksShrink: string
   /** Editors of a text (mdkit), blocks: citation. */
   mdkitBlocksCitation: string
   /** Editors of a text (mdkit), blocks: citationTitle. */

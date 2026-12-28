@@ -21,9 +21,9 @@ describe('BlockPanel', () => {
     await ticks()
     expect(w.find('[data-block-panel]').isVisible()).toBe(true)
     expect(w.find('.mdkit-panel__header').text()).toContain('Formula (LaTeX)')
-    // its actions in its header: Guide, Remove (one there), Cancel, Update
+    // its actions in its header: Guide, ⤢, Remove (one there), Cancel, Update
     const ids = w.findAll('.mdkit-panel__header [data-panel-action]').map((b) => b.attributes('data-panel-action'))
-    expect(ids).toEqual(['guide', 'remove', 'cancel', 'apply'])
+    expect(ids).toEqual(['guide', 'expand', 'remove', 'cancel', 'apply'])
     expect(w.find('[data-block-apply]').text()).toBe('Update')
     // Ctrl+Enter: the main action
     await w.find('[data-block-panel]').trigger('keydown', {key: 'Enter', ctrlKey: true})

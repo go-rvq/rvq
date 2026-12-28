@@ -11,8 +11,9 @@ const vuetify = createVuetify({
 
 global.ResizeObserver = require('resize-observer-polyfill')
 
-export function mountTemplate(component: Component, props: {}): VueWrapper {
+export function mountTemplate(component: Component, props: {}, options: {attachTo?: HTMLElement} = {}): VueWrapper {
   return mount(component, {
+    ...options,
     props: {
       ...props
     },

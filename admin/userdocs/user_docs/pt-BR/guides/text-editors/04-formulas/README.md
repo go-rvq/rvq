@@ -24,6 +24,20 @@ Não é preciso saber LaTeX: a **paleta**, acima do campo, monta a fórmula.
 - **Fórmulas prontas**: modelos completos (Bhaskara, Pitágoras, média, desvio
   padrão, juros compostos, área do círculo) para ajustar.
 
+## Modo expandido
+
+O **⤢** do cabeçalho abre o painel na tela inteira (ou sobre o editor, no
+texto formatado do admin), para fórmulas longas: matrizes, sistemas.
+
+- O LaTeX passa a um editor de código: comandos coloridos, linhas numeradas,
+  o par da chave sob o cursor destacado; ao escrever `{`, `(`, `[` ou
+  `\left(`, o fechamento já entra.
+- As lacunas aparecem como **□**; **Tab** e **Shift+Tab** pulam entre elas.
+- **Todas as abas** da paleta ficam à vista, em colunas, e a prévia é maior.
+- O erro fica **sublinhado** no ponto, com uma marca na margem.
+- **Ctrl+Enter** aplica; **Esc** cancela; **⤡** volta ao tamanho normal, com
+  o mesmo texto e a mesma seleção.
+
 ## Quando a fórmula não desenha
 
 A prévia diz **por quê** e onde, em vez de só ficar vazia:

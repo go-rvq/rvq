@@ -242,6 +242,8 @@ export const mdkitKeys: Record<string, Record<string, string>> = {
     paletteGaps: 'mdkitBlocksPaletteGaps',
     errorShow: 'mdkitBlocksErrorShow',
     errorUse: 'mdkitBlocksErrorUse',
+    expand: 'mdkitBlocksExpand',
+    shrink: 'mdkitBlocksShrink',
     citation: 'mdkitBlocksCitation',
     citationTitle: 'mdkitBlocksCitationTitle',
     citationKey: 'mdkitBlocksCitationKey',

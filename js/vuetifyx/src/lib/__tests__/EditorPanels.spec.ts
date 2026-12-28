@@ -121,6 +121,23 @@ describe('EditorPanels', () => {
     expect(w.find('[data-ep-tool]').exists()).toBe(false)
   })
 
+  it('⤢ of the formula: its form told, one ⤢ only (the host\'s)', async () => {
+    const w = mountIt()
+    await ticks()
+    const host: any = (w.vm as any).$refs.host
+    const shell = await host.tool({id: 'formula', label: 'Formula', icon: 'mdi-sigma', component: BlockPanel}, 'math', {text: 'x'}, () => {})
+    await ticks()
+    expect(w.find('[data-ep-header="formula"] [data-block-expand]').exists()).toBe(false)
+    await w.find('[data-ep-expand="formula"]').trigger('click')
+    await ticks()
+    expect(shell.form().expanded).toBe(true)
+    expect(w.findAll('[data-math-group]').length).toBeGreaterThan(5)
+    await w.find('[data-ep-expand="formula"]').trigger('click')
+    await ticks()
+    expect(shell.form().expanded).toBe(false)
+    w.unmount()
+  })
+
   it('an area too narrow: folded; opened, floating; wide again, in place', async () => {
     // the area's width told by the test (jsdom has no ResizeObserver)
     let resize: (w: number) => void = () => {}

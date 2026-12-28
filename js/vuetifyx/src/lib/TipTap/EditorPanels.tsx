@@ -333,9 +333,13 @@ export const EditorPanels = defineComponent({
       </div>
     }
 
+    // the tool over the editor (⤢), or back: its form told (its panel's
+    // expand: the formula's CodeMirror…), its own action expand not drawn
+    watch(() => !!tool.value && maximized.value === tool.value.w.id, (on) => toolInfo.value?.expand?.(on))
+
     // the tool's actions: the form's (its panel), Cancel the ✕'s
     const toolActions = (): EditorPanelAction[] => ((toolInfo.value && toolInfo.value.actions) || [])
-      .filter((a: any) => a.id !== 'cancel')
+      .filter((a: any) => a.id !== 'cancel' && !(a.id === 'expand' && toolInfo.value.expand))
 
     // a side's host: its fixed panels (shown the one open) and the tool
     const hostOf = (side: StripSide) => {
