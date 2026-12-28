@@ -28,3 +28,14 @@ func TestRailItemsRecordSelector(t *testing.T) {
 		t.Errorf("none chosen: %s", got)
 	}
 }
+
+// The items of a floating menu indented by their level: a selector's items
+// under it, a nested selector's under those.
+func TestRailItemsIndent(t *testing.T) {
+	item := &MenuNode{Title: "Movimentações", Value: "m", Props: map[string]any{"href": "/m"}}
+	grupo := &MenuNode{Title: "Financeiro", Value: "g", Children: []*MenuNode{item}}
+	got := h.MustString(h.Components(railItems([]*MenuNode{grupo}, nil, 0)...), context.Background())
+	if !strings.Contains(got, "padding-inline-start: 16px") || !strings.Contains(got, "padding-inline-start: 32px") {
+		t.Errorf("the levels not indented: %s", got)
+	}
+}

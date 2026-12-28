@@ -188,9 +188,6 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
-.rvq-nav-rail__flyout .rvq-nav-rail__nested {
-    padding-inline-start: 20px !important;
-}
 .v-navigation-drawer--rail .rvq-nav-rail__toggle {
     padding: 8px 0 !important;
 }

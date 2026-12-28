@@ -1,6 +1,7 @@
 package presets
 
 import (
+	"fmt"
 	"slices"
 
 	h "github.com/go-rvq/htmlgo"
@@ -108,14 +109,14 @@ func railItems(nodes []*MenuNode, activated []string, depth int) (items h.HTMLCo
 			continue
 		}
 		if len(n.Children) > 0 && href == "" {
-			items = append(items, VListSubheader(h.Text(n.Title)).Class("rvq-nav-rail__sub"))
+			items = append(items, VListSubheader(h.Text(n.Title)).Class("rvq-nav-rail__sub").Style(railIndent(depth)))
 			items = append(items, railItems(n.Children, activated, depth+1)...)
 			continue
 		}
 		item := VListItem(
 			web.Slot(railIcon(n)).Name(VSlotPrepend),
 			VListItemTitle(h.Text(n.Title)),
-		).Href(href).Active(slices.Contains(activated, n.Value))
+		).Href(href).Active(slices.Contains(activated, n.Value)).Style(railIndent(depth))
 		if depth > 0 {
 			item.Class("rvq-nav-rail__nested")
 		}
@@ -149,11 +150,17 @@ func railChip(n *MenuNode, chip *MenuChip, depth int) h.HTMLComponent {
 	item := VListItem(
 		web.Slot(railIcon(n)).Name(VSlotPrepend),
 		VListItemTitle(c),
-	).Class("rvq-nav-rail__record")
+	).Class("rvq-nav-rail__record").Style(railIndent(depth))
 	if depth > 0 {
 		item.Class("rvq-nav-rail__nested")
 	}
 	return item
+}
+
+// railIndent is the indentation of an item of a floating menu at depth: its
+// level seen (16px each)
+func railIndent(depth int) string {
+	return fmt.Sprintf("padding-inline-start: %dpx !important", 16+16*depth)
 }
 
 // navRailToggle is the button at the foot of the main menu: its icons alone,
