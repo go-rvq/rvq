@@ -132,7 +132,13 @@ func (i ModelInfo) EditingHrefCtx(ctx *web.EventContext, id any) string {
 	return i.EditingHref(id, ParentsModelID(ctx.R)...)
 }
 
+// DetailingHref is the address of the detail of the record id under the
+// parents parentID: the model's DetailingHrefFunc when it has one, else its
+// listing's and the id.
 func (i ModelInfo) DetailingHref(id any, parentID ...ID) string {
+	if f := i.mb.detailingHrefFunc; f != nil {
+		return f(id, parentID...)
+	}
 	s := i.ListingHref(parentID...)
 	if id != nil {
 		s = path.Join(s, fmt.Sprint(id))
@@ -144,8 +150,10 @@ func (i ModelInfo) DetailingHrefCtx(ctx *web.EventContext, id any) string {
 	return i.DetailingHref(id, ParentsModelID(ctx.R)...)
 }
 
+// HasDetailing says a record of the model has a detail: its own, or the
+// address of its DetailingHrefFunc (its own disabled too).
 func (i ModelInfo) HasDetailing() bool {
-	return i.mb.hasDetailing
+	return i.mb.hasDetailing || i.mb.detailingHrefFunc != nil
 }
 
 func (i ModelInfo) PresetsPrefix() string {

@@ -109,15 +109,18 @@ type ModelBuilder struct {
 	detailingDisabled   bool
 	creatingDisabled    bool
 	hasDetailing        bool
-	rightDrawerWidth    string
-	link                string
-	layoutConfig        *LayoutConfig
-	modelInfo           *ModelInfo
-	permissioner        *ModelPermissioner
-	plugins             []ModelPlugin
-	subRoutesSetup      func(mux *http.ServeMux, uri string)
-	routePath           string
-	itemRoutePath       string
+	// detailingHrefFunc is the address of the detail of a record
+	// (SetDetailingHrefFunc); nil, its listing's and its id
+	detailingHrefFunc DetailingHrefFunc
+	rightDrawerWidth  string
+	link              string
+	layoutConfig      *LayoutConfig
+	modelInfo         *ModelInfo
+	permissioner      *ModelPermissioner
+	plugins           []ModelPlugin
+	subRoutesSetup    func(mux *http.ServeMux, uri string)
+	routePath         string
+	itemRoutePath     string
 
 	EventsHub web.EventsHub
 
@@ -1160,4 +1163,27 @@ func (mb *ModelBuilder) DetailingDisabled() bool {
 func (mb *ModelBuilder) SetDetailingDisabled(v bool) *ModelBuilder {
 	mb.detailingDisabled = v
 	return mb
+}
+
+// DetailingHrefFunc is the address of the detail of the record id of a
+// model, under the parents parentID (the ones of its listing); "" when the
+// record has none.
+type DetailingHrefFunc func(id any, parentID ...ID) string
+
+// SetDetailingHrefFunc makes f the address of the detail of a record of mb:
+// ModelInfo.DetailingHref, DetailingHrefCtx — and so every link that uses
+// them (the middle click of a row, the global search, the path of a record)
+// —, and the click of a row of its listing, which goes there instead of
+// opening its own detail. A child that lists records of another model opens
+// that model's detail. nil, the address of its own (its listing's and the
+// id).
+func (mb *ModelBuilder) SetDetailingHrefFunc(f DetailingHrefFunc) *ModelBuilder {
+	mb.detailingHrefFunc = f
+	return mb
+}
+
+// DetailingHrefFunc is the address of the detail of a record of mb
+// (SetDetailingHrefFunc); nil, its own.
+func (mb *ModelBuilder) DetailingHrefFunc() DetailingHrefFunc {
+	return mb.detailingHrefFunc
 }

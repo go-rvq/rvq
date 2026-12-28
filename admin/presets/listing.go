@@ -362,9 +362,12 @@ func (b *ListingBuilder) RowMenuOfItems(ctx *web.EventContext) (fs RecordMenuIte
 		})
 	}
 
-	fs = append(fs, func(rctx *RecordMenuItemContext) h.HTMLComponent {
-		return b.mb.detailing.pagesRegistrator.MenuItems(ctx, b.mb.Info().DetailingHrefCtx(ctx, rctx.ID))
-	})
+	// the pages of its own detail (none with a detail of another address)
+	if b.mb.detailingHrefFunc == nil {
+		fs = append(fs, func(rctx *RecordMenuItemContext) h.HTMLComponent {
+			return b.mb.detailing.pagesRegistrator.MenuItems(ctx, b.mb.Info().DetailingHrefCtx(ctx, rctx.ID))
+		})
+	}
 
 	return
 }

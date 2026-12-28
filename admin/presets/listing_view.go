@@ -353,6 +353,10 @@ func selectAllItem(vc *ListingViewContext) h.HTMLComponent {
 // itemFormHosts) —; ok false when it may not be opened.
 func (lcb *ListingComponentBuilder) recordOpen(ctx *web.EventContext, id string, obj any, overlayMode actions.OverlayMode, tempPortal, reloadCb string) (open string, ok bool) {
 	b := lcb.b
+	// a detail of an address of its own (SetDetailingHrefFunc): gone to
+	if b.mb.detailingHrefFunc != nil {
+		return detailingHrefOpen(b.mb.Info().DetailingHrefCtx(ctx, id))
+	}
 	onclick := web.Plaid().
 		Query(ParamID, id).
 		URL(b.mb.detailing.mb.Info().ListingHrefCtx(ctx)).
@@ -550,4 +554,15 @@ func (lcb *ListingComponentBuilder) viewSwitcher(ctx *web.EventContext, cur *Lis
 		btns = append(btns, btn)
 	}
 	return h.Div(btns...).Class("d-flex justify-end ga-1 mb-1").Attr("data-listing-views", true)
+}
+
+// detailingHrefOpen is the click of a row whose detail is the address href
+// (ModelBuilder.SetDetailingHrefFunc): it goes there (push state); with Ctrl
+// or Cmd, in a new tab. href "", none: the row opens nothing.
+func detailingHrefOpen(href string) (open string, ok bool) {
+	if href == "" {
+		return "", false
+	}
+	return fmt.Sprintf(`($event.ctrlKey || $event.metaKey) ? $event.view.window.open(%s, "_blank") : %s`,
+		h.JSONString(href), web.Plaid().PushStateURL(href).Go()), true
 }

@@ -151,8 +151,14 @@ func (lcb *ListingComponentBuilder) BuildTable(ctx *web.EventContext, sr *Search
 			}
 			cell.SetAttr("@click",
 				RowClick(open+fmt.Sprintf(`; locals.currEditingListItemID="%s-%s"`, dataTableID, id)))
+			// the address of its detail: its own model's (SetDetailingHrefFunc)
+			// when it has one, else its detailing's
+			info := b.mb.detailing.mb.Info()
+			if b.mb.detailingHrefFunc != nil {
+				info = b.mb.Info()
+			}
 			cell.SetAttr("@click.middle",
-				RowClick(fmt.Sprintf(`$event.view.window.open(%q, "_blank")`, b.mb.detailing.mb.Info().DetailingHrefCtx(ctx, id))))
+				RowClick(fmt.Sprintf(`$event.view.window.open(%q, "_blank")`, info.DetailingHrefCtx(ctx, id))))
 			return
 		}
 	}

@@ -7,6 +7,13 @@ Every path of the admin — what follows its prefix (`/admin`) — is one of:
    (`PagesRegistrator`): `/admin/<model>`, `/admin/<model>/<id>`,
    `/admin/<page>`. A model hidden from the menu (`InMenu(false)`)
    is still a model: its paths are of this kind.
+   The detail of a record is `/admin/<model>/<id>` — unless its model
+   says another address (`ModelBuilder.SetDetailingHrefFunc`, go-rvq/rvq#49):
+   a child that lists records of another model (the orders of a client,
+   `/admin/clients/7/orders`) has the other model's detail
+   (`/admin/orders/3`). `ModelInfo.DetailingHref` gives it, so every link of
+   a detail — the click of a row, the middle click, the global search, the
+   path of a record — goes there.
    A menu group's path (`/admin/<group>`, `/admin/orgs/{id}/<group>`
    under a record) is its page: the page it is made of
    (`PageMenuGroup`: the group's name, title and icon the page's), else its
