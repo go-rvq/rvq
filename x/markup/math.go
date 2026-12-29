@@ -42,6 +42,16 @@ func BlockMathHTML(latex string) string {
 	return `<div data-type="` + BlockMath + `" data-latex="` + l + `">` + l + `</div>`
 }
 
+// blockRaw keeps what is in the HTML of a formula of its own out of what
+// reads the Markdown after it: a $ is no inline formula, a ` no code, a line
+// break ends no HTML block (a blank line) nor starts anything
+var blockRaw = strings.NewReplacer("$", "&#36;", "`", "&#96;", "\n", "&#10;")
+
+// mathBlock is the HTML of a formula of its own in the Markdown
+func mathBlock(latex string) string {
+	return "\n" + blockRaw.Replace(BlockMathHTML(latex)) + "\n\n"
+}
+
 // mathBlocks is the Markdown body with its blocks of formulas — $$ lines,
 // ```math fences — their HTML (out of the other code).
 func mathBlocks(body string) string {
@@ -72,7 +82,7 @@ func mathBlocks(body string) string {
 				}
 				tex = append(tex, strings.TrimRight(lines[j], "\r\n"))
 			}
-			b.WriteString("\n" + BlockMathHTML(strings.Join(tex, "\n")) + "\n\n")
+			b.WriteString(mathBlock(strings.Join(tex, "\n")))
 			i = j
 			continue
 		}
@@ -82,7 +92,7 @@ func mathBlocks(body string) string {
 			continue
 		}
 		if m := blockMathLineRe.FindStringSubmatch(line); m != nil {
-			b.WriteString("\n" + BlockMathHTML(m[1]) + "\n\n")
+			b.WriteString(mathBlock(m[1]))
 			continue
 		}
 		if strings.TrimSpace(line) == "$$" {
@@ -93,7 +103,7 @@ func mathBlocks(body string) string {
 				tex = append(tex, strings.TrimRight(lines[j], "\r\n"))
 			}
 			if j < len(lines) {
-				b.WriteString("\n" + BlockMathHTML(strings.Join(tex, "\n")) + "\n\n")
+				b.WriteString(mathBlock(strings.Join(tex, "\n")))
 				i = j
 				continue
 			}

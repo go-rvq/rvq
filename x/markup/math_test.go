@@ -1,6 +1,10 @@
 package markup
 
 import (
+	"encoding/json"
+	stdhtml "html"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -65,6 +69,41 @@ A--&gt;B</code></pre><details open><summary>More</summary><div data-type="detail
 	for _, want := range []string{"```mermaid\ngraph TD\nA-->B\n```", "<details open>\n<summary>More</summary>\n\nSome **bold**.\n\n</details>"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("to Markdown: no %q in %q", want, md)
+		}
+	}
+}
+
+// TestMathCases: the formulas of testdata/math.json — read by the Markdown
+// editor's tests too (js/mdkit/src/math-markdown.test.js: what its panel
+// opens is what is drawn here).
+func TestMathCases(t *testing.T) {
+	raw, err := os.ReadFile("testdata/math.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type formula struct {
+		Latex string
+		Block bool
+	}
+	var cases []struct {
+		Name, Text string
+		Formulas   []formula
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`data-type="(inline|block)-math" data-latex="([^"]*)"`)
+	for _, c := range cases {
+		got := Render(Markdown, c.Text)
+		ms := re.FindAllStringSubmatch(got, -1)
+		if len(ms) != len(c.Formulas) {
+			t.Errorf("%s: %d formulas, not %d\n%s", c.Name, len(ms), len(c.Formulas), got)
+			continue
+		}
+		for i, m := range ms {
+			if f := (formula{stdhtml.UnescapeString(m[2]), m[1] == "block"}); f != c.Formulas[i] {
+				t.Errorf("%s: %+v, not %+v", c.Name, f, c.Formulas[i])
+			}
 		}
 	}
 }
