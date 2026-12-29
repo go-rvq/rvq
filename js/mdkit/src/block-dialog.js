@@ -59,7 +59,10 @@ function paletteStyle() {
     '.mdkit-pal-groups{display:grid;gap:.75rem 1.25rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}' +
     '.mdkit-latex-cm .cm-editor{border:1px solid rgba(127,127,127,.45);border-radius:4px;font-size:.9375rem}' +
     '.mdkit-latex-cm .cm-editor.cm-focused{outline:2px solid rgb(var(--v-theme-primary,25,118,210));outline-offset:-1px}' +
-    '.mdkit-latex-cm .cm-scroller{min-height:12rem;max-height:45vh;overflow:auto}' +
+    // what is written in is as tall as its box: a click under the last line
+    // is of it too (a 100% of the scroller's min-height is none)
+    '.mdkit-latex-cm .cm-scroller,.mdkit-latex-cm .cm-content{min-height:12rem}' +
+    '.mdkit-latex-cm .cm-scroller{max-height:45vh;overflow:auto}' +
     '.mdkit-latex-cm .cm-gutters{background:transparent;border-right:1px solid rgba(127,127,127,.25)}' +
     '.mdkit-gap{padding:0 .1em;color:rgb(var(--v-theme-primary,25,118,210))}'
   document.head.append(st)
