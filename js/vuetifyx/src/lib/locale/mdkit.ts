@@ -156,6 +156,7 @@ export const mdkitKeys: Record<string, Record<string, string>> = {
     tipFootnote: 'mdkitMarkdownTipFootnote',
     tipLists: 'mdkitMarkdownTipLists',
     tipTables: 'mdkitMarkdownTipTables',
+    tipFormulas: 'mdkitMarkdownTipFormulas',
     sideBySide: 'mdkitMarkdownSideBySide',
     previewOnly: 'mdkitMarkdownPreviewOnly',
     table: 'mdkitMarkdownTable',

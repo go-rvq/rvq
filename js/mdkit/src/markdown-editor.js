@@ -4,7 +4,8 @@
 // there, as GitHub's), a bar of buttons — bold, italic, strikethrough,
 // headings of every level, lists, quote, code, link, table (built as a
 // sheet: mdkit-table-builder), footnote (mdkit-footnote-builder; a
-// reference in the box marked, Ctrl+click opens its note), files of
+// reference in the box marked, Ctrl+click opens its note), formula (the one
+// under the cursor, or Ctrl+clicked, or a new one: mdkit-block-dialog), files of
 // Markdown included (their footnotes made their own first), rule, undo, redo
 // (its history of changes), full screen —, its preview — a menu of modes:
 // the text alone, side by side (split), the preview alone (total) — rendered
@@ -36,6 +37,8 @@ import { config, wordsOf } from './config.js'
 import HelpDialog, { HelpPanel, helpOf } from './help-dialog.js'
 import { ButtonsDialog, TabsDialog, ButtonsPanel, TabsPanel } from './widgets-dialog.js'
 import { blockAt, buttonsHTML, tabsMarkdown } from './widgets-model.js'
+import BlockDialog, { BlockPanel } from './block-dialog.js'
+import { mathAt, mathEdit } from './math-markdown.js'
 
 // cursorMark is the place of the cursor in the copy of the text the
 // footnotes builder works on (a character of no use, taken out at the end).
@@ -202,10 +205,11 @@ const MarkdownEditor = {
         w.tipFootnote || 'Ctrl+click (⌘+click on a Mac) on a reference [^…] opens its note.',
         w.tipLists || 'In a list, Enter goes on with it; Tab and Shift+Tab indent it.',
         w.tipTables || 'A table under the cursor (or selected) opens in the table builder.',
+        w.tipFormulas || 'Ctrl+click (⌘+click on a Mac) on a formula, or Σ with the cursor in it, opens its panel.',
       ]
     },
   },
-  components: { MdkitTableBuilder: TableBuilder, MdkitFootnoteBuilder: FootnoteBuilder, MdkitLinkCardPicker: LinkCardPicker, MdkitDataPicker: DataPicker, MdkitLinkPicker: LinkPicker, MdkitHelpDialog: HelpDialog, MdkitButtonsDialog: ButtonsDialog, MdkitTabsDialog: TabsDialog },
+  components: { MdkitTableBuilder: TableBuilder, MdkitFootnoteBuilder: FootnoteBuilder, MdkitLinkCardPicker: LinkCardPicker, MdkitDataPicker: DataPicker, MdkitLinkPicker: LinkPicker, MdkitHelpDialog: HelpDialog, MdkitButtonsDialog: ButtonsDialog, MdkitTabsDialog: TabsDialog, MdkitBlockDialog: BlockDialog },
   template: `
 <div class="mdkit-markdown-editor" :class="{ invalid, disabled }" data-markdown-editor>
   <textarea ref="area" :id="inputId || undefined" :data-path="path || undefined"></textarea>
@@ -215,6 +219,7 @@ const MarkdownEditor = {
   <mdkit-data-picker ref="data" :words="dataWords" :context="dataCtx" :table="dataTable"></mdkit-data-picker>
   <mdkit-link-picker ref="links" :words="linkWords" :targets="false" icons></mdkit-link-picker>
   <mdkit-footnote-builder ref="footnotes" :render="preview ? renderHTML : null"></mdkit-footnote-builder>
+  <mdkit-block-dialog ref="blocks" :words="blockWords"></mdkit-block-dialog>
   <mdkit-help-dialog ref="help" :href="helpHref" :words="helpWords"></mdkit-help-dialog>
   <mdkit-buttons-dialog ref="buttons" :words="widgetWords" :link-words="linkWords"></mdkit-buttons-dialog>
   <mdkit-tabs-dialog v-if="tabs" ref="tabs" :words="widgetWords" :editor="selfEditor" :editor-props="tabEditorProps"></mdkit-tabs-dialog>
@@ -287,9 +292,10 @@ const MarkdownEditor = {
       button('footnote', (editor) => this.openFootnotes(editor), 'mdi-format-superscript', t('footnote', 'Footnote')),
       // files of Markdown put at the cursor, their footnotes their own
       button('include', (editor) => this.includeFiles(editor), 'mdi-file-document-plus-outline', t('include', 'Include Markdown files')),
-      // a formula ($…$, $$…$$), a diagram (```mermaid), a section that folds
-      // (<details>): GitHub's
-      button('math', () => this.insertBlock('math'), 'mdi-sigma', this.blockWords.formula || 'Formula'),
+      // a formula ($…$, $$…$$): the one under the cursor, or a new one, in
+      // its panel; a diagram (```mermaid), a section that folds (<details>):
+      // GitHub's
+      button('math', () => this.openMath(), 'mdi-sigma', this.blockWords.formula || 'Formula'),
       button('diagram', () => this.insertBlock('diagram'), 'mdi-sitemap-outline', this.blockWords.diagram || 'Diagram'),
       button('details', () => this.insertBlock('details'), 'mdi-arrow-collapse-vertical', this.blockWords.details || 'Section that folds'),
       button('buttons', () => this.openWidget('buttons'), 'mdi-gesture-tap-button', this.widgetWords.buttons || 'Buttons'),
@@ -379,7 +385,8 @@ const MarkdownEditor = {
       }
       this.insertImages(list)
     }
-    // the references of footnotes marked; Ctrl+click opens the note
+    // the references of footnotes marked; Ctrl+click opens the note — a
+    // formula, its panel
     this.mde.codemirror.addOverlay({
       token(stream) {
         if (stream.match(/\[\^[^\]\s]+\]/)) return 'footnote'
@@ -398,6 +405,11 @@ const MarkdownEditor = {
           return
         }
       }
+      const i = cm.indexFromPos(at)
+      if (this.disabled || !mathAt(cm.getValue(), i)) return
+      e.preventDefault()
+      cm.setCursor(at)
+      this.openMath()
     })
     this.mde.codemirror.on('paste', (cm, e) => {
       // an address of the site alone: its card, on a line of its own — the
@@ -464,6 +476,9 @@ const MarkdownEditor = {
         case 'data':
           return { id: 'md-data', label: this.dataWords.button || 'Data', icon: 'mdi-database-outline',
             component: DataPickerPanel, props: { words: this.dataWords, context: this.dataCtx, table: this.dataTable } }
+        case 'blocks':
+          return { id: 'md-formula', label: this.blockWords.formula || 'Formula', icon: 'mdi-sigma', component: BlockPanel,
+            props: { words: this.blockWords } }
         case 'help':
           return { id: 'md-help', label: this.blockWords.editorGuide || 'Guide', icon: 'mdi-help-circle-outline',
             component: HelpPanel, props: { href: this.helpHref, words: this.helpWords } }
@@ -785,9 +800,34 @@ const MarkdownEditor = {
         cm.focus()
       })
     },
-    // insertBlock puts a formula, a diagram or a section that folds at the
-    // cursor — around the text chosen: a formula in a line ($…$) of a line
-    // of text, else a block of its own ($$) —, the text in it chosen
+    // openMath opens the panel of a formula: the one under the cursor (or
+    // chosen) changed, or taken out; else a new one, of the text chosen, in
+    // its place. The panel is not modal: its place is marked in the text,
+    // which may change meanwhile
+    openMath() {
+      const cm = this.mde.codemirror
+      const text = cm.getValue()
+      const cursor = [cm.indexFromPos(cm.getCursor('from')), cm.indexFromPos(cm.getCursor('to'))]
+      const there = mathAt(text, ...cursor)
+      const [from, to] = there ? [there.from, there.to] : cursor
+      const chosen = text.slice(from, to)
+      if (this.mathMark) this.mathMark.clear()
+      const mark = this.mathMark = cm.markText(cm.posFromIndex(from), cm.posFromIndex(to), { clearWhenEmpty: false })
+      const value = there ? { text: there.latex, block: there.block, there: true } : { text: chosen.trim(), block: chosen.trim().includes('\n') }
+      this.win('blocks', 'math', value, (v) => {
+        // the text put whole anew: no mark in it, at the cursor
+        const at = mark.find() || { from: cm.getCursor('from'), to: cm.getCursor('to') }
+        mark.clear()
+        const [a, b] = [cm.indexFromPos(at.from), cm.indexFromPos(at.to)]
+        // written over, or out, meanwhile: a new one
+        const e = mathEdit(cm.getValue(), a, b, v, b > a ? there : null)
+        cm.replaceRange(e.insert, cm.posFromIndex(e.from), cm.posFromIndex(e.to))
+        cm.setCursor(cm.posFromIndex(e.cursor))
+        cm.focus()
+      })
+    },
+    // insertBlock puts a diagram or a section that folds at the cursor —
+    // around the text chosen —, the text in it chosen
     insertBlock(kind) {
       const cm = this.mde.codemirror
       const from = cm.getCursor('from')
@@ -799,13 +839,7 @@ const MarkdownEditor = {
       }
       let text
       let inner
-      if (kind === 'math' && sel && !sel.includes('\n')) {
-        text = '$' + sel + '$'
-        inner = sel
-      } else if (kind === 'math') {
-        inner = sel || 'x^2'
-        text = own('$$\n' + inner + '\n$$')
-      } else if (kind === 'diagram') {
+      if (kind === 'diagram') {
         inner = sel || 'graph TD\n  A[Start] --> B[End]'
         text = own('```mermaid\n' + inner + '\n```')
       } else {

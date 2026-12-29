@@ -36,7 +36,7 @@ describe('the windows of the tools of the Markdown editor', () => {
     expect(calls[1][0].component).toBe(TableBuilderPanel)
     expect(calls[1][0].label).toBe('Tabela')
     expect(typeof calls[1][0].props.footnote).toBe('function')
-    for (const ref of ['footnotes', 'cards', 'help', 'buttons', 'tabs']) {
+    for (const ref of ['footnotes', 'cards', 'blocks', 'help', 'buttons', 'tabs']) {
       expect(c.toolOf(ref)).not.toBeNull()
     }
   })

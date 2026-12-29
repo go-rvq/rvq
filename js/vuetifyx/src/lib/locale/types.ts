@@ -632,6 +632,8 @@ export interface VxMessages {
   mdkitMarkdownTipLists: string
   /** Editors of a text (mdkit), markdown: tipTables. */
   mdkitMarkdownTipTables: string
+  /** Editors of a text (mdkit), markdown: tipFormulas. */
+  mdkitMarkdownTipFormulas: string
   /** Editors of a text (mdkit), markdown: sideBySide. */
   mdkitMarkdownSideBySide: string
   /** Editors of a text (mdkit), markdown: previewOnly. */

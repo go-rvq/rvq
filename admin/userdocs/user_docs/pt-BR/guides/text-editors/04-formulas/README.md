@@ -2,8 +2,9 @@
 
 O botão **Σ** dos editores — [texto formatado](../01-rich-text/README.md) e
 [Markdown](../02-markdown/README.md) — escreve uma fórmula matemática em
-**LaTeX**, desenhada pelo KaTeX, na linha ou em linha própria. Uma fórmula
-clicada no texto abre de novo, para mudar ou remover.
+**LaTeX**, desenhada pelo KaTeX, na linha ou em linha própria. O painel é o
+mesmo nos dois. Uma fórmula clicada no texto (no Markdown, Ctrl+clique, ou
+**Σ** com o cursor nela) abre de novo, para mudar ou remover.
 
 ## A paleta
 
@@ -27,7 +28,7 @@ Não é preciso saber LaTeX: a **paleta**, acima do campo, monta a fórmula.
 ## Modo expandido
 
 O **⤢** do cabeçalho abre o painel na tela inteira (ou sobre o editor, no
-texto formatado do admin), para fórmulas longas: matrizes, sistemas.
+admin), para fórmulas longas: matrizes, sistemas.
 
 - O LaTeX passa a um editor de código: comandos coloridos, linhas numeradas,
   o par da chave sob o cursor destacado; ao escrever `{`, `(`, `[` ou

@@ -321,6 +321,7 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   mdkitMarkdownTipFootnote: "Ctrl+clique (⌘+clique no Mac) numa referência [^…] abre a sua nota.",
   mdkitMarkdownTipLists: "Numa lista, Enter continua; Tab e Shift+Tab a recuam.",
   mdkitMarkdownTipTables: "Uma tabela sob o cursor (ou selecionada) abre no construtor de tabelas.",
+  mdkitMarkdownTipFormulas: "Ctrl+clique (⌘+clique no Mac) numa fórmula, ou Σ com o cursor nela, abre o painel dela.",
   mdkitMarkdownSideBySide: "Lado a lado",
   mdkitMarkdownPreviewOnly: "Só a prévia",
   mdkitMarkdownTable: "Tabela",

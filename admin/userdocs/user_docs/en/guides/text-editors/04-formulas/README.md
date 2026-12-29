@@ -2,8 +2,9 @@
 
 The **Σ** button of the editors — [rich text](../01-rich-text/README.md) and
 [Markdown](../02-markdown/README.md) — writes a mathematical formula in
-**LaTeX**, drawn by KaTeX, in the line or on a line of its own. A formula
-clicked in the text opens again, to change or remove it.
+**LaTeX**, drawn by KaTeX, in the line or on a line of its own. The panel is
+the same in both. A formula clicked in the text (in Markdown, Ctrl+click, or
+**Σ** with the cursor in it) opens again, to change or remove it.
 
 ## The palette
 
@@ -26,7 +27,7 @@ No need to know LaTeX: the **palette**, above the field, builds the formula.
 ## Expanded
 
 The **⤢** of the header opens the panel over the whole screen (or over the
-editor, in the admin's rich text), for long formulas: matrices, systems.
+editor, in the admin), for long formulas: matrices, systems.
 
 - The LaTeX is in a code editor: its commands in color, its lines numbered,
   the pair of the brace at the cursor shown; writing `{`, `(`, `[` or

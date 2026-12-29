@@ -326,6 +326,7 @@ type Messages struct {
 	MdkitMarkdownTipFootnote    string `json:"mdkitMarkdownTipFootnote" i18n:"hint='Editors of a text (mdkit), markdown: tipFootnote.'"`
 	MdkitMarkdownTipLists       string `json:"mdkitMarkdownTipLists" i18n:"hint='Editors of a text (mdkit), markdown: tipLists.'"`
 	MdkitMarkdownTipTables      string `json:"mdkitMarkdownTipTables" i18n:"hint='Editors of a text (mdkit), markdown: tipTables.'"`
+	MdkitMarkdownTipFormulas    string `json:"mdkitMarkdownTipFormulas" i18n:"hint='Editors of a text (mdkit), markdown: tipFormulas.'"`
 	MdkitMarkdownSideBySide     string `json:"mdkitMarkdownSideBySide" i18n:"hint='Editors of a text (mdkit), markdown: sideBySide.'"`
 	MdkitMarkdownPreviewOnly    string `json:"mdkitMarkdownPreviewOnly" i18n:"hint='Editors of a text (mdkit), markdown: previewOnly.'"`
 	MdkitMarkdownTable          string `json:"mdkitMarkdownTable" i18n:"hint='Editors of a text (mdkit), markdown: table.'"`
@@ -799,6 +800,7 @@ var Messages_en_US = &Messages{
 	MdkitMarkdownTipFootnote:    "Ctrl+click (⌘+click on a Mac) on a reference [^…] opens its note.",
 	MdkitMarkdownTipLists:       "In a list, Enter goes on with it; Tab and Shift+Tab indent it.",
 	MdkitMarkdownTipTables:      "A table under the cursor (or selected) opens in the table builder.",
+	MdkitMarkdownTipFormulas:    "Ctrl+click (⌘+click on a Mac) on a formula, or Σ with the cursor in it, opens its panel.",
 	MdkitMarkdownSideBySide:     "Side by side",
 	MdkitMarkdownPreviewOnly:    "Preview only",
 	MdkitMarkdownTable:          "Table",
@@ -1272,6 +1274,7 @@ var Messages_pt_BR = &Messages{
 	MdkitMarkdownTipFootnote:    "Ctrl+clique (⌘+clique no Mac) numa referência [^…] abre a sua nota.",
 	MdkitMarkdownTipLists:       "Numa lista, Enter continua; Tab e Shift+Tab a recuam.",
 	MdkitMarkdownTipTables:      "Uma tabela sob o cursor (ou selecionada) abre no construtor de tabelas.",
+	MdkitMarkdownTipFormulas:    "Ctrl+clique (⌘+clique no Mac) numa fórmula, ou Σ com o cursor nela, abre o painel dela.",
 	MdkitMarkdownSideBySide:     "Lado a lado",
 	MdkitMarkdownPreviewOnly:    "Só a prévia",
 	MdkitMarkdownTable:          "Tabela",

@@ -84,6 +84,9 @@ Na linha: <span data-type="inline-math" data-latex="E = mc^2"></span> — dinhei
 
 O botão **Σ** abre o painel da fórmula, com a **paleta** que a monta sem saber
 LaTeX; o guia das [fórmulas](../04-formulas/README.md) explica cada símbolo.
+Um trecho selecionado vai para o painel. Com o cursor numa fórmula, **Σ** a
+abre para mudar ou remover — ou <kbd>Ctrl</kbd>+clique nela —; a forma em que
+foi escrita (`$…$`, `$$…$$`, bloco `math`) é mantida.
 
 ## Diagramas
 
@@ -114,7 +117,7 @@ Os materiais, a **mão de obra** e a limpeza depois da obra.
 <p>Os materiais, a <strong>mão de obra</strong> e a limpeza depois da obra.</p>
 </details>
 
-Os botões **Σ**, **diagrama** e **seção** escrevem cada um deles no cursor
+Os botões **diagrama** e **seção** escrevem cada um deles no cursor
 (em volta do texto escolhido).
 
 ## Botões
@@ -189,4 +192,4 @@ No Mac, **⌘** no lugar de **Ctrl** e **⌥** no lugar de **Alt**.
 
 Numa lista, <kbd>Enter</kbd> continua a lista; <kbd>Tab</kbd> e
 <kbd>Shift</kbd>+<kbd>Tab</kbd> mudam o recuo. <kbd>Ctrl</kbd>+clique numa
-referência `[^…]` abre a nota.
+referência `[^…]` abre a nota; numa fórmula, o painel dela.

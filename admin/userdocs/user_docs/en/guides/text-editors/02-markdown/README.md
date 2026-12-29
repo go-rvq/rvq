@@ -81,7 +81,10 @@ Inline: <span data-type="inline-math" data-latex="E = mc^2"></span> — money st
 
 The **Σ** button opens the formula panel, with the **palette** that builds
 it without knowing LaTeX; the guide of the [formulas](../04-formulas/README.md)
-explains each symbol.
+explains each symbol. A piece of text chosen goes to the panel. With the
+cursor in a formula, **Σ** opens it, to change or remove it — or
+<kbd>Ctrl</kbd>+click on it —; the way it is written (`$…$`, `$$…$$`, a
+`math` block) is kept.
 
 ## Diagrams
 
@@ -112,7 +115,7 @@ The materials, the **labor** and the cleaning after the work.
 <p>The materials, the <strong>labor</strong> and the cleaning after the work.</p>
 </details>
 
-The buttons **Σ**, **diagram** and **section** write each of them at the
+The buttons **diagram** and **section** write each of them at the
 cursor (around the text chosen).
 
 ## Buttons
@@ -187,4 +190,4 @@ On a Mac, **⌘** instead of **Ctrl** and **⌥** instead of **Alt**.
 
 In a list, <kbd>Enter</kbd> goes on with it; <kbd>Tab</kbd> and
 <kbd>Shift</kbd>+<kbd>Tab</kbd> indent it. <kbd>Ctrl</kbd>+click on a
-reference `[^…]` opens its note.
+reference `[^…]` opens its note; on a formula, its panel.
