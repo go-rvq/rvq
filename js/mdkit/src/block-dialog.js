@@ -125,7 +125,7 @@ export const BlockForm = {
           { id: 'expand', at: 'header', iconOnly: true, icon: this.expanded ? 'mdi-arrow-collapse' : 'mdi-arrow-expand',
             title: this.expanded ? (w.shrink || 'Back to its size') : (w.expand || 'Expand to the whole screen'),
             attrs: { 'data-block-expand': '' }, onClick: () => this.setExpanded(!this.expanded) },
-          ...(this.there ? [{ id: 'remove', at: 'start', title: w.remove || 'Remove', color: 'error',
+          ...(this.there ? [{ id: 'remove', at: 'start', title: w.remove || 'Remove', icon: 'mdi-delete-outline', color: 'error',
             attrs: { 'data-block-remove': '' }, onClick: () => this.finish(null) }] : []),
           { id: 'cancel', title: w.cancel || 'Cancel', onClick: () => this.cancel() },
           { id: 'apply', primary: true, title: this.there ? (w.update || 'Update') : (w.insert || 'Insert'),

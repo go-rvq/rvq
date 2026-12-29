@@ -127,7 +127,7 @@ export default defineComponent({
       const w = this.words
       return {title: w.citationTitle, icon: 'mdi-format-quote-open', width: 640, closeTitle: w.cancel,
         actions: [
-          ...(this.pos !== null ? [{id: 'remove', at: 'start', title: w.remove, color: 'error', attrs: {'data-citation-remove': ''},
+          ...(this.pos !== null ? [{id: 'remove', at: 'start', title: w.remove, icon: 'mdi-delete-outline', color: 'error', attrs: {'data-citation-remove': ''},
             onClick: () => (this as any).finish({remove: true})}] : []),
           {id: 'cancel', title: w.cancel, onClick: () => (this as any).cancel()},
           {id: 'apply', primary: true, title: this.pos !== null ? w.update : w.insert, disabled: !this.key.trim(),

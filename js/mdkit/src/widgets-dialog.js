@@ -114,7 +114,7 @@ export const ButtonsForm = {
       const w = this.w
       return { title: w.buttons, icon: 'mdi-gesture-tap-button', width: 860, closeTitle: w.cancel,
         actions: [
-          ...(this.there ? [{ id: 'remove', at: 'start', title: w.removeAll, color: 'error', attrs: { 'data-widget-delete': '' }, onClick: () => this.apply(null) }] : []),
+          ...(this.there ? [{ id: 'remove', at: 'start', title: w.removeAll, icon: 'mdi-delete-outline', color: 'error', attrs: { 'data-widget-delete': '' }, onClick: () => this.apply(null) }] : []),
           { id: 'cancel', title: w.cancel, onClick: () => this.cancel() },
           { id: 'apply', primary: true, title: this.there ? w.update : w.insert, disabled: !this.value.items.some((it) => it.href),
             attrs: { 'data-widget-apply': '' }, onClick: () => this.apply(this.value) },
@@ -232,7 +232,7 @@ export const TabsForm = {
       const w = this.w
       return { title: w.tabs, icon: 'mdi-tab', width: 1100, closeTitle: w.cancel,
         actions: [
-          ...(this.there ? [{ id: 'remove', at: 'start', title: w.removeAll, color: 'error', attrs: { 'data-widget-delete': '' }, onClick: () => this.finish(null) }] : []),
+          ...(this.there ? [{ id: 'remove', at: 'start', title: w.removeAll, icon: 'mdi-delete-outline', color: 'error', attrs: { 'data-widget-delete': '' }, onClick: () => this.finish(null) }] : []),
           { id: 'cancel', title: w.cancel, onClick: () => this.cancel() },
           { id: 'apply', primary: true, title: this.there ? w.update : w.insert, disabled: !this.items.length,
             attrs: { 'data-widget-apply': '' }, onClick: () => this.finish(this.value()) },

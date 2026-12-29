@@ -1,7 +1,7 @@
 // The windows of the tools of the Markdown editor (mdkit, go-rvq/rvq#37): in
 // a panel of the host when it gives openTool — the tool's …Panel, the props
 // of its dialog, the args of open —, else its dialog.
-import {describe, expect, it} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
 import {MarkdownEditor, TableBuilderPanel, LinkPickerPanel} from '@rvq/mdkit'
 
 const ctx = (openTool: any) => {
@@ -16,6 +16,7 @@ const ctx = (openTool: any) => {
   const m = (MarkdownEditor as any).methods
   c.toolOf = m.toolOf.bind(c)
   c.win = m.win.bind(c)
+  c.hidden = () => false
   return {c, opened}
 }
 
@@ -23,7 +24,7 @@ describe('the windows of the tools of the Markdown editor', () => {
   it('in a panel of the host', () => {
     const calls: any[] = []
     const {c} = ctx((t: any, ...args: any[]) => calls.push([t, ...args]))
-    const done = () => {}
+    const done = vi.fn()
     c.win('links', {href: 'x'}, done)
     expect(calls.length).toBe(1)
     const [t, attrs, cb] = calls[0]
@@ -31,7 +32,8 @@ describe('the windows of the tools of the Markdown editor', () => {
     expect(t.component).toBe(LinkPickerPanel)
     expect(t.props).toEqual({words: {title: 'L'}, targets: false, icons: true})
     expect(attrs).toEqual({href: 'x'})
-    expect(cb).toBe(done)
+    cb({href: 'y'})
+    expect(done).toHaveBeenCalledWith({href: 'y'})
     c.win('tables', null, done)
     expect(calls[1][0].component).toBe(TableBuilderPanel)
     expect(calls[1][0].label).toBe('Tabela')
@@ -39,6 +41,29 @@ describe('the windows of the tools of the Markdown editor', () => {
     for (const ref of ['footnotes', 'cards', 'blocks', 'help', 'buttons', 'tabs']) {
       expect(c.toolOf(ref)).not.toBeNull()
     }
+  })
+  it('done with its panel expanded over the box: drawn and focused once shown', () => {
+    const calls: any[] = []
+    const {c} = ctx((_: any, ...args: any[]) => calls.push(args))
+    const m = (MarkdownEditor as any).methods
+    const box = {offsetWidth: 300}
+    const cm = {getWrapperElement: () => box, refresh: vi.fn(), focus: vi.fn()}
+    c.mde = {codemirror: cm}
+    c.hidden = m.hidden.bind(c)
+    const resized = (w: number) => { box.offsetWidth = w; m.resized.call(c) }
+    resized(200)
+    expect(cm.refresh).not.toHaveBeenCalled()
+    c.win('links', {}, () => {})
+    resized(0)
+    calls[0][1]({})
+    resized(200)
+    expect(cm.refresh).toHaveBeenCalledTimes(1)
+    expect(cm.focus).toHaveBeenCalledTimes(1)
+    // closed with nothing done: drawn, the focus left where it is
+    resized(0)
+    resized(200)
+    expect(cm.refresh).toHaveBeenCalledTimes(2)
+    expect(cm.focus).toHaveBeenCalledTimes(1)
   })
   it('no host: its dialog', () => {
     const {c, opened} = ctx(null)

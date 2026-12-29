@@ -427,9 +427,15 @@ const MarkdownEditor = {
       take(cm, e, e.clipboardData && e.clipboardData.files)
     })
     this.mde.codemirror.on('drop', (cm, e) => take(cm, e, e.dataTransfer && e.dataTransfer.files))
+    // hidden (a panel of the host expanded over it) and shown again
+    if (typeof ResizeObserver !== 'undefined') {
+      this.sizes = new ResizeObserver(() => this.resized())
+      this.sizes.observe(this.mde.codemirror.getWrapperElement())
+    }
   },
   beforeUnmount() {
     clearTimeout(this.timer)
+    if (this.sizes) this.sizes.disconnect()
     if (this.mde) {
       this.mde.toTextArea()
       this.mde = null
@@ -452,8 +458,30 @@ const MarkdownEditor = {
     // a panel of the host (openTool), else its dialog
     win(ref, ...args) {
       const t = this.openTool && this.toolOf(ref)
-      if (t) return this.openTool(t, ...args)
-      return this.$refs[ref].open(...args)
+      if (!t) return this.$refs[ref].open(...args)
+      // done under the panel expanded, the box is hidden and takes no focus:
+      // once shown
+      return this.openTool(t, ...args.map((a) => typeof a !== 'function' ? a : (...v) => {
+        const r = a(...v)
+        this.refocus = this.hidden()
+        return r
+      }))
+    },
+    // hidden tells whether the box is not shown
+    hidden() {
+      return !this.mde.codemirror.getWrapperElement().offsetWidth
+    },
+    // resized draws the box shown again: CodeMirror draws no change made
+    // while hidden; the focus it could not take then, taken
+    resized() {
+      if (!this.mde) return
+      const was = this.wasHidden
+      this.wasHidden = this.hidden()
+      if (!was || this.wasHidden) return
+      const cm = this.mde.codemirror
+      cm.refresh()
+      if (this.refocus) cm.focus()
+      this.refocus = false
     },
     // toolOf is the tool of the dialog ref as a panel of the host: its id,
     // label, icon, the …Panel of its form and the props of its dialog
