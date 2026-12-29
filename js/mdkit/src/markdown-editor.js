@@ -38,7 +38,7 @@ import HelpDialog, { HelpPanel, helpOf } from './help-dialog.js'
 import { ButtonsDialog, TabsDialog, ButtonsPanel, TabsPanel } from './widgets-dialog.js'
 import { blockAt, buttonsHTML, tabsMarkdown } from './widgets-model.js'
 import BlockDialog, { BlockPanel } from './block-dialog.js'
-import { mathAt, mathEdit } from './math-markdown.js'
+import { diagramAt, diagramEdit, mathAt, mathEdit } from './math-markdown.js'
 
 // cursorMark is the place of the cursor in the copy of the text the
 // footnotes builder works on (a character of no use, taken out at the end).
@@ -205,7 +205,7 @@ const MarkdownEditor = {
         w.tipFootnote || 'Ctrl+click (⌘+click on a Mac) on a reference [^…] opens its note.',
         w.tipLists || 'In a list, Enter goes on with it; Tab and Shift+Tab indent it.',
         w.tipTables || 'A table under the cursor (or selected) opens in the table builder.',
-        w.tipFormulas || 'Ctrl+click (⌘+click on a Mac) on a formula, or Σ with the cursor in it, opens its panel.',
+        w.tipFormulas || 'Ctrl+click (⌘+click on a Mac) on a formula or a diagram, or its button with the cursor in it, opens its panel.',
       ]
     },
   },
@@ -296,8 +296,8 @@ const MarkdownEditor = {
       // its panel; a diagram (```mermaid), a section that folds (<details>):
       // GitHub's
       button('math', () => this.openMath(), 'mdi-sigma', this.blockWords.formula || 'Formula'),
-      button('diagram', () => this.insertBlock('diagram'), 'mdi-sitemap-outline', this.blockWords.diagram || 'Diagram'),
-      button('details', () => this.insertBlock('details'), 'mdi-arrow-collapse-vertical', this.blockWords.details || 'Section that folds'),
+      button('diagram', () => this.openDiagram(), 'mdi-sitemap-outline', this.blockWords.diagram || 'Diagram'),
+      button('details', () => this.insertDetails(), 'mdi-arrow-collapse-vertical', this.blockWords.details || 'Section that folds'),
       button('buttons', () => this.openWidget('buttons'), 'mdi-gesture-tap-button', this.widgetWords.buttons || 'Buttons'),
       ...(this.tabs ? [button('tabs', () => this.openWidget('tabs'), 'mdi-tab', this.widgetWords.tabs || 'Tabs')] : []),
       button('horizontal-rule', EasyMDE.drawHorizontalRule, 'mdi-minus', t('rule', 'Horizontal line')),
@@ -386,7 +386,7 @@ const MarkdownEditor = {
       this.insertImages(list)
     }
     // the references of footnotes marked; Ctrl+click opens the note — a
-    // formula, its panel
+    // formula or a diagram, its panel
     this.mde.codemirror.addOverlay({
       token(stream) {
         if (stream.match(/\[\^[^\]\s]+\]/)) return 'footnote'
@@ -406,10 +406,12 @@ const MarkdownEditor = {
         }
       }
       const i = cm.indexFromPos(at)
-      if (this.disabled || !mathAt(cm.getValue(), i)) return
+      if (this.disabled) return
+      const open = mathAt(cm.getValue(), i) ? this.openMath : diagramAt(cm.getValue(), i) ? this.openDiagram : null
+      if (!open) return
       e.preventDefault()
       cm.setCursor(at)
-      this.openMath()
+      open()
     })
     this.mde.codemirror.on('paste', (cm, e) => {
       // an address of the site alone: its card, on a line of its own — the
@@ -457,7 +459,7 @@ const MarkdownEditor = {
     // win opens the window of the tool ref (its dialog's ref) with args: in
     // a panel of the host (openTool), else its dialog
     win(ref, ...args) {
-      const t = this.openTool && this.toolOf(ref)
+      const t = this.openTool && this.toolOf(ref, ...args)
       if (!t) return this.$refs[ref].open(...args)
       // done under the panel expanded, the box is hidden and takes no focus:
       // once shown
@@ -485,7 +487,7 @@ const MarkdownEditor = {
     },
     // toolOf is the tool of the dialog ref as a panel of the host: its id,
     // label, icon, the …Panel of its form and the props of its dialog
-    toolOf(ref) {
+    toolOf(ref, kind) {
       const w = this.words
       const render = this.preview ? this.renderHTML : null
       switch (ref) {
@@ -505,6 +507,10 @@ const MarkdownEditor = {
           return { id: 'md-data', label: this.dataWords.button || 'Data', icon: 'mdi-database-outline',
             component: DataPickerPanel, props: { words: this.dataWords, context: this.dataCtx, table: this.dataTable } }
         case 'blocks':
+          if (kind === 'diagram') {
+            return { id: 'md-diagram', label: this.blockWords.diagram || 'Diagram', icon: 'mdi-sitemap-outline', component: BlockPanel,
+              props: { words: this.blockWords } }
+          }
           return { id: 'md-formula', label: this.blockWords.formula || 'Formula', icon: 'mdi-sigma', component: BlockPanel,
             props: { words: this.blockWords } }
         case 'help':
@@ -828,52 +834,51 @@ const MarkdownEditor = {
         cm.focus()
       })
     },
-    // openMath opens the panel of a formula: the one under the cursor (or
-    // chosen) changed, or taken out; else a new one, of the text chosen, in
-    // its place. The panel is not modal: its place is marked in the text,
-    // which may change meanwhile
+    // openMath and openDiagram open the panel of a formula, of a diagram: the
+    // one under the cursor (or chosen) changed, or taken out; else a new one,
+    // of the text chosen, in its place
     openMath() {
+      this.openBlock('math', mathAt, mathEdit)
+    },
+    openDiagram() {
+      this.openBlock('diagram', diagramAt, diagramEdit)
+    },
+    // openBlock opens the panel of kind — find: the one there; edit: how the
+    // text changes. The panel is not modal: its place is marked in the text,
+    // which may change meanwhile
+    openBlock(kind, find, edit) {
       const cm = this.mde.codemirror
       const text = cm.getValue()
       const cursor = [cm.indexFromPos(cm.getCursor('from')), cm.indexFromPos(cm.getCursor('to'))]
-      const there = mathAt(text, ...cursor)
+      const there = find(text, ...cursor)
       const [from, to] = there ? [there.from, there.to] : cursor
-      const chosen = text.slice(from, to)
-      if (this.mathMark) this.mathMark.clear()
-      const mark = this.mathMark = cm.markText(cm.posFromIndex(from), cm.posFromIndex(to), { clearWhenEmpty: false })
-      const value = there ? { text: there.latex, block: there.block, there: true } : { text: chosen.trim(), block: chosen.trim().includes('\n') }
-      this.win('blocks', 'math', value, (v) => {
+      const chosen = text.slice(from, to).trim()
+      if (this.blockMark) this.blockMark.clear()
+      const mark = this.blockMark = cm.markText(cm.posFromIndex(from), cm.posFromIndex(to), { clearWhenEmpty: false })
+      const value = there ? { text: there.latex ?? there.source, block: there.block, there: true } : { text: chosen, block: chosen.includes('\n') }
+      this.win('blocks', kind, value, (v) => {
         // the text put whole anew: no mark in it, at the cursor
         const at = mark.find() || { from: cm.getCursor('from'), to: cm.getCursor('to') }
         mark.clear()
         const [a, b] = [cm.indexFromPos(at.from), cm.indexFromPos(at.to)]
         // written over, or out, meanwhile: a new one
-        const e = mathEdit(cm.getValue(), a, b, v, b > a ? there : null)
+        const e = edit(cm.getValue(), a, b, v, b > a ? there : null)
         cm.replaceRange(e.insert, cm.posFromIndex(e.from), cm.posFromIndex(e.to))
         cm.setCursor(cm.posFromIndex(e.cursor))
         cm.focus()
       })
     },
-    // insertBlock puts a diagram or a section that folds at the cursor —
-    // around the text chosen —, the text in it chosen
-    insertBlock(kind) {
+    // insertDetails puts a section that folds at the cursor — around the text
+    // chosen —, the text in it chosen
+    insertDetails() {
       const cm = this.mde.codemirror
       const from = cm.getCursor('from')
       const to = cm.getCursor('to')
-      const sel = cm.getRange(from, to)
-      const own = (text) => {
-        const line = cm.getLine(from.line) || ''
-        return (line.slice(0, from.ch).trim() ? '\n\n' : '') + text + (cm.getLine(to.line).slice(to.ch).trim() ? '\n\n' : '\n')
-      }
-      let text
-      let inner
-      if (kind === 'diagram') {
-        inner = sel || 'graph TD\n  A[Start] --> B[End]'
-        text = own('```mermaid\n' + inner + '\n```')
-      } else {
-        inner = sel || '…'
-        text = own('<details>\n<summary>' + (this.blockWords.details || 'Section that folds') + '</summary>\n\n' + inner + '\n\n</details>')
-      }
+      const inner = cm.getRange(from, to) || '…'
+      const line = cm.getLine(from.line) || ''
+      const text = (line.slice(0, from.ch).trim() ? '\n\n' : '') +
+        '<details>\n<summary>' + (this.blockWords.details || 'Section that folds') + '</summary>\n\n' + inner + '\n\n</details>' +
+        (cm.getLine(to.line).slice(to.ch).trim() ? '\n\n' : '\n')
       cm.replaceRange(text, from, to)
       // the text in it chosen
       const at = cm.indexFromPos(from) + text.indexOf(inner)

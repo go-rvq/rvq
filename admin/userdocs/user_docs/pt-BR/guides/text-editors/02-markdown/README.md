@@ -102,6 +102,11 @@ sequenceDiagram
   Cliente-&gt;&gt;Equipe: Pede um orçamento
   Equipe--&gt;&gt;Cliente: Envia o orçamento</code></pre>
 
+O botão **diagrama** abre o painel do diagrama: o código em Mermaid e o desenho
+ao lado, enquanto se escreve; um diagrama novo já vem com um exemplo, e um
+trecho selecionado vai para o painel. Com o cursor num diagrama, o botão o abre
+para mudar ou remover — ou <kbd>Ctrl</kbd>+clique nele.
+
 ## Seções recolhíveis
 
 ```markdown
@@ -117,8 +122,7 @@ Os materiais, a **mão de obra** e a limpeza depois da obra.
 <p>Os materiais, a <strong>mão de obra</strong> e a limpeza depois da obra.</p>
 </details>
 
-Os botões **diagrama** e **seção** escrevem cada um deles no cursor
-(em volta do texto escolhido).
+O botão **seção** escreve uma no cursor (em volta do texto escolhido).
 
 ## Botões
 

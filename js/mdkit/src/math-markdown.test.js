@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { formulas, mathAt, mathEdit } from './math-markdown.js'
+import { diagramAt, diagramEdit, diagrams, formulas, mathAt, mathEdit } from './math-markdown.js'
 
 const cases = JSON.parse(readFileSync(new URL('../../../x/markup/testdata/math.json', import.meta.url), 'utf8'))
 
@@ -60,4 +60,25 @@ test('one there: its way of writing kept, another kind', () => {
 test('out', () => {
   expect(write('a $x|$ b', null)).toBe('a  b')
   expect(write('a\n\n$$\nx|\n$$\n\nb', null)).toBe('a\n\nb')
+})
+
+test('the diagrams of a text: as the server reads them (x/markup)', () => {
+  const those = JSON.parse(readFileSync(new URL('../../../x/markup/testdata/diagrams.json', import.meta.url), 'utf8'))
+  for (const c of those) expect([c.name, diagrams(c.text).map((d) => d.source)]).toEqual([c.name, c.diagrams])
+})
+
+test('a diagram written: a new one, the one there, out', () => {
+  const draw = (marked, value) => {
+    const i = marked.indexOf('|')
+    const text = marked.replace('|', '')
+    const there = diagramAt(text, i)
+    const e = diagramEdit(text, there ? there.from : i, there ? there.to : i, value && { text: value }, there)
+    return text.slice(0, e.from) + e.insert + text.slice(e.to)
+  }
+  expect(draw('|', 'pie')).toBe('```mermaid\npie\n```\n')
+  expect(draw('a | b', 'pie')).toBe('a \n\n```mermaid\npie\n```\n\n b')
+  expect(draw('a\n\n```mermaid\np|ie\n```\n\nb', 'graph TD\n  A')).toBe('a\n\n```mermaid\ngraph TD\n  A\n```\n\nb')
+  expect(draw('~~~ mermaid wide\np|ie\n~~~', 'gantt\n~~~')).toBe('~~~~ mermaid wide\ngantt\n~~~\n~~~~')
+  expect(draw('a\n\n```mermaid\np|ie\n```\n\nb', null)).toBe('a\n\nb')
+  expect(diagramAt('a\n\n```js\nx\n```', 9)).toBeNull()
 })

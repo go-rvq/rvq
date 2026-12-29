@@ -321,7 +321,7 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   mdkitMarkdownTipFootnote: "Ctrl+click (⌘+click on a Mac) on a reference [^…] opens its note.",
   mdkitMarkdownTipLists: "In a list, Enter goes on with it; Tab and Shift+Tab indent it.",
   mdkitMarkdownTipTables: "A table under the cursor (or selected) opens in the table builder.",
-  mdkitMarkdownTipFormulas: "Ctrl+click (⌘+click on a Mac) on a formula, or Σ with the cursor in it, opens its panel.",
+  mdkitMarkdownTipFormulas: "Ctrl+click (⌘+click on a Mac) on a formula or a diagram, or its button with the cursor in it, opens its panel.",
   mdkitMarkdownSideBySide: "Side by side",
   mdkitMarkdownPreviewOnly: "Preview only",
   mdkitMarkdownTable: "Table",

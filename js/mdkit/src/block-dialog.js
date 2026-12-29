@@ -240,10 +240,8 @@ export const BlockForm = {
       this.recent = readRecent()
       this.q = ''
       this.schedule(0)
-      if (kind === 'math') {
-        paletteStyle()
-        this.drawSymbols()
-      }
+      paletteStyle()
+      if (kind === 'math') this.drawSymbols()
     },
     // latexEl is the box of the LaTeX (not expanded)
     latexEl() {
@@ -269,8 +267,15 @@ export const BlockForm = {
     // what is selected kept
     async setExpanded(on) {
       if (on === this.expanded) return
+      if (this.kind !== 'math') {
+        // the focus back in the source, out of the button
+        const { from, to } = this.latexSel()
+        this.expanded = on
+        await this.$nextTick()
+        if (this.formOpen) this.select(from, to)
+        return
+      }
       this.expanded = on
-      if (this.kind !== 'math') return
       if (!on) {
         if (!this.cm) return
         const sel = this.latexSel()

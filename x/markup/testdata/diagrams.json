@@ -1,0 +1,12 @@
+[
+  {"name": "a fence", "text": "a\n\n```mermaid\ngraph TD\n  A --> B\n```\n\nb", "diagrams": ["graph TD\n  A --> B"]},
+  {"name": "two", "text": "```mermaid\ngraph TD\n```\n\n```mermaid\npie\n```", "diagrams": ["graph TD", "pie"]},
+  {"name": "right after a paragraph", "text": "a\n```mermaid\npie\n```\nb", "diagrams": ["pie"]},
+  {"name": "tildes, a space, more in its first line", "text": "~~~~ mermaid wide\npie\n~~~\n~~~~", "diagrams": ["pie\n~~~"]},
+  {"name": "a blank line in it", "text": "```mermaid\npie\n\n  \"a\": 1\n```", "diagrams": ["pie\n\n  \"a\": 1"]},
+  {"name": "not closed: to the end", "text": "```mermaid\npie", "diagrams": ["pie"]},
+  {"name": "another language", "text": "```js\nmermaid\n```\n\n```mermaidx\npie\n```\n\n```Mermaid\npie\n```", "diagrams": []},
+  {"name": "shown in a fence", "text": "````markdown\n```mermaid\npie\n```\n````", "diagrams": []},
+  {"name": "in the line: code", "text": "a ```mermaid pie``` b", "diagrams": []},
+  {"name": "a code of four spaces", "text": "    ```mermaid\n    pie\n    ```", "diagrams": []}
+]

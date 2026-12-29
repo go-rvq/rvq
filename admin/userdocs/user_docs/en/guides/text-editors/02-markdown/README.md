@@ -100,6 +100,11 @@ sequenceDiagram
   Client-&gt;&gt;Team: Asks for a quote
   Team--&gt;&gt;Client: Sends the quote</code></pre>
 
+The **diagram** button opens the diagram's panel: its source in Mermaid and
+its drawing beside it, as you write; a new one starts with an example, and a
+piece of text chosen goes to the panel. With the cursor in a diagram, the
+button opens it, to change or remove it — or <kbd>Ctrl</kbd>+click on it.
+
 ## Sections that fold
 
 ```markdown
@@ -115,8 +120,7 @@ The materials, the **labor** and the cleaning after the work.
 <p>The materials, the <strong>labor</strong> and the cleaning after the work.</p>
 </details>
 
-The buttons **diagram** and **section** write each of them at the
-cursor (around the text chosen).
+The **section** button writes one at the cursor (around the text chosen).
 
 ## Buttons
 

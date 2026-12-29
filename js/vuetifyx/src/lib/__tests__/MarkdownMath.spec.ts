@@ -11,14 +11,14 @@ const mdkit = createRequire(realpathSync('../mdkit/package.json'))
 const CodeMirror = createRequire(realpathSync(mdkit.resolve('easymde')))('codemirror')
 
 // the | is the cursor; two, what is chosen
-function editor(marked: string) {
+function editor(marked: string, open = 'openMath') {
   const [a, b] = [marked.indexOf('|'), marked.lastIndexOf('|')]
   const cm: any = new CodeMirror.Doc(marked.split('|').join(''))
   cm.focus = vi.fn()
   cm.setSelection(cm.posFromIndex(a), cm.posFromIndex(b === a ? a : b - 1))
   const c: any = {mde: {codemirror: cm}, blockWords: {formula: 'Fórmula'}, win: vi.fn()}
-  c.openMath = (MarkdownEditor as any).methods.openMath.bind(c)
-  c.openMath()
+  for (const m of ['openMath', 'openDiagram', 'openBlock']) c[m] = (MarkdownEditor as any).methods[m].bind(c)
+  c[open]()
   const [ref, kind, value, done] = c.win.mock.calls[0]
   return {c, cm, ref, kind, value, done}
 }
@@ -84,5 +84,24 @@ describe('the formula panel of the Markdown editor', () => {
     const c: any = {blockWords: {formula: 'Fórmula'}, words: {}, preview: ''}
     const t = (MarkdownEditor as any).methods.toolOf.call(c, 'blocks')
     expect([t.id, t.label, t.component]).toEqual(['md-formula', 'Fórmula', BlockPanel])
+    const d = (MarkdownEditor as any).methods.toolOf.call({...c, blockWords: {diagram: 'Diagrama'}}, 'blocks', 'diagram')
+    expect([d.id, d.label, d.component]).toEqual(['md-diagram', 'Diagrama', BlockPanel])
+  })
+
+  it('a diagram: new, of what is chosen; the one under the cursor changed, out', () => {
+    const one = editor('a\n\n|', 'openDiagram')
+    expect([one.ref, one.kind, one.value]).toEqual(['blocks', 'diagram', {text: '', block: false}])
+    one.done({text: 'pie', block: false})
+    expect(one.cm.getValue()).toBe('a\n\n```mermaid\npie\n```\n')
+    expect(editor('|graph TD\n  A|', 'openDiagram').value.text).toBe('graph TD\n  A')
+    const at = '```mermaid\np|ie\n```\n\nb'
+    const e = editor(at, 'openDiagram')
+    expect(e.value).toEqual({text: 'pie', block: true, there: true})
+    e.cm.replaceRange('before\n\n', {line: 0, ch: 0})
+    e.done({text: 'gantt', block: true})
+    expect(e.cm.getValue()).toBe('before\n\n```mermaid\ngantt\n```\n\nb')
+    const out = editor(at, 'openDiagram')
+    out.done(null)
+    expect(out.cm.getValue()).toBe('b')
   })
 })

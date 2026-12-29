@@ -3,10 +3,12 @@
 // is as the server reads them (rvq x/markup/math.go; the same cases in the
 // tests of both: x/markup/testdata/math.json): $…$ and $`…`$ in the line;
 // $$…$$ alone on a line, $$ lines around it and a ```math fence, of its own;
-// out of code, not \$, not money ($5 and $10).
+// out of code, not \$, not money ($5 and $10). Its diagrams too: the ```mermaid
+// fences (x/markup/testdata/diagrams.json).
 
 const fenceOpen = /^ {0,3}(`{3,}|~{3,})/
 const mathFence = /^( {0,3})((`{3,}|~{3,})[ \t]*math[ \t]*)$/
+const diagramFence = /^( {0,3})((`{3,}(?=[^`]*$)|~{3,})[ \t]*mermaid(?:[ \t].*)?)$/
 const ownLine = /^( {0,3})\$\$(.*\S.*)\$\$[ \t]*$/
 const inline = /\$`([^`\n]+)`\$|\$([^\s$](?:[^$\n]*[^\s$\\])?)\$/g
 
@@ -117,16 +119,53 @@ export function formulas(text) {
   return out.sort((a, b) => a.from - b.from)
 }
 
-/** mathAt is the formula of text with from…to (the cursor, or what is
- * chosen) in it; null, none. */
-export function mathAt(text, from, to = from) {
+// at is the one of all with from…to of text (the cursor, or what is chosen)
+// in it; null, none
+function at(all, text, from, to) {
   // what is chosen, without the spaces around it
   while (from < to && /\s/.test(text[from])) from++
   while (to > from && /\s/.test(text[to - 1])) to--
-  const all = formulas(text).filter((f) => from >= f.from && to <= f.to)
+  const those = all.filter((f) => from >= f.from && to <= f.to)
   // between two, the one after the cursor
-  return all[all.length - 1] || null
+  return those[those.length - 1] || null
 }
+
+/** mathAt is the formula of text with from…to (the cursor, or what is
+ * chosen) in it; null, none. */
+export const mathAt = (text, from, to = from) => at(formulas(text), text, from, to)
+
+/** diagrams are the diagrams of text, in its order: { from, to (offsets, its
+ * fence in), source, block: true, form: 'fence', open: its first line }. */
+export function diagrams(text) {
+  const lines = text.split('\n')
+  const out = []
+  let pos = 0
+  let fence = ''
+  let own = null
+  lines.forEach((line, i) => {
+    const end = pos + line.length
+    if (!fence) {
+      const m = diagramFence.exec(line)
+      const f = m ? m[3] : (fenceOpen.exec(line) || [])[1]
+      // `code` that starts a line: no fence
+      if (f && !(f[0] === '`' && line.trimStart().slice(f.length).includes('`'))) fence = f
+      if (m) own = { from: pos + m[1].length, line: i, open: m[2].trimEnd() }
+    } else if (closes(line, fence) || i === lines.length - 1) {
+      if (own) {
+        const to = closes(line, fence) ? i : i + 1
+        out.push({ from: own.from, to: end, source: lines.slice(own.line + 1, to).join('\n').replace(/^(?:[ \t]*\n)+|\s+$/g, ''),
+          block: true, form: 'fence', open: own.open })
+      }
+      fence = ''
+      own = null
+    }
+    pos = end + 1
+  })
+  return out
+}
+
+/** diagramAt is the diagram of text with from…to in it; null, none. */
+export const diagramAt = (text, from, to = from) => at(diagrams(text), text, from, to)
 
 // oneLine is the LaTeX in one line: a comment ends with its line, so out
 const oneLine = (latex) => latex.split('\n').map((l, i, all) => (i < all.length - 1 ? l.replace(/(^|[^\\])%.*$/, '$1') : l).trim())
@@ -153,11 +192,7 @@ function ownText(latex, there) {
  * writing kept; a formula in the line that would not be read as it is (a $ in
  * it, money before it) is written another way, the last on a line of its own. */
 export function mathEdit(text, from, to, value, there = null) {
-  if (!value) {
-    // one of its own: a blank line after it too
-    if (there && there.block) to += /^\n{0,2}/.exec(text.slice(to))[0].length
-    return { from, to, insert: '', cursor: from }
-  }
+  if (!value) return outEdit(text, from, to, there)
   const before = text.slice(0, from)
   const after = text.slice(to)
   if (!value.block) {
@@ -173,9 +208,27 @@ export function mathEdit(text, from, to, value, there = null) {
       if (read && read.latex === latex) return { from, to, insert, cursor: end }
     }
   }
-  const latex = value.text.trim()
-  const lead = before.slice(before.lastIndexOf('\n') + 1).trim() ? '\n\n' : ''
-  const own = ownText(latex, there && there.block ? there : null)
-  const rest = after.split('\n', 1)[0].trim()
+  return ownEdit(text, from, to, ownText(value.text.trim(), there && there.block ? there : null), there)
+}
+
+/** diagramEdit is how text changes for value — { text: the Mermaid source };
+ * null, the diagram out — to be in the place of from…to, as mathEdit. there:
+ * the diagram that was there (diagramAt), the first line of its fence kept. */
+export function diagramEdit(text, from, to, value, there = null) {
+  if (!value) return outEdit(text, from, to, there)
+  const open = (there && there.open) || '```mermaid'
+  return ownEdit(text, from, to, ownText(value.text.trim(), { form: 'fence', open }), there)
+}
+
+// outEdit takes from…to out: one of its own, a blank line after it too
+function outEdit(text, from, to, there) {
+  if (there && there.block) to += /^\n{0,2}/.exec(text.slice(to))[0].length
+  return { from, to, insert: '', cursor: from }
+}
+
+// ownEdit puts own in the place of from…to, on lines of its own
+function ownEdit(text, from, to, own, there) {
+  const lead = text.slice(0, from).split('\n').pop().trim() ? '\n\n' : ''
+  const rest = text.slice(to).split('\n', 1)[0].trim()
   return { from, to, insert: lead + own + (rest ? '\n\n' : there ? '' : '\n'), cursor: from + lead.length + own.length }
 }

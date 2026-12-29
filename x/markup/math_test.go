@@ -5,6 +5,7 @@ import (
 	stdhtml "html"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -104,6 +105,33 @@ func TestMathCases(t *testing.T) {
 			if f := (formula{stdhtml.UnescapeString(m[2]), m[1] == "block"}); f != c.Formulas[i] {
 				t.Errorf("%s: %+v, not %+v", c.Name, f, c.Formulas[i])
 			}
+		}
+	}
+}
+
+// TestDiagramCases: the diagrams of testdata/diagrams.json — read by the
+// Markdown editor's tests too, as the formulas'.
+func TestDiagramCases(t *testing.T) {
+	raw, err := os.ReadFile("testdata/diagrams.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Text string
+		Diagrams   []string
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`(?s)<pre><code class="language-mermaid">(.*?)</code></pre>`)
+	for _, c := range cases {
+		got := Render(Markdown, c.Text)
+		ds := []string{}
+		for _, m := range re.FindAllStringSubmatch(got, -1) {
+			ds = append(ds, strings.TrimSpace(stdhtml.UnescapeString(m[1])))
+		}
+		if !slices.Equal(ds, c.Diagrams) {
+			t.Errorf("%s: %q, not %q\n%s", c.Name, ds, c.Diagrams, got)
 		}
 	}
 }
