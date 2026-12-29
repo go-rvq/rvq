@@ -53,6 +53,8 @@ type ModelHistory struct {
 	fieldCodecs map[string]FieldContentCodec
 	fieldLangs  map[string]string
 	fetcher     presets.FetchFunc
+	// seedOmit are the columns the seed does not load (SeedOmit)
+	seedOmit []string
 
 	table      string
 	resolved   []string
@@ -93,6 +95,13 @@ func (h *ModelHistory) FieldContentHandler(field, language string, codec FieldCo
 	if language != "" {
 		h.fieldLangs[field] = language
 	}
+	return h
+}
+
+// FieldLanguage sets the language (a Prism grammar: "gad", "yaml") of a text
+// field that is code: its versions highlighted in the comparisons.
+func (h *ModelHistory) FieldLanguage(field, language string) *ModelHistory {
+	h.fieldLangs[field] = language
 	return h
 }
 
@@ -183,6 +192,14 @@ func (h *ModelHistory) ReferenceFields(names ...string) *ModelHistory {
 // add preloads the model's fetcher does not).
 func (h *ModelHistory) Fetcher(fn presets.FetchFunc) *ModelHistory {
 	h.fetcher = fn
+	return h
+}
+
+// SeedOmit sets the columns not loaded when the records without a revision are
+// looked for (SeedInitialRevisions, at every boot: every record of the model) —
+// a file's bytes, say —; never versioned ones, unless the Fetcher loads them.
+func (h *ModelHistory) SeedOmit(columns ...string) *ModelHistory {
+	h.seedOmit = append(h.seedOmit, columns...)
 	return h
 }
 
@@ -336,7 +353,7 @@ func (h *ModelHistory) snapshot(obj interface{}) (map[string]json.RawMessage, []
 // record — one failure is logged, the rest proceed.
 func (h *ModelHistory) SeedInitialRevisions() error {
 	slicePtr := h.mb.NewModelSlice() // *[]Model
-	if err := h.db.Session(&gorm.Session{}).Find(slicePtr).Error; err != nil {
+	if err := h.db.Session(&gorm.Session{}).Omit(h.seedOmit...).Find(slicePtr).Error; err != nil {
 		return err
 	}
 	sliceVal := reflect.ValueOf(slicePtr).Elem() // []Model

@@ -553,6 +553,15 @@ func (b *DetailingBuilder) detailingEvent(ctx *web.EventContext) (r web.EventRes
 	return
 }
 
+// RegisterEventFunc registers the event id of the page of a record: builder runs
+// with the record of the param ParamID, read by the detailing (FetchFunc) by who
+// may read it — a record out of the listing's scope, or not read, is refused
+// before it. What builder returns is as EventBuilder's; a data event sets r.Data
+// and returns none.
+func (b *DetailingBuilder) RegisterEventFunc(id string, builder func(ctx *web.EventContext, obj any, mid model.ID, r *web.EventResponse) (comp h.HTMLComponent, err error)) string {
+	return b.mb.RegisterEventFunc(id, b.EventBuilder(builder))
+}
+
 func (b *DetailingBuilder) EventBuilder(builder func(ctx *web.EventContext, obj any, mid model.ID, r *web.EventResponse) (comp h.HTMLComponent, err error)) web.EventFunc {
 	return func(ctx *web.EventContext) (r web.EventResponse, err error) {
 		id := ctx.Param(ParamID)

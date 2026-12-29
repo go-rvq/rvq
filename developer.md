@@ -155,6 +155,18 @@ matches nothing — ask `IS NULL` for none.
 Primary keys that are a `uuid.UUID` today stay so; a new model may use
 `model.UUID` for its key too.
 
+## Lines end by `\n`
+
+A text is saved with its lines ended by `\n`, never `\r\n`. A browser posts
+the lines of a `<textarea>` by `\r\n`: `web.EventContext.UnmarshalForm` makes
+them `\n` in the request itself, so that what it decodes and what
+`FormValue` reads after it are the same — a revision then compares the lines
+that changed, not every one.
+
+A handler that saves a text it read with no `UnmarshalForm` before does it
+itself (`strings.ReplaceAll(v, "\r\n", "\n")`). The bytes of a file sent are
+never changed.
+
 ## Tests against PostgreSQL
 
 The applications run on PostgreSQL; SQLite in memory is what most tests use,

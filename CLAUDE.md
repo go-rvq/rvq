@@ -81,6 +81,12 @@ Always run native Go tooling to verify compliance and correctness:
   `model.UUID` that may be zero. Records chosen through an association are read
   whole (`helper` `fetchByID`), never made of their id alone. See
   `developer.md` ("UUID fields are `model.UUID`").
+- **Lines end by `\n`, never `\r\n`**: a field is never saved with CRLF. A
+  browser posts a text's lines by `\r\n`; `web.EventContext.UnmarshalForm`
+  — every field of a model goes through it, of a form or of its JSON — makes
+  them `\n` in the request itself. Code that saves a text read otherwise
+  (`FormValue` with no `UnmarshalForm` before) does the same; none keeps
+  CRLF. A file's bytes are never changed.
 - **Language**: **everything written for developers is in English** — code
   comments, doc comments, `docs/**.md`, `README.md`, test names and test
   comments. **What the end user reads is translated**: every i18n module ships

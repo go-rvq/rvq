@@ -122,7 +122,8 @@ func navigateRaw(m map[string]json.RawMessage, path string) (json.RawMessage, bo
 
 // fieldValue returns a field's value as a display string, following a path
 // (nested fields and array indices — "PageOptions.Layout", "Tags[0].Name"). A
-// JSON string is unquoted; anything else is its raw JSON.
+// JSON string is unquoted (its lines ended by \n: unixLines); anything else is
+// its raw JSON.
 func fieldValue(m map[string]json.RawMessage, field string) string {
 	raw, ok := navigateRaw(m, field)
 	if !ok {
@@ -130,15 +131,38 @@ func fieldValue(m map[string]json.RawMessage, field string) string {
 	}
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
-		return s
+		return unixLines(s)
 	}
 	return string(raw)
+}
+
+// unixLines is s with its lines ended by \n: a field is never saved with \r\n
+// (web's UnmarshalForm), but a revision made before that may hold them — the
+// same text, no line of it changed.
+func unixLines(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+
+// unixValue is v — a JSON value decoded — with the lines of its texts ended
+// by \n (unixLines).
+func unixValue(v any) any {
+	switch t := v.(type) {
+	case string:
+		return unixLines(t)
+	case []any:
+		for i := range t {
+			t[i] = unixValue(t[i])
+		}
+	case map[string]any:
+		for k := range t {
+			t[k] = unixValue(t[k])
+		}
+	}
+	return v
 }
 
 // sameFieldValue says the field has the same value in a and b: their JSON
 // compared by what it says, not by how it is written — a snapshot made now
 // against one read back from the database (jsonb writes its objects again,
-// spaced, its keys in its order).
+// spaced, its keys in its order) —, nor by how its lines end (unixLines).
 func sameFieldValue(a, b map[string]json.RawMessage, field string) bool {
 	ra, oka := navigateRaw(a, field)
 	rb, okb := navigateRaw(b, field)
@@ -149,7 +173,7 @@ func sameFieldValue(a, b map[string]json.RawMessage, field string) bool {
 	if json.Unmarshal(ra, &va) != nil || json.Unmarshal(rb, &vb) != nil {
 		return string(ra) == string(rb)
 	}
-	return reflect.DeepEqual(va, vb)
+	return reflect.DeepEqual(unixValue(va), unixValue(vb))
 }
 
 // ChangedFieldsLabel formats a revision's changed fields as a nested label:

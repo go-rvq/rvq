@@ -86,7 +86,7 @@ func (mh *ModelHistory) builtinHandler(f string) FieldDiffFunc {
 		}
 	}
 	// Plain text / numbers / time / gad templates / unknown.
-	return PrismDiff("")
+	return PrismDiff(mh.fieldLanguage(f))
 }
 
 // HTMLValueDiff diffs an HTML field by its own value (rendering can hide the real

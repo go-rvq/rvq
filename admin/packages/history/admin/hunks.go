@@ -171,7 +171,7 @@ func fieldStringValue(obj any, field string) string {
 		return ""
 	}
 	s, _ := v.(string)
-	return s
+	return unixLines(s)
 }
 
 // renderHunkSides builds the two sides of the partial-revert diff, tagging every
