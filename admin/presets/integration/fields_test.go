@@ -146,9 +146,9 @@ func TestFields(t *testing.T) {
 					Except("Float*").ToComponent(nil, mb.Info(), user, FieldModeStack{LIST}, ctx)
 			},
 			expect: fmt.Sprintf(`
-<td>1</td>
-<td>2</td>
-<td>hello</td>
+<td><span v-pre>1</span></td>
+<td><span v-pre>2</span></td>
+<td><span v-pre>hello</span></td>
 <td>
 	<v-icon :icon='"mdi-check"'></v-icon>
 </td>
@@ -164,7 +164,7 @@ func TestFields(t *testing.T) {
 			},
 			expect: fmt.Sprintf(`
 <td>%s</td>
-<td>2</td>
+<td><span v-pre>2</span></td>
 `, time1LocalFormat),
 		},
 

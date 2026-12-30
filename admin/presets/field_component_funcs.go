@@ -28,7 +28,7 @@ func TDReadonlyBoolComponentFunc(field *FieldContext, _ *web.EventContext) h.HTM
 }
 
 func TDStringComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLComponent {
-	return h.Td(h.Text(field.StringValue()))
+	return h.Td(inert.Text(field.StringValue()))
 }
 
 // TDDateTimeComponentFunc is the cell of an instant (time.Time, *time.Time) in
