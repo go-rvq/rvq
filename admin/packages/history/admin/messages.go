@@ -60,6 +60,8 @@ type Messages struct {
 	RevertConfirmHint string `i18n:"label='Revert: confirmation', hint='Title of the list of changes a revert will undo.'"`
 	ToggleAll         string `i18n:"label='Toggle all', hint='Button that selects or clears every change.'"`
 	Current           string `i18n:"hint='Mark of the record as it is now, in a comparison.'"`
+	AfterRevert       string `i18n:"label='After the revert', hint='Mark of the side that shows the values as a revert leaves them.'"`
+	FieldsTree        string `i18n:"label='Fields as a tree', hint='Box that shows the fields a revert changes as a tree, each inside its parent.'"`
 	NoHunks           string `i18n:"label='No hunks', hint='Shown when a field is the same as now.'"`
 	NoChanges         string `i18n:"hint='Shown when the revisions compared do not differ.'"`
 	Invert            string `i18n:"label='Invert comparison', hint='Button that swaps the two sides of a comparison.'"`
@@ -117,6 +119,8 @@ var (
 		RevertConfirmHint: "These changes will be reverted:",
 		ToggleAll:         "Select / clear all changes",
 		Current:           "Current",
+		AfterRevert:       "After the revert",
+		FieldsTree:        "Tree",
 		NoHunks:           "This field is identical to the current value.",
 		NoChanges:         "No differences between the selected revisions.",
 		Invert:            "Invert comparison",
@@ -167,6 +171,8 @@ var (
 		RevertConfirmHint: "Estas alterações serão revertidas:",
 		ToggleAll:         "Marcar / desmarcar todas as alterações",
 		Current:           "Atual",
+		AfterRevert:       "Depois de reverter",
+		FieldsTree:        "Árvore",
 		NoHunks:           "Este campo é idêntico ao valor atual.",
 		NoChanges:         "Sem diferenças entre as revisões selecionadas.",
 		Invert:            "Inverter comparação",

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -9,9 +10,8 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/web"
-	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
-	"github.com/sergi/go-diff/diffmatchpatch"
+	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
 // revertActionName is the ParamAction of the confirmation action registered on
@@ -27,6 +27,7 @@ func (mh *ModelHistory) installRevertConfirm(child *presets.ModelBuilder) {
 	child.Detailing().
 		Action(revertActionName).
 		Icon("mdi-history").
+		SetDialogWidth("'min(1500px, 96vw)'").
 		SetI18nLabel(func(c context.Context) string { return getMessages(c).Revert }).
 		ComponentFunc(func(id string, ctx *web.EventContext) (h.HTMLComponent, error) {
 			return mh.revertPreview(ctx), nil
@@ -132,15 +133,15 @@ func splitCSV(s string) []string {
 	return out
 }
 
-// changeRow is one line of the revert preview: an addition or a removal.
-type changeRow struct {
-	add  bool
-	text string
+// revertChange is a field a revert changes: its value now and after it, as
+// the texts compared, and their language.
+type revertChange struct {
+	field, language, current, reverted string
 }
 
-// revertChanges computes, per affected field, the change rows between the current
-// value and the value after the revert. Only fields that actually change appear.
-func (mh *ModelHistory) revertChanges(ctx *web.EventContext) (recordKey string, byField [][2]any, err error) {
+// revertChanges computes, per affected field, the current value and the value
+// after the revert. Only fields that actually change appear.
+func (mh *ModelHistory) revertChanges(ctx *web.EventContext) (recordKey string, byField []revertChange, err error) {
 	if recordKey, err = mh.requestRecordKey(ctx); err != nil {
 		return
 	}
@@ -194,82 +195,87 @@ func (mh *ModelHistory) revertChanges(ctx *web.EventContext) (recordKey string, 
 
 	for _, f := range fields {
 		var curVal, newVal string
+		language := mh.revertLanguage(f)
 		if partial && f == field {
 			// Codec-aware: diff/apply happen on the text form (e.g. YAML).
 			curVal = mh.currentText(cur, f)
 			newVal = applyHunks(curVal, mh.snapshotText(targetMap, f), hunksSel, mh.IsHTML(f))
+		} else if _, ok := mh.fieldCodecs[f]; ok {
+			// as its text form too, whole
+			curVal, newVal = mh.snapshotText(curMap, f), mh.snapshotText(targetMap, f)
 		} else {
-			curVal = fieldValue(curMap, f)
-			newVal = fieldValue(targetMap, f)
+			curVal = prismText(curMap, f, language)
+			newVal = prismText(targetMap, f, language)
 		}
 		if curVal == newVal {
 			continue
 		}
-		rows := mh.fieldChangeRows(curVal, newVal, mh.IsHTML(f))
-		byField = append(byField, [2]any{f, rows})
+		byField = append(byField, revertChange{field: f, language: language, current: curVal, reverted: newVal})
 	}
 	return
 }
 
-// fieldChangeRows lists the additions and removals turning current into newVal.
-func (mh *ModelHistory) fieldChangeRows(current, newVal string, htmlMode bool) []changeRow {
-	var rows []changeRow
-	for _, df := range diffOps(current, newVal, htmlMode) {
-		switch df.Type {
-		case diffmatchpatch.DiffDelete:
-			rows = append(rows, changeRow{add: false, text: df.Text})
-		case diffmatchpatch.DiffInsert:
-			rows = append(rows, changeRow{add: true, text: df.Text})
+// revertLanguage is the language a field's value is compared in: HTML's, the
+// one it was given (FieldLanguage), JSON for a structured value.
+func (mh *ModelHistory) revertLanguage(field string) string {
+	if mh.IsHTML(field) {
+		return "html"
+	}
+	if l := mh.fieldLanguage(field); l != "" {
+		return l
+	}
+	if ft, ok := structFieldType(mh.mb.NewModel(), field); ok {
+		for ft.Kind() == reflect.Ptr {
+			ft = ft.Elem()
+		}
+		switch ft.Kind() {
+		case reflect.Struct, reflect.Slice, reflect.Map, reflect.Array:
+			return "json"
 		}
 	}
-	return rows
+	return ""
 }
 
-// revertPreview renders the confirmation body: the changes to be reverted,
-// grouped by field, as a table identifying additions and removals.
+// revertFiles are the changes as the files of a diff browser, each named by
+// its field's label (a nested one in the folder of its parent's).
+func (mh *ModelHistory) revertFiles(changes []revertChange, ctx *web.EventContext) []vx.DiffFile {
+	files := make([]vx.DiffFile, 0, len(changes))
+	named := map[string]bool{}
+	for _, c := range changes {
+		name := strings.ReplaceAll(mh.fieldLabelPath(c.field, ctx), " / ", "/")
+		if name == "" || named[name] {
+			// the browser knows a file by its path: one of its own
+			name = strings.TrimSpace(name + " (" + c.field + ")")
+		}
+		named[name] = true
+		status := "M"
+		switch {
+		case c.current == "":
+			status = "A"
+		case c.reverted == "":
+			status = "D"
+		}
+		files = append(files, vx.NewDiffFile(name, status, c.language, c.current, c.reverted))
+	}
+	return files
+}
+
+// revertPreview renders the confirmation body: the fields the revert changes,
+// browsed as the changes of a git (vx-diff-browser) — each one's value now and
+// after the revert side by side, aligned, scrolling together.
 func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 	msgr := getMessages(ctx.Context())
-	_, byField, err := mh.revertChanges(ctx)
+	_, changes, err := mh.revertChanges(ctx)
 	if err != nil {
 		return v.VAlert(literal(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
 	}
-	if len(byField) == 0 {
+	if len(changes) == 0 {
 		return v.VAlert(h.Text(msgr.NoChanges)).Type("info").Variant(v.VariantTonal)
 	}
-
-	var sections h.HTMLComponents
-	for _, fe := range byField {
-		field := fe[0].(string)
-		rows := fe[1].([]changeRow)
-		htmlMode := mh.IsHTML(field)
-
-		var trs h.HTMLComponents
-		for _, r := range rows {
-			var content h.HTMLComponent
-			if htmlMode {
-				content = inert.HTML(inert.Rich(r.text))
-			} else {
-				content = literal(r.text)
-			}
-			sign, cls := "−", "text-error"
-			if r.add {
-				sign, cls = "+", "text-success"
-			}
-			trs = append(trs, h.Tr(
-				h.Td(h.Strong(sign)).Class(cls).Style("width:1.5em;vertical-align:top"),
-				h.Td(content).Class(cls),
-			))
-		}
-
-		sections = append(sections, h.Div(
-			h.Div(h.Strong("").Children(literal(field))).Class("text-subtitle-2 mb-1"),
-			v.VTable(h.Tbody(trs...)).Density(v.DensityCompact).Class("mb-3").
-				Attr("style", "white-space:pre-wrap"),
-		))
-	}
-
 	return h.Div(
 		v.VAlert(h.Text(msgr.RevertConfirmHint)).Type("warning").Variant(v.VariantTonal).Density(v.DensityCompact).Class("mb-3"),
-		h.Div(sections...),
-	)
+		vx.VXDiffBrowser(mh.revertFiles(changes, ctx)...).Height("65vh").
+			Attr("files-title", msgr.Changes, "old-label", msgr.Current, "new-label", msgr.AfterRevert,
+				"tree-text", msgr.FieldsTree),
+	).Attr("data-revert-changes", len(changes))
 }
