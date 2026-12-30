@@ -150,7 +150,7 @@ func (b *VComboboxBuilder) Width(v interface{}) (r *VComboboxBuilder) {
 }
 
 func (b *VComboboxBuilder) Items(v interface{}) (r *VComboboxBuilder) {
-	b.Attr(":items", h.JSONString(v))
+	b.Attr(":items", itemsJSON(v))
 	return b
 }
 

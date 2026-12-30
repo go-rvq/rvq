@@ -433,7 +433,10 @@ func (l *localizer) enum(e *Enum) *Enum {
 		return c
 	}
 	c := *e
-	c.Items = make([]EnumItem, len(e.Items))
+	// (none: no words of its members, their names are)
+	if e.Items != nil {
+		c.Items = make([]EnumItem, len(e.Items))
+	}
 	for i, it := range e.Items {
 		if it.labels != nil {
 			it.Label = it.labels.In(l.lang)

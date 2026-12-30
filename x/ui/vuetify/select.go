@@ -111,7 +111,7 @@ func (b *VSelectBuilder) Width(v interface{}) (r *VSelectBuilder) {
 }
 
 func (b *VSelectBuilder) Items(v interface{}) (r *VSelectBuilder) {
-	b.Attr(":items", h.JSONString(v))
+	b.Attr(":items", itemsJSON(v))
 	return b
 }
 

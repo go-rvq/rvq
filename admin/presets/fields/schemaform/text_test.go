@@ -174,3 +174,40 @@ func TestSchemaTextsDrawn(t *testing.T) {
 		t.Errorf("drawn:\nen %.400s\npt %.400s", en, pt)
 	}
 }
+
+// Enums written where a type goes have no name: each field keeps its own; one
+// whose members have no words offers their names, in a schema of texts by
+// language too.
+func TestEnumsOfNoNameIn(t *testing.T) {
+	s := runClass(t, New(), `
+class A { page? enum { item; custom } }
+export class default {
+	[label={_pt_BR: "Item", en_US: "Item"}] a? A
+	comp? enum { grid }
+	module? enum { portfolio; [label={_pt_BR: "Blogue", en_US: "Blog"}] blog }
+}`, nil).In("en-US")
+	b := New()
+	for _, c := range []struct {
+		f    *Field
+		want string
+	}{
+		{s.Fields[0].Schema.Fields[0], "item=item custom=custom"},
+		{s.Fields[1], "grid=grid"},
+		{s.Fields[2], "portfolio=portfolio blog=Blog"},
+	} {
+		items, err := b.itemsOfField(nil, c.f.Name, c.f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, it := range items {
+			got = append(got, it.Name+"="+it.Label)
+		}
+		if g := strings.Join(got, " "); g != c.want {
+			t.Errorf("%s: %q, want %q", c.f.Name, g, c.want)
+		}
+	}
+	if len(s.Enums) != 3 {
+		t.Errorf("%d enums of the schema", len(s.Enums))
+	}
+}

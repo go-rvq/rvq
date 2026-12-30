@@ -151,7 +151,7 @@ func (b *VAutocompleteBuilder) Width(v interface{}) (r *VAutocompleteBuilder) {
 }
 
 func (b *VAutocompleteBuilder) Items(v interface{}) (r *VAutocompleteBuilder) {
-	b.Attr(":items", h.JSONString(v))
+	b.Attr(":items", itemsJSON(v))
 	return b
 }
 

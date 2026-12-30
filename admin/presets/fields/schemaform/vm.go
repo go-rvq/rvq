@@ -562,8 +562,11 @@ func (m *typeMarker) Equal(right gad.Object) bool {
 // reflection, with the VM that resolves the symbols the types are.
 type reader struct {
 	vm *gad.VM
-	// enums are the enums the fields hold, by name.
+	// enums are the enums the fields hold, by name (enumKey).
 	enums map[string]*Enum
+	// readEnums are the enums read: one is itself, not its name — those
+	// written where a type goes have none, two modules may give one name.
+	readEnums map[*gad.Enum]*Enum
 	// visitingClass are the classes being read, down from the form: one met
 	// again on the way down contains itself.
 	visitingClass map[*gad.Class]bool
@@ -1278,10 +1281,19 @@ func (r *reader) arrayType(t *gad.ArrayType) (*Schema, error) {
 	return s, nil
 }
 
+// enumKey is the key of an enum in the schema's: its name; with none, or one
+// taken by another, followed by its place ("#2").
+func (r *reader) enumKey(name string) string {
+	if _, taken := r.enums[name]; name == "" || taken {
+		return fmt.Sprintf("%s#%d", name, len(r.enums)+1)
+	}
+	return name
+}
+
 // enum reads an enum — declared beside the interface or inline — into the
 // values a field may hold, by NAME: the name is what the form stores.
 func (r *reader) enum(e *gad.Enum) (*Enum, error) {
-	if known, ok := r.enums[e.EnumName]; ok {
+	if known, ok := r.readEnums[e]; ok {
 		return known, nil
 	}
 	names, err := r.array(e, "@names")
@@ -1314,7 +1326,11 @@ func (r *reader) enum(e *gad.Enum) (*Enum, error) {
 	if !labeled {
 		out.Items = nil
 	}
-	r.enums[out.Name] = out
+	if r.readEnums == nil {
+		r.readEnums = map[*gad.Enum]*Enum{}
+	}
+	r.readEnums[e] = out
+	r.enums[r.enumKey(out.Name)] = out
 	return out, nil
 }
 
