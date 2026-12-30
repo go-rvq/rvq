@@ -57,9 +57,11 @@ func (h *ModelHistory) RevertFields(obj any, hash []byte, fields []string, ctx *
 	if err = h.fillOwned(nil, m, now); err != nil {
 		return err
 	}
+	m = h.keepGroups(h.fold(m), h.fold(now))
+	fields = h.grouped(fields)
 	for _, f := range fields {
 		// (a field inside another too: "PageOptions.Layout")
-		raw, ok := navigateRaw(m, f)
+		raw, ok := h.kept(m, f)
 		if !ok {
 			continue
 		}

@@ -49,6 +49,10 @@ func (c *fieldsCompare) editable(f string) bool {
 	if !mh.Revertible(f) || c.isReference(f) || mh.unitName(f) != "" {
 		return false
 	}
+	if g := mh.groupOf(f); g != nil && g.path != f {
+		// a part of a value written whole
+		return false
+	}
 	if _, ok := mh.fieldCodecs[f]; !ok {
 		for at := f; ; at = at[:strings.LastIndex(at, ".")] {
 			if mh.wholeFields[at] {
@@ -260,7 +264,7 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 			continue
 		}
 		done[f] = true
-		raw, ok := navigateRaw(c.right.snap, f)
+		raw, ok := mh.kept(c.right.snap, f)
 		if !ok {
 			raw = json.RawMessage("null")
 		}

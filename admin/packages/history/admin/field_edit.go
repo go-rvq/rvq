@@ -104,6 +104,11 @@ func (c *fieldsCompare) start(side compareSide, f string) string {
 
 // absent says the side has nothing in the field f, nor a default of it.
 func (c *fieldsCompare) absent(side compareSide, f string) bool {
+	if c.mh.groupAt(f) != nil {
+		// a rule that says nothing is one: of everyone
+		_, said := navigateRaw(side.snap, f)
+		return !said
+	}
 	return c.empty(side, f) && c.shown(side, f) == ""
 }
 
@@ -265,6 +270,7 @@ func (c *fieldsCompare) formText(f, raw string, edits map[string]string) (string
 	if err != nil {
 		return "", err
 	}
+	snap = c.mh.fold(snap)
 	return c.text(snap, f, c.language(f)), nil
 }
 
@@ -322,7 +328,7 @@ func (c *fieldsCompare) fieldEdit(f string) h.HTMLComponent {
 	if _, ok := c.mh.fieldCodecs[f]; ok || c.isCode(f) || c.mh.IsHTML(f) {
 		return nil
 	}
-	if !c.dynamic(f) {
+	if !c.dynamic(f) && c.mh.groupAt(f) == nil {
 		for at := f; ; at = at[:strings.LastIndex(at, ".")] {
 			if c.mh.fieldDiffers[at] != nil {
 				return nil
@@ -359,7 +365,7 @@ func (c *fieldsCompare) formInput(f string) *presets.PathNode {
 // hasInput says the form writes the value f alone.
 func (c *fieldsCompare) hasInput(f string) bool {
 	t, ok := snapType(c.mh.mb.NewModel(), f)
-	return ok && plainType(t) && c.formInput(f) != nil
+	return ok && (plainType(t) || c.mh.groupAt(f) != nil) && c.formInput(f) != nil
 }
 
 // recordField is the field of the record whose ID is the field f ("PageID":

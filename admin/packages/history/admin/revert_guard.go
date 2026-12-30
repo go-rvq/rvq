@@ -58,6 +58,12 @@ func (mh *ModelHistory) fieldAccess(obj any, f string, ctx *web.EventContext) (r
 		}
 	}
 	check(f)
+	if g := mh.groupOf(f); g != nil {
+		// one value: denied where any part of it is
+		for _, n := range append(g.names(), g.path) {
+			check(n)
+		}
+	}
 	if r := recordField(f); r != "" && mh.mb.Editing().HasField(topField(r)) {
 		check(r)
 	}

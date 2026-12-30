@@ -518,6 +518,7 @@ func (mh *ModelHistory) applied(rev *histmodels.Revision) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	m = mh.unfold(m)
 	for _, f := range mh.resolved {
 		raw, ok := m[f]
 		if !ok {

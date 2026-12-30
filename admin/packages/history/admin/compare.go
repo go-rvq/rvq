@@ -125,6 +125,7 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 	if sel := fieldsParam(ctx); len(sel) > 0 {
 		fields = sel
 	}
+	fields = mh.grouped(fields)
 
 	if err = mh.fillOwned(oldObj, am, bm); err != nil {
 		return nil, err
@@ -132,6 +133,7 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 	if err = mh.fillOwned(newObj, bm, am); err != nil {
 		return nil, err
 	}
+	am, bm = mh.fold(am), mh.fold(bm)
 	left := compareSide{label: msgr.Old, obj: oldObj, snap: am}
 	right := compareSide{label: msgr.New, obj: newObj, snap: bm}
 	// the older of the two, which a revert goes back to

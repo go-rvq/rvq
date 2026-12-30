@@ -46,7 +46,9 @@ type ModelHistory struct {
 	wholeFields map[string]bool
 	noRevert    map[string]bool
 	// units are the fields restored together (Together)
-	units        [][]string
+	units [][]string
+	// groups are the values kept in some fields (Group)
+	groups       []*fieldGroup
 	htmlFields   map[string]bool
 	refFields    map[string]bool
 	fieldDiffers map[string]FieldDiffFunc
@@ -157,6 +159,13 @@ func (h *ModelHistory) NoRevertFields(names ...string) *ModelHistory {
 // Revertible reports whether a revert may restore this field: neither it nor
 // the one it is in marked (NoRevertFields).
 func (h *ModelHistory) Revertible(field string) bool {
+	if g := h.groupOf(field); g != nil {
+		for _, n := range append(g.names(), g.path) {
+			if h.noRevert[n] {
+				return false
+			}
+		}
+	}
 	return !h.noRevert[field] && !h.noRevert[topField(field)]
 }
 

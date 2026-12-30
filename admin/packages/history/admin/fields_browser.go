@@ -178,7 +178,7 @@ func rawObject(m map[string]json.RawMessage, f string) (o map[string]json.RawMes
 // text (its codec), nor one compared by a function of its own that does not
 // say its paths (FieldSubPaths, or its presets.PathOpener).
 func (c *fieldsCompare) nests(f string) bool {
-	if _, ok := c.mh.fieldCodecs[f]; ok || c.isReference(f) {
+	if _, ok := c.mh.fieldCodecs[f]; ok || c.isReference(f) || c.mh.groupAt(f) != nil {
 		return false
 	}
 	if c.mh.fieldDiffers[f] != nil && c.mh.subPaths[f] == nil && !c.mh.opens(f) {

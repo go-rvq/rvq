@@ -115,7 +115,7 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 		return
 	}
 	switch {
-	case field != "" && ctx.R.FormValue("hunks") != "" && mh.unitName(field) == "":
+	case field != "" && ctx.R.FormValue("hunks") != "" && !mh.goesWhole(field):
 		var target string
 		if rev, rerr := mh.Revision(recordKey, hash); rerr == nil {
 			if m, merr := fieldMap(rev); merr == nil {
@@ -186,6 +186,8 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	if err = mh.fillOwned(target, targetMap, curMap); err != nil {
 		return
 	}
+	curMap = mh.fold(curMap)
+	targetMap = mh.keepGroups(mh.fold(targetMap), curMap)
 	msgr := getMessages(ctx.Context())
 	c = &fieldsCompare{
 		mode: presets.REVERT, mh: mh, recordKey: recordKey, ctx: ctx, msgr: msgr,
@@ -195,7 +197,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 
 	field := ctx.R.FormValue("field")
 	_ = ctx.R.ParseForm()
-	if field != "" && ctx.R.FormValue("hunks") != "" && mh.unitName(field) == "" {
+	if field != "" && ctx.R.FormValue("hunks") != "" && !mh.goesWhole(field) {
 		// some of its changes: on its text (its codec's: a YAML)
 		if !mh.Revertible(field) {
 			return
@@ -219,7 +221,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	// What the preview promises is what the revert does: a field it may not
 	// restore, or the revision does not have, is not part of either.
 	var restored []string
-	for _, f := range mh.revertible(mh.withUnits(fields)) {
+	for _, f := range mh.revertible(mh.grouped(mh.withUnits(fields))) {
 		if _, ok := navigateRaw(targetMap, f); ok {
 			restored = append(restored, f)
 		}
@@ -254,6 +256,9 @@ type nothingToRevert struct{}
 // side by side.
 func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 	msgr := getMessages(ctx.Context())
+	// (read first: a field drawn takes its errors away)
+	verr, _ := ctx.Flash.(*web.ValidationErrors)
+	wrong := verr.AllFieldErrors()
 	c, entries, err := mh.revertCompare(ctx)
 	if err != nil {
 		return v.VAlert(literal(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
@@ -278,14 +283,13 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 	if len(reverted) == 0 {
 		ctx.R = ctx.R.WithContext(context.WithValue(ctx.R.Context(), nothingToRevert{}, true))
 	}
-	verr, _ := ctx.Flash.(*web.ValidationErrors)
 	body := h.Div(mh.stampFields(c.left.obj, verr != nil, ctx),
 		h.Input("").Type("hidden").Attr(web.VField(revertFieldsKey, strings.Join(reverted, ","))...))
 	// refused: its errors, and the texts as they were edited
 	if verr != nil {
 		// the record's are said over the form already
 		var fields web.ValidationErrors
-		for f, errs := range verr.AllFieldErrors() {
+		for f, errs := range wrong {
 			for _, e := range errs {
 				fields.FieldError(f, e)
 			}
