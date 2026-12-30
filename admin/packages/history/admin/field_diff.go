@@ -9,6 +9,7 @@ import (
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/i18n"
 	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
@@ -20,8 +21,12 @@ import (
 // records (rebuilt with each revision applied) and their raw snapshots, plus the
 // request context. Handlers are reusable across fields and models.
 type FieldDiffInput struct {
-	MH        *ModelHistory
-	Field     string
+	MH    *ModelHistory
+	Field string
+	// Path is the value inside Field asked for alone ("Layout.Wide"): the one
+	// that differs, named by what shows it — drawn with no label —; empty, the
+	// whole field.
+	Path      string
 	OldObj    any
 	NewObj    any
 	OldSnap   map[string]json.RawMessage
@@ -96,8 +101,8 @@ func (mh *ModelHistory) builtinHandler(f string) FieldDiffFunc {
 func HTMLValueDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, handled bool) {
 	f := in.Field
 	if !strings.ContainsAny(f, ".[") {
-		oldHTML, _ := in.MH.detailHTML(in.OldObj, in.RecordKey, []string{f}, in.Ctx)
-		newHTML, _ := in.MH.detailHTML(in.NewObj, in.RecordKey, []string{f}, in.Ctx)
+		oldHTML := in.MH.fieldDetail(in.OldObj, in.RecordKey, f, in.Ctx)
+		newHTML := in.MH.fieldDetail(in.NewObj, in.RecordKey, f, in.Ctx)
 		oldC, newC, mergedC = htmlSideDiff(stripScaffold(oldHTML), stripScaffold(newHTML))
 		return oldC, newC, mergedC, true
 	}
@@ -107,7 +112,7 @@ func HTMLValueDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, han
 
 // BoolDiff shows a boolean field's before/after as check/cross icons.
 func BoolDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, handled bool) {
-	return boolSide(fieldValue(in.OldSnap, in.Field)), boolSide(fieldValue(in.NewSnap, in.Field)), nil, true
+	return boolSide(in.Ctx, fieldValue(in.OldSnap, in.Field)), boolSide(in.Ctx, fieldValue(in.NewSnap, in.Field)), nil, true
 }
 
 // JSONDiff compares a structured field (struct / slice / map) as JSON — the real
@@ -375,8 +380,8 @@ func isJSONArray(raw json.RawMessage) bool {
 func RenderedDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, handled bool) {
 	f := in.Field
 	if !strings.ContainsAny(f, ".[") {
-		oldHTML, _ := in.MH.detailHTML(in.OldObj, in.RecordKey, []string{f}, in.Ctx)
-		newHTML, _ := in.MH.detailHTML(in.NewObj, in.RecordKey, []string{f}, in.Ctx)
+		oldHTML := in.MH.fieldDetail(in.OldObj, in.RecordKey, f, in.Ctx)
+		newHTML := in.MH.fieldDetail(in.NewObj, in.RecordKey, f, in.Ctx)
 		oldHTML, newHTML = stripScaffold(oldHTML), stripScaffold(newHTML)
 		if strings.TrimSpace(oldHTML) != "" || strings.TrimSpace(newHTML) != "" {
 			oldC, newC, mergedC = htmlSideDiff(oldHTML, newHTML)
@@ -393,7 +398,7 @@ func RenderedDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, hand
 // renders it (its title chip), the id highlighted beside it, and — when the
 // value changed — the whole side highlighted (red for OLD, green for NEW).
 func referenceSide(in *FieldDiffInput, obj any, snap map[string]json.RawMessage, changed, isNew bool) h.HTMLComponent {
-	rendered, _ := in.MH.detailHTML(obj, in.RecordKey, []string{in.Field}, in.Ctx)
+	rendered := in.MH.fieldDetail(obj, in.RecordKey, in.Field, in.Ctx)
 	body := h.HTMLComponents{h.RawHTML(stripScaffold(rendered))}
 	if id := referenceID(snap, in.Field); id != "" {
 		body = append(body, v.VChip(literal("#"+id)).Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2"))
@@ -483,10 +488,13 @@ func literalSides(oldHTML, newHTML string) (_, _, _ h.HTMLComponent) {
 	return pre(oldC), pre(newC), pre(mergedC)
 }
 
-// boolSide renders a boolean snapshot value as a check/cross icon.
-func boolSide(raw string) h.HTMLComponent {
+// boolSide is a boolean of a snapshot in words, by the icon of a box, checked
+// or not.
+func boolSide(ctx *web.EventContext, raw string) h.HTMLComponent {
+	msgs := i18n.GetMessages(ctx.Context())
+	icon, color, word := "mdi-checkbox-blank-outline", "grey", msgs.No
 	if raw == "true" {
-		return v.VIcon("mdi-check-circle").Color("success")
+		icon, color, word = "mdi-checkbox-marked", "primary", msgs.Yes
 	}
-	return v.VIcon("mdi-close-circle").Color("error")
+	return h.Span("").Children(v.VIcon(icon).Color(color).Class("me-2"), h.Text(word))
 }

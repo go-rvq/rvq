@@ -62,6 +62,8 @@ export const DataRef = Node.create({
     return {
       // the words of its card (sheet, chart, missing) and its bin (remove)
       words: {},
+      // cards: its card where it is only read too (a comparison), not its drawing
+      cards: false,
     }
   },
 
@@ -127,7 +129,7 @@ export const DataRef = Node.create({
         // in the DOM first: its context is its editor's
         queueMicrotask(async () => {
           const ctx = dataContext(dom) || dataContext(editor.view.dom)
-          if (editor.isEditable) {
+          if (editor.isEditable || this.options.cards) {
             const items = await dataItems(ctx, [r], meta).catch(() => ({}))
             drawDataCard(block, r, items[r.kind + ':' + r.ref] || null, words)
           } else {

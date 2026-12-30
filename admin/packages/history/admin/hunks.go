@@ -66,6 +66,12 @@ func htmlBlocks(s string) []string {
 // token ↦ one rune) so diffmatchpatch's character diff operates on whole tokens;
 // the result carries the token text.
 func diffTokens(d *diffmatchpatch.DiffMatchPatch, curToks, tgtToks []string) []diffmatchpatch.Diff {
+	return tokenDiffs(d, curToks, tgtToks, d.DiffCleanupSemantic)
+}
+
+// tokenDiffs is diffTokens with what cleans the difference up (nil: nothing,
+// each run of tokens the same kept apart, however short).
+func tokenDiffs(d *diffmatchpatch.DiffMatchPatch, curToks, tgtToks []string, clean func([]diffmatchpatch.Diff) []diffmatchpatch.Diff) []diffmatchpatch.Diff {
 	arr := []string{}
 	index := map[string]rune{}
 	encode := func(toks []string) []rune {
@@ -82,7 +88,10 @@ func diffTokens(d *diffmatchpatch.DiffMatchPatch, curToks, tgtToks []string) []d
 		return rs
 	}
 	r1, r2 := encode(curToks), encode(tgtToks)
-	diffs := d.DiffCleanupSemantic(d.DiffMainRunes(r1, r2, false))
+	diffs := d.DiffMainRunes(r1, r2, false)
+	if clean != nil {
+		diffs = clean(diffs)
+	}
 	out := make([]diffmatchpatch.Diff, len(diffs))
 	for i, df := range diffs {
 		var b strings.Builder

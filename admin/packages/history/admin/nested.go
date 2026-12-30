@@ -80,6 +80,7 @@ func (mh *ModelHistory) installChild() {
 	})
 
 	child.RegisterEventFunc(mh.compareEventName(), mh.compareEvent)
+	child.RegisterEventFunc(mh.revertViewEventName(), mh.revertViewEvent)
 
 	mh.mb.AddChild(child)
 	mh.configChildListing(child)
@@ -468,6 +469,28 @@ func (mh *ModelHistory) currentRecord(recordKey string) (any, error) {
 		return nil, err
 	}
 	return obj, nil
+}
+
+// loadedRecord is the live record recordKey loaded whole — as its form loads
+// it, its associations too (what its snapshot holds) —: what a revert compares
+// and saves.
+func (mh *ModelHistory) loadedRecord(recordKey string, ctx *web.EventContext) (any, error) {
+	obj, err := mh.currentRecord(recordKey)
+	if err != nil {
+		return nil, err
+	}
+	fetch := mh.fetcher
+	if fetch == nil {
+		fetch = mh.mb.Editing().Fetcher
+	}
+	if fetch == nil {
+		return obj, nil
+	}
+	fresh := mh.mb.NewModel()
+	if err = fetch(fresh, mh.mb.MustRecordID(obj), ctx); err != nil {
+		return nil, err
+	}
+	return fresh, nil
 }
 
 // applied loads the parent record and overlays the revision's versioned-field

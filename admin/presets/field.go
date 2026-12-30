@@ -49,7 +49,9 @@ func (p FieldPath) Fqn() string {
 type FieldContext struct {
 	ToComponentOptions *ToComponentOptions
 	// probing: made only to know whether it is shown (ShownFields)
-	probing      bool
+	probing bool
+	// omitErrors: ToComponentOptions.OmitErrors
+	omitErrors   bool
 	Parent       *FieldContext
 	Mode         FieldModeStack
 	Field        *FieldBuilder
@@ -64,6 +66,10 @@ type FieldContext struct {
 	// (SetHiddenLabel), or set by a FieldContextFunc (a field that is its
 	// tab: FieldTab)
 	HiddenLabel bool
+	// HiddenHint: the field drawn with no hint (Hint, GetOrLoadHint empty) —
+	// of its options (CtxFieldOptions.HiddenHint), or set by a setup or a
+	// FieldContextFunc
+	HiddenHint  bool
 	HintLoader  func() string
 	Hint        string
 	Errors      []string
@@ -149,7 +155,9 @@ func (fc *FieldContext) Value() (r interface{}) {
 }
 
 func (fc *FieldContext) LoadHint() *FieldContext {
-	if fc.HintLoader != nil {
+	if fc.HiddenHint {
+		fc.Hint = ""
+	} else if fc.HintLoader != nil {
 		fc.Hint = fc.HintLoader()
 	}
 	return fc
@@ -217,6 +225,10 @@ type FieldBuilder struct {
 	mode        FieldMode
 	structField *reflect_utils.IndexableStructField
 	compFunc    FieldComponentFunc
+	// compare: CompareComponentFunc
+	compare FieldCompareFunc
+	// parts: Parts
+	parts func(ctx context.Context) []FieldPart
 	// fill: the field takes the room of a form that fills its area (Fill)
 	fill bool
 	// compWraps are the wraps given while the field had no component
@@ -583,6 +595,10 @@ func (b *FieldBuilder) ToComponent(ctx *FieldContext) (comp h.HTMLComponent) {
 				// says where it happened — but of a probe (ShownFields)
 				if !ctx.probing {
 					log.Printf("presets: field %q: %v\n%s", b.name, r, debug.Stack())
+				}
+				if ctx.omitErrors {
+					comp = nil
+					return
 				}
 				comp = FieldComponentWrapper(func(field *FieldContext, ctx *web.EventContext) h.HTMLComponent {
 					return v.VAlert().

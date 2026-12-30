@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"reflect"
 	"strconv"
 	"strings"
 
@@ -10,8 +9,8 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/perm"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
-	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
 // revertActionName is the ParamAction of the confirmation action registered on
@@ -38,9 +37,9 @@ func (mh *ModelHistory) installRevertConfirm(child *presets.ModelBuilder) {
 }
 
 // revertButtonClick builds the @click that opens the revert confirmation with
-// the given scope. hash is the target revision; field/fields/hunks scope it (all
-// empty = whole record). hunksExpr, when set, is a JS expression (locals.hunks).
-func (mh *ModelHistory) revertButtonClick(recordKey, targetHash, field, fields, hunksExpr string) string {
+// the given scope. hash is the target revision; field (a
+// name, or a web.Var)/fields/hunks scope it (all empty = whole record). hunksExpr, when set, is a JS expression (locals.hunks).
+func (mh *ModelHistory) revertButtonClick(recordKey, targetHash string, field any, fields, hunksExpr string) string {
 	b := web.Plaid().
 		EventFunc(actions.Action).
 		Query(presets.ParamAction, revertActionName).
@@ -75,18 +74,19 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 	if err != nil {
 		return
 	}
-	id, err := mh.mb.ParseRecordID(recordKey)
+	obj, err := mh.loadedRecord(recordKey, ctx)
 	if err != nil {
 		return
 	}
-	obj := mh.mb.NewModel()
-	id.SetTo(obj)
-	if err = mh.db.First(obj).Error; err != nil {
-		return
+
+	if !mh.mb.Editing().CanEditObj(obj, ctx) {
+		return perm.PermissionDenied
 	}
 
-	field := ctx.R.FormValue("field")
+	field, edits := ctx.R.FormValue("field"), editedParam(ctx)
 	switch {
+	case len(edits) > 0 || len(pendingParam(ctx)) > 0:
+		err = mh.revertEdited(obj, edits, ctx)
 	case field != "" && ctx.R.FormValue("hunks") != "":
 		var target string
 		if rev, rerr := mh.Revision(recordKey, hash); rerr == nil {
@@ -94,16 +94,7 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 				target = mh.snapshotText(m, field)
 			}
 		}
-		selected := map[int]bool{}
-		_ = ctx.R.ParseForm()
-		for _, s := range ctx.R.Form["hunks"] {
-			for _, part := range strings.Split(s, ",") {
-				if nnum, e := strconv.Atoi(strings.TrimSpace(part)); e == nil {
-					selected[nnum] = true
-				}
-			}
-		}
-		value := applyHunks(mh.currentText(obj, field), target, selected, mh.IsHTML(field))
+		value := applyHunks(mh.currentText(obj, field), target, hunksParam(ctx), mh.IsHTML(field))
 		err = mh.applyFieldText(obj, field, value, ctx)
 	case field != "":
 		err = mh.RevertField(obj, hash, field, ctx)
@@ -133,23 +124,18 @@ func splitCSV(s string) []string {
 	return out
 }
 
-// revertChange is a field a revert changes: its value now and after it, as
-// the texts compared, and their language.
-type revertChange struct {
-	field, language, current, reverted string
-}
-
-// revertChanges computes, per affected field, the current value and the value
-// after the revert. Only fields that actually change appear.
-func (mh *ModelHistory) revertChanges(ctx *web.EventContext) (recordKey string, byField []revertChange, err error) {
-	if recordKey, err = mh.requestRecordKey(ctx); err != nil {
+// revertCompare compares the record as it is with it as the revert of the
+// request leaves it: the fields that change, and only those it may restore.
+func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, entries []*fieldEntry, err error) {
+	recordKey, err := mh.requestRecordKey(ctx)
+	if err != nil {
 		return
 	}
 	hash, err := decodeHash(ctx.R.FormValue("hash"))
 	if err != nil {
 		return
 	}
-	cur, err := mh.currentRecord(recordKey)
+	cur, err := mh.loadedRecord(recordKey, ctx)
 	if err != nil {
 		return
 	}
@@ -161,121 +147,107 @@ func (mh *ModelHistory) revertChanges(ctx *web.EventContext) (recordKey string, 
 	if err != nil {
 		return
 	}
+	target, err := mh.applied(rev)
+	if err != nil {
+		return
+	}
 	targetMap, err := fieldMap(rev)
 	if err != nil {
 		return
 	}
+	msgr := getMessages(ctx.Context())
+	c = &fieldsCompare{
+		mh: mh, recordKey: recordKey, ctx: ctx, msgr: msgr,
+		left:  compareSide{label: msgr.Current, obj: cur, snap: curMap},
+		right: compareSide{label: msgr.AfterRevert, obj: target, snap: targetMap},
+	}
 
 	field := ctx.R.FormValue("field")
-	var fields []string
+	_ = ctx.R.ParseForm()
+	if field != "" && ctx.R.FormValue("hunks") != "" {
+		// some of its changes: on its text (its codec's: a YAML)
+		if !mh.Revertible(field) {
+			return
+		}
+		curVal := mh.currentText(cur, field)
+		newVal := applyHunks(curVal, mh.snapshotText(targetMap, field), hunksParam(ctx), mh.IsHTML(field))
+		if curVal != newVal {
+			entries = []*fieldEntry{c.textEntry(field, c.language(field), curVal, newVal)}
+		}
+		return
+	}
+
+	fields := mh.resolved
 	switch {
 	case field != "":
 		fields = []string{field}
 	case ctx.R.FormValue("fields") != "":
 		fields = splitCSV(ctx.R.FormValue("fields"))
-	default:
-		fields = mh.resolved
 	}
 	// What the preview promises is what the revert does: a field it may not
-	// restore is not part of either.
-	fields = mh.revertible(fields)
-
-	_ = ctx.R.ParseForm()
-	hunksSel := map[int]bool{}
-	partial := field != "" && ctx.R.FormValue("hunks") != ""
-	if partial {
-		for _, s := range ctx.R.Form["hunks"] {
-			for _, part := range strings.Split(s, ",") {
-				if nnum, e := strconv.Atoi(strings.TrimSpace(part)); e == nil {
-					hunksSel[nnum] = true
-				}
-			}
+	// restore, or the revision does not have, is not part of either.
+	var restored []string
+	for _, f := range mh.revertible(fields) {
+		if _, ok := navigateRaw(targetMap, f); ok {
+			restored = append(restored, f)
 		}
 	}
-
-	for _, f := range fields {
-		var curVal, newVal string
-		language := mh.revertLanguage(f)
-		if partial && f == field {
-			// Codec-aware: diff/apply happen on the text form (e.g. YAML).
-			curVal = mh.currentText(cur, f)
-			newVal = applyHunks(curVal, mh.snapshotText(targetMap, f), hunksSel, mh.IsHTML(f))
-		} else if _, ok := mh.fieldCodecs[f]; ok {
-			// as its text form too, whole
-			curVal, newVal = mh.snapshotText(curMap, f), mh.snapshotText(targetMap, f)
-		} else {
-			curVal = prismText(curMap, f, language)
-			newVal = prismText(targetMap, f, language)
-		}
-		if curVal == newVal {
-			continue
-		}
-		byField = append(byField, revertChange{field: f, language: language, current: curVal, reverted: newVal})
-	}
+	entries = c.entries(restored)
 	return
 }
 
-// revertLanguage is the language a field's value is compared in: HTML's, the
-// one it was given (FieldLanguage), JSON for a structured value.
-func (mh *ModelHistory) revertLanguage(field string) string {
-	if mh.IsHTML(field) {
-		return "html"
-	}
-	if l := mh.fieldLanguage(field); l != "" {
-		return l
-	}
-	if ft, ok := structFieldType(mh.mb.NewModel(), field); ok {
-		for ft.Kind() == reflect.Ptr {
-			ft = ft.Elem()
-		}
-		switch ft.Kind() {
-		case reflect.Struct, reflect.Slice, reflect.Map, reflect.Array:
-			return "json"
+// hunksParam are the changes of a field chosen in the request ("hunks").
+func hunksParam(ctx *web.EventContext) map[int]bool {
+	out := map[int]bool{}
+	_ = ctx.R.ParseForm()
+	for _, s := range ctx.R.Form["hunks"] {
+		for _, part := range strings.Split(s, ",") {
+			if n, err := strconv.Atoi(strings.TrimSpace(part)); err == nil {
+				out[n] = true
+			}
 		}
 	}
-	return ""
-}
-
-// revertFiles are the changes as the files of a diff browser, each named by
-// its field's label (a nested one in the folder of its parent's).
-func (mh *ModelHistory) revertFiles(changes []revertChange, ctx *web.EventContext) []vx.DiffFile {
-	files := make([]vx.DiffFile, 0, len(changes))
-	named := map[string]bool{}
-	for _, c := range changes {
-		name := strings.ReplaceAll(mh.fieldLabelPath(c.field, ctx), " / ", "/")
-		if name == "" || named[name] {
-			// the browser knows a file by its path: one of its own
-			name = strings.TrimSpace(name + " (" + c.field + ")")
-		}
-		named[name] = true
-		status := "M"
-		switch {
-		case c.current == "":
-			status = "A"
-		case c.reverted == "":
-			status = "D"
-		}
-		files = append(files, vx.NewDiffFile(name, status, c.language, c.current, c.reverted))
-	}
-	return files
+	return out
 }
 
 // revertPreview renders the confirmation body: the fields the revert changes,
-// browsed as the changes of a git (vx-diff-browser) — each one's value now and
-// after the revert side by side, aligned, scrolling together.
+// browsed as the changes of a git — each one's value now and after the revert
+// side by side.
 func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 	msgr := getMessages(ctx.Context())
-	_, changes, err := mh.revertChanges(ctx)
+	c, entries, err := mh.revertCompare(ctx)
 	if err != nil {
 		return v.VAlert(literal(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
 	}
-	if len(changes) == 0 {
+	if len(entries) == 0 {
 		return v.VAlert(h.Text(msgr.NoChanges)).Type("info").Variant(v.VariantTonal)
 	}
-	return h.Div(
+	// an HTML, block by block
+	for _, e := range entries {
+		for i := range e.views {
+			if e.views[i].name == viewDetail && e.editor == nil && mh.IsHTML(e.field) {
+				e.views[i].body, _ = c.revertViews(e.field, "", false)
+			}
+		}
+	}
+	body := h.Div()
+	// refused: its errors, and the texts as they were edited
+	if verr, _ := ctx.Flash.(*web.ValidationErrors); verr != nil {
+		body.AppendChildren(validationAlert(verr))
+		edits := editedParam(ctx)
+		// (what was wrong in one is told above: it is as it was)
+		_ = c.pendingTexts(edits, ctx)
+		if now, err := c.withEdits(edits); err == nil {
+			c = now
+		}
+		edited := map[string]string{}
+		for f, text := range edits {
+			edited[editedPrefix+f] = text
+		}
+		body.Attr(web.VAssign("form", edited)...)
+	}
+	return body.AppendChildren(
 		v.VAlert(h.Text(msgr.RevertConfirmHint)).Type("warning").Variant(v.VariantTonal).Density(v.DensityCompact).Class("mb-3"),
-		vx.VXDiffBrowser(mh.revertFiles(changes, ctx)...).Height("65vh").
-			Attr("files-title", msgr.Changes, "old-label", msgr.Current, "new-label", msgr.AfterRevert,
-				"tree-text", msgr.FieldsTree),
-	).Attr("data-revert-changes", len(changes))
+		c.browser(entries, browserOptions{height: "65vh", edit: true}),
+	)
 }

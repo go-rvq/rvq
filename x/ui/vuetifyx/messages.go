@@ -200,6 +200,23 @@ type Messages struct {
 	DiffRevert                 string `json:"diffRevert" i18n:"hint='Title of the button of a change of a diff.'"`
 	DiffPrev                   string `json:"diffPrev" i18n:"hint='Title of the button of a diff.'"`
 	DiffNext                   string `json:"diffNext" i18n:"hint='Title of the button of a diff.'"`
+	DiffToOld                  string `json:"diffToOld" i18n:"hint='Title of the button that takes a change of a diff into the old side.'"`
+	DiffEmptySide              string `json:"diffEmptySide" i18n:"hint='Said in the middle of a side of a diff with nothing.'"`
+	DiffRestore                string `json:"diffRestore" i18n:"hint='Button that gives an edited side of a diff its first text again.'"`
+	DiffTree                   string `json:"diffTree" i18n:"hint='Box that shows the files of a diff as a tree.'"`
+	DiffConfig                 string `json:"diffConfig" i18n:"hint='Title of the button, and of the dialog, that compares the settings of a card of a text (a table, a chart, a diagram, tabs).'"`
+	DiffConfigProps            string `json:"diffConfigProps" i18n:"hint='Title of the list of the settings of a card that changed.'"`
+	DiffCells                  string `json:"diffCells" i18n:"hint='Folder of the cells of a table that changed.'"`
+	DiffRow                    string `json:"diffRow" i18n:"hint='A row of a table put in or taken out: its number follows.'"`
+	DiffReference              string `json:"diffReference" i18n:"hint='What a card of data, a button, points at.'"`
+	DiffLayout                 string `json:"diffLayout" i18n:"hint='How a table is placed in its text.'"`
+	DiffWidths                 string `json:"diffWidths" i18n:"hint='The widths of the columns of a table.'"`
+	DiffMerged                 string `json:"diffMerged" i18n:"hint='The merged cells of a table.'"`
+	DiffAddress                string `json:"diffAddress" i18n:"hint='The address of a picture, a video.'"`
+	DiffWidth                  string `json:"diffWidth" i18n:"hint='The width of a picture, a video.'"`
+	DiffHeight                 string `json:"diffHeight" i18n:"hint='The height of a picture, a video.'"`
+	DiffVideo                  string `json:"diffVideo" i18n:"hint='What the card of a video is called.'"`
+	DiffEmbed                  string `json:"diffEmbed" i18n:"hint='What the card of a page inside a text (a map, an iframe) is called.'"`
 
 	// the words of the editors of a text (mdkit: js/mdkit), by editor
 	MdkitRichBold               string `json:"mdkitRichBold" i18n:"hint='Editors of a text (mdkit), rich: bold.'"`
@@ -676,6 +693,23 @@ var Messages_en_US = &Messages{
 	DiffRevert:                  "Revert: the old part into the current",
 	DiffPrev:                    "Previous change (Shift+F7)",
 	DiffNext:                    "Next change (F7)",
+	DiffToOld:                   "Into the left side",
+	DiffEmptySide:               "Empty in this version",
+	DiffRestore:                 "Restore",
+	DiffTree:                    "Tree",
+	DiffConfig:                  "Compare the settings",
+	DiffConfigProps:             "Properties",
+	DiffCells:                   "Cells",
+	DiffRow:                     "Row",
+	DiffReference:               "Reference",
+	DiffLayout:                  "Position",
+	DiffWidths:                  "Column widths",
+	DiffMerged:                  "Merged cells",
+	DiffAddress:                 "Address",
+	DiffWidth:                   "Width",
+	DiffHeight:                  "Height",
+	DiffVideo:                   "Video",
+	DiffEmbed:                   "Embedded page",
 	MdkitRichBold:               "Bold",
 	MdkitRichItalic:             "Italic",
 	MdkitRichStrike:             "Strikethrough",
@@ -1150,6 +1184,23 @@ var Messages_pt_BR = &Messages{
 	DiffRevert:                  "Reverter: a parte antiga na atual",
 	DiffPrev:                    "Alteração anterior (Shift+F7)",
 	DiffNext:                    "Próxima alteração (F7)",
+	DiffToOld:                   "Para o lado esquerdo",
+	DiffEmptySide:               "Vazio nesta versão",
+	DiffRestore:                 "Restaurar",
+	DiffTree:                    "Árvore",
+	DiffConfig:                  "Comparar a configuração",
+	DiffConfigProps:             "Propriedades",
+	DiffCells:                   "Células",
+	DiffRow:                     "Linha",
+	DiffReference:               "Referência",
+	DiffLayout:                  "Posição",
+	DiffWidths:                  "Larguras das colunas",
+	DiffMerged:                  "Células mescladas",
+	DiffAddress:                 "Endereço",
+	DiffWidth:                   "Largura",
+	DiffHeight:                  "Altura",
+	DiffVideo:                   "Vídeo",
+	DiffEmbed:                   "Página incorporada",
 	MdkitRichBold:               "Negrito",
 	MdkitRichItalic:             "Itálico",
 	MdkitRichStrike:             "Tachado",

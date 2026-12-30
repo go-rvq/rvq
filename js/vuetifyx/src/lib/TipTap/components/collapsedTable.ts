@@ -28,9 +28,9 @@ export interface CollapsedWords {
 /** collapsed says the table is drawn as a card: collapsed, not shown for
  * this edit, in an editor that draws no table whole (whole: one only read,
  * or annotating only — told by the editor: tiptap's is editable its first
- * tick, when the views are made). */
-export function isCollapsed(node: PMNode, whole: boolean): boolean {
-  return node.attrs.sheetCollapsed != null && !node.attrs.vxShown && !whole
+ * tick, when the views are made); all (a comparison): every table. */
+export function isCollapsed(node: PMNode, whole: boolean, all = false): boolean {
+  return !node.attrs.vxShown && (all || (node.attrs.sheetCollapsed != null && !whole))
 }
 
 /** tableSummary is what a card says of a table: its size, its formulas, its
@@ -52,10 +52,10 @@ export function tableSummary(node: PMNode) {
 
 /** tableView is the View of the tables of an editor: the card of one
  * collapsed, else tiptap's TableView. */
-export function tableView(opts: { whole: boolean, words: () => CollapsedWords, open: (view: EditorView, pos: number) => void }) {
+export function tableView(opts: { whole: boolean, all?: boolean, words: () => CollapsedWords, open: (view: EditorView, pos: number) => void }) {
   return class SheetTableView {
     constructor(node: PMNode, cellMinWidth: number, view: EditorView, attrs?: Record<string, any>) {
-      if (!isCollapsed(node, opts.whole)) return new TableView(node, cellMinWidth, view, attrs) as any
+      if (!isCollapsed(node, opts.whole, opts.all)) return new TableView(node, cellMinWidth, view, attrs) as any
       return new CollapsedCard(node, view, opts) as any
     }
   }
@@ -65,7 +65,7 @@ class CollapsedCard implements NodeView {
   dom: HTMLElement
   private node: PMNode
 
-  constructor(node: PMNode, private view: EditorView, private opts: { whole: boolean, words: () => CollapsedWords, open: (view: EditorView, pos: number) => void }) {
+  constructor(node: PMNode, private view: EditorView, private opts: { whole: boolean, all?: boolean, words: () => CollapsedWords, open: (view: EditorView, pos: number) => void }) {
     this.node = node
     this.dom = document.createElement('div')
     this.dom.className = 'vx-collapsed-table'
@@ -125,14 +125,15 @@ class CollapsedCard implements NodeView {
       })
       return b
     }
-    actions.append(
-      btn('open', w.open, () => {
+    // (in a comparison: the side only read opens nothing)
+    if (!this.opts.all || !this.opts.whole) {
+      actions.append(btn('open', w.open, () => {
         const pos = this.at()
         if (pos != null) this.opts.open(this.view, pos)
-      }),
-      btn('show', w.show, () => this.setAttrs({vxShown: true})),
-      btn('uncollapse', w.uncollapse, () => this.setAttrs({sheetCollapsed: null}))
-    )
+      }))
+    }
+    actions.append(btn('show', w.show, () => this.setAttrs({vxShown: true})))
+    if (!this.opts.all) actions.append(btn('uncollapse', w.uncollapse, () => this.setAttrs({sheetCollapsed: null})))
     this.dom.append(icon, body, actions)
   }
 
@@ -143,7 +144,7 @@ class CollapsedCard implements NodeView {
   }
 
   update(node: PMNode) {
-    if (node.type !== this.node.type || !isCollapsed(node, this.opts.whole)) return false
+    if (node.type !== this.node.type || !isCollapsed(node, this.opts.whole, this.opts.all)) return false
     this.node = node
     this.draw()
     return true

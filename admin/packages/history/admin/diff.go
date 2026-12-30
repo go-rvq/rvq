@@ -205,7 +205,7 @@ func (h *ModelHistory) ChangedFieldsLabel(rev *histmodels.Revision, ctx *web.Eve
 			parts = append(parts, fieldLabelOf(h.mb, f, ctx)) // root: top-level labels only
 			continue
 		}
-		parts = append(parts, formatChangedField(h.mb, f, parentMap[f], m[f], ctx))
+		parts = append(parts, formatChangedField(h.mb, []string{f}, parentMap[f], m[f], ctx))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -213,18 +213,17 @@ func (h *ModelHistory) ChangedFieldsLabel(rev *histmodels.Revision, ctx *web.Eve
 // formatChangedField renders one changed field (label-translated via mb's field
 // translator), descending into a structured value to show only the sub-fields
 // that differ: "Name" for a leaf change, "Name [ sub1, sub2 ]" when it is an
-// object whose sub-keys changed. Sub-fields are translated with the child model
-// builder of the field (mb.GetChildByID(name)) when there is one.
-func formatChangedField(mb *presets.ModelBuilder, name string, oldRaw, newRaw json.RawMessage, ctx *web.EventContext) string {
-	label := fieldLabelOf(mb, name, ctx)
-	child := nestedModelOf(mb, name)
+// object whose sub-keys changed. path is the field's, from mb's (pathLabelsOf).
+func formatChangedField(mb *presets.ModelBuilder, path []string, oldRaw, newRaw json.RawMessage, ctx *web.EventContext) string {
+	labels := pathLabelsOf(mb, path, ctx)
+	label := labels[len(labels)-1]
 	var oldObj, newObj map[string]json.RawMessage
 	if json.Unmarshal(oldRaw, &oldObj) == nil && json.Unmarshal(newRaw, &newObj) == nil {
 		keys := sortedUnionKeys(oldObj, newObj)
 		var subs []string
 		for _, k := range keys {
 			if rawChanged(oldObj[k], newObj[k]) {
-				subs = append(subs, formatChangedField(child, k, oldObj[k], newObj[k], ctx))
+				subs = append(subs, formatChangedField(mb, append(path[:len(path):len(path)], k), oldObj[k], newObj[k], ctx))
 			}
 		}
 		if len(subs) > 0 {
@@ -246,22 +245,99 @@ func fieldLabelOf(mb *presets.ModelBuilder, name string, ctx *web.EventContext) 
 	return name
 }
 
+// pathLabelsOf are the labels of the segments of a path from mb's: each by the
+// model of the one above it, else by the part of the field above it is
+// (FieldBuilder.Parts), else its name. An index ("Tags[0]") stays on its
+// segment.
+func pathLabelsOf(mb *presets.ModelBuilder, path []string, ctx *web.EventContext) []string {
+	out := make([]string, len(path))
+	for i, seg := range path {
+		name, idx := seg, ""
+		if j := strings.IndexByte(seg, '['); j >= 0 {
+			name, idx = seg[:j], seg[j:]
+		}
+		label := fieldLabelOf(modelAt(mb, path[:i]), name, ctx)
+		if label == name {
+			if p := partOf(mb, path[:i+1], ctx); p != nil && p.Label != "" {
+				label = p.Label
+			}
+		}
+		out[i] = label + idx
+	}
+	return out
+}
+
+// modelAt is the model of what is at the path of mb's (its indexes left out);
+// nil, it has none.
+func modelAt(mb *presets.ModelBuilder, path []string) *presets.ModelBuilder {
+	for _, seg := range path {
+		name, _, _ := strings.Cut(seg, "[")
+		mb = nestedModelOf(mb, name)
+	}
+	return mb
+}
+
+// partOf is the part at the path of mb's: of the field it is in that has
+// parts, or that field itself; nil, it is none.
+func partOf(mb *presets.ModelBuilder, path []string, ctx *web.EventContext) *presets.FieldPart {
+	if ctx == nil {
+		return nil
+	}
+	find := func(parts []presets.FieldPart, name string) *presets.FieldPart {
+		for _, p := range parts {
+			if p.Name == name {
+				return &p
+			}
+		}
+		return nil
+	}
+	for _, mh := range revisionsByTable {
+		if mh.mb != mb {
+			continue
+		}
+		for i := range path {
+			if fn := mh.parts[strings.Join(path[:i+1], ".")]; fn != nil {
+				if p := find(fn(ctx.Context()), strings.Join(path[i+1:], ".")); p != nil {
+					return p
+				}
+			}
+		}
+	}
+	for i := range path {
+		at := modelAt(mb, path[:i])
+		if at == nil {
+			return nil
+		}
+		field, _, _ := strings.Cut(path[i], "[")
+		for _, fb := range fieldsBuildersOf(at) {
+			if f := fb.GetField(field); f != nil {
+				if p := find(f.GetParts(ctx.Context()), strings.Join(path[i+1:], ".")); p != nil {
+					return p
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// fieldsBuildersOf are the fields builders a field of mb is looked in.
+func fieldsBuildersOf(mb *presets.ModelBuilder) []*presets.FieldsBuilder {
+	if mb == nil {
+		return nil
+	}
+	out := []*presets.FieldsBuilder{&mb.Editing().FieldsBuilder}
+	if mb.HasDetailing() {
+		out = append(out, &mb.Detailing().FieldsBuilder)
+	}
+	return out
+}
+
 // nestedModelOf returns the model builder that describes a field's sub-fields —
 // the field's Nested (NestedStruct / NestedSlice) Model — so sub-field labels
 // translate with the right model. Looks in the Editing then Detailing fields
 // builders. nil when the field is not nested.
 func nestedModelOf(mb *presets.ModelBuilder, name string) *presets.ModelBuilder {
-	if mb == nil {
-		return nil
-	}
-	fbs := []*presets.FieldsBuilder{&mb.Editing().FieldsBuilder}
-	if mb.HasDetailing() {
-		fbs = append(fbs, &mb.Detailing().FieldsBuilder)
-	}
-	for _, fb := range fbs {
-		if fb == nil {
-			continue
-		}
+	for _, fb := range fieldsBuildersOf(mb) {
 		if f := fb.GetField(name); f != nil {
 			if n := f.GetNested(); n != nil {
 				if cm := n.Model(); cm != nil {
@@ -277,18 +353,7 @@ func nestedModelOf(mb *presets.ModelBuilder, name string) *presets.ModelBuilder 
 // label, descending child model builders for each segment: "PageOptions.Layout"
 // → "Opções da Página / Layout"; "Tags[0].Name" keeps the index on the segment.
 func (h *ModelHistory) fieldLabelPath(path string, ctx *web.EventContext) string {
-	mb := h.mb
-	parts := strings.Split(path, ".")
-	out := make([]string, len(parts))
-	for i, p := range parts {
-		name, idx := p, ""
-		if j := strings.IndexByte(p, '['); j >= 0 {
-			name, idx = p[:j], p[j:]
-		}
-		out[i] = fieldLabelOf(mb, name, ctx) + idx
-		mb = nestedModelOf(mb, name)
-	}
-	return strings.Join(out, " / ")
+	return strings.Join(pathLabelsOf(h.mb, strings.Split(path, "."), ctx), " / ")
 }
 
 // sortedUnionKeys is the sorted union of two maps' keys.

@@ -46,6 +46,8 @@ import { Portal } from '@rvq/portal'
 import Messages from '@/lib/Messages'
 import CodeView from '@/lib/CodeView.vue'
 import VXDiffBrowser from './VXDiffBrowser'
+import EditorCompare from './compare/EditorCompare.vue'
+import FieldEdit from './compare/FieldEdit.vue'
 import 'dockview-vue/dist/styles/dockview.css'
 import CodeMirror from '@/lib/CodeMirror'
 import DiffHunks from '@/lib/DiffHunks.vue'
@@ -116,6 +118,9 @@ const vuetifyx = {
     app.component('vx-code', CodeView)
     // its words the page's vue-i18n's (vx)
     app.component('vx-diff-browser', VXDiffBrowser)
+    // two versions of a text side by side, each in its own editor
+    app.component('vx-editor-compare', EditorCompare)
+    app.component('vx-field-edit', FieldEdit)
     app.component('vx-address-field', AddressField)
     app.component('vx-maps-key-test', MapsKeyTest)
     app.component('vx-codemirror', CodeMirror)

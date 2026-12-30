@@ -1662,6 +1662,9 @@ type ToComponentOptions struct {
 	// probing: the components are made only to know which there are
 	// (ShownFields) — one that fails is not logged
 	probing bool
+	// OmitErrors: a field that fails to be drawn is left out, its error in
+	// the log only — where the field is not the subject (a comparison)
+	OmitErrors bool
 }
 
 func (b *FieldsBuilder) ToComponent(opts *ToComponentOptions, info *ModelInfo, obj interface{}, mode FieldModeStack, ctx *web.EventContext) h.HTMLComponent {
@@ -2261,6 +2264,7 @@ func (b *FieldsBuilder) fieldComponent(opts *ToComponentOptions, info *ModelInfo
 	fctx := f.NewContext(info, ctx, parent, obj)
 	fctx.Mode = mode
 	fctx.probing = opts != nil && opts.probing
+	fctx.omitErrors = opts != nil && opts.OmitErrors
 	fctx.Errors = vErr.GetRemoveFieldErrors(fctx.FormKey)
 	fctx.SubErrors = vErr.GetFieldErrorsUnder(fctx.FormKey)
 
@@ -2296,6 +2300,9 @@ func (b *FieldsBuilder) fieldComponent(opts *ToComponentOptions, info *ModelInfo
 	}
 	if fctx.HiddenLabel {
 		fctx.Label = ""
+	}
+	if fctx.HiddenHint {
+		fctx.Hint = ""
 	}
 
 	if fctx.Disabled || !f.IsEnabled(fctx) {

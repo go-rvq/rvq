@@ -1,6 +1,8 @@
 package presets
 
 import (
+	"reflect"
+
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
@@ -83,4 +85,56 @@ func (n *NestedStructBuilder) Walk(fctx *FieldContext, opts *FieldWalkHandleOpti
 		obj = n.Model().NewModel()
 	}
 	return n.fb.walk(fieldInfo, obj, fctx.Mode, fctx.Path, fctx.FormKey, fctx.EventContext, opts)
+}
+
+// PathComponent is the component of one field of obj, by its path: a field, or
+// one inside its nested structs ("Options", "Layout") as the struct draws it —
+// without the frames of the structs, asking the permissions of the record's
+// field at that path —, with nothing the builder draws before its fields. nil
+// when there is no such field (or it is a hidden one), the struct it is in has
+// no value, or it may not be read. setup changes how it, not what is inside it,
+// is drawn (HiddenLabel, HiddenHint: named by the page already).
+func (b *FieldsBuilder) PathComponent(opts *ToComponentOptions, info *ModelInfo, obj any, path []string, mode FieldModeStack, ctx *web.EventContext, setup ...FieldContextSetup) h.HTMLComponent {
+	if len(path) == 0 {
+		return nil
+	}
+	var parent *FieldContext
+	fb := b
+	for _, name := range path[:len(path)-1] {
+		field := fb.GetField(name)
+		if field == nil {
+			return nil
+		}
+		nested, ok := field.GetNested().(*NestedStructBuilder)
+		if !ok {
+			return nil
+		}
+		fctx := field.NewContext(info, ctx, parent, obj)
+		fctx.Mode = mode
+		fctx.ToComponentOptions = opts
+		if !opts.SkipsPermVerify() && !fb.CanReadField(ctx.R, info.Root(), fctx.Root().Obj, fctx.Path.NoIndex().Fqn()) {
+			return nil
+		}
+		value := fctx.Value()
+		if rv := reflect.ValueOf(value); !rv.IsValid() || rv.Kind() == reflect.Pointer && rv.IsNil() {
+			return nil
+		}
+		info = nested.mb.Info().ChildOf(info, obj)
+		fb, obj, parent = nested.fb, value, fctx
+	}
+	name := path[len(path)-1]
+	if fb == nil || !fb.HasField(name) {
+		return nil
+	}
+	for _, hidden := range fb.hiddenFields {
+		if hidden == name {
+			return nil
+		}
+	}
+	// it alone: not what the builder draws before its fields (a notice of the
+	// record), nor the hidden ones
+	one := fb.Only(name)
+	one.beginComponentFuncs, one.hiddenFields = nil, nil
+	one.FieldToComponentSetup = append(append(FieldContextSetups{}, one.FieldToComponentSetup...), setup...)
+	return one.toComponentWithModifiedIndexes(opts, info, obj, mode, parent, ctx)
 }

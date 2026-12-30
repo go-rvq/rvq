@@ -211,8 +211,35 @@ func (b *Builder) DetailComponentFunc(field *presets.FieldContext, ctx *web.Even
 }
 
 func (b *Builder) AutoComponentFunc(field *presets.FieldContext, ctx *web.EventContext) (r h.HTMLComponent) {
+	ro := field.ReadOnly || !field.Mode.IsWrite()
+	comp := b.configured(field, ctx, ro)
+
+	if b.wrapComp != nil {
+		defer func() {
+			r = b.wrapComp(field, r)
+		}()
+	}
+
+	if ro {
+		return comp.Attr("model-value", field.StringValue())
+	}
+
+	return vue.FormField(comp).
+		Value(field.FormKey, field.Value()).
+		Bind()
+}
+
+// CompareComponent is two versions of the text of the field, each in its
+// editor (presets.FieldCompareFunc).
+func (b *Builder) CompareComponent(field *presets.FieldContext, in *presets.FieldCompare, ctx *web.EventContext) h.HTMLComponent {
+	return in.Component(func(value ...any) h.HTMLComponent {
+		return b.configured(field, ctx, false).Attr(value...)
+	})
+}
+
+// configured is the editor of the field, with no value; ro, only read.
+func (b *Builder) configured(field *presets.FieldContext, ctx *web.EventContext, ro bool) *vx.VXTipTapEditorBuilder {
 	var (
-		ro   = field.ReadOnly || !field.Mode.IsWrite()
 		comp = b.editor().
 			// the context of the data of its text (its Sheets and charts:
 			// the record's), read by its cards and drawings
@@ -255,20 +282,7 @@ func (b *Builder) AutoComponentFunc(field *presets.FieldContext, ctx *web.EventC
 	if b.wrapEditor != nil {
 		b.wrapEditor(field, comp)
 	}
-
-	if b.wrapComp != nil {
-		defer func() {
-			r = b.wrapComp(field, r)
-		}()
-	}
-
-	if ro {
-		return comp.Attr("model-value", field.StringValue())
-	}
-
-	return vue.FormField(comp).
-		Value(field.FormKey, field.Value()).
-		Bind()
+	return comp
 }
 
 func (b *Builder) ComponentFunc(mode presets.FieldMode) presets.FieldComponentFunc {
@@ -289,7 +303,7 @@ func (b *Builder) ComponentFunc(mode presets.FieldMode) presets.FieldComponentFu
 
 func (b *Builder) SetFieldsComponentFunc(fb *presets.FieldsBuilder, mode presets.FieldMode) {
 	for _, name := range b.fieldNames {
-		fb.Field(name).ComponentFunc(b.ComponentFunc(mode))
+		fb.Field(name).ComponentFunc(b.ComponentFunc(mode)).CompareComponentFunc(b.CompareComponent)
 	}
 }
 

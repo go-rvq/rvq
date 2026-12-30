@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -9,6 +10,8 @@ import (
 	"github.com/go-rvq/rvq/web"
 	"github.com/sergi/go-diff/diffmatchpatch"
 	"github.com/sunfmin/reflectutils"
+	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
 
 // Revert applies a past revision to a loaded record and saves it, recording a
@@ -48,7 +51,8 @@ func (h *ModelHistory) RevertFields(obj any, hash []byte, fields []string, ctx *
 		return err
 	}
 	for _, f := range fields {
-		raw, ok := m[f]
+		// (a field inside another too: "PageOptions.Layout")
+		raw, ok := navigateRaw(m, f)
 		if !ok {
 			continue
 		}
@@ -56,7 +60,54 @@ func (h *ModelHistory) RevertFields(obj any, hash []byte, fields []string, ctx *
 			return fmt.Errorf("history: revert field %q: %w", f, err)
 		}
 	}
+	if err := h.syncReferences(obj, fields); err != nil {
+		return err
+	}
 	return h.saveAndCapture(obj, ctx)
+}
+
+// syncReferences makes the two sides of each reference (belongs to) of obj say
+// the same after the fields given were restored: the record chosen, loaded with
+// obj, and the column of its key — saving, gorm writes the column by the record
+// it finds there. A column of the key of obj itself (a locale the two share) is
+// left as it is.
+func (h *ModelHistory) syncReferences(obj any, fields []string) error {
+	stmt := &gorm.Statement{DB: h.db}
+	if err := stmt.Parse(obj); err != nil {
+		return nil // not a model of gorm
+	}
+	restored := map[string]bool{}
+	for _, f := range fields {
+		restored[f] = true
+	}
+	ctx := context.Background()
+	owner := reflect.ValueOf(obj).Elem()
+	for name, rel := range stmt.Schema.Relationships.Relations {
+		if rel.Type != schema.BelongsTo {
+			continue
+		}
+		for _, ref := range rel.References {
+			key := ref.ForeignKey
+			if ref.PrimaryKey == nil || key == nil || key.PrimaryKey {
+				continue
+			}
+			switch {
+			case restored[name] && !restored[key.Name]:
+				var value any
+				if chosen, zero := rel.Field.ValueOf(ctx, owner); !zero {
+					rv := reflect.Indirect(reflect.ValueOf(chosen))
+					value, _ = ref.PrimaryKey.ValueOf(ctx, rv)
+				}
+				if err := key.Set(ctx, owner, value); err != nil {
+					return fmt.Errorf("history: the reference %q: %w", name, err)
+				}
+			case restored[key.Name] && !restored[name]:
+				at := rel.Field.ReflectValueOf(ctx, owner)
+				at.Set(reflect.Zero(at.Type()))
+			}
+		}
+	}
+	return nil
 }
 
 // RevertField restores one field's whole content to revision `hash`. Available
@@ -183,6 +234,39 @@ func structFieldType(obj any, field string) (reflect.Type, bool) {
 		t = sf.Type
 	}
 	return t, true
+}
+
+// snapType is the type of the value at a path of a snapshot, its keys those of
+// its JSON ("Running.head"): a field of a struct by its name or by its tag, a
+// key of a map.
+func snapType(obj any, path string) (reflect.Type, bool) {
+	t := reflect.TypeOf(obj)
+	for _, name := range strings.Split(path, ".") {
+		for t != nil && t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		if t == nil {
+			return nil, false
+		}
+		if t.Kind() == reflect.Map {
+			t = t.Elem()
+			continue
+		}
+		if t.Kind() != reflect.Struct {
+			return nil, false
+		}
+		sf, ok := t.FieldByName(name)
+		for i := 0; !ok && i < t.NumField(); i++ {
+			if tag, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); tag == name {
+				sf, ok = t.Field(i), true
+			}
+		}
+		if !ok {
+			return nil, false
+		}
+		t = sf.Type
+	}
+	return t, t.Kind() != reflect.Interface
 }
 
 // snapshotText is a field's revision value as editable text: the codec's text

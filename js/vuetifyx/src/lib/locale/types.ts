@@ -354,6 +354,26 @@ export interface VxMessages {
   diffPrev: string
   /** Title of the button of a diff. */
   diffNext: string
+  /** Title of the button that takes a change of a diff into the old side. */
+  diffToOld: string
+  /** Button that gives an edited side of a diff its first text again. */
+  diffRestore: string
+  diffEmptySide: string
+  /** Box that shows the files of a diff as a tree. */
+  diffTree: string
+  diffConfig: string
+  diffConfigProps: string
+  diffCells: string
+  diffRow: string
+  diffReference: string
+  diffLayout: string
+  diffWidths: string
+  diffMerged: string
+  diffAddress: string
+  diffWidth: string
+  diffHeight: string
+  diffVideo: string
+  diffEmbed: string
   /** Editors of a text (mdkit), rich: bold. */
   mdkitRichBold: string
   /** Editors of a text (mdkit), rich: italic. */

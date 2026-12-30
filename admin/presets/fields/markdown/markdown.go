@@ -225,6 +225,27 @@ func (b *Builder) Editor(field *presets.FieldContext, ctx *web.EventContext) h.H
 
 // EditorWith is Editor, its component changed by f (nil: none) — Fill, …
 func (b *Builder) EditorWith(field *presets.FieldContext, ctx *web.EventContext, f func(*vx.VXMarkdownEditorBuilder)) h.HTMLComponent {
+	comp := b.configured(field, ctx)
+	if f != nil {
+		f(comp)
+	}
+	var r h.HTMLComponent = vue.FormField(comp).Value(field.FormKey, field.Value()).Bind()
+	if b.wrapComp != nil {
+		r = b.wrapComp(field, r)
+	}
+	return r
+}
+
+// CompareComponent is two versions of the text of the field, each in its
+// editor (presets.FieldCompareFunc).
+func (b *Builder) CompareComponent(field *presets.FieldContext, in *presets.FieldCompare, ctx *web.EventContext) h.HTMLComponent {
+	return in.Component(func(value ...any) h.HTMLComponent {
+		return b.configured(field, ctx).Attr(value...)
+	})
+}
+
+// configured is the editor of the field, with no value.
+func (b *Builder) configured(field *presets.FieldContext, ctx *web.EventContext) *vx.VXMarkdownEditorBuilder {
 	field.LoadHint()
 	var (
 		url  = h.JSONString(b.mb.Info().ListingHrefCtx(ctx))
@@ -264,14 +285,7 @@ func (b *Builder) EditorWith(field *presets.FieldContext, ctx *web.EventContext,
 	if b.wrapEditor != nil {
 		b.wrapEditor(field, comp)
 	}
-	if f != nil {
-		f(comp)
-	}
-	var r h.HTMLComponent = vue.FormField(comp).Value(field.FormKey, field.Value()).Bind()
-	if b.wrapComp != nil {
-		r = b.wrapComp(field, r)
-	}
-	return r
+	return comp
 }
 
 // Detail is the text of the field rendered (HTML).
@@ -326,7 +340,7 @@ func (b *Builder) ComponentFunc(mode presets.FieldMode) presets.FieldComponentFu
 
 func (b *Builder) setFields(fb *presets.FieldsBuilder, mode presets.FieldMode) {
 	for _, name := range b.fieldNames {
-		fb.Field(name).ComponentFunc(b.ComponentFunc(mode))
+		fb.Field(name).ComponentFunc(b.ComponentFunc(mode)).CompareComponentFunc(b.CompareComponent)
 	}
 }
 

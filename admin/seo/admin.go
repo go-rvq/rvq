@@ -216,7 +216,7 @@ func (b *Builder) configEditing(seoModel *presets.ModelBuilder) {
 		}).
 		SetterFunc(VariablesSetterFunc)
 
-	editing.Field("Setting").ComponentFunc(
+	editing.Field("Setting").Parts(SettingParts).ComponentFunc(
 		func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 			seoSetting := field.Obj.(*RvqSEOSetting)
 			return b.vseo("Setting", b.GetSEO(seoSetting.Name), &seoSetting.Setting, ctx)

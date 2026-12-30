@@ -11,3 +11,23 @@ Antes de salvar, as alterações aparecem como as de um git: à esquerda, os
 campos que mudam; à direita, o campo escolhido, com o valor atual e o valor
 depois de reverter lado a lado, alinhados e rolando juntos. As setas vão para
 a próxima alteração e para a anterior. Nada muda até você confirmar.
+
+O lado direito é uma proposta, e **o que ele mostrar é o que será salvo**:
+
+- corrija nele o que a revisão tinha: cada campo se edita como no formulário do
+  registro — uma escolha, um interruptor, o seletor de ícones —, ou como texto
+  (**<>**);
+- em cada alteração, **»** mantém o que o registro tem agora, e **«** aceita o
+  que a revisão tinha — a alteração fica resolvida e deixa de ser marcada;
+- **Desfazer** e **Refazer** percorrem as duas coisas, e **Voltar ao da
+  revisão** devolve ao campo o texto da revisão;
+- um texto rico ou em Markdown é comparado no próprio editor (o olho), com a
+  barra e as ferramentas dele: os parágrafos que mudaram ficam marcados e lado a
+  lado, cada um com os mesmos **«** e **»**; **<>** mostra o texto.
+- a configuração de uma tabela, de um diagrama, de abas… (**Comparar a
+  configuração**) também se edita, propriedade a propriedade; **Aplicar** a leva
+  para o lado direito.
+
+Um campo que não se escreve como texto (um arquivo, um registro escolhido) é
+restaurado inteiro. O que foi digitado é validado como no formulário do
+registro: se algo for recusado, os erros aparecem e nada é salvo.

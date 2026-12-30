@@ -30,6 +30,10 @@ export default defineComponent({
         revertText: w.diffRevert,
         prevText: w.diffPrev,
         nextText: w.diffNext,
+        treeText: w.diffTree,
+        toOldText: w.diffToOld,
+        restoreText: w.diffRestore,
+        emptySideText: w.diffEmptySide,
       }
       // the attributes camelized: a label given wins over its word
       const given: Record<string, unknown> = {}

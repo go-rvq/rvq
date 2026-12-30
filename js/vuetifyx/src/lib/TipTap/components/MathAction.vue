@@ -7,7 +7,7 @@ import type {Editor} from '@tiptap/vue-3'
 import {mdiSigma} from '@mdi/js'
 import {ActionButton} from 'vuetify-pro-tiptap'
 import {onBeforeUnmount, onMounted, ref} from 'vue'
-import {BlockDialog, BlockPanel, loadVendor} from '@rvq/mdkit'
+import {BlockDialog, BlockPanel} from '@rvq/mdkit'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
 import {useToolWindow} from './toolWindow'
@@ -41,8 +41,6 @@ function open(latex = '', pos: number | null = null, block = false) {
 }
 
 onMounted(() => {
-  // KaTeX's styles (its fonts): the page's copy (mdkit-vendor)
-  loadVendor('katex-css', '').catch(() => {})
   const storage = (props.editor.storage as any).mdkitMath
   if (storage) storage.open = open
 })

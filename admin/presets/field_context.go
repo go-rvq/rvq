@@ -13,6 +13,7 @@ type CtxFieldOptions struct {
 	Hint        string
 	Hidden      bool
 	HiddenLabel bool
+	HiddenHint  bool
 	ReadOnly    bool
 }
 
@@ -128,6 +129,7 @@ func (b *FieldContextBuilder) Build() (fctx *FieldContext) {
 		Name:               b.field.name,
 		Label:              label,
 		HiddenLabel:        options.HiddenLabel || b.field.hiddenLabel,
+		HiddenHint:         options.HiddenHint,
 		HintLoader: func() string {
 			if options.Hint != "" {
 				return options.Hint

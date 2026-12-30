@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 
 	htmldiff "github.com/documize/html-diff"
@@ -81,11 +80,9 @@ func (mh *ModelHistory) compareEvent(ctx *web.EventContext) (r web.EventResponse
 }
 
 // compareInner shows the differences between revision aHash (OLD) and bHash
-// (NEW), one collapsible panel per CHANGED field (unchanged fields are omitted).
-// Each panel shows OLD (removals highlighted red) beside NEW (additions
-// highlighted green): text/HTML fields through the model's DetailingBuilder with
-// documize/html-diff, structured fields (struct, foreign key, slice) as a
-// readable JSON summary. A top "invert" button swaps OLD and NEW.
+// (NEW): the fields that changed, browsed as the files of a git
+// (fieldsCompare) — a structured field a folder of what changed inside it —,
+// each one's two values side by side. A top "invert" button swaps OLD and NEW.
 func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.Hash, ctx *web.EventContext) (h.HTMLComponent, error) {
 	revA, err := mh.Revision(recordKey, aHash)
 	if err != nil {
@@ -139,12 +136,6 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 			Query("b", aHash.String()).
 			Go())
 
-	// Merged toggles each field between OLD | NEW and a single merged diff.
-	mergedBtn := v.VBtn("").Icon("mdi-vector-difference").
-		Variant(v.VariantTonal).Size(v.SizeSmall).Class("me-2").
-		Attr("title", msgr.Merged).
-		Attr("@click", "locals.showMerged = !locals.showMerged")
-
 	// Revert the whole record to the OLD revision (revA) — a new revision is
 	// recorded (git-revert). The event reloads the parent detail afterwards.
 	revertAllBtn := v.VBtn("").Icon("mdi-history").
@@ -158,127 +149,71 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 			h.Span(" → ").Class("mx-2 text-medium-emphasis"),
 			revInfoHeader(ctx, revB, msgr),
 		).Class("d-flex align-center flex-wrap"),
-		h.Div(revertAllBtn, mergedBtn, invertBtn).Class("ms-auto d-flex align-center"),
+		h.Div(revertAllBtn, invertBtn).Class("ms-auto d-flex align-center"),
 	).Class("d-flex align-center justify-space-between mb-3")
 
-	var panels h.HTMLComponents
-	var open []string
-	for _, f := range fields {
-		if sameFieldValue(am, bm, f) {
-			continue // unchanged — omit (fieldValue follows nested paths)
-		}
-		panels = append(panels, mh.fieldPanel(f, oldObj, newObj, am, bm, recordKey, aHash, withCurrent, ctx, msgr))
-		open = append(open, strconv.Itoa(len(panels)-1))
+	older := compareSide{label: msgr.Old, obj: oldObj, snap: am}
+	newer := compareSide{label: msgr.New, obj: newObj, snap: bm}
+	c := &fieldsCompare{mh: mh, recordKey: recordKey, left: older, right: newer, ctx: ctx, msgr: msgr}
+	if withCurrent {
+		// NEW is the current; OLD is the selected revision: what a revert to it
+		// makes of the record
+		c.left, c.right = newer, older
+		c.left.label, c.right.label = msgr.Current, msgr.Revision
 	}
-
-	if len(panels) == 0 {
+	entries := c.entries(fields)
+	if len(entries) == 0 {
 		return h.Div(head, v.VAlert(h.Text(msgr.NoChanges)).
 			Type("info").Variant(v.VariantTonal).Density(v.DensityComfortable)), nil
 	}
+	if withCurrent {
+		mh.partialViews(c, entries, aHash)
+	}
 
-	// The scope holds showMerged (the merged-view toggle); open every changed
-	// field by default, each collapsible.
-	return web.Scope(
-		h.Div(
-			head,
-			v.VExpansionPanels(panels...).
-				Attr("multiple", true).
-				Attr(":model-value", "["+strings.Join(open, ",")+"]"),
-		),
-	).LocalsInit("{ showMerged: false }"), nil
+	revertBtn := v.VBtn("").Icon("mdi-history").
+		Variant(v.VariantText).Size(v.SizeXSmall).Color("warning").
+		Attr("title", msgr.RevertField).Attr("data-history-revert-field", true).
+		Attr("@click.stop", mh.revertButtonClick(recordKey, aHash.String(),
+			web.Var("locals.fields[file.path].field"), "", ""))
+	return h.Div(head, c.browser(entries, browserOptions{height: "70vh", revert: revertBtn, revertible: mh.revertibleAlone})), nil
 }
 
-// fieldPanel is one collapsible field diff: OLD and NEW side by side, plus — for
-// a text/HTML field — a merged view below with removals highlighted red (struck)
-// and additions green (documize/html-diff returns one merged result, not one per
-// version). A structured field shows its before/after JSON.
-// revertFieldButton is the whole-field "revert to this (OLD) revision" button.
-// In the panel title it needs @click.stop (so it doesn't toggle the panel) and
-// ms-auto; in a content top bar it uses a plain @click.
-func revertFieldButton(mh *ModelHistory, f, recordKey string, aHash histmodels.Hash, msgr *Messages, inTitle bool) h.HTMLComponent {
-	// A field the revert may not restore is still compared — it is part of the
-	// history — but there is nothing to offer here.
+// revertibleAlone says the field f — one inside another too — can be restored
+// by itself: it may be, and it is a field of the record's type (a key of a map
+// is restored with the map).
+func (mh *ModelHistory) revertibleAlone(f string) bool {
 	if !mh.Revertible(f) {
-		return nil
+		return false
 	}
-
-	btn := v.VBtn("").Icon("mdi-history").
-		Variant(v.VariantText).Size(v.SizeSmall).Color("warning").
-		Attr("title", msgr.Revert)
-	click := mh.revertButtonClick(recordKey, aHash.String(), f, "", "")
-	if inTitle {
-		btn.Class("ms-auto me-2").Attr("@click.stop", click)
-	} else {
-		btn.Attr("@click", click)
+	if !strings.ContainsAny(f, ".[") {
+		return true
 	}
-	return btn
+	_, ok := structFieldType(mh.mb.NewModel(), f)
+	return ok
 }
 
-func (mh *ModelHistory) fieldPanel(f string, oldObj, newObj any, am, bm map[string]json.RawMessage, recordKey string, aHash histmodels.Hash, withCurrent bool, ctx *web.EventContext, msgr *Messages) h.HTMLComponent {
-	side := func(label string, body h.HTMLComponent, cls string) *h.HTMLTagBuilder {
-		return h.Div(
-			h.Div(h.Strong(label)).Class("text-caption text-medium-emphasis mb-1"),
-			body,
-		).Class("flex-1-1-0 " + cls)
+// partialViews gives each field whose changes can be chosen one by one the
+// panel to revert some of them, on the record as it is.
+func (mh *ModelHistory) partialViews(c *fieldsCompare, entries []*fieldEntry, target histmodels.Hash) {
+	cur, err := mh.loadedRecord(c.recordKey, c.ctx)
+	if err != nil {
+		return
 	}
-
-	var (
-		children   h.HTMLComponents
-		titleExtra = revertFieldButton(mh, f, recordKey, aHash, msgr, true)
-	)
-
-	// A partial-capable field compared against the current revision shows only the
-	// clickable partial-revert diff (Current | Revision), whose whole-field Revert
-	// button leads its top bar — so there is a single side-by-side, not a second.
-	if withCurrent && mh.AcceptsPartial(f) {
-		if cur, cerr := mh.currentRecord(recordKey); cerr == nil {
-			leading := revertFieldButton(mh, f, recordKey, aHash, msgr, false)
-			curVal, tgtVal := mh.currentText(cur, f), mh.snapshotText(am, f)
-			if mh.IsHTML(f) {
-				// HTML: block-level hunks (vx-diff-hunks), so a hunk is a whole
-				// <p>…</p>, not a shard.
-				children = append(children, mh.hunkSelectPanel(
-					recordKey, f, curVal, tgtVal, aHash.String(), leading, ctx))
-			} else {
-				// Text (and codec-backed fields like a JSON map edited as YAML):
-				// the Prism code panel — syntax highlighting with the changed spans
-				// clickable to select their hunk for partial revert.
-				children = append(children, mh.prismCodeHunkPanel(
-					recordKey, f, mh.fieldLanguage(f), curVal, tgtVal, aHash.String(), leading, ctx))
-			}
-			titleExtra = nil
+	for _, e := range entries {
+		f := e.field
+		if strings.ContainsAny(f, ".[") || !mh.AcceptsPartial(f) {
+			continue
 		}
+		curVal, revVal := mh.currentText(cur, f), mh.snapshotText(c.right.snap, f)
+		var panel h.HTMLComponent
+		if mh.IsHTML(f) {
+			// whole blocks (vx-diff-hunks): a <p>…</p>, not a shard
+			panel = mh.hunkSelectPanel(c.recordKey, f, curVal, revVal, target.String(), nil, c.ctx)
+		} else {
+			panel = mh.prismCodeHunkPanel(c.recordKey, f, mh.fieldLanguage(f), curVal, revVal, target.String(), nil, c.ctx)
+		}
+		e.views = append(e.views, fieldView{viewPartial, h.Div(panel).Class("pa-3")})
 	}
-
-	// Otherwise the plain side-by-side diff: Current | Revision when comparing with
-	// the current revision, Before | After when comparing two past revisions.
-	if children == nil {
-		oldC, newC, mergedC := mh.diffField(f, oldObj, newObj, am, bm, recordKey, ctx, msgr)
-		leftLabel, rightLabel, leftC, rightC := msgr.Old, msgr.New, oldC, newC
-		if withCurrent {
-			// NEW is the current; OLD is the selected revision.
-			leftLabel, rightLabel, leftC, rightC = msgr.Current, msgr.Revision, newC, oldC
-		}
-		children = h.HTMLComponents{
-			h.Div(
-				side(leftLabel, leftC, "pe-2").Style("border-right:1px solid rgba(0,0,0,.12)"),
-				side(rightLabel, rightC, "ps-2"),
-			).Class("d-flex align-start").Attr("v-if", "!locals.showMerged"),
-		}
-		if mergedC != nil {
-			children = append(children, h.Div(mergedC).Class("pa-1").Attr("v-if", "locals.showMerged"))
-		}
-	}
-
-	return v.VExpansionPanel(
-		v.VExpansionPanelTitle().Children(
-			h.Div(
-				h.Strong("").Children(literal(mh.fieldLabelPath(f, ctx))),
-				titleExtra,
-			).Class("d-flex align-center flex-grow-1"),
-		),
-		v.VExpansionPanelText().Children(children...),
-	)
 }
 
 // scaffoldRe matches the hidden form inputs the detail render emits around a
@@ -334,33 +269,6 @@ func revInfoHeader(ctx *web.EventContext, rev *histmodels.Revision, msgr *Messag
 	return h.Div(meta...).Class("text-caption d-flex align-center flex-wrap")
 }
 
-// detailComponent renders obj's given fields through the historized model's own
-// DetailingBuilder. It renders as if the request were on the parent's detail
-// path (/…/posts/{id}) — the builder derives its URLs/events from the request
-// path, so rendering from the nested /…/revisions subpath would point them at
-// the wrong route.
-func (mh *ModelHistory) detailComponent(obj any, recordKey string, fields []string, ctx *web.EventContext) (h.HTMLComponent, *web.EventContext) {
-	pctx := detailRequestCtx(ctx, mh.mb.Info().DetailingHref(recordKey))
-	// Tell field detail components they are rendering a diff, so e.g. the TipTap
-	// field emits plain HTML instead of its interactive editor.
-	presets.SetDiff(pctx)
-	if len(fields) == 0 {
-		return h.Div(), pctx
-	}
-	fb := *mh.mb.Detailing().FieldsBuilder.Only(anySlice(fields)...)
-	comp := fb.ToComponent(
-		&presets.ToComponentOptions{}, mh.mb.Info(), obj, presets.FieldModeStack{presets.DETAIL}, pctx)
-	return comp, pctx
-}
-
-func anySlice(ss []string) []any {
-	r := make([]any, len(ss))
-	for i, s := range ss {
-		r[i] = s
-	}
-	return r
-}
-
 // detailRequestCtx clones ctx with the request URL set to detailPath.
 func detailRequestCtx(ctx *web.EventContext, detailPath string) *web.EventContext {
 	c := *ctx
@@ -371,24 +279,6 @@ func detailRequestCtx(ctx *web.EventContext, detailPath string) *web.EventContex
 	r.URL = &u
 	c.R = r
 	return &c
-}
-
-// detailHTML renders obj's given (text/HTML) fields to an HTML string — the
-// input to the visual diff. Empty when there are no such fields.
-func (mh *ModelHistory) detailHTML(obj any, recordKey string, fields []string, ctx *web.EventContext) (string, error) {
-	if len(fields) == 0 {
-		return "", nil
-	}
-	comp, pctx := mh.detailComponent(obj, recordKey, fields, ctx)
-	var buf bytes.Buffer
-	// Render with the EventContext in the context: detail field components (e.g. a
-	// media box, QMediaBoxBuilder.Write) look it up via web.MustGetEventContext,
-	// which panics ("EventContext required") when it is missing.
-	c := web.ContextWithEventContext(pctx.Context(), pctx)
-	if err := h.Fprint(&buf, comp, c); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
 }
 
 // fieldsParam is the fields the revisions view is scoped to. It reads the
@@ -478,19 +368,13 @@ func (mh *ModelHistory) fieldPaths(obj any, ctx *web.EventContext) []FieldPath {
 const LabelSep = " › "
 
 // pathLabels are the labels of the path p (dotted), from the top: its field's
-// by the model, each sub-field's by the nested model of the one above it (its
-// name when there is none); nil without ctx.
+// by the model, each sub-field's by the nested model of the one above it, or by
+// the part of it (FieldBuilder.Parts; its name when there is none); nil without ctx.
 func (mh *ModelHistory) pathLabels(p string, ctx *web.EventContext) []string {
 	if ctx == nil {
 		return nil
 	}
-	mb := mh.mb
-	var out []string
-	for _, seg := range strings.Split(p, ".") {
-		out = append(out, fieldLabelOf(mb, seg, ctx))
-		mb = nestedModelOf(mb, seg)
-	}
-	return out
+	return pathLabelsOf(mh.mb, strings.Split(p, "."), ctx)
 }
 
 // FieldPath is a path of a field the history of a record is filtered by:

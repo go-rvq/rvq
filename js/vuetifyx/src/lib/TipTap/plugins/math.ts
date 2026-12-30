@@ -6,7 +6,7 @@
 import {Extension} from '@tiptap/core'
 import {BlockMath, InlineMath} from '@tiptap/extension-mathematics'
 import katex from 'katex'
-import {mathTitle} from '@rvq/mdkit'
+import {loadVendor, mathTitle} from '@rvq/mdkit'
 import MathAction from '../components/MathAction.vue'
 import type {TiptapPlugin} from './index'
 
@@ -53,6 +53,9 @@ const math: TiptapPlugin = {
     const button = MathButton.extend({
       onCreate() {
         storage = this.storage
+        // KaTeX's styles (its fonts), the page's copy (mdkit-vendor): with no
+        // bar too (a text only read)
+        loadVendor('katex-css', '').catch(() => {})
       }
     })
     return [

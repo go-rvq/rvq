@@ -16,14 +16,14 @@ func TestFormatChangedField(t *testing.T) {
 	// nil mb/ctx → raw names (no i18n in the test).
 
 	// Leaf change: just the name.
-	if got := formatChangedField(nil, "Title", mustJSON("a"), mustJSON("b"), nil); got != "Title" {
+	if got := formatChangedField(nil, []string{"Title"}, mustJSON("a"), mustJSON("b"), nil); got != "Title" {
 		t.Fatalf("leaf = %q, want Title", got)
 	}
 
 	// Structured change: only the changed sub-keys, sorted, in brackets.
 	old := mustJSON(map[string]any{"Layout": "x", "Config": 1, "Galleries": []int{1}})
 	neu := mustJSON(map[string]any{"Layout": "y", "Config": 1, "Galleries": []int{1, 2}})
-	got := formatChangedField(nil, "PageOptions", old, neu, nil)
+	got := formatChangedField(nil, []string{"PageOptions"}, old, neu, nil)
 	want := "PageOptions [ Galleries, Layout ]"
 	if got != want {
 		t.Fatalf("structured = %q, want %q", got, want)
@@ -32,7 +32,7 @@ func TestFormatChangedField(t *testing.T) {
 	// Nested structured change recurses.
 	old2 := mustJSON(map[string]any{"Seo": map[string]any{"Title": "a", "Desc": "d"}})
 	neu2 := mustJSON(map[string]any{"Seo": map[string]any{"Title": "b", "Desc": "d"}})
-	got2 := formatChangedField(nil, "Meta", old2, neu2, nil)
+	got2 := formatChangedField(nil, []string{"Meta"}, old2, neu2, nil)
 	want2 := "Meta [ Seo [ Title ] ]"
 	if got2 != want2 {
 		t.Fatalf("nested = %q, want %q", got2, want2)

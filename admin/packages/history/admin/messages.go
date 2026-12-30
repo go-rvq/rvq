@@ -49,7 +49,7 @@ type Messages struct {
 	CompareCurrent    string `i18n:"hint='Button that compares a revision with the record as it is.'"`
 	SelectTwoHint     string `i18n:"label='Select two: hint', hint='Hint of how to compare revisions.'"`
 	PickToCompare     string `i18n:"hint='Shown before revisions were picked to compare.'"`
-	Merged            string `i18n:"hint='Mark of a revision that merged others.'"`
+	Merged            string `i18n:"hint='Button that shows the two versions of a field merged, what changed marked.'"`
 	Revert            string `i18n:"label='Revert to this revision', hint='Action that brings the record back to a revision.'"`
 	Reverted          string `i18n:"hint='Shown once the record was reverted.'"`
 	Field             string `i18n:"hint='Column with the field of a change.'"`
@@ -57,11 +57,17 @@ type Messages struct {
 	RevertSelected    string `i18n:"hint='Button that reverts only the changes selected.'"`
 	PartialRevert     string `i18n:"hint='Title of the revert of only some changes of a field.'"`
 	PartialRevertHint string `i18n:"label='Partial revert: hint', hint='How to choose the changes of a partial revert.'"`
+	RevertField       string `i18n:"label='Revert: one field', hint='Button that takes one field back to what a revision had.'"`
+	KeepCurrent       string `i18n:"label='Revert: keep the current', hint='Button of a change that keeps, after the revert, what the record has now.'"`
+	AcceptReverted    string `i18n:"label='Revert: accept a change', hint='Button of a change that takes what the revert leaves as settled.'"`
+	RestoreRevision   string `i18n:"label='Revert: restore the text', hint='Button that gives a field edited in the preview the text of the revision again.'"`
+	InvalidValue      string `i18n:"label='Invalid value', hint='Said of a value edited in the preview of a revert that can not be read.'"`
 	RevertConfirmHint string `i18n:"label='Revert: confirmation', hint='Title of the list of changes a revert will undo.'"`
 	ToggleAll         string `i18n:"label='Toggle all', hint='Button that selects or clears every change.'"`
 	Current           string `i18n:"hint='Mark of the record as it is now, in a comparison.'"`
 	AfterRevert       string `i18n:"label='After the revert', hint='Mark of the side that shows the values as a revert leaves them.'"`
-	FieldsTree        string `i18n:"label='Fields as a tree', hint='Box that shows the fields a revert changes as a tree, each inside its parent.'"`
+	ViewDetail        string `i18n:"label='View: as the detail', hint='Button that shows a field compared as the detail of the record draws it.'"`
+	ViewText          string `i18n:"label='View: as text', hint='Button that shows a field compared as text, side by side.'"`
 	NoHunks           string `i18n:"label='No hunks', hint='Shown when a field is the same as now.'"`
 	NoChanges         string `i18n:"hint='Shown when the revisions compared do not differ.'"`
 	Invert            string `i18n:"label='Invert comparison', hint='Button that swaps the two sides of a comparison.'"`
@@ -116,11 +122,17 @@ var (
 		RevertSelected:    "Revert selected",
 		PartialRevert:     "Partial revert",
 		PartialRevertHint: "Click the highlighted changes to select what to revert; the selected regions are restored to this revision.",
-		RevertConfirmHint: "These changes will be reverted:",
+		RevertField:       "Revert this field",
+		KeepCurrent:       "Keep the current here",
+		AcceptReverted:    "Accept this change",
+		RestoreRevision:   "The revision's again",
+		InvalidValue:      "the value can not be read",
+		RevertConfirmHint: "These changes will be reverted. Edit the right side, or keep parts of the current with the arrows: what it shows is what is saved.",
 		ToggleAll:         "Select / clear all changes",
 		Current:           "Current",
 		AfterRevert:       "After the revert",
-		FieldsTree:        "Tree",
+		ViewDetail:        "As the detail shows it",
+		ViewText:          "As text",
 		NoHunks:           "This field is identical to the current value.",
 		NoChanges:         "No differences between the selected revisions.",
 		Invert:            "Invert comparison",
@@ -168,11 +180,17 @@ var (
 		RevertSelected:    "Reverter selecionados",
 		PartialRevert:     "Reversão parcial",
 		PartialRevertHint: "Clique nas alterações destacadas para escolher o que reverter; as regiões marcadas voltam ao valor desta revisão.",
-		RevertConfirmHint: "Estas alterações serão revertidas:",
+		RevertField:       "Reverter este campo",
+		KeepCurrent:       "Manter o atual aqui",
+		AcceptReverted:    "Aceitar esta alteração",
+		RestoreRevision:   "Voltar ao da revisão",
+		InvalidValue:      "o valor não pode ser lido",
+		RevertConfirmHint: "Estas alterações serão revertidas. Edite o lado direito, ou mantenha partes do atual pelas setas: o que ele mostrar é o que será salvo.",
 		ToggleAll:         "Marcar / desmarcar todas as alterações",
 		Current:           "Atual",
 		AfterRevert:       "Depois de reverter",
-		FieldsTree:        "Árvore",
+		ViewDetail:        "Como o detalhe mostra",
+		ViewText:          "Como texto",
 		NoHunks:           "Este campo é idêntico ao valor atual.",
 		NoChanges:         "Sem diferenças entre as revisões selecionadas.",
 		Invert:            "Inverter comparação",

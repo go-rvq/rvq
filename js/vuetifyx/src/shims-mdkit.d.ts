@@ -10,6 +10,11 @@ declare module '@rvq/mdkit' {
   export const finalizeFootnotes: (html: string) => string
   export const tiptapFootnoteAdapter: (editor: any, refPos?: number | null) => any
   export const tables: any
+  export const diagrams: any
+  export const diagramEdit: any
+  export const dataLine: any
+  export const dataRef: any
+  export const parseDataLine: any
   export const footnotes: any
   export const inlineHTML: (md: string) => string
   export function configure(options: { textClass?: string, words?: Record<string, Record<string, string>>, sheetsHelp?: string, formulasHelp?: string }): any

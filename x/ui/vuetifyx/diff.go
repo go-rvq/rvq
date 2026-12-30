@@ -171,6 +171,9 @@ type DiffFile struct {
 	Binary   bool   `json:"binary,omitempty"`
 	// ReadOnly: not to be edited in the browser, though it saves (Save)
 	ReadOnly bool `json:"readOnly,omitempty"`
+	// EditKey is the name of its edited text in the browser's Edited: with
+	// none, it is not edited there.
+	EditKey string `json:"editKey,omitempty"`
 	// Warning highlights its name in the tree: a file to look at (one
 	// removed on purpose).
 	Warning   bool             `json:"warning,omitempty"`
@@ -324,7 +327,33 @@ func (b *VXDiffBrowserBuilder) RenameLabels(renamedTo, unchanged string) *VXDiff
 // ActionsSlot is drawn by each file of the tree, its scope { file } — the
 // DiffFile (file.path, file.status): a discard button, say.
 func (b *VXDiffBrowserBuilder) ActionsSlot(children ...h.HTMLComponent) *VXDiffBrowserBuilder {
-	b.tag.Children(web.Slot(children...).Name("actions").Scope("{ file }"))
+	b.tag.AppendChildren(web.Slot(children...).Name("actions").Scope("{ file }"))
+	return b
+}
+
+// Edited makes the current sides of the files with an EditKey editable, with no
+// save of their own: what each is edited to is kept in expr — a reactive
+// object of the page, "form": sent with it — by its EditKey, and only while it
+// is not what the file was given with. Each change has a button to each side,
+// as GoLand's: into the current, and into the old (a copy, never sent: the
+// change settled).
+func (b *VXDiffBrowserBuilder) Edited(expr string) *VXDiffBrowserBuilder {
+	b.tag.Attr(":edited", expr, ":both", "true")
+	return b
+}
+
+// ToolbarSlot is drawn in the toolbar of each file opened, by the buttons of
+// the changes, its scope { file }.
+func (b *VXDiffBrowserBuilder) ToolbarSlot(children ...h.HTMLComponent) *VXDiffBrowserBuilder {
+	b.tag.AppendChildren(web.Slot(children...).Name("toolbar").Scope("{ file }"))
+	return b
+}
+
+// ViewSlot is drawn in place of the compare of a file, its scope { file }, the
+// toolbar kept: of the files the function alt — JavaScript, given the file —
+// says so of.
+func (b *VXDiffBrowserBuilder) ViewSlot(alt string, children ...h.HTMLComponent) *VXDiffBrowserBuilder {
+	b.tag.Attr(":alt-view", alt).AppendChildren(web.Slot(children...).Name("view").Scope("{ file }"))
 	return b
 }
 

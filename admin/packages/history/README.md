@@ -211,6 +211,37 @@ histórico) e salva pelo pipeline de edição (logga em activity + history). Pel
 UI passa por uma **confirmação** que agrupa por campo e mostra, em tabela, as
 alterações a reverter (+ adição / − remoção).
 
+A prévia é editável (`admin/revert_edit.go`): o lado "Depois de reverter" de cada
+campo cujo texto volta a ser o valor (texto, código, HTML, Markdown, número,
+booleano, JSON, codec) vai no formulário da confirmação (`edited.<campo>`), é
+validado como o form do registro (`EditingBuilder.ValidateObj`) e é o que se
+salva. `WholeFields`, relações e campos que o usuário não pode escrever são
+restaurados inteiros.
+
+Um campo com `CompareComponentFunc` (o `Build` de `fields/tiptap` e
+`fields/markdown` o define) é comparado — e editado — no próprio editor
+(`vx-editor-compare`: um editor de cada lado, os blocos alinhados); sem ela, o
+detalhe das duas versões. Um editor com componente próprio
+(`ComponentFunc(md.Editor)`) o liga por `.CompareComponentFunc(md.CompareComponent)`.
+Os nós de configuração do texto (tabela, dados, diagrama, abas, botões…) são
+cartões ou molduras, e as suas propriedades são comparadas no `vx-diff-browser`
+(`js/vuetifyx/src/lib/compare/config.ts`: cada uma um caminho).
+
+As partes de um campo struct sem modelo próprio são chamadas — e editadas —
+pelo que diz `FieldBuilder.Parts` (rótulo, opções, `Compare`; senão, pelo nome em Go);
+as de um campo sem builder, por `FieldParts(campo, fn)`.
+
+Um lado sem valor é um painel hachurado (`vx.DiffEmpty`): sem valor é o vazio do
+JSON, ou o que o tipo diz (`zeroer`: `IsZero() bool`) — `false` e `0` são valores —,
+e nenhum padrão a mostrar (`Shown`).
+
+O lado "Depois de reverter" de um campo simples é o **input do formulário**
+(`admin/field_edit.go`, `vx-field-edit`): o componente do campo no Editing, o
+texto feito pelo setter dele no servidor; o de `FieldEditor(campo, FieldEditor{Draw,
+Read, Shown})`, para um campo que se desenha por dentro (um schemaform:
+`Builder.FieldForm`, `FieldValue`, `FieldShown` — o valor com os padrões da
+classe); ou o do tipo da parte. O que ele diz é o mesmo `edited.<campo>` do texto.
+
 - `RevertRecord(obj, hash, ctx)` — todos os campos versionados.
 - `RevertFields(obj, hash, fields, ctx)` — um subconjunto.
 - `RevertField(obj, hash, field, ctx)` — um campo inteiro (sempre disponível).

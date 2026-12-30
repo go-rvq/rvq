@@ -1,6 +1,6 @@
 import {genericComponent, type GenericProps, propsFactory, useRender} from 'vuetify/lib/util/index'
 
-import {computed, markRaw, ModelRef, PropType, ref, Ref, shallowRef, toValue, useId, useModel, watch} from 'vue'
+import {computed, inject, markRaw, onBeforeUnmount, ModelRef, PropType, ref, Ref, shallowRef, toValue, useId, useModel, watch} from 'vue'
 import {VAlert, VBtn, VCard, VCardText, VDialog, VDivider, VIcon, VMessages, VToolbar, VToolbarTitle, VTooltip} from 'vuetify/components'
 
 import {makeComponentProps} from 'vuetify/lib/composables/component'
@@ -91,6 +91,8 @@ import {CodeBlock} from '@/lib/TipTap/extensions/codeblock/types'
 import {ScriptBlockMenuItemBuilder} from '@/lib/TipTap/extensions/script-block/extension'
 import {ScriptBlock} from '@/lib/TipTap/extensions/script-block/types'
 import {VXBtn} from '@/lib/VXBtn'
+import {asCard, cardName} from '@/lib/compare/cards'
+import {CompareMarks, compareSlotKey, tiptapSide} from '@/lib/compare/sides'
 
 export type ModelType = string | JSONContent
 
@@ -196,6 +198,13 @@ const linkDialog = toolDialog(LinkDialog, linkOpener)
 const imageDialog = toolDialog((Image as any).options.dialogComponent(), imageOpener)
 const videoDialog = toolDialog((Video as any).options.dialogComponent(), videoOpener)
 
+// blockLines is an HTML a block a line: what a comparison of texts reads
+const blockLines = (html: string) => {
+  const box = document.createElement('template')
+  box.innerHTML = html
+  return [...box.content.childNodes].map((n) => (n as Element).outerHTML ?? n.textContent).filter((s) => s.trim()).join('\n')
+}
+
 const printScript = `this.classList.remove('overflow-y-auto');this.style.maxHeight='inherit'`
 
 export interface PI extends DensityProps {
@@ -247,6 +256,12 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
     let caret: { from: number, to: number } | null = null
     let lastOut: any
     const { t, locale } = useI18n()
+    // a side of a comparison (vx-editor-compare): the editor alone, whole, its
+    // blocks marked there
+    const compare = inject(compareSlotKey, null)
+    // in it, what draws much is a card (compare/cards.ts)
+    const cardWords = () => ({video: t('diffVideo'), embed: t('diffEmbed')})
+    const cardTitle = (n: any) => cardName(n, t)
 
     ttLocale.setLang((locale.value as any) as string)
 
@@ -260,7 +275,11 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
       // the files of the stores: kept as their references (toStored), shown at
       // their display addresses (toDisplay)
       stores = (): MediaStore[] => props.mediaStores || [],
-      output = (v: any) => typeof v === 'string' ? toStored(plugins.reduce((html, p) => p.output ? p.output(html) : html, v), stores()) : v
+      output = (v: any) => {
+        if (typeof v !== 'string') return v
+        const html = toStored(plugins.reduce((html, p) => p.output ? p.output(html) : html, v), stores())
+        return compare?.lines ? blockLines(html) : html
+      }
 
     const imageTabs: any[] = [
       { name: t('home'), component: markRaw(ImageTab as Object) }
@@ -377,7 +396,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           // a table collapsed: a card in the editor (go-rvq/rvq#37)
           View: tableView({
             // whole: only read, or annotating only
-            whole: !!props.readonly || annotateOnly,
+            all: !!compare,
+            whole: !!props.readonly || annotateOnly || (!!compare && !compare.editable),
             words: () => ({table: t('editorCollapsedTable'), sheet: t('editorCollapsedSheet'), rowsCols: t('editorCollapsedSize'),
               formulas: t('editorCollapsedFormulas'), pinned: t('editorCollapsedPinned'), open: t('editorCollapsedOpen'),
               show: t('editorCollapsedShow'), uncollapse: t('editorCollapsedUncollapse')}),
@@ -392,19 +412,20 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         History.configure({ divider: true }),
         preview.configure({ spacer: true, component: slots['preview'] }),
         // ⛶: the editor in its studio (go-rvq/rvq#37)
-        studio.configure({
+        ...(compare ? [] : [studio.configure({
           onOpen: () => switchStudio(true)
-        }),
+        })]),
         ...(slots.help ? [help.configure({
           modelValue: helpVisible
         })] : []),
         ToolsButton.configure({
           items: [CopyAndPasteContentItem()]
         }),
+        ...(compare ? [CompareMarks] : []),
       ].filter((e: any) => {
         // a small bar (toolbar): the kit and the ones named
         const only = props.toolbar as string[]
-        return !only?.length || e?.name === 'base-kit' || only.includes(e?.name)
+        return !only?.length || e?.name === 'base-kit' || only.includes(e?.name) || e?.name === 'vxCompareMarks'
       }).concat(
         // the plugins' (their buttons after the editor's own), always
         plugins.flatMap((p) => p.extensions?.({
@@ -413,7 +434,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           citationTitles: props.citationTitles as any, citationPrefixes: props.citationPrefixes as string[],
           citationSources: props.citationSources as any, fields: props.fields as any
         }) ?? []) as any[]
-      ),
+      ).map((e: any) => (compare ? asCard(e, cardWords) : e)),
       messages = computed(() => {
         if (props.errorMessages?.length) {
           return props.errorMessages
@@ -548,10 +569,11 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
             }}
             output={props.output}
             dense={props.dense}
-            max-height={inStudio || props.fill ? undefined : props.maxHeight}
+            max-height={inStudio || props.fill || compare ? undefined : props.maxHeight}
             max-width={undefined}
             extensions={extensions}
-            hide-toolbar={props.hideToolbar || annotateOnly}
+            hide-toolbar={props.hideToolbar || annotateOnly || (!!compare && !compare.editable)}
+            disabled={!!compare && !compare.editable}
             ref={(el: any) => { if (inStudio) studioTiptap.value = el; else compactTiptap.value = el }}
             style="width:100%"
             v-slots={inStudio ? undefined : {bottom: noBottom}}
@@ -671,6 +693,10 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         </>
       }
 
+      if (compare) {
+        return <div class={[props.class, 'vx-tiptap-editor', 'vx-tiptap-editor--compare']} style={props.style}>{makeEditor(false)}</div>
+      }
+
       return <div class={[props.class, 'vx-tiptap-editor', { 'vx-tiptap-editor--error': isError, 'vx-tiptap-editor--fill': props.fill }]}
                   style={props.style} data-vx-fill={props.fill ? '' : undefined}>
         {props.readonly ? (slots.viewer ? slots.viewer({
@@ -679,6 +705,20 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         }) : defaultComp(true)) : defaultComp(false)}
       </div>
     })
+
+    if (compare) {
+      watch(editor, (ed: any, _, onCleanup) => {
+        if (!ed) return
+        const changed = ({transaction}: any) => { if (transaction.docChanged) compare.changed() }
+        ed.on('transaction', changed)
+        onCleanup(() => ed.off('transaction', changed))
+        compare.ready(tiptapSide(() => editor.value, {titleOf: cardTitle, editorProps: {
+          // (tabs have none inside)
+          plugins: ((props.plugins || []) as string[]).filter((p) => p !== 'tabs'), mediaStores: props.mediaStores, uploadStore: props.uploadStore
+        }}))
+      }, {immediate: true, flush: 'post'})
+      onBeforeUnmount(() => compare.ready(null))
+    }
 
     // the editor of the other mode (the studio, back in its place): the
     // cursor where it was

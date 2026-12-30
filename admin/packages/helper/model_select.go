@@ -424,6 +424,10 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 	comp := func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 		// read only: of a dialog, the select itself (readonly: its chips,
 		// their open — no change, no removal), as edited; else its text
+		if field.Mode.IsDetail() {
+			// (a detail drawn by the fields of the form)
+			field.ReadOnly = true
+		}
 		readonly := field.ReadOnly && b.selectMode == SelectDialog
 		if field.ReadOnly && !readonly {
 			if comp := b.ReadonlyComponent(field, ctx); comp == nil {

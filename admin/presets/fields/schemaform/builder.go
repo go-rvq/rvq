@@ -120,6 +120,8 @@ type Context struct {
 	// noLabel marks the item of a list of PLAIN VALUES: the list already
 	// carries the words, so a label on every row would only repeat them.
 	noLabel bool
+	// alone marks a field drawn by itself (FieldForm): with no hint either
+	alone bool
 
 	// initial is the initial value of the field (withReset), when the record
 	// it is of has one (`page Page = new(; paper=#a5)`): of that record, not
@@ -188,7 +190,7 @@ func (c *Context) Label() string {
 // Hint is the line under the input, or "" — also in a table cell, where the
 // column header carries it.
 func (c *Context) Hint() string {
-	if c.Compact {
+	if c.Compact || c.alone {
 		return ""
 	}
 	return c.Info().Hint

@@ -11,11 +11,13 @@
 // Tabs beside the editor in the middle of the dock (mainTabs: a review of
 // the text, say), each its slot tab-<id>: the editor kept while another is
 // shown (its cursor, its history), the tab chosen kept (tabsKey).
-import {computed, h, nextTick, onBeforeUnmount, ref, watch} from 'vue'
+import {computed, h, inject, nextTick, onMounted, onBeforeUnmount, ref, watch} from 'vue'
 import {MarkdownEditor, config, configure, textStyle} from '@rvq/mdkit'
 import {useI18n} from '@/lib/locale'
 import {mdkitWords} from '@/lib/locale/mdkit'
 import {EditorPanels, type EditorPanelDef, type EditorPanelsApi, type EditorTool} from '@/lib/TipTap/EditorPanels'
+import {cardName} from '@/lib/compare/cards'
+import {compareSlotKey, markdownSide} from '@/lib/compare/sides'
 import {markdownHeadings} from '@/lib/MarkdownEditor/headings'
 
 const props = withDefaults(defineProps<{
@@ -57,6 +59,19 @@ textStyle()
 
 // the editor: its ? opens the guide (helpDoc) in its dialog
 const editor = ref<any>(null)
+// a side of a comparison (vx-editor-compare): the editor alone, whole
+const compare = inject(compareSlotKey, null)
+if (compare) {
+  const cm = () => editor.value?.mde?.codemirror
+  onMounted(() => {
+    // all of its lines drawn: each has its height
+    cm().setOption('viewportMargin', Infinity)
+    cm().on('change', compare.changed)
+    cm().on('update', compare.changed)
+    compare.ready(markdownSide(cm, {titleOf: (n) => cardName(n, t)}))
+  })
+  onBeforeUnmount(() => compare.ready(null))
+}
 // the host of its panels
 const host = ref<EditorPanelsApi | null>(null)
 
@@ -123,7 +138,12 @@ const counts = computed(() => {
 </script>
 
 <template>
-  <div class="vx-markdown-editor" :class="{'vx-markdown-editor--error': errors.length, 'vx-markdown-editor--fill': fill, 'mb-4': !fill}" data-vx-markdown-editor>
+  <div v-if="compare" class="vx-markdown-editor vx-markdown-editor--compare" :class="{'vx-markdown-editor--read': !compare.editable}" data-vx-markdown-editor>
+    <MarkdownEditor ref="editor" :help-doc="helpDoc" :help-href="helpHref" :help-words="words.help" :model-value="modelValue"
+                    :words="words.markdown" :bar-words="words.rich" :rows="3" :disabled="!compare.editable" :preview="preview" :upload="upload"
+                    @update:model-value="(v: string) => emit('update:modelValue', v)"/>
+  </div>
+  <div v-else class="vx-markdown-editor" :class="{'vx-markdown-editor--error': errors.length, 'vx-markdown-editor--fill': fill, 'mb-4': !fill}" data-vx-markdown-editor>
     <div v-if="label || helpHref || helpDoc" class="d-flex align-center text-caption text-medium-emphasis mb-1">
       <span>{{ label }}</span>
       <VBtn v-if="helpDoc" icon="mdi-help-circle-outline" size="x-small" variant="text" density="comfortable" class="ms-1"
@@ -186,6 +206,9 @@ const counts = computed(() => {
 .vx-markdown-editor__box .editor-toolbar { border-left: 0; border-right: 0; border-radius: 0; }
 .vx-markdown-editor__box .editor-toolbar { border-top: 0; }
 .vx-markdown-editor__box .EasyMDEContainer .CodeMirror { border-bottom: 0; }
+/* the old side of a comparison: read, no bar */
+.vx-markdown-editor--read .editor-toolbar { display: none; }
+.vx-markdown-editor--read .mdkit-markdown-editor.disabled { opacity: 1; pointer-events: auto; }
 /* fill (go-rvq/rvq#41): the editor the height of its area — the dock and
    mdkit's EasyMDE (toolbar, text, status bar) a column, its text the rest,
    scrolled */

@@ -166,3 +166,35 @@ func (b *EditingBuilder) SaveOverlayContent(
 ) (err error) {
 	return b.doUpdate(ctx, r, true)
 }
+
+// ValidateObj validates obj as the save of its form does — the hook before
+// (PreValidate), the validators of the model and those of each field, the hook
+// after —, for what writes a record by another way than its form: nil, or a
+// *web.ValidationErrors (or the error of a hook).
+func (b *EditingBuilder) ValidateObj(obj any, ctx *web.EventContext) error {
+	if b.preValidate != nil {
+		if err := b.preValidate(ctx, obj); err != nil {
+			return err
+		}
+	}
+	vErr := b.Validators.Validate(obj, FieldModeStack{EDIT}, ctx)
+	if vErr.HaveErrors() {
+		return &vErr
+	}
+	b.FieldsBuilder.WalkOptions(b.mb.modelInfo, obj, FieldModeStack{EDIT}, ctx, &FieldWalkHandleOptions{
+		SkipNestedNil:         true,
+		SkipListEditorDeleted: true,
+		ActiveOnly:            true,
+		Handler: func(field *FieldContext) (s FieldWalkState) {
+			vErr.Merge(field.Field.Validate(field))
+			return s
+		},
+	})
+	if vErr.HaveErrors() {
+		return &vErr
+	}
+	if b.postValidate != nil {
+		return b.postValidate(ctx, obj)
+	}
+	return nil
+}

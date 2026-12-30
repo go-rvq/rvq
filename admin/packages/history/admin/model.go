@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"log"
@@ -46,6 +47,8 @@ type ModelHistory struct {
 	htmlFields   map[string]bool
 	refFields    map[string]bool
 	fieldDiffers map[string]FieldDiffFunc
+	fieldEditors map[string]FieldEditor
+	parts        map[string]func(ctx context.Context) []presets.FieldPart
 	subPaths     map[string]func(obj any) []FieldPath
 	// access says whether the user of a request may read the history of a
 	// record (Access); nil: whoever reaches the model's routes
@@ -79,6 +82,8 @@ func New(db *gorm.DB) *ModelHistory {
 		htmlFields:   map[string]bool{},
 		refFields:    map[string]bool{},
 		fieldDiffers: map[string]FieldDiffFunc{},
+		fieldEditors: map[string]FieldEditor{},
+		parts:        map[string]func(ctx context.Context) []presets.FieldPart{},
 		subPaths:     map[string]func(obj any) []FieldPath{},
 		fieldCodecs:  map[string]FieldContentCodec{},
 		fieldLangs:   map[string]string{},
@@ -150,8 +155,11 @@ func (h *ModelHistory) NoRevertFields(names ...string) *ModelHistory {
 	return h
 }
 
-// Revertible reports whether a revert may restore this field.
-func (h *ModelHistory) Revertible(field string) bool { return !h.noRevert[field] }
+// Revertible reports whether a revert may restore this field: neither it nor
+// the one it is in marked (NoRevertFields).
+func (h *ModelHistory) Revertible(field string) bool {
+	return !h.noRevert[field] && !h.noRevert[topField(field)]
+}
 
 // revertible is the fields of names a revert may restore, in order.
 func (h *ModelHistory) revertible(names []string) []string {

@@ -59,7 +59,7 @@ func TestRecordedIsNoTemplate(t *testing.T) {
 		q := url.Values{"record": {id.String()}, "hash": {hash}}
 		r := httptest.NewRequest("GET", "/admin/docs/"+id.String()+"/revisions?"+q.Encode(), nil)
 		pctx := &web.EventContext{R: r.WithContext(context.WithValue(r.Context(), presets.ParentsModelIDKey, model.IDSlice{id}))}
-		if _, by, err := mh.revertChanges(pctx); err != nil {
+		if _, by, err := mh.revertCompare(pctx); err != nil {
 			t.Fatal(err)
 		} else if len(by) > 0 {
 			previews++

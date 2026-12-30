@@ -12,3 +12,21 @@ left the fields that change; on the right the one chosen, its value now and
 its value after the revert side by side, aligned and scrolling together. The
 arrows go to the next change and to the previous one. Nothing changes until
 you confirm.
+
+The right side is a proposal, and **what it shows is what is saved**:
+
+- correct in it what the revision had: each field is edited as in the form of the
+  record — a choice, a switch, the icon picker —, or as text (**<>**);
+- at each change, **»** keeps what the record has now, and **«** accepts what
+  the revision had — the change is settled, and no longer marked;
+- **Undo** and **Redo** go through both, and **The revision's again** gives the
+  field the text of the revision;
+- a rich text or a Markdown is compared in its own editor (the eye), its bar
+  and its tools at hand: the paragraphs that changed are marked and stand side
+  by side, each with the same **«** and **»**; **<>** shows it as text.
+- the settings of a table, a diagram, tabs… (**Compare the settings**) are edited
+  too, property by property; **Apply** takes them to the right side.
+
+A field that cannot be written as a text (a file, a record chosen) is restored
+whole. What was typed is validated as the form of the record does: when
+something is refused, the errors are shown and nothing is saved.
