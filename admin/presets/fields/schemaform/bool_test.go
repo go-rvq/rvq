@@ -17,6 +17,7 @@ func TestOptionalBool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s = s.Clone() // (Parse shares it)
 	b := New()
 	html := func(name string) string {
 		f := s.FieldAt(name)
@@ -28,6 +29,10 @@ func TestOptionalBool(t *testing.T) {
 	}
 	if got := html("must"); !strings.Contains(got, "v-switch") || !strings.Contains(got, "primary") {
 		t.Errorf("required: %s", got)
+	}
+	s.FieldAt("must").Meta = Meta{"hint": "why it is"}
+	if got := html("must"); !strings.Contains(got, "why it is") || !strings.Contains(got, ":persistent-hint='true'") {
+		t.Errorf("a switch with no hint: %s", got)
 	}
 	if got := html("chosen"); !strings.Contains(got, "v-select") || !strings.Contains(got, ":clearable='false'") || !strings.Contains(got, " required ") {
 		t.Errorf("[required] optional: %s", got)

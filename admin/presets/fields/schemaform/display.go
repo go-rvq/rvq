@@ -9,6 +9,7 @@ import (
 	"log"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -357,6 +358,16 @@ func whenHolds(f *Field, data any) bool {
 	}
 	m, _ := data.(map[string]any)
 	for k, v := range when {
+		if list, ok := v.([]any); ok {
+			held := m[k]
+			if held == nil {
+				held = ""
+			}
+			if !slices.ContainsFunc(list, func(x any) bool { return fmt.Sprint(x) == fmt.Sprint(held) }) {
+				return false
+			}
+			continue
+		}
 		if fmt.Sprint(m[k]) != fmt.Sprint(v) {
 			return false
 		}

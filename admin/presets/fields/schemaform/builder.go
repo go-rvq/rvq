@@ -1006,7 +1006,8 @@ const nestedRecordClass = "ps-5 border-s"
 
 // MetaWhen is the field metadata that draws a field only while the record it
 // is in holds some values — `[when={name: "grid"}] grid? GridConfig`: the
-// field is there only while the record's name is "grid".
+// field is there only while the record's name is "grid"; a list, while it is one
+// of them, "" of one not said (`[when={kind: ["", "list"]}]`).
 const MetaWhen = "when"
 
 // whenCondition is the JS condition MetaWhen says, over the record at value;
@@ -1020,7 +1021,12 @@ func whenCondition(f *Field, value string) string {
 	sort.Strings(keys)
 	conds := make([]string, len(keys))
 	for i, k := range keys {
-		conds[i] = fmt.Sprintf("(%s || {})[%s] === %s", value, h.JSONString(k), h.JSONString(when[k]))
+		held := fmt.Sprintf("(%s || {})[%s]", value, h.JSONString(k))
+		if list, ok := when[k].([]any); ok {
+			conds[i] = fmt.Sprintf("%s.includes(%s ?? '')", h.JSONString(list), held)
+			continue
+		}
+		conds[i] = fmt.Sprintf("%s === %s", held, h.JSONString(when[k]))
 	}
 	return strings.Join(conds, " && ")
 }
@@ -1736,6 +1742,8 @@ func BoolComponentFunc(c *Context) h.HTMLComponent {
 		Color("primary").
 		Density(v.DensityCompact).
 		Attr(c.CompactAttrs()...).
+		Hint(c.Hint()).
+		PersistentHint(c.Hint() != "").
 		Attr("v-model", c.Value).
 		Attr(c.CheckAttrs()...)
 }

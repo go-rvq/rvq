@@ -212,7 +212,9 @@
 // that names no field, a grid out of range.
 //
 // A field's own `when` draws it only while the record holds what it says —
-// `[when={name: "grid"}] columns? int` is there only while `name` is "grid".
+// `[when={name: "grid"}] columns? int` is there only while `name` is "grid"; a
+// list, while it is one of them — "" of one not said —:
+// `[when={name: ["", "grid"]}]`.
 //
 // # Enums, and lists of values the schema cannot know
 //
