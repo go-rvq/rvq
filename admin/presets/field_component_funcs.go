@@ -10,6 +10,7 @@ import (
 	"github.com/go-rvq/rvq/web/vue"
 	"github.com/go-rvq/rvq/web/zeroer"
 	"github.com/go-rvq/rvq/x/i18n"
+	"github.com/go-rvq/rvq/x/inert"
 	"github.com/go-rvq/rvq/x/ui/editorjs"
 	. "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
@@ -393,9 +394,9 @@ func EditorJSComponentFunc(field *FieldContext, _ *web.EventContext) h.HTMLCompo
 			err  error
 		)
 		if s, err = editorjs.Htmlify(s); err != nil {
-			comp = h.Div(h.RawHTML(err.Error())).Class("text-error")
+			comp = h.Div(inert.Text(err.Error())).Class("text-error")
 		} else {
-			comp = h.RawHTML(s)
+			comp = inert.HTML(inert.Rich(s))
 		}
 		return h.Td(comp)
 	}
@@ -416,11 +417,11 @@ func EditorJSComponentReadFunc(field *FieldContext, _ *web.EventContext) h.HTMLC
 	)
 
 	if len(s) > 0 && s[0] == '<' {
-		comp = h.RawHTML(s)
+		comp = inert.HTML(inert.Rich(s))
 	} else if s, err = editorjs.Htmlify(s); err != nil {
-		comp = h.Div(h.RawHTML(err.Error())).Class("text-error")
+		comp = h.Div(inert.Text(err.Error())).Class("text-error")
 	} else {
-		comp = h.RawHTML(s)
+		comp = inert.HTML(inert.Rich(s))
 	}
 
 	return h.HTMLComponents{

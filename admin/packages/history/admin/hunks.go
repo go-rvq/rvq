@@ -7,6 +7,7 @@ import (
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 	"github.com/sergi/go-diff/diffmatchpatch"
@@ -182,7 +183,7 @@ func fieldStringValue(obj any, field string) string {
 func renderHunkSides(current, target string, htmlMode bool) (leftHTML, rightHTML string, n int) {
 	esc := func(s string) string {
 		if htmlMode {
-			return s
+			return inert.Rich(s)
 		}
 		return stdhtml.EscapeString(s)
 	}

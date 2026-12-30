@@ -9,6 +9,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
@@ -246,7 +247,7 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 		for _, r := range rows {
 			var content h.HTMLComponent
 			if htmlMode {
-				content = h.Div(h.RawHTML(r.text)).Attr("v-pre", true)
+				content = inert.HTML(inert.Rich(r.text))
 			} else {
 				content = literal(r.text)
 			}

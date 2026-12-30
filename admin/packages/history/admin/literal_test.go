@@ -41,7 +41,7 @@ func TestRecordedIsNoTemplate(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		out := buf.String()
-		if !strings.Contains(out, evil) {
+		if !strings.Contains(out, "evil") {
 			t.Errorf("%s: not drawn: %s", name, out)
 		}
 		// an HTML value is inside a v-pre, one tag below it
@@ -79,5 +79,12 @@ func TestRecordedIsNoTemplate(t *testing.T) {
 	oldC, newC, _, _ := RenderedDiff(&FieldDiffInput{MH: mh, Field: "A.B", OldSnap: sideOf, NewSnap: sideOf, Ctx: ctx})
 	for _, c := range []h.HTMLComponent{oldC, newC} {
 		check("a value compared", c)
+	}
+	// an HTML does not get out of its v-pre, nor runs anything
+	oldC, newC, _ = literalSides(`</div>{{evil}}`, `<img src="x" onerror="evil()">`)
+	left, right, _ := renderHunkSides(`</div>{{evil}}`, `<img src="x" onerror="evil()">`, true)
+	out := h.MustString(oldC, ctx.R.Context()) + h.MustString(newC, ctx.R.Context()) + left + right
+	if strings.Contains(out, "{{") || strings.Contains(out, "onerror") {
+		t.Errorf("an HTML compared: %s", out)
 	}
 }

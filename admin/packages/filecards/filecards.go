@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	h "github.com/go-rvq/htmlgo"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 	"github.com/rs/xid"
@@ -51,7 +52,7 @@ func Cards(files []File, attr ...Attr) h.HTMLComponent {
 	for _, f := range files {
 		image := ImageTypes[strings.ToLower(f.Type)]
 		label := h.Div(
-			h.Div(h.Text(f.Name)).Class("text-body-2 text-truncate").Attr("title", f.Name),
+			h.Div(inert.Text(f.Name)).Class("text-body-2 text-truncate").Attr("title", f.Name),
 		).Class("pa-2").Style("min-width:0")
 		var card *v.VCardBuilder
 		if image {

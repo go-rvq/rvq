@@ -24,6 +24,7 @@ import (
 	"github.com/go-rvq/rvq/admin/packages/filecards"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 	"github.com/microcosm-cc/bluemonday"
@@ -294,7 +295,7 @@ func (b *Builder) Component(ctx *web.EventContext, key string) h.HTMLComponent {
 	m := GetMessages(ctx.Context())
 	cs, err := b.Comments(ctx, key)
 	if err != nil {
-		return v.VAlert(h.Text(err.Error())).Type("error").Density(v.DensityCompact)
+		return v.VAlert(inert.Text(err.Error())).Type("error").Density(v.DensityCompact)
 	}
 	canWrite := b.CanWrite != nil && b.CanWrite(ctx, key)
 	loc := presets.TimeLocationOf(ctx)
@@ -308,7 +309,7 @@ func (b *Builder) Component(ctx *web.EventContext, key string) h.HTMLComponent {
 		}
 		avatar := c.Avatar
 		if avatar == nil {
-			avatar = v.VAvatar(h.Text(Initials(author))).Size(32).Color("primary").Variant(v.VariantTonal).
+			avatar = v.VAvatar(inert.Text(Initials(author))).Size(32).Color("primary").Variant(v.VariantTonal).
 				Class("text-caption font-weight-bold")
 		}
 		btn := func(label, icon string) *v.VBtnBuilder {
@@ -359,7 +360,7 @@ func (b *Builder) Component(ctx *web.EventContext, key string) h.HTMLComponent {
 		}
 		var body h.HTMLComponent
 		if c.HTML {
-			body = h.Div(h.RawHTML(SanitizeHTML(c.Body))).Class(web.StdContentClass + " text-body-2 mt-1")
+			body = inert.HTML(SanitizeHTML(c.Body)).Class(web.StdContentClass + " text-body-2 mt-1")
 		} else {
 			// what a user wrote is never a template (v-pre)
 			body = h.Div(h.Text(c.Body)).Attr("v-pre", true).Class("text-body-2 mt-1").
@@ -367,15 +368,15 @@ func (b *Builder) Component(ctx *web.EventContext, key string) h.HTMLComponent {
 		}
 		var title h.HTMLComponent
 		if c.Title != "" {
-			title = h.Div(h.Text(c.Title)).Class("text-subtitle-2 mt-1")
+			title = h.Div(inert.Text(c.Title)).Class("text-subtitle-2 mt-1")
 		}
-		authorSpan := h.Span(author).Class("font-weight-bold text-body-2")
+		authorSpan := inert.Text(author).Class("font-weight-bold text-body-2")
 		if c.AuthorHint != "" {
 			authorSpan.Attr("title", c.AuthorHint)
 		}
 		var from h.HTMLComponent
 		if c.From != "" {
-			from = h.Span(c.From).Class("text-caption text-medium-emphasis d-none d-sm-inline")
+			from = inert.Text(c.From).Class("text-caption text-medium-emphasis d-none d-sm-inline")
 		}
 		head := h.HTMLComponents{
 			authorSpan,

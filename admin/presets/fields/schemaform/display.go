@@ -18,6 +18,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	"github.com/microcosm-cc/bluemonday"
 	"golang.org/x/text/language"
@@ -316,7 +317,7 @@ func warningsComponent(msgs []string) h.HTMLComponent {
 	for _, m := range msgs {
 		out = append(out, h.Div(
 			v.VIcon("mdi-alert-outline").Size(v.SizeSmall).Color("warning"),
-			h.Span(m),
+			safeText(m),
 		).Class(WarningClass+" d-flex align-center ga-1 text-caption text-warning mt-1").Attr("data-schemaform-warning", true))
 	}
 	return h.Components(out...)
@@ -822,7 +823,7 @@ func HTMLDisplayFunc(c *Context) h.HTMLComponent {
 	if c.Compact {
 		return safeText(strings.Join(strings.Fields(htmlTags.ReplaceAllString(s, " ")), " "))
 	}
-	return h.RawHTML(htmlDisplayPolicy.Sanitize(s))
+	return inert.HTML(htmlDisplayPolicy.Sanitize(s))
 }
 
 // BoolDisplayFunc is "bool": a check when on, a dash when off — in the colour a

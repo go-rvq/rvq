@@ -8,6 +8,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/web/vue"
+	"github.com/go-rvq/rvq/x/inert"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
@@ -163,9 +164,9 @@ func (b *Builder) DetailComponentFunc(field *presets.FieldContext, ctx *web.Even
 	// In a diff/comparison, render the content as plain HTML instead of the
 	// interactive TipTap editor: the editor is a Vue widget that does not survive
 	// being injected as diff markup, and a visual diff wants the raw HTML anyway.
-	// v-pre: a text is never a Vue template, its "{{ … }}" is not run.
+	// Sanitized: the text runs nothing (a script, a "{{ … }}" of Vue).
 	if presets.IsDiff(ctx) {
-		r = h.Div(h.RawHTML(value)).Class(web.StdContentClass).Attr("v-pre", true)
+		r = inert.HTML(inert.Rich(value)).Class(web.StdContentClass)
 		if b.wrapComp != nil {
 			r = b.wrapComp(field, r)
 		}

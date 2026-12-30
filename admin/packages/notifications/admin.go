@@ -17,6 +17,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/admin/presets/gorm2op"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	"github.com/go-rvq/rvq/x/perm"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
@@ -221,7 +222,7 @@ func (b *Builder) Install(p *presets.Builder) error {
 					s = string(r[:140]) + "…"
 				}
 			}
-			return h.Td(h.Text(s))
+			return h.Td(inert.Text(s))
 		})
 	}
 	dt := mb.Detailing("Title", "Body", "Link", "Level", "Sender", "System", "Source", "CreatedAt", "ReadAt", "Conversation")
@@ -265,7 +266,7 @@ func (b *Builder) Install(p *presets.Builder) error {
 			}
 			// rich text (a user's): sanitized
 			if field.Name == "Body" && field.Obj.(*Notification).HTML {
-				return vx.VXReadonlyField(h.Div(h.RawHTML(comments.SanitizeHTML(s))).Class(web.StdContentClass)).Label(field.Label)
+				return vx.VXReadonlyField(inert.HTML(comments.SanitizeHTML(s)).Class(web.StdContentClass)).Label(field.Label)
 			}
 			return vx.VXReadonlyField().Label(field.Label).Value(s)
 		})
@@ -380,13 +381,13 @@ func (b *Builder) sender(ctx context.Context, n *Notification) h.HTMLComponent {
 	}
 	id, ok := strings.CutPrefix(n.Source, sourceUserPrefix)
 	if !ok {
-		return h.Text(n.Source)
+		return inert.Text(n.Source)
 	}
 	u := b.user(id)
 	if u == nil {
-		return h.Text(n.Source)
+		return inert.Text(n.Source)
 	}
-	return h.Span(u.GetAccountName()).Attr("title", u.GetName()).Attr("data-notification-sender", true)
+	return inert.Text(u.GetAccountName()).Attr("title", u.GetName()).Attr("data-notification-sender", true)
 }
 
 // sourceChip is the source of n: the login of the user (SourceUser) as a
@@ -397,7 +398,7 @@ func (b *Builder) sourceChip(ctx context.Context, n *Notification) h.HTMLCompone
 	}
 	id, ok := strings.CutPrefix(n.Source, sourceUserPrefix)
 	if !ok {
-		return h.Text(n.Source)
+		return inert.Text(n.Source)
 	}
 	login := id
 	if u := b.user(id); u != nil {
@@ -405,7 +406,7 @@ func (b *Builder) sourceChip(ctx context.Context, n *Notification) h.HTMLCompone
 	}
 	m := GetMessages(ctx)
 	return v.VChip(
-		h.Text(login),
+		inert.Text(login),
 		v.VIcon("mdi-content-copy").Size(v.SizeSmall).Class("ms-2").
 			Attr("@click.stop", "copyToClipboard("+h.JSONString(id)+")").
 			Attr("role", "button", "aria-label", m.CopyUserID, "data-copy-user-id", id).
@@ -466,7 +467,7 @@ func (b *Builder) bell(p *presets.Builder, ctx *web.EventContext) h.HTMLComponen
 	items := []h.HTMLComponent{v.VListSubheader(h.Text(fmt.Sprintf(m.BellTitle, total)))}
 	for _, n := range ns {
 		title, body := n.Text(ctx.Context())
-		children := []h.HTMLComponent{v.VListItemTitle(h.Text(title)), v.VListItemSubtitle(h.Text(body))}
+		children := []h.HTMLComponent{v.VListItemTitle(inert.Text(title)), v.VListItemSubtitle(inert.Text(body))}
 		// its importance: the icon, the color of the theme
 		children = append(children, web.Slot(v.VIcon(LevelIcon(n.Level)).Color(LevelColor(n.Level))).Name(v.VSlotPrepend))
 		item := v.VListItem(children...).Lines(2).

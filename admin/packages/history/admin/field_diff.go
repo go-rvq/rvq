@@ -9,6 +9,7 @@ import (
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 	"github.com/sergi/go-diff/diffmatchpatch"
@@ -100,7 +101,7 @@ func HTMLValueDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, han
 		oldC, newC, mergedC = htmlSideDiff(stripScaffold(oldHTML), stripScaffold(newHTML))
 		return oldC, newC, mergedC, true
 	}
-	oldC, newC, mergedC = literalSides(htmlSideDiff(fieldValue(in.OldSnap, f), fieldValue(in.NewSnap, f)))
+	oldC, newC, mergedC = literalSides(fieldValue(in.OldSnap, f), fieldValue(in.NewSnap, f))
 	return oldC, newC, mergedC, true
 }
 
@@ -384,7 +385,7 @@ func RenderedDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, hand
 	}
 	ov := "<p>" + html.EscapeString(fieldValue(in.OldSnap, f)) + "</p>"
 	nv := "<p>" + html.EscapeString(fieldValue(in.NewSnap, f)) + "</p>"
-	oldC, newC, mergedC = literalSides(htmlSideDiff(ov, nv))
+	oldC, newC, mergedC = literalSides(ov, nv)
 	return oldC, newC, mergedC, true
 }
 
@@ -467,14 +468,17 @@ func htmlSideDiff(oldHTML, newHTML string) (oldC, newC, mergedC h.HTMLComponent)
 	return
 }
 
-// literalSides are the sides of a comparison of recorded values, none of them
-// read as a Vue template (literal).
-func literalSides(oldC, newC, mergedC h.HTMLComponent) (_, _, _ h.HTMLComponent) {
+// literalSides is htmlSideDiff of recorded values: their HTML sanitized, none of
+// it read as a Vue template.
+func literalSides(oldHTML, newHTML string) (_, _, _ h.HTMLComponent) {
+	oldC, newC, mergedC := htmlSideDiff(inert.Rich(oldHTML), inert.Rich(newHTML))
 	pre := func(c h.HTMLComponent) h.HTMLComponent {
-		if c == nil {
+		raw, ok := c.(h.RawHTML)
+		if !ok {
 			return nil
 		}
-		return h.Div(c).Attr("v-pre", true)
+		// the comparison writes the entities as characters again
+		return inert.HTML(string(raw))
 	}
 	return pre(oldC), pre(newC), pre(mergedC)
 }
