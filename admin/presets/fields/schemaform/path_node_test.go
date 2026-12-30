@@ -32,6 +32,8 @@ export class default {
 	[label="Aparência"]
 	look Look
 	tags []str
+	[options=[["", "Herdar"], ["off", "Desligar"]]]
+	mode? str
 }`)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +46,7 @@ export class default {
 		return h.MustString(c, web.ContextWithEventContext(context.Background(), ctx))
 	}
 	root := b.PathNode(ctx, schema, map[string]any{"look": map[string]any{"color": "red", "size": "big"}})
-	if got := root.Names(); !slices.Equal(got, []string{"title", "look", "tags"}) {
+	if got := root.Names(); !slices.Equal(got, []string{"title", "look", "tags", "mode"}) {
 		t.Errorf("names %v", got)
 	}
 	color := root.At("look.color")
@@ -59,6 +61,12 @@ export class default {
 	}
 	if s := str(root.At("look.size").Detail()); !strings.Contains(s, "Grande") {
 		t.Errorf("an option by its words: %s", s)
+	}
+	if s := str(b.PathNode(ctx, schema, map[string]any{"mode": ""}).At("mode").Detail()); !strings.Contains(s, "Herdar") {
+		t.Errorf("an option of the empty text by its words: %s", s)
+	}
+	if s := str(root.At("mode").Detail()); strings.Contains(s, "Herdar") {
+		t.Errorf("nothing said: %s", s)
 	}
 	if on := root.At("look.on"); on.Value != nil || on.Shown() != true {
 		t.Errorf("a default: %v, %v", on.Value, on.Shown())

@@ -158,7 +158,7 @@ func (mh *ModelHistory) trashed(recordKey string, ctx *web.EventContext) (any, *
 	if err != nil {
 		return nil, nil
 	}
-	pctx := detailRequestCtx(ctx, mh.mb.Info().DetailingHref(recordKey))
+	pctx := detailRequestCtx(ctx, mh.recordHref(recordKey, ctx))
 	obj := mh.mb.NewModel()
 	id.SetTo(obj)
 	if mh.mb.Detailing().GetFetchFunc()(obj, id, pctx) != nil || !mh.mb.IsDeleted(obj) {
@@ -197,7 +197,10 @@ func (mh *ModelHistory) revisionView(rev *histmodels.Revision, ctx *web.EventCon
 			drawn = append(drawn, f)
 			continue
 		}
-		_, value, _ := mh.diffField(f, obj, obj, snap, snap, rev.RecordKey, ctx, msgr)
+		value := mh.openedDetail(f, obj, rev.RecordKey, ctx)
+		if value == nil {
+			_, value, _ = mh.diffField(f, obj, obj, snap, snap, rev.RecordKey, ctx, msgr)
+		}
 		rest = append(rest, h.Div(
 			h.Div(literal(mh.fieldLabelPath(f, ctx))).Class("text-caption text-medium-emphasis mb-1"),
 			value,
@@ -207,13 +210,27 @@ func (mh *ModelHistory) revisionView(rev *histmodels.Revision, ctx *web.EventCon
 	if len(drawn) > 0 {
 		// as on the record's own path (its URLs, its events), a detail's
 		// mode — a rich text drawn as its HTML (SetDiff)
-		pctx := detailRequestCtx(ctx, mh.mb.Info().DetailingHref(rev.RecordKey))
+		pctx := detailRequestCtx(ctx, mh.recordHref(rev.RecordKey, ctx))
 		presets.SetDiff(pctx)
 		only := *fb.Only(drawn...)
 		form = only.ToComponent(&presets.ToComponentOptions{}, mh.mb.Info(), obj,
 			presets.FieldModeStack{presets.DETAIL}, pctx)
 	}
 	return h.Div(form, rest).Attr("data-history-revision-view", rev.Hash.String()), nil
+}
+
+// openedDetail is the field f of obj, of a form of its own (presets.PathOpener) and
+// not in the detail, as that form shows it; nil, it is not such a one.
+func (mh *ModelHistory) openedDetail(f string, obj any, recordKey string, ctx *web.EventContext) h.HTMLComponent {
+	fb := &mh.mb.Editing().FieldsBuilder
+	if field := fb.GetField(f); field == nil || field.GetPathOpener() == nil {
+		return nil
+	}
+	n := mh.recordNode(fb, obj, presets.DETAIL, recordKey, ctx).At(f)
+	if n == nil || n.Detail == nil {
+		return nil
+	}
+	return n.Detail()
 }
 
 // compareRowEvent compares the revision of a row of the listing ("hash") with

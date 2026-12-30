@@ -1,6 +1,7 @@
 import {genericComponent, type GenericProps, propsFactory, useRender} from 'vuetify/lib/util/index'
 
 import {computed, inject, markRaw, onBeforeUnmount, ModelRef, PropType, ref, Ref, shallowRef, toValue, useId, useModel, watch} from 'vue'
+import {inToolbar} from '@/lib/TipTap/toolbar'
 import {VAlert, VBtn, VCard, VCardText, VDialog, VDivider, VIcon, VMessages, VToolbar, VToolbarTitle, VTooltip} from 'vuetify/components'
 
 import {makeComponentProps} from 'vuetify/lib/composables/component'
@@ -422,11 +423,8 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
           items: [CopyAndPasteContentItem()]
         }),
         ...(compare ? [CompareMarks] : []),
-      ].filter((e: any) => {
-        // a small bar (toolbar): the kit and the ones named
-        const only = props.toolbar as string[]
-        return !only?.length || e?.name === 'base-kit' || only.includes(e?.name) || e?.name === 'vxCompareMarks'
-      }).concat(
+      // a small bar (toolbar): the kit and the ones named
+      ].filter((e: any) => inToolbar(e?.name, props.toolbar as string[])).concat(
         // the plugins' (their buttons after the editor's own), always
         plugins.flatMap((p) => p.extensions?.({
           t, plugins: props.plugins as string[], citations: props.citations as any,

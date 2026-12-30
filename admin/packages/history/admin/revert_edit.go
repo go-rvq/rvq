@@ -205,13 +205,14 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 		return err
 	}
 	// what is not the user's to edit stays as it is
-	keep := slices.Clone(c.hidden)
+	keep := append(slices.Clone(c.hidden), c.unasked(entries)...)
+	others := len(keep)
 	for _, e := range entries {
 		if e.denied {
 			keep = append(keep, e.field)
 		}
 	}
-	if n := len(entries); n > 0 && len(keep)-len(c.hidden) == n {
+	if n := len(entries); n > 0 && len(keep)-others == n {
 		// none is theirs
 		var names []string
 		for _, e := range entries {
@@ -254,12 +255,7 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 				continue
 			}
 		}
-		if _, ok := structFieldType(mh.mb.NewModel(), f); !ok || f == topField(f) {
-			// a key of a map: the map
-			for ok = false; !ok && strings.Contains(f, "."); _, ok = structFieldType(mh.mb.NewModel(), f) {
-				f = f[:strings.LastIndex(f, ".")]
-			}
-		}
+		f = mh.holder(f)
 		if done[f] {
 			continue
 		}
@@ -279,6 +275,43 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 		return err
 	}
 	return mh.saveAndCapture(obj, ctx)
+}
+
+// holder is the field that is set to restore f: itself, or the one of the struct
+// it is a key of the JSON of.
+func (mh *ModelHistory) holder(f string) string {
+	model := mh.mb.NewModel()
+	for strings.Contains(f, ".") {
+		if _, ok := structFieldType(model, f); ok {
+			break
+		}
+		f = f[:strings.LastIndex(f, ".")]
+	}
+	return f
+}
+
+// unasked are the other values that changed in what is set to restore entries
+// (holder), the revert asked for some of them only: they stay as they are.
+func (c *fieldsCompare) unasked(entries []*fieldEntry) (out []string) {
+	holders := map[string]bool{}
+	for _, e := range entries {
+		if f := c.mh.holder(e.field); f != e.field {
+			holders[f] = true
+		}
+	}
+	all := *c
+	all.hidden = nil
+	var changed []string
+	for _, e := range all.entries(slices.Sorted(maps.Keys(holders))) {
+		changed = append(changed, e.field)
+	}
+	within := func(a, b string) bool { return a == b || strings.HasPrefix(a, b+".") || strings.HasPrefix(a, b+"[") }
+	for _, f := range append(changed, all.hidden...) {
+		if !slices.ContainsFunc(entries, func(e *fieldEntry) bool { return within(f, e.field) || within(e.field, f) }) {
+			out = append(out, f)
+		}
+	}
+	return
 }
 
 // revertViewEventName is the event that draws a field of the preview of a

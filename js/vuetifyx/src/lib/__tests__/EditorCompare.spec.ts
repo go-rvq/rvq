@@ -12,6 +12,7 @@ import {UndoRedo} from '@tiptap/extensions'
 import EditorCompare from '@/lib/compare/EditorCompare.vue'
 import {diffKeys, pointsOf, spacers} from '@/lib/compare/diff'
 import {CompareMarks, changesOf, compareSlotKey, tiptapSide} from '@/lib/compare/sides'
+import {inToolbar} from '@/lib/TipTap/toolbar'
 import VXMarkdownEditor from '@/lib/MarkdownEditor/VXMarkdownEditor.vue'
 import '@/lib/__tests__/testutils'
 
@@ -105,6 +106,20 @@ describe('vx-editor-compare', () => {
     expect(b.getHTML()).toBe('<p>1</p><p>same</p><p>last</p>')
     expect(b.can().undo()).toBe(false)
     w.unmount()
+  })
+
+  it('small editors: the history of a bar that names it; compared with none', () => {
+    expect(['base-kit', 'vxCompareMarks', 'bold', 'undoRedo', 'italic'].filter((n) => inToolbar(n, ['bold', 'history'])))
+      .toEqual(['base-kit', 'vxCompareMarks', 'bold', 'undoRedo'])
+    expect(inToolbar('undoRedo', ['bold'])).toBe(false)
+    expect(inToolbar('undoRedo', [])).toBe(true)
+    const e = new Editor({element: document.createElement('div'), content: '<p>a</p>', extensions: [Document, Paragraph, Text]})
+    editors.push(e)
+    const side = tiptapSide(() => e)
+    e.commands.insertContent('b')
+    expect(side.steps()).toBe(0)
+    side.undo()
+    expect(e.getText()).toContain('b')
   })
 
   it('of Markdown: each in its editor, by its lines', async () => {

@@ -165,7 +165,7 @@ func (c *fieldsCompare) diffComponent(d *presets.FieldDiff, mode presets.FieldMo
 			draw = presets.ValueDiffComponentFunc
 		}
 	}
-	pctx := detailRequestCtx(c.ctx, c.mh.mb.Info().DetailingHref(c.recordKey))
+	pctx := detailRequestCtx(c.ctx, c.mh.recordHref(c.recordKey, c.ctx))
 	field := &presets.FieldContext{Name: d.Path[strings.LastIndex(d.Path, ".")+1:], Obj: c.right.obj, ModelInfo: c.mh.mb.Info()}
 	if n != nil && n.Field != nil {
 		own := *n.Field

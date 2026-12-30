@@ -520,7 +520,7 @@ func (c *fieldsCompare) name(f string) string {
 // has one —, and the two merged (an HTML's); nil when it draws none.
 func (c *fieldsCompare) detail(f string) (l, r, merged h.HTMLComponent) {
 	// (its URLs those of the record's detail)
-	pctx := detailRequestCtx(c.ctx, c.mh.mb.Info().DetailingHref(c.recordKey))
+	pctx := detailRequestCtx(c.ctx, c.mh.recordHref(c.recordKey, c.ctx))
 	presets.SetDiff(pctx)
 	in := &FieldDiffInput{
 		MH: c.mh, Field: f, OldObj: c.left.obj, NewObj: c.right.obj,
@@ -814,7 +814,7 @@ func (mh *ModelHistory) fieldDetail(obj any, recordKey, f string, ctx *web.Event
 	}
 	// on the path of the record's detail (its URLs, its events), a rich text
 	// as its HTML
-	pctx := detailRequestCtx(ctx, mh.mb.Info().DetailingHref(recordKey))
+	pctx := detailRequestCtx(ctx, mh.recordHref(recordKey, ctx))
 	presets.SetDiff(pctx)
 	for _, fb := range fbs {
 		comp := fb.PathComponent(&presets.ToComponentOptions{OmitErrors: true}, mh.mb.Info(), obj, strings.Split(f, "."),

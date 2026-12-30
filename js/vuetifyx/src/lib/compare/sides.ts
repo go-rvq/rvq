@@ -211,8 +211,9 @@ export function tiptapSide(editor: () => Editor | undefined, card: Pick<CompareS
       if (!nodes.length && from === 0 && to === state.doc.childCount) nodes.push(state.schema.nodes.paragraph.create())
       view().dispatch(state.tr.replaceWith(pos(from), pos(to), nodes))
     },
-    undo: () => { editor()!.commands.undo() },
-    steps: () => (editor()!.can().undo() ? 1 : 0)
+    // (a small editor may have no history)
+    undo: () => { editor()!.commands.undo?.() },
+    steps: () => (editor()!.can().undo?.() ? 1 : 0)
   }
 }
 

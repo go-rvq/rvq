@@ -204,6 +204,26 @@ func TestFieldEditSaved(t *testing.T) {
 	if got.Title != "typed" || got.Script != "a" || !reflect.DeepEqual(got.Config, map[string]any{"top": 7.0, "left": 2.0}) {
 		t.Errorf("saved: %+v", got)
 	}
+
+	// one of them alone: the others of the same field as they are, one the
+	// revision does not say taken out
+	for field, want := range map[string]map[string]any{
+		"Config.top":   {"top": 1.0, "left": 4.0, "extra": 5.0},
+		"Config.extra": {"top": 3.0, "left": 4.0},
+	} {
+		obj.Title, obj.Config = "three", map[string]any{"top": 3, "left": 4, "extra": 5}
+		save(obj, id)
+		if err := apply(url.Values{"field": {field}}); err != nil {
+			t.Fatal(err)
+		}
+		got = browsedDoc{}
+		if err := db.First(&got, obj.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "three" || !reflect.DeepEqual(got.Config, want) {
+			t.Errorf("%s alone: %+v", field, got)
+		}
+	}
 }
 
 // A record with nothing starts its form as an empty one, and is absent still.

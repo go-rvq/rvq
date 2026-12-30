@@ -920,6 +920,16 @@ func cssColor(s string) string {
 // list.
 func EnumDisplayFunc(c *Context) h.HTMLComponent {
 	if isEmpty(c.Data) {
+		// an option that is the empty text has words of its own
+		if s, ok := c.Data.(string); ok && !c.Compact {
+			if items, err := c.EnumItems(); err == nil {
+				for _, it := range items {
+					if it.Name == s && it.Label != "" {
+						return safeText(it.Label)
+					}
+				}
+			}
+		}
 		return emptyDisplay(c)
 	}
 	name := displayText(c.Data)

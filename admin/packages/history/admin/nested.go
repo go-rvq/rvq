@@ -125,6 +125,13 @@ func (mh *ModelHistory) recordKey(ctx *web.EventContext) string {
 	return ""
 }
 
+// recordHref is the address of the record recordKey, under the parents it has in
+// the request.
+func (mh *ModelHistory) recordHref(recordKey string, ctx *web.EventContext) string {
+	parents := presets.ParentsModelID(ctx.R)
+	return mh.mb.Info().DetailingHref(recordKey, parents[:min(len(parents), mh.mb.Depth())]...)
+}
+
 // Access sets whether the user of a request may read, compare and revert the
 // history of a record (its key): a model whose records are not all of every
 // user of its routes — a user's own, shared with some — says so by it; an

@@ -487,7 +487,7 @@ func (mh *ModelHistory) opens(f string) bool {
 // recordNode is the record obj as the form fb says it (presets.PathNode), in mode
 // (DETAIL, EDIT): its fields with no label, said by what shows them.
 func (mh *ModelHistory) recordNode(fb *presets.FieldsBuilder, obj any, mode presets.FieldMode, recordKey string, ctx *web.EventContext) *presets.PathNode {
-	pctx := detailRequestCtx(ctx, mh.mb.Info().DetailingHref(recordKey))
+	pctx := detailRequestCtx(ctx, mh.recordHref(recordKey, ctx))
 	presets.SetDiff(pctx)
 	return fb.PathNode(&presets.ToComponentOptions{OmitErrors: true}, mh.mb.Info(), obj, presets.FieldModeStack{mode}, pctx,
 		func(field *presets.FieldContext) { field.HiddenLabel, field.HiddenHint = true, true })

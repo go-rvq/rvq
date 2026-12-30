@@ -137,7 +137,7 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 
 	if ctx.Resp != nil {
 		presets.ShowMessage(ctx.Resp, getMessages(ctx.Context()).Reverted, "success")
-		ctx.Resp.PushState = web.Location(nil).URL(mh.mb.Info().DetailingHref(recordKey))
+		ctx.Resp.PushState = web.Location(nil).URL(mh.recordHref(recordKey, ctx))
 	}
 	return
 }
@@ -222,7 +222,12 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	// restore, or the revision does not have, is not part of either.
 	var restored []string
 	for _, f := range mh.revertible(mh.grouped(mh.withUnits(fields))) {
-		if _, ok := navigateRaw(targetMap, f); ok {
+		_, ok := navigateRaw(targetMap, f)
+		if !ok && f != topField(f) && c.dynamic(f) {
+			// a key its JSON does not write: nothing, of a field it has
+			_, ok = navigateRaw(targetMap, mh.holder(f))
+		}
+		if ok {
 			restored = append(restored, f)
 		}
 	}
