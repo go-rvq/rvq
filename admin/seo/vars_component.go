@@ -23,15 +23,18 @@ func (b *Builder) varsEditor(fieldPrefix string, setting *Setting) h.HTMLCompone
 	if len(setting.Vars) == 0 {
 		varsJSON = []byte("[]")
 	}
-	tag := h.Tag("vx-seo-vars").
-		Attr(web.VField(fmt.Sprintf("%s.VarsJSON", fieldPrefix), string(varsJSON))...).
-		Attr(":types", b.varTypesJSON())
+	return VCard(
+		VCardText(b.varsTag().Attr(web.VField(fmt.Sprintf("%s.VarsJSON", fieldPrefix), string(varsJSON))...)),
+	).Variant(VariantOutlined).Flat(true)
+}
+
+// varsTag is the `<vx-seo-vars>` component, its value left to be bound.
+func (b *Builder) varsTag() *h.HTMLTagBuilder {
+	tag := h.Tag("vx-seo-vars").Attr(":types", b.varTypesJSON())
 	if key := b.GoogleMapsAPIKey(); key != "" {
 		tag.Attr("maps-key", key)
 	}
-	return VCard(
-		VCardText(tag),
-	).Variant(VariantOutlined).Flat(true)
+	return tag
 }
 
 // customVarsMenuGroup builds the "+ Variável" menu group for a setting's own

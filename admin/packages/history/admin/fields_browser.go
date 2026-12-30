@@ -808,7 +808,7 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 // fields do —, with no label nor hint: what shows it names it already; ""
 // when it does not draw it.
 func (mh *ModelHistory) fieldDetail(obj any, recordKey, f string, ctx *web.EventContext) string {
-	fbs := []*presets.FieldsBuilder{&mh.mb.Editing().FieldsBuilder}
+	fbs := []*presets.FieldsBuilder{mh.formOf(f)}
 	if mh.mb.HasDetailing() {
 		fbs = []*presets.FieldsBuilder{&mh.mb.Detailing().FieldsBuilder, fbs[0]}
 	}

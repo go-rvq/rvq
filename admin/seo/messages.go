@@ -1,23 +1,25 @@
 package seo
 
 type Messages struct {
-	ModuleDescription    string `i18n:"hint='Says what the module is, for whoever translates its texts.'"`
-	Variable             string `i18n:"label='Variables setting', hint='Title of the SEO variables settings.'"`
-	VariableDescription  string `i18n:"hint='Description of the SEO variables, under their title.'"`
-	Basic                string `i18n:"hint='Title of the basic SEO fields (title, description, keywords).'"`
-	Title                string `i18n:"hint='Label of the page title for search engines and the browser tab.'"`
-	Description          string `i18n:"hint='Label of the page description for search results.'"`
-	Keywords             string `i18n:"hint='Label of the page keywords.'"`
-	OpenGraphInformation string `i18n:"hint='Title of the Open Graph fields (how a page shows when shared).'"`
-	OpenGraphTitle       string `i18n:"hint='Label of the title shown when the page is shared.'"`
-	OpenGraphDescription string `i18n:"hint='Label of the description shown when the page is shared.'"`
-	OpenGraphURL         string `i18n:"label='Open Graph URL', hint='Label of the address shown when the page is shared.'"`
-	OpenGraphType        string `i18n:"hint='Label of the Open Graph type of the page (website, article…).'"`
-	OpenGraphImageURL    string `i18n:"label='Open Graph image URL', hint='Label of the address of the image shown when the page is shared.'"`
-	OpenGraphImage       string `i18n:"hint='Label of the image shown when the page is shared.'"`
-	OpenGraphMetadata    string `i18n:"hint='Label of extra Open Graph tags.'"`
-	Seo                  string `i18n:"label='SEO', hint='Name of the SEO section and tab.'"`
-	Customize            string `i18n:"hint='Switch that customizes the SEO of a record instead of inheriting it.'"`
+	ModuleDescription         string `i18n:"hint='Says what the module is, for whoever translates its texts.'"`
+	Variable                  string `i18n:"label='Variables setting', hint='Title of the SEO variables settings.'"`
+	VariableDescription       string `i18n:"hint='Description of the SEO variables, under their title.'"`
+	Basic                     string `i18n:"hint='Title of the basic SEO fields (title, description, keywords).'"`
+	Title                     string `i18n:"hint='Label of the page title for search engines and the browser tab.'"`
+	Description               string `i18n:"hint='Label of the page description for search results.'"`
+	Keywords                  string `i18n:"hint='Label of the page keywords.'"`
+	OpenGraphInformation      string `i18n:"hint='Title of the Open Graph fields (how a page shows when shared).'"`
+	OpenGraphTitle            string `i18n:"hint='Label of the title shown when the page is shared.'"`
+	OpenGraphDescription      string `i18n:"hint='Label of the description shown when the page is shared.'"`
+	OpenGraphURL              string `i18n:"label='Open Graph URL', hint='Label of the address shown when the page is shared.'"`
+	OpenGraphType             string `i18n:"hint='Label of the Open Graph type of the page (website, article…).'"`
+	OpenGraphImageURL         string `i18n:"label='Open Graph image URL', hint='Label of the address of the image shown when the page is shared.'"`
+	OpenGraphImage            string `i18n:"hint='Label of the image shown when the page is shared.'"`
+	OpenGraphMetadata         string `i18n:"hint='Label of extra Open Graph tags.'"`
+	OpenGraphMetadataProperty string `i18n:"label='Open Graph metadata: property', hint='Column of the extra Open Graph tags: the property of the tag.'"`
+	OpenGraphMetadataContent  string `i18n:"label='Open Graph metadata: content', hint='Column of the extra Open Graph tags: the content of the tag.'"`
+	Seo                       string `i18n:"label='SEO', hint='Name of the SEO section and tab.'"`
+	Customize                 string `i18n:"hint='Switch that customizes the SEO of a record instead of inheriting it.'"`
 	// AddVariable labels the "+ Variable" menu button in the SEO editor.
 	AddVariable string `i18n:"label='Add variable', hint='Button that inserts a variable into an SEO field.'"`
 
@@ -38,7 +40,9 @@ type Messages struct {
 	SettingVarSiteName string `i18n:"label='Variable: site name', hint='Name of the SiteName variable.'"`
 
 	// Custom variables editor.
-	CustomVars      string `i18n:"hint='Title of the variables the user defines.'"`                                                                     // section heading
+	CustomVars      string `i18n:"hint='Title of the variables the user defines.'"` // section heading
+	CustomVarName   string `i18n:"label='Custom variable: name', hint='Column of the variables the user defines: the name.'"`
+	CustomVarValue  string `i18n:"label='Custom variable: value', hint='Column of the variables the user defines: the value.'"`
 	CustomVarsGroup string `i18n:"label='Custom variables group', hint='Title of the group of the variables the user defines, in the variables menu.'"` // "+ Variable" menu group label
 
 	// SEO configuration: the Google Maps API key field and its "?" help. The Help
@@ -68,23 +72,27 @@ type Messages struct {
 }
 
 var Messages_en_US = &Messages{
-	ModuleDescription:    "The SEO settings: titles, descriptions and the Open Graph of the pages.",
-	Variable:             "Variables Setting",
-	Basic:                "Basic",
-	Title:                "Title",
-	Description:          "Description",
-	Keywords:             "Keywords",
-	OpenGraphInformation: "Open Graph Information",
-	OpenGraphTitle:       "Open Graph Title",
-	OpenGraphDescription: "Open Graph Description",
-	OpenGraphURL:         "Open Graph URL",
-	OpenGraphType:        "Open Graph Type",
-	OpenGraphImageURL:    "Open Graph Image URL",
-	OpenGraphImage:       "Open Graph Image",
-	OpenGraphMetadata:    "Open Graph Metadata",
-	Seo:                  "SEO",
-	Customize:            "Customize",
-	AddVariable:          "Variable",
+	ModuleDescription:         "The SEO settings: titles, descriptions and the Open Graph of the pages.",
+	Variable:                  "Variables Setting",
+	Basic:                     "Basic",
+	Title:                     "Title",
+	Description:               "Description",
+	Keywords:                  "Keywords",
+	OpenGraphInformation:      "Open Graph Information",
+	OpenGraphTitle:            "Open Graph Title",
+	OpenGraphDescription:      "Open Graph Description",
+	OpenGraphURL:              "Open Graph URL",
+	OpenGraphType:             "Open Graph Type",
+	OpenGraphImageURL:         "Open Graph Image URL",
+	OpenGraphImage:            "Open Graph Image",
+	OpenGraphMetadata:         "Open Graph Metadata",
+	OpenGraphMetadataProperty: "Property",
+	OpenGraphMetadataContent:  "Content",
+	CustomVarName:             "Name",
+	CustomVarValue:            "Value",
+	Seo:                       "SEO",
+	Customize:                 "Customize",
+	AddVariable:               "Variable",
 
 	HelpTooltip:          "How SEO works",
 	HelpTitle:            "How SEO works",
@@ -134,23 +142,27 @@ var Messages_en_US = &Messages{
 }
 
 var Messages_zh_CN = &Messages{
-	ModuleDescription:    "SEO 设置：页面的标题、描述和 Open Graph。",
-	Variable:             "变量设置",
-	Basic:                "基本信息",
-	Title:                "标题",
-	Description:          "描述",
-	Keywords:             "关键词",
-	OpenGraphInformation: "OG 信息",
-	OpenGraphTitle:       "OG 标题",
-	OpenGraphDescription: "OG 描述",
-	OpenGraphURL:         "OG 链接",
-	OpenGraphType:        "OG 类型",
-	OpenGraphImageURL:    "OG 图片链接",
-	OpenGraphImage:       "OG 图片",
-	OpenGraphMetadata:    "OG 元数据",
-	Seo:                  "搜索引擎优化",
-	Customize:            "自定义",
-	AddVariable:          "变量",
+	ModuleDescription:         "SEO 设置：页面的标题、描述和 Open Graph。",
+	Variable:                  "变量设置",
+	Basic:                     "基本信息",
+	Title:                     "标题",
+	Description:               "描述",
+	Keywords:                  "关键词",
+	OpenGraphInformation:      "OG 信息",
+	OpenGraphTitle:            "OG 标题",
+	OpenGraphDescription:      "OG 描述",
+	OpenGraphURL:              "OG 链接",
+	OpenGraphType:             "OG 类型",
+	OpenGraphImageURL:         "OG 图片链接",
+	OpenGraphImage:            "OG 图片",
+	OpenGraphMetadata:         "OG 元数据",
+	OpenGraphMetadataProperty: "属性",
+	OpenGraphMetadataContent:  "内容",
+	CustomVarName:             "名称",
+	CustomVarValue:            "值",
+	Seo:                       "搜索引擎优化",
+	Customize:                 "自定义",
+	AddVariable:               "变量",
 
 	HelpTooltip:          "SEO 工作原理",
 	HelpTitle:            "SEO 工作原理",
@@ -196,23 +208,27 @@ var Messages_zh_CN = &Messages{
 }
 
 var Messages_pt_BR = &Messages{
-	ModuleDescription:    "As configurações de SEO: títulos, descrições e o Open Graph das páginas.",
-	Variable:             "Configuração das variáveis",
-	Basic:                "Básico",
-	Title:                "Título",
-	Description:          "Descrição",
-	Keywords:             "Palavras-chave",
-	OpenGraphInformation: "Informações do Open Graph",
-	OpenGraphTitle:       "Título do Open Graph",
-	OpenGraphDescription: "Descrição do Open Graph",
-	OpenGraphURL:         "URL do Open Graph",
-	OpenGraphType:        "Tipo do Open Graph",
-	OpenGraphImageURL:    "URL da imagem do Open Graph",
-	OpenGraphImage:       "Imagem do Open Graph",
-	OpenGraphMetadata:    "Metadados do Open Graph",
-	Seo:                  "SEO",
-	Customize:            "Personalizar",
-	AddVariable:          "Variável",
+	ModuleDescription:         "As configurações de SEO: títulos, descrições e o Open Graph das páginas.",
+	Variable:                  "Configuração das variáveis",
+	Basic:                     "Básico",
+	Title:                     "Título",
+	Description:               "Descrição",
+	Keywords:                  "Palavras-chave",
+	OpenGraphInformation:      "Informações do Open Graph",
+	OpenGraphTitle:            "Título do Open Graph",
+	OpenGraphDescription:      "Descrição do Open Graph",
+	OpenGraphURL:              "URL do Open Graph",
+	OpenGraphType:             "Tipo do Open Graph",
+	OpenGraphImageURL:         "URL da imagem do Open Graph",
+	OpenGraphImage:            "Imagem do Open Graph",
+	OpenGraphMetadata:         "Metadados do Open Graph",
+	OpenGraphMetadataProperty: "Propriedade",
+	OpenGraphMetadataContent:  "Conteúdo",
+	CustomVarName:             "Nome",
+	CustomVarValue:            "Valor",
+	Seo:                       "SEO",
+	Customize:                 "Personalizar",
+	AddVariable:               "Variável",
 
 	HelpTooltip:          "Como o SEO funciona",
 	HelpTitle:            "Como o SEO funciona",

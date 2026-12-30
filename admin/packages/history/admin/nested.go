@@ -126,10 +126,14 @@ func (mh *ModelHistory) recordKey(ctx *web.EventContext) string {
 }
 
 // recordHref is the address of the record recordKey, under the parents it has in
-// the request.
+// the request; a singleton's has no key.
 func (mh *ModelHistory) recordHref(recordKey string, ctx *web.EventContext) string {
 	parents := presets.ParentsModelID(ctx.R)
-	return mh.mb.Info().DetailingHref(recordKey, parents[:min(len(parents), mh.mb.Depth())]...)
+	parents = parents[:min(len(parents), mh.mb.Depth())]
+	if mh.mb.GetSingleton() {
+		return mh.mb.Info().DetailingHref(nil, parents...)
+	}
+	return mh.mb.Info().DetailingHref(recordKey, parents...)
 }
 
 // Access sets whether the user of a request may read, compare and revert the

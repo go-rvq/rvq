@@ -33,13 +33,16 @@ func (c *fieldsCompare) node(side compareSide, f string, mode presets.FieldMode)
 	if side.obj == nil || c.mh.mb == nil {
 		return nil
 	}
-	fbs := []*presets.FieldsBuilder{&c.mh.mb.Editing().FieldsBuilder}
+	fbs := []*presets.FieldsBuilder{c.mh.formOf(f)}
 	if mode == presets.DETAIL && c.mh.mb.HasDetailing() {
 		fbs = []*presets.FieldsBuilder{&c.mh.mb.Detailing().FieldsBuilder, fbs[0]}
 	}
 	var found *presets.PathNode
 	for i, fb := range fbs {
 		key := fmt.Sprintf("%p|%d|%d", side.obj, mode, i)
+		if fb == &c.mh.mb.Diffing().FieldsBuilder {
+			key += "|diffing"
+		}
 		root := c.roots[key]
 		if root == nil {
 			root = c.mh.recordNode(fb, side.obj, mode, c.recordKey, c.ctx)
@@ -262,7 +265,7 @@ func (c *fieldsCompare) formText(f, raw string, edits map[string]string) (string
 	ctx.R = c.ctx.R.Clone(c.ctx.R.Context())
 	ctx.R.Form, ctx.R.PostForm = form, form
 	ctx.R.MultipartForm = &multipart.Form{Value: form}
-	verr := c.mh.mb.Editing().FieldsBuilder.Only(c.formFields(f)...).Unmarshal(nil, obj, c.mh.mb.Info(), false, &ctx)
+	verr := c.mh.formOf(f).Only(c.formFields(f)...).Unmarshal(nil, obj, c.mh.mb.Info(), false, &ctx)
 	if verr.HaveErrors() {
 		return "", &verr
 	}
@@ -277,7 +280,7 @@ func (c *fieldsCompare) formText(f, raw string, edits map[string]string) (string
 // formFields are the fields of the form that read the value f: the one it is in,
 // and of an ID the record's.
 func (c *fieldsCompare) formFields(f string) []any {
-	fb := &c.mh.mb.Editing().FieldsBuilder
+	fb := c.mh.formOf(f)
 	var out []any
 	if fb.HasField(topField(f)) {
 		out = append(out, topField(f))

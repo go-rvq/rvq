@@ -222,7 +222,7 @@ func (mh *ModelHistory) revisionView(rev *histmodels.Revision, ctx *web.EventCon
 // openedDetail is the field f of obj, of a form of its own (presets.PathOpener) and
 // not in the detail, as that form shows it; nil, it is not such a one.
 func (mh *ModelHistory) openedDetail(f string, obj any, recordKey string, ctx *web.EventContext) h.HTMLComponent {
-	fb := &mh.mb.Editing().FieldsBuilder
+	fb := mh.formOf(f)
 	if field := fb.GetField(f); field == nil || field.GetPathOpener() == nil {
 		return nil
 	}

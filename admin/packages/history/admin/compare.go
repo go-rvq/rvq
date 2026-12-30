@@ -378,7 +378,7 @@ func (mh *ModelHistory) fieldPaths(obj any, ctx *web.EventContext) []FieldPath {
 			// by its form
 			top := mh.pathLabels(f, ctx)
 			out = append(out, FieldPath{Path: f, Label: strings.Join(top, LabelSep)})
-			root := mh.recordNode(&mh.mb.Editing().FieldsBuilder, obj, presets.EDIT, mh.mb.MustRecordID(obj).String(), ctx)
+			root := mh.recordNode(mh.formOf(f), obj, presets.EDIT, mh.mb.MustRecordID(obj).String(), ctx)
 			var walk func(n *presets.PathNode, labels []string)
 			walk = func(n *presets.PathNode, labels []string) {
 				for _, in := range n.Children() {
@@ -473,7 +473,7 @@ func (mh *ModelHistory) opens(f string) bool {
 	if mh.mb == nil {
 		return false
 	}
-	fb := &mh.mb.Editing().FieldsBuilder
+	fb := mh.formOf(f)
 	segs := strings.Split(f, ".")
 	for _, seg := range segs[:len(segs)-1] {
 		if fb = nestedFields(fb, seg); fb == nil {
@@ -482,6 +482,18 @@ func (mh *ModelHistory) opens(f string) bool {
 	}
 	field := fb.GetField(segs[len(segs)-1])
 	return field != nil && field.GetPathOpener() != nil
+}
+
+// formOf are the fields that say the value f: the form's; of a field the form has
+// not — written elsewhere, versioned here (ExtraFields) —, those of Diffing, when
+// one of them says what is inside it (presets.PathOpener).
+func (mh *ModelHistory) formOf(f string) *presets.FieldsBuilder {
+	if top := topField(f); !mh.mb.Editing().HasField(top) {
+		if fb := &mh.mb.Diffing().FieldsBuilder; fb.HasField(top) && fb.GetField(top).GetPathOpener() != nil {
+			return fb
+		}
+	}
+	return &mh.mb.Editing().FieldsBuilder
 }
 
 // recordNode is the record obj as the form fb says it (presets.PathNode), in mode

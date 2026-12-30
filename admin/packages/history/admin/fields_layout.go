@@ -73,6 +73,14 @@ func (c *fieldsCompare) layoutPlaces() map[string]fieldPlace {
 		out[name] = p
 		return nil
 	})
+	// what the form has not and Diffing says (formOf): after it, in no folder
+	for _, x := range mb.Diffing().FieldNames() {
+		name, _ := x.(string)
+		if _, has := out[name]; !has && !mb.Editing().HasField(name) && c.mh.opens(name) {
+			rank++
+			out[name] = fieldPlace{rank: rank}
+		}
+	}
 	return out
 }
 

@@ -14,7 +14,6 @@ import (
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/l10n"
 	"github.com/go-rvq/rvq/admin/media"
-	"github.com/go-rvq/rvq/admin/media/base"
 	"github.com/go-rvq/rvq/admin/media/media_library"
 	"github.com/go-rvq/rvq/admin/model"
 	"github.com/go-rvq/rvq/admin/presets"
@@ -209,14 +208,14 @@ func (b *Builder) configEditing(seoModel *presets.ModelBuilder) {
 	// Variables editor: its component resolves the variable set per row's Name,
 	// and its setter writes back the map. (Reused by application-mounted SEO
 	// models via VariablesComponentFunc/VariablesSetterFunc.)
-	editing.Field("Variables").
+	editing.Field("Variables").PathOpener(b.variablesPath).
 		ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 			ss := field.Obj.(*RvqSEOSetting)
 			return b.VariablesComponentFunc(ss.Name)(field, ctx)
 		}).
 		SetterFunc(VariablesSetterFunc)
 
-	editing.Field("Setting").PathOpener(settingPath).ComponentFunc(
+	editing.Field("Setting").PathOpener(b.SettingPath).ComponentFunc(
 		func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 			seoSetting := field.Obj.(*RvqSEOSetting)
 			return b.vseo("Setting", b.GetSEO(seoSetting.Name), &seoSetting.Setting, ctx)
@@ -440,23 +439,7 @@ func (b *Builder) vseo(fieldPrefix string, seo *SEO, setting *Setting, ctx *web.
 					VCol(media.QMediaBox(db).Label(msgr.OpenGraphImage).
 						FieldName(fmt.Sprintf("%s.%s", fieldPrefix, "OpenGraphImageFromMediaLibrary")).
 						Value(image).
-						Config(&media_library.MediaBoxConfig{
-							AllowType: "image",
-							Sizes: map[string]*base.Size{
-								"og": {
-									Width:  1200,
-									Height: 630,
-								},
-								"twitter-large": {
-									Width:  1200,
-									Height: 600,
-								},
-								"twitter-small": {
-									Width:  630,
-									Height: 630,
-								},
-							},
-						})).Cols(12)),
+						Config(openGraphImageConfig())).Cols(12)),
 				VRow(
 					VCol(VTextarea().Variant(FieldVariantUnderlined).Attr(web.VField(fmt.Sprintf("%s.%s", fieldPrefix, "OpenGraphMetadataString"), GetOpenGraphMetadataString(setting.OpenGraphMetadata))...).Label(msgr.OpenGraphMetadata).Attr("@focus", fmt.Sprintf("$refs.seo.tagInputsFocus($refs.%s)", fmt.Sprintf("%s_og_metadata", refPrefix))).Attr("ref", fmt.Sprintf("%s_og_metadata", refPrefix))).Cols(12),
 				),
@@ -503,14 +486,7 @@ func (b *Builder) vseoReadonly(fieldPrefix string, seo *SEO, setting *Setting, r
 							Readonly(true).
 							FieldName(fmt.Sprintf("%s.%s", fieldPrefix, "OpenGraphImageFromMediaLibrary")).
 							Value(image).
-							Config(&media_library.MediaBoxConfig{
-								AllowType: "image",
-								Sizes: map[string]*base.Size{
-									"og":            {Width: 1200, Height: 630},
-									"twitter-large": {Width: 1200, Height: 600},
-									"twitter-small": {Width: 630, Height: 630},
-								},
-							})).Cols(12))),
+							Config(openGraphImageConfig())).Cols(12))),
 				presets.FieldComponentContainer(msgr.OpenGraphMetadata,
 					h.Text(GetOpenGraphMetadataString(setting.OpenGraphMetadata))),
 			),
