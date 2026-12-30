@@ -219,9 +219,51 @@ func (c *fieldsCompare) differs(f string) bool {
 		if ls := c.shown(c.left, f); ls != "" && ls == c.shown(c.right, f) {
 			return false
 		}
+		if c.onlyKey(f) {
+			return false
+		}
 	}
 	return !l || !r
 }
+
+// onlyKey says the field f, that one side alone has, is a record of its own (a
+// nested struct) that says nothing: its key, and every other field of it as the
+// side without it has — a configuration made with the record, never written in.
+func (c *fieldsCompare) onlyKey(f string) bool {
+	path := strings.Split(f, ".")
+	mb := modelAt(c.mh.mb, path)
+	if mb == nil || strings.Contains(f, "[") || c.isReference(f) || mb.Schema() == nil {
+		return false
+	}
+	l, r := rawObject(c.left.snap, f), rawObject(c.right.snap, f)
+	if (l == nil) == (r == nil) {
+		return false
+	}
+	keys := map[string]bool{}
+	for _, k := range mb.Schema().PrimaryFields() {
+		keys[k.Name()] = true
+	}
+	for k, raw := range valuesOf(l, r) {
+		if keys[k] {
+			continue
+		}
+		if s := strings.TrimSpace(string(raw)); s != "false" && s != "0" && !c.none(f+"."+k) {
+			return false
+		}
+	}
+	return true
+}
+
+// valuesOf are the values of the one of l and r that is there.
+func valuesOf(l, r map[string]json.RawMessage) map[string]json.RawMessage {
+	if l != nil {
+		return l
+	}
+	return r
+}
+
+// none says neither side has a value in the field p.
+func (c *fieldsCompare) none(p string) bool { return c.empty(c.left, p) && c.empty(c.right, p) }
 
 // sameFunc is when two values of the field f are the same (1.5 and 1.50); nil, by
 // their JSON.
@@ -619,8 +661,9 @@ func renderHTML(comp h.HTMLComponent, ctx *web.EventContext) string {
 	return strings.TrimSpace(buf.String())
 }
 
-// currentView is the view the file of a slot is shown by.
-const currentView = `(locals.view[file.path] || (locals.fields[file.path] || {}).start || "text")`
+// currentView is the view the file of a slot is shown by: the one chosen, else
+// the first; among the others of its folder — the form of them —, its detail.
+const currentView = `((file.inFolder && locals.fields[file.path]?.views.includes("detail") ? "detail" : locals.view[file.path]) || (locals.fields[file.path] || {}).start || "text")`
 
 // browserOptions say what the browser of the fields offers.
 type browserOptions struct {
@@ -739,6 +782,8 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 	browser := vx.VXDiffBrowser(files...).Height(o.height).
 		// in the order of the layout
 		Attr(":ordered", "true").
+		// a folder opened: the form of what changed in it, the two versions
+		Attr(":folders", "true").
 		Attr("files-title", c.msgr.Changes, "old-label", c.left.label, "new-label", c.right.label).
 		ToolbarSlot(toolbar...).
 		ViewSlot(`(file) => `+currentView+` !== "text"`, views...)

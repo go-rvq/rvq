@@ -208,6 +208,8 @@ type Messages struct {
 	DiffFile                   string `json:"diffFile" i18n:"hint='Checkbox of a file of a diff.'"`
 	DiffAll                    string `json:"diffAll" i18n:"hint='Checkbox of all the files of a diff.'"`
 	DiffKept                   string `json:"diffKept" i18n:"hint='Said of a file of a diff that is not checked.'"`
+	DiffOpenFile               string `json:"diffOpenFile" i18n:"hint='Button that opens a file of a folder of a diff in its own tab.'"`
+	DiffToggleFolder           string `json:"diffToggleFolder" i18n:"hint='Button that opens or closes a folder of the tree of a diff.'"`
 	DiffTree                   string `json:"diffTree" i18n:"hint='Box that shows the files of a diff as a tree.'"`
 	DiffConfig                 string `json:"diffConfig" i18n:"hint='Title of the button, and of the dialog, that compares the settings of a card of a text (a table, a chart, a diagram, tabs).'"`
 	DiffConfigProps            string `json:"diffConfigProps" i18n:"hint='Title of the list of the settings of a card that changed.'"`
@@ -706,6 +708,8 @@ var Messages_en_US = &Messages{
 	DiffFile:                    "Include",
 	DiffAll:                     "All",
 	DiffKept:                    "Not included",
+	DiffOpenFile:                "Open in its own tab",
+	DiffToggleFolder:            "Open or close the folder",
 	DiffTree:                    "Tree",
 	DiffConfig:                  "Compare the settings",
 	DiffConfigProps:             "Properties",
@@ -1202,6 +1206,8 @@ var Messages_pt_BR = &Messages{
 	DiffFile:                    "Incluir",
 	DiffAll:                     "Todos",
 	DiffKept:                    "Não incluído",
+	DiffOpenFile:                "Abrir em uma aba própria",
+	DiffToggleFolder:            "Abrir ou fechar a pasta",
 	DiffTree:                    "Árvore",
 	DiffConfig:                  "Comparar a configuração",
 	DiffConfigProps:             "Propriedades",

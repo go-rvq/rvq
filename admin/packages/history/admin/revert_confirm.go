@@ -183,6 +183,9 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	if err != nil {
 		return
 	}
+	if err = mh.fillOwned(target, targetMap, curMap); err != nil {
+		return
+	}
 	msgr := getMessages(ctx.Context())
 	c = &fieldsCompare{
 		mode: presets.REVERT, mh: mh, recordKey: recordKey, ctx: ctx, msgr: msgr,

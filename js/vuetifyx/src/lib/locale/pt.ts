@@ -189,6 +189,8 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   diffFile: "Incluir",
   diffAll: "Todos",
   diffKept: "Não incluído",
+  diffOpenFile: "Abrir em uma aba própria",
+  diffToggleFolder: "Abrir ou fechar a pasta",
   diffEmptySide: "Vazio nesta versão",
   diffTree: "Árvore",
   diffConfig: "Comparar a configuração",

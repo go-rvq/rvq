@@ -109,4 +109,22 @@ describe('vx-field-edit', () => {
     await nextTick()
     expect(redraw).toHaveBeenCalledTimes(1)
   })
+
+  it('shown again as it was before it was edited: asked for as it is now, once', async () => {
+    const redraw = vi.fn()
+    const edited = reactive<Record<string, any>>({e: 'c'})
+    const open = (value: string) => mount(FieldEdit, {props: {edited, name: 'e', value, old: 'a', text: true, pending: 'p', submit: () => {}, redraw}})
+    open('b').unmount()
+    expect(redraw).toHaveBeenCalledTimes(1)
+    // what is drawn of it now, whatever it says
+    open('b').unmount()
+    expect(redraw).toHaveBeenCalledTimes(1)
+    // its tab hidden and shown again
+    open('b').unmount()
+    expect(redraw).toHaveBeenCalledTimes(2)
+    open('c').unmount()
+    open('b').unmount()
+    expect(redraw).toHaveBeenCalledTimes(3)
+    await nextTick()
+  })
 })

@@ -38,6 +38,8 @@ export default defineComponent({
         fileText: w.diffFile,
         allText: w.diffAll,
         keptText: w.diffKept,
+        openFileText: w.diffOpenFile,
+        toggleText: w.diffToggleFolder,
         emptySideText: w.diffEmptySide,
       }
       // the attributes camelized: a label given wins over its word

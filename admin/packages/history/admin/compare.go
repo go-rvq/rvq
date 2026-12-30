@@ -126,6 +126,12 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 		fields = sel
 	}
 
+	if err = mh.fillOwned(oldObj, am, bm); err != nil {
+		return nil, err
+	}
+	if err = mh.fillOwned(newObj, bm, am); err != nil {
+		return nil, err
+	}
 	left := compareSide{label: msgr.Old, obj: oldObj, snap: am}
 	right := compareSide{label: msgr.New, obj: newObj, snap: bm}
 	// the older of the two, which a revert goes back to

@@ -1,3 +1,8 @@
+<script lang="ts">
+// asked are the texts the inputs were asked for again with, by the page's edited
+const asked = new WeakMap<object, Map<string, unknown>>()
+</script>
+
 <script setup lang="ts">
 // vx-field-edit: a field of a comparison edited by its own input — the one of
 // its form: an icon picker, a switch, a select — beside its old value. What it
@@ -8,7 +13,7 @@
 //     slot's form: the server makes the text of them (submit(state), its answer
 //     calls state.done(text), or state.fail(error)); kept in edited[pending]
 //     until then, so nothing is lost when the page is sent before.
-import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, toRaw, watch} from 'vue'
 import {useVxMessages} from '@/lib/locale'
 import {filled, parseText, sameText, writeText} from './fieldText'
 
@@ -101,8 +106,24 @@ function send() {
     }
   })
 }
+// drawn again by the page — its tab shown again — as it was before it was
+// edited: asked for as it is now, once
+function redrawn() {
+  const text = props.edited[props.name]
+  const key = toRaw(props.edited)
+  const by = asked.get(key) ?? new Map<string, unknown>()
+  asked.set(key, by)
+  if (text === undefined || same(text, props.value) || by.get(props.name) === text) {
+    by.delete(props.name)
+    return
+  }
+  by.set(props.name, text)
+  own = text
+  props.redraw?.()
+}
 onMounted(async () => {
   if (!props.submit) return
+  redrawn()
   // the values its input starts with are no change
   await nextTick()
   await new Promise((r) => setTimeout(r, 50))

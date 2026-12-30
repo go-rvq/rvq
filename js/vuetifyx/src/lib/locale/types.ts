@@ -368,6 +368,8 @@ export interface VxMessages {
   diffAll: string
   /** Said of a file of a diff that is not checked. */
   diffKept: string
+  diffOpenFile: string
+  diffToggleFolder: string
   diffEmptySide: string
   /** Box that shows the files of a diff as a tree. */
   diffTree: string

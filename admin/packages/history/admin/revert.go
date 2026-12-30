@@ -50,6 +50,13 @@ func (h *ModelHistory) RevertFields(obj any, hash []byte, fields []string, ctx *
 	if err != nil {
 		return err
 	}
+	now, _, err := h.snapshot(obj)
+	if err != nil {
+		return err
+	}
+	if err = h.fillOwned(nil, m, now); err != nil {
+		return err
+	}
 	for _, f := range fields {
 		// (a field inside another too: "PageOptions.Layout")
 		raw, ok := navigateRaw(m, f)
