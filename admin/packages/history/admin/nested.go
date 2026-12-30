@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 
 	h "github.com/go-rvq/htmlgo"
 	histmodels "github.com/go-rvq/rvq/admin/packages/history/models"
@@ -436,10 +437,11 @@ func (mh *ModelHistory) configChildDetailing(child *presets.ModelBuilder) {
 
 // fetchedRecord is the record of the revisions listed (its path's), as the
 // model's fetcher loads it (its associations: a page's PageOptions); nil when
-// there is none, or no field gives sub-paths (FieldSubPaths: by it).
+// there is none, or no field needs it to say what is in it (FieldSubPaths,
+// presets.PathOpener).
 func (mh *ModelHistory) fetchedRecord(ctx *web.EventContext) any {
 	key := mh.recordKey(ctx)
-	if key == "" || len(mh.subPaths) == 0 {
+	if key == "" || len(mh.subPaths) == 0 && !slices.ContainsFunc(mh.resolved, mh.opens) {
 		return nil
 	}
 	id, err := mh.mb.ParseRecordID(key)

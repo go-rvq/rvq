@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-rvq/rvq/admin/reflect_utils"
 	"github.com/go-rvq/rvq/web/datafield"
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
 
@@ -48,6 +49,12 @@ func (f FieldMode) IsList() bool {
 func (f FieldMode) IsTrash() bool {
 	return f.Has(TRASH)
 }
+
+// IsDiff says f draws two versions of a value (FieldContext.Diff).
+func (f FieldMode) IsDiff() bool { return f.HasAny(COMPARE, REVERT) }
+
+// IsRevert says f draws a version put back, the side after it edited.
+func (f FieldMode) IsRevert() bool { return f.Is(REVERT) }
 
 func (f FieldMode) IsWrite() bool {
 	return f.Is(NEW, EDIT)
@@ -96,7 +103,12 @@ const (
 	EDIT
 	// TRASH qualifies LIST or DETAIL: the deleted records (IsTrash)
 	TRASH
+	// COMPARE: two versions of a record compared, only read; REVERT: a version
+	// put back, the side after it edited
+	COMPARE
+	REVERT
 
+	DIFF  = COMPARE | REVERT
 	WRITE = NEW | EDIT
 	READ  = LIST | DETAIL
 	FORM  = DETAIL | WRITE
@@ -148,6 +160,10 @@ func (f FieldModeStack) IsTrash() bool {
 	return len(f) > 0 && f.Dot().IsTrash()
 }
 
+func (f FieldModeStack) IsDiff() bool { return len(f) > 0 && f.Dot().IsDiff() }
+
+func (f FieldModeStack) IsRevert() bool { return f.Is(REVERT) }
+
 func (f FieldModeStack) IsWrite() bool {
 	return f.Is(NEW, EDIT)
 }
@@ -156,6 +172,7 @@ type FieldDefaultBuilder struct {
 	valType    reflect.Type
 	compFunc   FieldComponentFunc
 	setterFunc FieldSetterFunc
+	sameFunc   DiffSameFunc
 
 	datafield.DataField[*FieldDefaultBuilder]
 }
@@ -325,7 +342,9 @@ func (b *FieldDefaults) fieldTypeByTypeOrCreate(tv reflect.Type) (r *FieldDefaul
 
 	r = NewFieldDefault(tv)
 
-	if b.mode == LIST {
+	if b.mode.IsDiff() {
+		// its kind's, until it is given one
+	} else if b.mode == LIST {
 		r.ComponentFunc(TDStringComponentFunc)
 	} else {
 		r.ComponentFunc(TextFieldComponentFunc)
@@ -335,6 +354,26 @@ func (b *FieldDefaults) fieldTypeByTypeOrCreate(tv reflect.Type) (r *FieldDefaul
 }
 
 func (b *FieldDefaults) builtInFieldTypes() {
+	switch b.mode {
+	case COMPARE, REVERT:
+		// (those of DIFF, but for the ones given)
+		return
+	case DIFF:
+		b.FieldType(true).ComponentFunc(BoolDiffComponentFunc)
+		for _, v := range numberVals {
+			b.FieldType(v).ComponentFunc(NumberDiffComponentFunc).SameFunc(SameNumber)
+		}
+		for _, v := range stringVals {
+			b.FieldType(v).ComponentFunc(ValueDiffComponentFunc)
+		}
+		for _, v := range timeVals {
+			b.FieldType(v).ComponentFunc(ValueDiffComponentFunc).SameFunc(SameTime)
+		}
+		for _, v := range []any{[]*multipart.FileHeader{}, &multipart.FileHeader{}, uuid.UUID{}, sql.NullTime{}} {
+			b.FieldType(v).ComponentFunc(ValueDiffComponentFunc)
+		}
+		return
+	}
 	if b.mode == LIST {
 		b.FieldType(true).
 			ComponentFunc(TDReadonlyBoolComponentFunc)

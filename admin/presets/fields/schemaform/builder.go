@@ -111,6 +111,9 @@ type Context struct {
 	Key    string
 	errVar string
 
+	// Diff are the two versions of the value, for a component of Diff or Revert.
+	Diff *presets.FieldDiff
+
 	// Portal is the name of a portal embedded at the root of the component —
 	// the form, the detail —, shared by all its fields: where one opens what it
 	// opens (a dialog, say) without depending on the page around it. "" in a
@@ -572,6 +575,8 @@ func New() *Builder {
 			DirChoiceType: EnumComponentFunc,
 		},
 		displays: defaultDisplays(),
+		diffs:    defaultDiffs(),
+		sames:    defaultSames(),
 	}
 }
 

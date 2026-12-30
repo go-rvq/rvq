@@ -31,3 +31,11 @@ O lado direito é uma proposta, e **o que ele mostrar é o que será salvo**:
 Um campo que não se escreve como texto (um arquivo, um registro escolhido) é
 restaurado inteiro. O que foi digitado é validado como no formulário do
 registro: se algo for recusado, os erros aparecem e nada é salvo.
+
+Os campos vêm na ordem e nas abas do formulário do registro; os que o formulário
+não tem ficam no fim, em **Outros**.
+
+Um campo que você não pode editar é só comparado, com um cadeado e uma nota: ele
+fica como está. Se alguém mudar o registro com a prévia aberta, a reversão é
+recusada — o que foi salvo não se perde — e **Abrir a reversão de novo** a mostra
+com o registro como está agora.

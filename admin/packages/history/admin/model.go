@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"log"
@@ -47,8 +46,6 @@ type ModelHistory struct {
 	htmlFields   map[string]bool
 	refFields    map[string]bool
 	fieldDiffers map[string]FieldDiffFunc
-	fieldEditors map[string]FieldEditor
-	parts        map[string]func(ctx context.Context) []presets.FieldPart
 	subPaths     map[string]func(obj any) []FieldPath
 	// access says whether the user of a request may read the history of a
 	// record (Access); nil: whoever reaches the model's routes
@@ -82,8 +79,6 @@ func New(db *gorm.DB) *ModelHistory {
 		htmlFields:   map[string]bool{},
 		refFields:    map[string]bool{},
 		fieldDiffers: map[string]FieldDiffFunc{},
-		fieldEditors: map[string]FieldEditor{},
-		parts:        map[string]func(ctx context.Context) []presets.FieldPart{},
 		subPaths:     map[string]func(obj any) []FieldPath{},
 		fieldCodecs:  map[string]FieldContentCodec{},
 		fieldLangs:   map[string]string{},

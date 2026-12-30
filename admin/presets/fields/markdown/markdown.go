@@ -236,10 +236,10 @@ func (b *Builder) EditorWith(field *presets.FieldContext, ctx *web.EventContext,
 	return r
 }
 
-// CompareComponent is two versions of the text of the field, each in its
-// editor (presets.FieldCompareFunc).
-func (b *Builder) CompareComponent(field *presets.FieldContext, in *presets.FieldCompare, ctx *web.EventContext) h.HTMLComponent {
-	return in.Component(func(value ...any) h.HTMLComponent {
+// DiffComponent is two versions of the text of the field, each in its editor
+// (the component of the mode DIFF).
+func (b *Builder) DiffComponent(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
+	return field.Diff.Editors(func(value ...any) h.HTMLComponent {
 		return b.configured(field, ctx).Attr(value...)
 	})
 }
@@ -340,7 +340,10 @@ func (b *Builder) ComponentFunc(mode presets.FieldMode) presets.FieldComponentFu
 
 func (b *Builder) setFields(fb *presets.FieldsBuilder, mode presets.FieldMode) {
 	for _, name := range b.fieldNames {
-		fb.Field(name).ComponentFunc(b.ComponentFunc(mode)).CompareComponentFunc(b.CompareComponent)
+		fb.Field(name).ComponentFunc(b.ComponentFunc(mode))
+		if f := b.mb.Diffing().Field(name); f.GetComponentFunc() == nil {
+			f.ComponentFunc(b.DiffComponent)
+		}
 	}
 }
 

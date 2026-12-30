@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/go-rvq/rvq/admin/presets"
 	"maps"
 	"reflect"
 	"slices"
@@ -52,7 +53,7 @@ func (c *fieldsCompare) editable(f string) bool {
 		for at := f; ; at = at[:strings.LastIndex(at, ".")] {
 			if mh.wholeFields[at] {
 				// its content is not taken in parts; a value by its input is
-				if !c.edited(f) && !c.hasInput(f) {
+				if !c.dynamic(f) && !c.hasInput(f) {
 					return false
 				}
 				break
@@ -65,9 +66,11 @@ func (c *fieldsCompare) editable(f string) bool {
 			return false
 		}
 	}
-	top := topField(f)
-	fb := &mh.mb.Editing().FieldsBuilder
-	return !fb.HasField(top) || fb.CanWriteField(c.ctx.R, mh.mb.Info(), c.left.obj, top)
+	if _, in := c.place(f); !in {
+		// nothing of the form writes it
+		return false
+	}
+	return mh.mayWrite(c.left.obj, f, c.ctx)
 }
 
 // rawOf is the text of the field f, edited, as its value in a snapshot.
@@ -77,7 +80,7 @@ func (c *fieldsCompare) rawOf(f, text string) (json.RawMessage, error) {
 		return nil, err
 	}
 	isJSON := json.Valid([]byte(text))
-	if t, ok := snapType(c.mh.mb.NewModel(), f); ok && !c.edited(f) {
+	if t, ok := snapType(c.mh.mb.NewModel(), f); ok && !c.dynamic(f) {
 		el := t
 		for el.Kind() == reflect.Ptr {
 			el = el.Elem()
@@ -131,6 +134,7 @@ func (c *fieldsCompare) rawOf(f, text string) (json.RawMessage, error) {
 // its record too. The errors are of the values that could not be read.
 func (c *fieldsCompare) withEdits(edits map[string]string) (*fieldsCompare, error) {
 	out := *c
+	out.roots = nil
 	var verr web.ValidationErrors
 	for f, text := range edits {
 		if !c.editable(f) {
@@ -140,7 +144,7 @@ func (c *fieldsCompare) withEdits(edits map[string]string) (*fieldsCompare, erro
 			continue
 		}
 		raw, err := c.rawOf(f, text)
-		if err == nil && c.edited(f) {
+		if err == nil && c.dynamic(f) {
 			raw, err = c.readEdited(f, raw)
 		}
 		if err != nil {
@@ -181,11 +185,35 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 			return fmt.Errorf("history: the field %q is not in this revert", f)
 		}
 	}
+	// what is not the user's to edit stays as it is
+	keep := slices.Clone(c.hidden)
+	for _, e := range entries {
+		if e.denied {
+			keep = append(keep, e.field)
+		}
+	}
+	if n := len(entries); n > 0 && len(keep)-len(c.hidden) == n {
+		// none is theirs
+		var names []string
+		for _, e := range entries {
+			names = append(names, strings.ReplaceAll(c.name(e.field), "/", LabelSep))
+		}
+		var verr web.ValidationErrors
+		verr.GlobalError(fmt.Sprintf(c.msgr.RevertDenied, strings.Join(names, ", ")))
+		return &verr
+	}
+	for _, f := range keep {
+		raw, _ := navigateRaw(c.left.snap, f)
+		c.right.snap = withRaw(c.right.snap, f, raw)
+	}
 	if c, err = c.withEdits(edits); err != nil {
 		return err
 	}
 	done := map[string]bool{}
 	for _, e := range entries {
+		if e.denied {
+			continue
+		}
 		f := e.field
 		if codec, ok := mh.fieldCodecs[f]; ok {
 			if text, ok := edits[f]; ok {
@@ -235,6 +263,11 @@ func (mh *ModelHistory) revertViewEvent(ctx *web.EventContext) (r web.EventRespo
 	field := ctx.R.FormValue("view_field")
 	c, entries, err := mh.revertCompare(ctx)
 	if err != nil {
+		return
+	}
+	if verr := mh.verifyStamp(c.left.obj, ctx); verr != nil {
+		// said early: what is confirmed is refused
+		presets.ShowMessage(&r, verr.Error(), "error")
 		return
 	}
 	var entry *fieldEntry
@@ -312,7 +345,7 @@ func (mh *ModelHistory) revertViewEvent(ctx *web.EventContext) (r web.EventRespo
 func (c *fieldsCompare) revertViews(f, text string, edited bool) (detail, merged h.HTMLComponent) {
 	l, r, merged := c.detail(f)
 	if !c.mh.IsHTML(f) {
-		return c.sides(h.RawHTML(c.html(l)), h.RawHTML(c.html(r))), merged
+		return c.diffComponent(c.fieldDiff(f, "", l, r), presets.COMPARE), merged
 	}
 	if !edited {
 		text = c.text(c.right.snap, f, "html")

@@ -79,11 +79,13 @@ type FieldContext struct {
 	// draws says them under each.
 	SubErrors map[string][]string
 	ModelInfo *ModelInfo
-	Nested    Nested
-	Context   context.Context
-	ReadOnly  bool
-	Required  bool
-	Disabled  bool
+	// Diff are the two versions a component of the mode DIFF draws
+	Diff     *FieldDiff
+	Nested   Nested
+	Context  context.Context
+	ReadOnly bool
+	Required bool
+	Disabled bool
 	// MustInput asks the field component to render only the bare input, with no
 	// label, hint or surrounding container — suitable for placing inside a table
 	// cell (the column header carries the label). The default component funcs
@@ -225,10 +227,8 @@ type FieldBuilder struct {
 	mode        FieldMode
 	structField *reflect_utils.IndexableStructField
 	compFunc    FieldComponentFunc
-	// compare: CompareComponentFunc
-	compare FieldCompareFunc
-	// parts: Parts
-	parts func(ctx context.Context) []FieldPart
+	// open: PathOpener
+	open PathOpener
 	// fill: the field takes the room of a form that fills its area (Fill)
 	fill bool
 	// compWraps are the wraps given while the field had no component
@@ -413,6 +413,9 @@ func (b FieldBuilder) Clone() *FieldBuilder {
 	b.DataField = b.DataField.Clone()
 	return &b
 }
+
+// GetComponentFunc is the component of the field; nil, none was given.
+func (b *FieldBuilder) GetComponentFunc() FieldComponentFunc { return b.compFunc }
 
 func (b *FieldBuilder) ComponentFunc(v FieldComponentFunc) (r *FieldBuilder) {
 	if v == nil {

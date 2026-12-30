@@ -19,6 +19,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets/gorm2op"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
+	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -49,11 +50,25 @@ func TestFieldEdit(t *testing.T) {
 	b.DataOperator(gorm2op.DataOperator(db))
 	mb := b.Model(&editDoc{}).URIName("docs")
 	mb.Editing("Title", "Count", "Look")
-	mb.Editing().Field("Look").Parts(func(context.Context) []presets.FieldPart {
-		return []presets.FieldPart{{Name: "Line", Label: "Linha"},
-			{Name: "Color", Label: "Cor", Items: func() []map[string]any {
-				return []map[string]any{{"value": "red", "title": "Vermelho"}}
-			}}}
+	mb.Editing().Field("Look").PathOpener(func(field *presets.FieldContext, _ *web.EventContext) *presets.PathNode {
+		look := field.Obj.(*editDoc).Look
+		return &presets.PathNode{Kind: presets.PathStruct, Open: func(name string) *presets.PathNode {
+			switch name {
+			case "Line":
+				return &presets.PathNode{Label: "Linha", Value: look.Line}
+			case "Color":
+				return &presets.PathNode{Label: "Cor", Value: look.Color,
+					Detail: func() h.HTMLComponent {
+						if look.Color == "red" {
+							return h.Div(h.Text("Vermelho"))
+						}
+						return nil
+					},
+					Editor: func(bind string) h.HTMLComponent { return v.VSelect().Attr("v-model", bind) },
+				}
+			}
+			return nil
+		}}
 	}).ComponentFunc(func(*presets.FieldContext, *web.EventContext) h.HTMLComponent { return h.Div(h.Text("whole")) })
 	mh := New(db).Model(mb).Build()
 
@@ -110,10 +125,10 @@ func TestFieldEdit(t *testing.T) {
 		t.Error("a field not edited was read")
 	}
 
-	mh.FieldEditor("Title", FieldEditor{Draw: func(in *FieldEditorInput) h.HTMLComponent {
-		return h.Div().Attr("data-given", in.Bind)
-	}})
-	if out := draw("Title"); !strings.Contains(out, "data-given='field.value'") || strings.Contains(out, "pending.Title") {
+	mb.Diffing().Reverting().Field("Title").ComponentFunc(func(field *presets.FieldContext, _ *web.EventContext) h.HTMLComponent {
+		return h.Div().Attr("data-given", field.Diff.Key+" "+field.Diff.Old.Text+" "+field.Diff.Current.Text)
+	})
+	if out := draw("Title"); !strings.Contains(out, "data-given='edited.Title a b'") || strings.Contains(out, "pending.Title") {
 		t.Errorf("the input given: %s", out)
 	}
 }
@@ -133,23 +148,21 @@ func TestFieldEditSaved(t *testing.T) {
 	b.DataOperator(gorm2op.DataOperator(db))
 	mb := b.Model(&browsedDoc{}).URIName("docs")
 	mb.Editing("Title", "Config")
-	mb.Editing().Field("Config").ComponentFunc(func(*presets.FieldContext, *web.EventContext) h.HTMLComponent { return nil })
-	mh := New(db).Model(mb).Fields("Title", "Script", "Config").WholeFields("Script", "Config").Build().
-		FieldSubPaths("Config", func(any) []FieldPath { return []FieldPath{{Path: "top"}, {Path: "left"}} }).
-		FieldEditor("Config", FieldEditor{
-			Draw: func(in *FieldEditorInput) h.HTMLComponent {
-				if in.Path == "" {
-					return nil
-				}
-				return h.Div().Attr("data-path", in.Path)
-			},
-			Read: func(in *FieldEditorInput, value any) (any, error) {
-				n, err := strconv.Atoi(fmt.Sprint(value))
-				if err != nil {
-					return nil, errors.New("not a number")
-				}
-				return n, nil
-			}})
+	mb.Editing().Field("Config").ComponentFunc(func(*presets.FieldContext, *web.EventContext) h.HTMLComponent { return nil }).
+		PathOpener(func(field *presets.FieldContext, _ *web.EventContext) *presets.PathNode {
+			return &presets.PathNode{Kind: presets.PathStruct, Open: func(name string) *presets.PathNode {
+				return &presets.PathNode{Value: field.Obj.(*browsedDoc).Config[name],
+					Editor: func(string) h.HTMLComponent { return h.Div().Attr("data-path", name) },
+					Read: func(value any) (any, error) {
+						n, err := strconv.Atoi(fmt.Sprint(value))
+						if err != nil {
+							return nil, errors.New("not a number")
+						}
+						return n, nil
+					}}
+			}}
+		})
+	mh := New(db).Model(mb).Fields("Title", "Script", "Config").WholeFields("Script", "Config").Build()
 	save := func(obj *browsedDoc, id model.ID) {
 		t.Helper()
 		if err := mb.Editing().Saver(obj, id, revertCtx()); err != nil {
@@ -170,7 +183,7 @@ func TestFieldEditSaved(t *testing.T) {
 		values.Set("hash", revs[0].Hash.String())
 		values.Set("record", id.String())
 		r := httptest.NewRequest("GET", "/admin/docs/"+id.String()+"/revisions?"+values.Encode(), nil)
-		return mh.applyRevert(&web.EventContext{R: r.WithContext(context.WithValue(r.Context(), presets.ParentsModelIDKey, model.IDSlice{id}))})
+		return mh.applyRevert(&web.EventContext{R: r.WithContext(context.WithValue(web.WithSkipFormSign(r.Context()), presets.ParentsModelIDKey, model.IDSlice{id}))})
 	}
 	for name, values := range map[string]url.Values{
 		"what its editor does not read": {"edited.Config.top": {`"x"`}},

@@ -63,6 +63,12 @@ type Messages struct {
 	RestoreRevision   string `i18n:"label='Revert: restore the text', hint='Button that gives a field edited in the preview the text of the revision again.'"`
 	InvalidValue      string `i18n:"label='Invalid value', hint='Said of a value edited in the preview of a revert that can not be read.'"`
 	RevertConfirmHint string `i18n:"label='Revert: confirmation', hint='Title of the list of changes a revert will undo.'"`
+	// RevertFieldDenied is over a field of a revert the user may not edit;
+	// RevertDenied, the refusal of a revert that names some (%s).
+	RevertFieldDenied string `i18n:"label='Revert: field not editable', hint='Shown over a field the user may not edit, in the preview of a revert: it is only compared.'"`
+	RevertDenied      string `i18n:"label='Revert: refused', hint='Error of a revert that asks for fields the user may not edit (%s, their names).'"`
+	RevertReopen      string `i18n:"label='Revert: open again', hint='Button that opens a revert again after the record was changed by someone else.'"`
+	OtherFields       string `i18n:"label='Fields out of the form', hint='Folder of the fields that changed and the form of the record does not have.'"`
 	ToggleAll         string `i18n:"label='Toggle all', hint='Button that selects or clears every change.'"`
 	Current           string `i18n:"hint='Mark of the record as it is now, in a comparison.'"`
 	AfterRevert       string `i18n:"label='After the revert', hint='Mark of the side that shows the values as a revert leaves them.'"`
@@ -128,6 +134,10 @@ var (
 		RestoreRevision:   "The revision's again",
 		InvalidValue:      "the value can not be read",
 		RevertConfirmHint: "These changes will be reverted. Edit the right side, or keep parts of the current with the arrows: what it shows is what is saved.",
+		RevertFieldDenied: "You do not have permission to edit this field. It will not be reverted.",
+		RevertDenied:      "You do not have permission to edit: %s. Nothing was reverted.",
+		RevertReopen:      "Open the revert again",
+		OtherFields:       "Others",
 		ToggleAll:         "Select / clear all changes",
 		Current:           "Current",
 		AfterRevert:       "After the revert",
@@ -186,6 +196,10 @@ var (
 		RestoreRevision:   "Voltar ao da revisão",
 		InvalidValue:      "o valor não pode ser lido",
 		RevertConfirmHint: "Estas alterações serão revertidas. Edite o lado direito, ou mantenha partes do atual pelas setas: o que ele mostrar é o que será salvo.",
+		RevertFieldDenied: "Você não tem permissão para editar este campo. Ele não será revertido.",
+		RevertDenied:      "Você não tem permissão para editar: %s. Nada foi revertido.",
+		RevertReopen:      "Abrir a reversão de novo",
+		OtherFields:       "Outros",
 		ToggleAll:         "Marcar / desmarcar todas as alterações",
 		Current:           "Atual",
 		AfterRevert:       "Depois de reverter",

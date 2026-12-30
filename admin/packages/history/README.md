@@ -83,7 +83,7 @@ o boot), então rodam a cada boot sem efeito depois de aplicados.
 | `ReferenceFields("Author")` | força tratamento de referência (ver Diff); relações são autodetectadas do schema gorm. |
 | `FieldDiffHandler(field, fn)` | handler de diff próprio para um campo (ver Diff). |
 | `Access(fn)` | se o usuário da requisição pode ler, comparar e reverter o histórico de um registro (pela chave): um model cujos registros não são de todos os usuários das suas rotas (de um usuário, compartilhados) diz por ele; um erro, o histórico daquele registro é nenhum (como de um registro que não existe). Sem ele, quem alcança as rotas do model lê. |
-| `FieldSubPaths(field, fn)` | os caminhos dentro de um field map que o filtro "Field" oferece, com as suas palavras (`page.margins.top — Página › Margens › Superior`), do registro corrente: a busca do filtro acha um caminho interno ("top") e lista as revisões que o mudaram. |
+| `FieldSubPaths(field, fn)` | (um campo com `PathOpener` não precisa) os caminhos dentro de um field map que o filtro "Field" oferece, com as suas palavras (`page.margins.top — Página › Margens › Superior`), do registro corrente: a busca do filtro acha um caminho interno ("top") e lista as revisões que o mudaram. |
 | `FieldContentHandler(field, lang, codec)` | codec de texto para um campo estruturado (ver Revert parcial de campo estruturado): faz um map JSON participar do revert parcial, editado como texto (ex. YAML). Registrar um codec habilita `AcceptsPartial` no campo. |
 | `Fetcher(fn)` | como recarregar o registro antes do snapshot (default: o fetcher de Editing do model, que aplica os preloads). |
 | `Build()` | aplica tudo. |
@@ -218,29 +218,31 @@ validado como o form do registro (`EditingBuilder.ValidateObj`) e é o que se
 salva. `WholeFields`, relações e campos que o usuário não pode escrever são
 restaurados inteiros.
 
-Um campo com `CompareComponentFunc` (o `Build` de `fields/tiptap` e
-`fields/markdown` o define) é comparado — e editado — no próprio editor
-(`vx-editor-compare`: um editor de cada lado, os blocos alinhados); sem ela, o
-detalhe das duas versões. Um editor com componente próprio
-(`ComponentFunc(md.Editor)`) o liga por `.CompareComponentFunc(md.CompareComponent)`.
-Os nós de configuração do texto (tabela, dados, diagrama, abas, botões…) são
-cartões ou molduras, e as suas propriedades são comparadas no `vx-diff-browser`
-(`js/vuetifyx/src/lib/compare/config.ts`: cada uma um caminho).
+A comparação é um **modo dos campos** (`presets/docs/fields.md`, "Two versions of a
+value"): `mb.Diffing()` (comparar, só leitura) e `mb.Diffing().Reverting()` (reverter:
+o detalhe à esquerda, o editor à direita). O histórico não conhece campo algum: acha o
+valor pelo caminho (`presets.PathNode` — campos, structs e listas aninhados, e o que o
+`PathOpener` do campo abre: um schemaform, pelo schema dele, com os rótulos e as opções
+da língua da requisição) e o desenha pelo componente do campo ou do tipo no modo. Um tipo
+novo registrado aparece aqui sem mudar o histórico. O rich text e o Markdown se comparam
+no próprio editor (`FieldDiff.Editors`, `vx-editor-compare`).
 
-As partes de um campo struct sem modelo próprio são chamadas — e editadas —
-pelo que diz `FieldBuilder.Parts` (rótulo, opções, `Compare`; senão, pelo nome em Go);
-as de um campo sem builder, por `FieldParts(campo, fn)`.
+A árvore segue o **layout do Editing** — ordem, abas e grupos —, lido na requisição
+(`Diffing().LayoutFunc` troca); o que mudou e não está nele fica no fim, em "Outros".
 
 Um lado sem valor é um painel hachurado (`vx.DiffEmpty`): sem valor é o vazio do
 JSON, ou o que o tipo diz (`zeroer`: `IsZero() bool`) — `false` e `0` são valores —,
-e nenhum padrão a mostrar (`Shown`).
+e nenhum padrão a mostrar (`PathNode.Shown`).
 
-O lado "Depois de reverter" de um campo simples é o **input do formulário**
-(`admin/field_edit.go`, `vx-field-edit`): o componente do campo no Editing, o
-texto feito pelo setter dele no servidor; o de `FieldEditor(campo, FieldEditor{Draw,
-Read, Shown})`, para um campo que se desenha por dentro (um schemaform:
-`Builder.FieldForm`, `FieldValue`, `FieldShown` — o valor com os padrões da
-classe); ou o do tipo da parte. O que ele diz é o mesmo `edited.<campo>` do texto.
+**Permissão** (`admin/revert_guard.go`), por campo e pelos que ele tem dentro: o que o
+usuário não pode editar é só comparado, com uma nota e um cadeado, e fica como está; o que
+não pode ler não aparece. No envio tudo é conferido de novo: pedir um campo negado (por
+nome, editado, ou na lista que a prévia mostrou) é erro, e nada é gravado.
+
+**Duas telas**: a prévia leva a assinatura do formulário do registro (`__formSign`) — e,
+de um model sem `UpdatedAt`, a do estado dos campos do histórico (`__revertSign`). Se o
+registro mudou depois de aberta, a reversão é recusada, com o botão que a abre de novo.
+Quem chama a ação por HTTP lê as duas da prévia, como as do formulário.
 
 - `RevertRecord(obj, hash, ctx)` — todos os campos versionados.
 - `RevertFields(obj, hash, fields, ctx)` — um subconjunto.

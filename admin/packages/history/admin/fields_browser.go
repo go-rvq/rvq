@@ -51,6 +51,9 @@ type fieldEntry struct {
 	// editor compares its values in the editor it is written in, instead of
 	// the detail's (nil: it has none); key, where the page keeps what is edited
 	editor func(key string) h.HTMLComponent
+	// denied: of a revert, the user may not edit it — it is only compared —;
+	// outside: the layout has it not
+	denied, outside bool
 }
 
 type fieldView struct {
@@ -79,7 +82,15 @@ type fieldsCompare struct {
 	ctx         *web.EventContext
 	msgr        *Messages
 
+	// mode is what the comparison is for (presets.COMPARE, presets.REVERT)
+	mode   presets.FieldMode
+	places map[string]fieldPlace
+	// hidden are the fields that changed and the user may not read
+	hidden []string
+
 	labels map[string]string
+	// roots are the records of the sides as their forms say them (node)
+	roots map[string]*presets.PathNode
 }
 
 // maxComparedFields is how many fields inside one are told apart; past it the
@@ -105,6 +116,10 @@ func (c *fieldsCompare) entries(fields []string) []*fieldEntry {
 				continue
 			}
 			seen[leaf] = true
+			if read, _ := c.mh.fieldAccess(c.left.obj, leaf, c.ctx); !read {
+				c.hidden = append(c.hidden, leaf)
+				continue
+			}
 			e := c.entry(leaf)
 			if named[e.file.Path] {
 				// the browser knows a file by its path: one of its own
@@ -114,6 +129,7 @@ func (c *fieldsCompare) entries(fields []string) []*fieldEntry {
 			out = append(out, e)
 		}
 	}
+	c.arrange(out)
 	return out
 }
 
@@ -158,12 +174,12 @@ func rawObject(m map[string]json.RawMessage, f string) (o map[string]json.RawMes
 // nests says the value of the field f is told apart by what is inside it: not
 // a record chosen, a value of its own (a time, a media box), one read as a
 // text (its codec), nor one compared by a function of its own that does not
-// say its paths (FieldSubPaths).
+// say its paths (FieldSubPaths, or its presets.PathOpener).
 func (c *fieldsCompare) nests(f string) bool {
 	if _, ok := c.mh.fieldCodecs[f]; ok || c.isReference(f) {
 		return false
 	}
-	if c.mh.fieldDiffers[f] != nil && c.mh.subPaths[f] == nil {
+	if c.mh.fieldDiffers[f] != nil && c.mh.subPaths[f] == nil && !c.mh.opens(f) {
 		return false
 	}
 	if t, ok := snapType(c.mh.mb.NewModel(), f); ok {
@@ -190,6 +206,11 @@ func (c *fieldsCompare) differs(f string) bool {
 	if sameFieldValue(c.left.snap, c.right.snap, f) || c.sameReference(f) {
 		return false
 	}
+	lv, _ := navigateRaw(c.left.snap, f)
+	rv, _ := navigateRaw(c.right.snap, f)
+	if c.sameFunc(f).Same(presets.DiffValue{Raw: lv}, presets.DiffValue{Raw: rv}) {
+		return false
+	}
 	l, r := c.empty(c.left, f), c.empty(c.right, f)
 	if l != r {
 		// not said, and its default said
@@ -198,6 +219,22 @@ func (c *fieldsCompare) differs(f string) bool {
 		}
 	}
 	return !l || !r
+}
+
+// sameFunc is when two values of the field f are the same (1.5 and 1.50); nil, by
+// their JSON.
+func (c *fieldsCompare) sameFunc(f string) presets.DiffSameFunc {
+	if c.mh.mb == nil {
+		return nil
+	}
+	if n := c.formNode(f); n != nil && n.Same != nil {
+		return n.Same
+	}
+	t, ok := snapType(c.mh.mb.NewModel(), f)
+	if !ok {
+		return nil
+	}
+	return c.mh.mb.Builder().DiffSame(t)
 }
 
 // empty says the side has nothing in the field f: no value, or one its type says
@@ -265,28 +302,32 @@ func (c *fieldsCompare) entry(f string) *fieldEntry {
 	e := c.textEntry(f, language, l, r)
 
 	lc, rc, merged := c.detail(f)
-	ls, rs := c.drawn(lc, c.left, f), c.drawn(rc, c.right, f)
-	if e.editor = c.editor(f); e.editor != nil {
+	d := c.fieldDiff(f, "", lc, rc)
+	body := c.diffComponent(d, presets.COMPARE)
+	if d.Merged != nil {
+		merged = d.Merged
+	}
+	if _, codec := c.mh.fieldCodecs[f]; d.Live && !codec {
 		e.start = viewDetail
 		e.views = append(e.views, fieldView{viewDetail, nil})
 		if merged != nil {
 			e.views = append(e.views, fieldView{viewMerged, merged})
 		}
+		// in the editor it is written in
+		e.editor = func(key string) h.HTMLComponent {
+			mode := presets.FieldMode(presets.COMPARE)
+			if key != "" {
+				mode = presets.REVERT
+			}
+			return c.diffComponent(c.fieldDiff(f, key, lc, rc), mode)
+		}
 		return e
 	}
-	// a side with nothing: the detail may draw one of no value as one of the
-	// defaults (a struct's), but it is the other's that was put in, or out
-	if c.absent(c.left, f) {
-		ls = ""
-	}
-	if c.absent(c.right, f) {
-		rs = ""
-	}
-	if ls == rs {
+	if body == nil || d.SameDrawn || d.Live {
 		// the detail does not tell them apart (or draws neither)
 		return e
 	}
-	e.views = append(e.views, fieldView{viewDetail, c.sides(h.RawHTML(ls), h.RawHTML(rs))})
+	e.views = append(e.views, fieldView{viewDetail, body})
 	if merged != nil {
 		e.views = append(e.views, fieldView{viewMerged, merged})
 	}
@@ -294,48 +335,6 @@ func (c *fieldsCompare) entry(f string) *fieldEntry {
 		e.start = viewDetail
 	}
 	return e
-}
-
-// editor is the comparison of the field f in the editor it is written in
-// (presets CompareComponentFunc); nil when it has none.
-func (c *fieldsCompare) editor(f string) (compare func(key string) h.HTMLComponent) {
-	if _, ok := c.mh.fieldCodecs[f]; ok {
-		return nil
-	}
-	in := presets.FieldCompare{
-		Old: fieldValue(c.left.snap, f), Current: fieldValue(c.right.snap, f),
-		OldLabel: c.left.label, CurrentLabel: c.right.label,
-		TakeOld: c.msgr.KeepCurrent, TakeCurrent: c.msgr.AcceptReverted,
-		// (as the text it is compared as, and saved without: rawOf)
-		Lines: c.mh.IsHTML(f),
-	}
-	// (its URLs, its events those of the record)
-	pctx := detailRequestCtx(c.ctx, c.mh.mb.Info().DetailingHref(c.recordKey))
-	obj := c.right.obj
-	if c.empty(c.right, f) {
-		obj = c.left.obj
-	}
-	c.mh.mb.Editing().PathComponent(&presets.ToComponentOptions{OmitErrors: true}, c.mh.mb.Info(), obj, strings.Split(f, "."),
-		presets.FieldModeStack{presets.DETAIL}, pctx, func(field *presets.FieldContext) {
-			if fn := field.Field.GetCompareComponentFunc(); fn != nil && field.Name == f[strings.LastIndex(f, ".")+1:] {
-				field.HiddenLabel, field.HiddenHint = true, true
-				compare = func(key string) h.HTMLComponent {
-					in := in
-					in.Key = key
-					return fn(field, &in, pctx)
-				}
-			}
-		})
-	if compare == nil {
-		if p := partOf(c.mh.mb, strings.Split(f, "."), c.ctx); p != nil && p.Compare != nil {
-			compare = func(key string) h.HTMLComponent {
-				in := in
-				in.Key = key
-				return p.Compare(&in)
-			}
-		}
-	}
-	return compare
 }
 
 // textEntry is the field f by its two texts.
@@ -413,7 +412,15 @@ func (c *fieldsCompare) name(f string) string {
 		}
 	}
 	labels := c.mh.pathLabels(f, c.ctx)
-	if l := c.labels[f]; l != "" {
+	if n := c.formNode(f); n != nil {
+		// what the model does not name, its form does
+		segs, said := strings.Split(f, "."), n.Labels()
+		for i := range labels {
+			if len(said) == len(labels) && labels[i] == segs[i] {
+				labels[i] = said[i]
+			}
+		}
+	} else if l := c.labels[f]; l != "" {
 		labels = strings.Split(l, LabelSep)
 	}
 	var out []string
@@ -443,11 +450,8 @@ func (c *fieldsCompare) detail(f string) (l, r, merged h.HTMLComponent) {
 	// its own function; or the one of a field it is in, given that field with
 	// this value alone changed
 	for at := f; ; at = at[:strings.LastIndex(at, ".")] {
-		if fn := c.mh.fieldDiffers[at]; fn != nil {
+		if fn := c.mh.fieldDiffers[at]; fn != nil && (at == f || !c.dynamic(f)) {
 			if at != f {
-				if l, r, ok := c.boolSides(f); ok {
-					return l, r, nil
-				}
 				in.Field, in.Path = at, f[len(at)+1:]
 				value, _ := navigateRaw(c.right.snap, f)
 				in.NewSnap = withRaw(c.left.snap, f, value)
@@ -478,39 +482,11 @@ func (c *fieldsCompare) detail(f string) (l, r, merged h.HTMLComponent) {
 		}
 		return htmlSideDiff(stripScaffold(lh), stripScaffold(rh))
 	}
-	if t, ok := snapType(c.mh.mb.NewModel(), f); ok {
-		for t.Kind() == reflect.Ptr {
-			t = t.Elem()
-		}
-		if t.Kind() == reflect.Bool {
-			l, r, merged, _ = BoolDiff(in)
-			return
-		}
-	}
 	ls, rs := c.mh.fieldDetail(c.left.obj, c.recordKey, f, c.ctx), c.mh.fieldDetail(c.right.obj, c.recordKey, f, c.ctx)
 	if r := recordField(f); ls == "" && rs == "" && r != "" {
 		ls, rs = c.mh.fieldDetail(c.left.obj, c.recordKey, r, c.ctx), c.mh.fieldDetail(c.right.obj, c.recordKey, r, c.ctx)
 	}
-	if ls == "" && rs == "" {
-		// a part of a field, drawn by the whole
-		if p := partOf(c.mh.mb, strings.Split(f, "."), c.ctx); p != nil && p.Items != nil {
-			lv, _ := navigateRaw(c.left.snap, f)
-			rv, _ := navigateRaw(c.right.snap, f)
-			return literal(partWords(p, lv)), literal(partWords(p, rv)), nil
-		}
-	}
 	return h.RawHTML(ls), h.RawHTML(rs), nil
-}
-
-// boolSides are the two values of a boolean inside a field with a form
-// (FieldEditor), shown as the ones of the record.
-func (c *fieldsCompare) boolSides(f string) (l, r h.HTMLComponent, ok bool) {
-	ls, rs := c.shown(c.left, f), c.shown(c.right, f)
-	is := func(s string) bool { return s == "true" || s == "false" }
-	if !is(ls) && !is(rs) || ls != "" && !is(ls) || rs != "" && !is(rs) {
-		return nil, nil, false
-	}
-	return boolSide(c.ctx, ls), boolSide(c.ctx, rs), true
 }
 
 // withRaw is the values of m with value at the path f (nil: none there) — in
@@ -600,26 +576,6 @@ func renderHTML(comp h.HTMLComponent, ctx *web.EventContext) string {
 	return strings.TrimSpace(buf.String())
 }
 
-// sides are the two values side by side, scrolling together.
-func (c *fieldsCompare) sides(l, r h.HTMLComponent) h.HTMLComponent {
-	side := func(label string, body h.HTMLComponent, border string) h.HTMLComponent {
-		if c.html(body) == "" {
-			return h.Div(
-				h.Div(h.Text(label)).Class("vx-diff-side-label"),
-				vx.DiffEmpty(c.ctx.Context()).(*h.HTMLTagBuilder).Style("flex:1 1 auto"),
-			).Style("min-width:0;display:flex;flex-direction:column;" + border)
-		}
-		return h.Div(
-			h.Div(h.Text(label)).Class("vx-diff-side-label"),
-			h.Div(body).Class("pa-3"),
-		).Style("min-width:0;overflow-x:auto;" + border)
-	}
-	return h.Div(
-		side(c.left.label, l, ""),
-		side(c.right.label, r, "border-left:1px solid rgba(var(--v-border-color),var(--v-border-opacity))"),
-	).Style("display:grid;grid-template-columns:1fr 1fr;min-height:100%")
-}
-
 // currentView is the view the file of a slot is shown by.
 const currentView = `(locals.view[file.path] || (locals.fields[file.path] || {}).start || "text")`
 
@@ -644,6 +600,8 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 		Revert bool     `json:"revert"`
 		// Key is the name of its edited text in the form
 		Key string `json:"key,omitempty"`
+		// Denied: the user may not edit it
+		Denied bool `json:"denied,omitempty"`
 	}
 	var (
 		files  = make([]vx.DiffFile, 0, len(entries))
@@ -652,7 +610,7 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 	)
 	for _, e := range entries {
 		file, key := e.file, ""
-		if o.edit && !file.Binary && c.editable(e.field) {
+		if o.edit && !file.Binary && !e.denied && !e.outside && c.editable(e.field) {
 			key = editedPrefix + e.field
 			file.EditKey = key
 		}
@@ -666,7 +624,13 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 				}
 			}
 		}
-		m := meta{Key: key, Field: e.field, Start: e.start, Views: []string{}, Revert: o.revert != nil && o.revertible(e.field)}
+		denied := o.edit && e.denied
+		if denied && !e.has(viewDetail) {
+			// (its note is there)
+			d := c.fieldDiff(e.field, "", literal(e.file.Old), literal(e.file.New))
+			e.views, e.start = append([]fieldView{{viewDetail, presets.ValueDiffComponentFunc(&presets.FieldContext{Diff: d}, c.ctx)}}, e.views...), viewDetail
+		}
+		m := meta{Denied: denied, Key: key, Field: e.field, Start: e.start, Views: []string{}, Revert: o.revert != nil && o.revertible(e.field)}
 		if e.has(viewDetail) {
 			m.Views = append(m.Views, viewDetail)
 		}
@@ -686,6 +650,9 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 				}
 				// drawn again as it is edited
 				body = web.Portal(body).Name(revertViewPortal(e.field, w.name))
+			}
+			if denied {
+				body = h.Components(deniedNote(c.msgr), body)
 			}
 			views = append(views, h.Div(body).
 				Attr("v-if", "file.path === "+string(path)+" && "+currentView+" === \""+w.name+"\"").
@@ -720,11 +687,17 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 	}
 
 	browser := vx.VXDiffBrowser(files...).Height(o.height).
+		// in the order of the layout
+		Attr(":ordered", "true").
 		Attr("files-title", c.msgr.Changes, "old-label", c.left.label, "new-label", c.right.label).
 		ToolbarSlot(toolbar...).
 		ViewSlot(`(file) => `+currentView+` !== "text"`, views...)
 	if o.edit {
 		browser.Edited("form").Attr("revert-text", c.msgr.KeepCurrent, "to-old-text", c.msgr.AcceptReverted, "restore-text", c.msgr.RestoreRevision)
+	}
+	if o.edit {
+		browser.ActionsSlot(v.VIcon("mdi-lock-outline").Size(v.SizeXSmall).Attr("title", c.msgr.RevertFieldDenied).
+			Attr("v-if", "locals.fields[file.path]?.denied"))
 	}
 	if o.revert != nil {
 		browser.ActionsSlot(h.Span("").Children(o.revert).Attr("v-if", "locals.fields[file.path]?.revert"))

@@ -485,6 +485,11 @@ func (b *EditingBuilder) recordStamp(obj any) (string, bool) {
 	return b.RecordStateHash(obj), true
 }
 
+// RecordStampField is the signed stamp of obj, for another screen that writes
+// the record (see VerifyRecordStampOf): the hidden field its form carries; nil,
+// the model is not guarded.
+func (b *EditingBuilder) RecordStampField(obj any) h.HTMLComponent { return b.recordStampField(obj) }
+
 // recordStampField is the hidden field the edit form carries: the record as it
 // was when the form was rendered, signed.
 func (b *EditingBuilder) recordStampField(obj any) h.HTMLComponent {
@@ -530,6 +535,18 @@ func (b *EditingBuilder) VerifyRecordStamp(mid ID, ctx *web.EventContext) error 
 
 	if err := b.Fetcher(stored, mid, ctx); err != nil {
 		return err
+	}
+	return b.VerifyRecordStampOf(stored, ctx)
+}
+
+// VerifyRecordStampOf is VerifyRecordStamp of the record as it is stored now,
+// already read: of another screen that writes it (a revert of its history).
+func (b *EditingBuilder) VerifyRecordStampOf(stored any, ctx *web.EventContext) error {
+	if web.SkipFormSign(ctx.R) {
+		return nil
+	}
+	if _, ok := b.recordStamp(stored); !ok {
+		return nil
 	}
 
 	msgr := MustGetMessages(ctx.Context())

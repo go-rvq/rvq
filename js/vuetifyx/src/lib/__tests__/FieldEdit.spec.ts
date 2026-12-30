@@ -46,6 +46,13 @@ describe('vx-field-edit', () => {
     expect([el.value, edited]).toEqual(['true', {}])
   })
 
+  it('nothing on this side, no default: empty, not the old value', () => {
+    const w = mount(FieldEdit, {props: {edited: reactive({}), name: 'k', value: '', old: '5', oldShown: '5'},
+      slots: input((s) => String(s.field.value ?? ''), () => {})})
+    expect((w.find('input').element as HTMLInputElement).value).toBe('')
+    expect(w.find('[data-field-take]').exists()).toBe(true)
+  })
+
   it('a record is filled for its inputs', () => {
     expect(filled({a: {x: 1}, l: [1]}, {a: {x: 0, y: 2}, l: [], n: {}})).toEqual({a: {x: 1, y: 2}, l: [1], n: {}})
     expect(filled(null, true)).toBe(true)

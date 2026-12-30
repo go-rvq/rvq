@@ -86,7 +86,7 @@ func TestFieldsBrowser(t *testing.T) {
 	request := func(q url.Values) *web.EventContext {
 		q.Set("record", id.String())
 		r := httptest.NewRequest("GET", "/admin/docs/"+id.String()+"/revisions?"+q.Encode(), nil)
-		return &web.EventContext{R: r.WithContext(context.WithValue(r.Context(), presets.ParentsModelIDKey, model.IDSlice{id}))}
+		return &web.EventContext{R: r.WithContext(context.WithValue(web.WithSkipFormSign(r.Context()), presets.ParentsModelIDKey, model.IDSlice{id}))}
 	}
 
 	ctx := request(url.Values{"hash": {first.Hash.String()}})

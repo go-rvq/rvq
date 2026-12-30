@@ -37,7 +37,7 @@ const vx = useVxMessages()
 const now = () => String(props.edited[props.name] ?? props.value)
 // what a text shows in the input
 const shownOf = (s: string) => {
-  const by = s === props.old && s !== props.value ? props.oldShown : props.shown || props.oldShown
+  const by = s === props.old && s !== props.value ? props.oldShown : props.shown
   return by && (!s || !props.text) ? filled(parseText(s, props.text), parseText(by, false)) : parseText(s, props.text)
 }
 const field = reactive<{value: any}>({value: shownOf(now())})

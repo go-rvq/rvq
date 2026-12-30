@@ -66,6 +66,8 @@ type ModelBuilder struct {
 	writeFieldBuilders,
 	listFieldBuilders,
 	detailFieldBuilders FieldBuilders
+	// diffing: Diffing
+	diffing *DiffingBuilder
 
 	modelType reflect.Type
 	notInMenu bool

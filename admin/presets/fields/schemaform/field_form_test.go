@@ -16,18 +16,14 @@ import (
 func TestFieldForm(t *testing.T) {
 	b := New()
 	schema, err := b.Parse(`export class At {
-	fields {
-		city str
-	}
+	city str
 }
 
 export class default {
-	fields {
-		title str
-		active bool
-		maybe? bool
-		at At
-	}
+	title str
+	active bool
+	maybe? bool
+	at At
 }`)
 	if err != nil {
 		t.Fatal(err)
@@ -58,20 +54,16 @@ export class default {
 func TestFieldValue(t *testing.T) {
 	b := New()
 	schema, err := b.Parse(`export class At {
-	fields {
-		size int
-		words []str
-	}
+	size int
+	words []str
 }
 
 export class default {
-	fields {
-		title str
-		note? str
-		active bool
-		maybe? bool
-		at At
-	}
+	title str
+	note? str
+	active bool
+	maybe? bool
+	at At
 }`)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +113,7 @@ export class default {
 
 func TestFieldValueRefused(t *testing.T) {
 	b := New()
-	schema, err := b.Parse("export class At {\n\tfields {\n\t\tsize int\n\t}\n}\n\nexport class default {\n\tfields {\n\t\ttitle str\n\t\tat At\n\t}\n}")
+	schema, err := b.Parse("export class At {\n\tsize int\n}\n\nexport class default {\n\ttitle str\n\tat At\n}")
 	if err != nil {
 		t.Fatal(err)
 	}

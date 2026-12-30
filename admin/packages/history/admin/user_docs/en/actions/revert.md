@@ -30,3 +30,11 @@ The right side is a proposal, and **what it shows is what is saved**:
 A field that cannot be written as a text (a file, a record chosen) is restored
 whole. What was typed is validated as the form of the record does: when
 something is refused, the errors are shown and nothing is saved.
+
+The fields come in the order and under the tabs of the form of the record; those
+that the form does not have come last, under **Others**.
+
+A field you may not edit is only compared, with a lock and a note: it stays as it
+is. If someone changes the record while the preview is open, the revert is refused
+— what they saved is not lost — and **Open the revert again** shows it with the
+record as it is now.

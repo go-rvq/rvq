@@ -84,7 +84,7 @@ func TestRevertReferences(t *testing.T) {
 		q.Set("record", id.String())
 		q.Set("hash", first.String())
 		r := httptest.NewRequest("GET", "/admin/docs/"+id.String()+"/revisions?"+q.Encode(), nil)
-		return &web.EventContext{R: r.WithContext(context.WithValue(r.Context(), presets.ParentsModelIDKey, model.IDSlice{id}))}
+		return &web.EventContext{R: r.WithContext(context.WithValue(web.WithSkipFormSign(r.Context()), presets.ParentsModelIDKey, model.IDSlice{id}))}
 	}
 	change := func() {
 		t.Helper()

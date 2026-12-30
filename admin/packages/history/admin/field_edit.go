@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,92 +12,77 @@ import (
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
-	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
-// The side of the record after a revert, edited by the input of each field: the
-// one of the form of the record (an icon picker, a select, a switch), one the
-// field gives (FieldEditor: a value inside it), or one of the type of a part of
-// it (presets FieldBuilder.Parts). What an input says is the text of the field
-// ("edited.<field>"), as typed in the merge view; the input of the form has its
-// own keys, sent as they are ("pending.<field>") and read by its setter.
+// The side of the record after a revert, edited by the input of each value: what
+// the form of the record says of it (presets.PathNode), drawn by the component of
+// its mode REVERT. What an input says is the text of the field
+// ("edited.<field>"), as typed in the merge view; one of the form has its own
+// keys, sent as they are ("pending.<field>") and read by its setter.
 
 const pendingPrefix = "pending."
 
-// FieldEditorInput is what draws the input of a value: the one at Path inside
-// the field Field of the record Obj, bound to the JavaScript expression Bind.
-type FieldEditorInput struct {
-	Field, Path string
-	Obj         any
-	Bind        string
-	Ctx         *web.EventContext
-}
-
-// FieldEditorFunc draws the input of a value (nil: it is written as text).
-type FieldEditorFunc func(in *FieldEditorInput) h.HTMLComponent
-
-// FieldReaderFunc is the value as the field keeps it of what its input says, as
-// JSON gives it (nil, none); the error says what is wrong with it.
-type FieldReaderFunc func(in *FieldEditorInput, value any) (any, error)
-
-// FieldEditor is how the values inside a field are edited (ModelHistory
-// FieldEditor).
-type FieldEditor struct {
-	// Draw draws the input of a value — of all of the field, its Path "".
-	Draw FieldEditorFunc
-	// Read reads what it says; nil, as it is
-	Read FieldReaderFunc
-	// Shown is the value as its form shows it: what the record does not say, the
-	// default (nil, none); a nil func, as it is
-	Shown func(in *FieldEditorInput) any
-}
-
-// FieldEditor gives the inputs of the values inside a field that is compared by
-// them (FieldDiffHandler, FieldSubPaths): the side after a revert is edited by
-// them.
-func (mh *ModelHistory) FieldEditor(field string, e FieldEditor) *ModelHistory {
-	mh.fieldEditors[field] = e
-	return mh
-}
-
-// FieldParts gives the parts of a field with no builder that says them
-// (presets FieldBuilder.Parts): one edited elsewhere.
-func (mh *ModelHistory) FieldParts(field string, parts func(ctx context.Context) []presets.FieldPart) *ModelHistory {
-	mh.parts[field] = parts
-	return mh
-}
-
-// editorOf is the editor (FieldEditor) of the value f, and the field it is of;
-// "" it has none.
-func (mh *ModelHistory) editorOf(f string) (at string, e FieldEditor) {
-	for at = f; ; at = at[:strings.LastIndex(at, ".")] {
-		if e, ok := mh.fieldEditors[at]; ok {
-			return at, e
+// node is the value f of a side as the record says it, in mode (DETAIL, EDIT):
+// its words, how it is drawn; nil, no field says it.
+func (c *fieldsCompare) node(side compareSide, f string, mode presets.FieldMode) *presets.PathNode {
+	if side.obj == nil || c.mh.mb == nil {
+		return nil
+	}
+	fbs := []*presets.FieldsBuilder{&c.mh.mb.Editing().FieldsBuilder}
+	if mode == presets.DETAIL && c.mh.mb.HasDetailing() {
+		fbs = []*presets.FieldsBuilder{&c.mh.mb.Detailing().FieldsBuilder, fbs[0]}
+	}
+	var found *presets.PathNode
+	for i, fb := range fbs {
+		key := fmt.Sprintf("%p|%d|%d", side.obj, mode, i)
+		root := c.roots[key]
+		if root == nil {
+			root = c.mh.recordNode(fb, side.obj, mode, c.recordKey, c.ctx)
+			if c.roots == nil {
+				c.roots = map[string]*presets.PathNode{}
+			}
+			c.roots[key] = root
 		}
-		if !strings.Contains(at, ".") {
-			return "", e
+		if n := root.At(f); n != nil {
+			if n.Detail != nil || n.Editor != nil {
+				return n
+			}
+			if found == nil {
+				found = n
+			}
 		}
 	}
+	return found
 }
 
-// edited says the value f is one of a field of a FieldEditor, or that field
-// when it is edited whole.
-func (c *fieldsCompare) edited(f string) bool {
-	at, e := c.mh.editorOf(f)
-	return at != "" && (at != f || e.Draw(c.editorInput(at, f)) != nil)
+// formNode is the value f as the form of the record has it: of the side after,
+// else of the one before; nil, it has none.
+func (c *fieldsCompare) formNode(f string) *presets.PathNode {
+	n := c.node(c.right, f, presets.EDIT)
+	if n == nil || n.Absent {
+		if l := c.node(c.left, f, presets.EDIT); l != nil && !l.Absent {
+			return l
+		}
+	}
+	return n
+}
+
+// dynamic says f is a value inside a field with a form of its own
+// (presets.PathOpener), read by it.
+func (c *fieldsCompare) dynamic(f string) bool {
+	n := c.formNode(f)
+	return n != nil && n.Read != nil
 }
 
 // shown is the value f of a side as the form of its field shows it, as text;
 // "" none is said, nor has it a default.
 func (c *fieldsCompare) shown(side compareSide, f string) string {
-	at, e := c.mh.editorOf(f)
-	if at == "" || e.Shown == nil || side.obj == nil {
+	n := c.node(side, f, presets.EDIT)
+	if n == nil || n.Shown == nil {
 		return ""
 	}
-	in := c.editorInput(at, f)
-	in.Obj = side.obj
-	raw, err := json.Marshal(e.Shown(in))
+	raw, err := json.Marshal(n.Shown())
 	if s := string(raw); err == nil && s != "null" && s != "{}" && s != "[]" && s != `""` {
 		return s
 	}
@@ -110,26 +94,78 @@ func (c *fieldsCompare) absent(side compareSide, f string) bool {
 	return c.empty(side, f) && c.shown(side, f) == ""
 }
 
-// editorInput is what the editor of the field at draws, or reads, f by.
-func (c *fieldsCompare) editorInput(at, f string) *FieldEditorInput {
-	obj := c.right.obj
-	if c.empty(c.right, f) {
-		obj = c.left.obj
+// fieldDiff are the two versions of f, as l and r (a side's detail) show them,
+// for the component of its mode; key, where what is edited is kept.
+func (c *fieldsCompare) fieldDiff(f, key string, l, r h.HTMLComponent) *presets.FieldDiff {
+	language := c.language(f)
+	t, _ := snapType(c.mh.mb.NewModel(), f)
+	side := func(s compareSide, comp h.HTMLComponent, mode presets.FieldMode) presets.DiffSide {
+		raw, _ := navigateRaw(s.snap, f)
+		return presets.DiffSide{
+			Label: s.label, Value: presets.DiffValue{Raw: raw, Type: t}, Node: c.node(s, f, mode),
+			Text: c.text(s.snap, f, language), Shown: c.shown(s, f), Absent: c.absent(s, f),
+			Detail: func() h.HTMLComponent {
+				if s := c.drawn(comp, s, f); s != "" {
+					return h.RawHTML(s)
+				}
+				return nil
+			},
+		}
 	}
-	return &FieldEditorInput{Field: at, Path: strings.TrimPrefix(f[len(at):], "."), Obj: obj, Bind: "field.value",
-		Ctx: detailRequestCtx(c.ctx, c.mh.mb.Info().DetailingHref(c.recordKey))}
+	d := &presets.FieldDiff{
+		Path: f, Key: key, IsText: c.isText(f), Lines: c.mh.IsHTML(f),
+		TakeOld: c.msgr.KeepCurrent, TakeCurrent: c.msgr.AcceptReverted,
+		Old: side(c.left, l, presets.DETAIL), Current: side(c.right, r, presets.DETAIL),
+	}
+	if key != "" {
+		d.Current.Node = c.formInput(f)
+		d.Submit = func(b *vx.VXFieldEditBuilder) {
+			b.Submit(pendingPrefix+f, c.viewEventIn("{form, state}", f).Query("set", "1").Go(), c.viewEvent(f).Go())
+		}
+		// (as its own field: its text the one it is compared by)
+		d.Old.Text, d.Current.Text = c.text(c.left.snap, f, language), c.text(c.right.snap, f, language)
+	}
+	return d
+}
+
+// diffComponent draws d by the component of its value in mode: its field's, or
+// of the value inside it; else its type's.
+func (c *fieldsCompare) diffComponent(d *presets.FieldDiff, mode presets.FieldMode) h.HTMLComponent {
+	n := c.formNode(d.Path)
+	if n == nil {
+		n = c.node(c.right, d.Path, presets.DETAIL)
+	}
+	var draw presets.FieldComponentFunc
+	if n != nil && n.Diff != nil {
+		draw = n.Diff(mode)
+	}
+	if draw == nil {
+		if draw = c.mh.mb.Builder().DiffComponent(d.Current.Value.Type, mode); c.mh.fieldDiffers[d.Path] != nil {
+			// drawn by the function it was given
+			draw = presets.ValueDiffComponentFunc
+		}
+	}
+	pctx := detailRequestCtx(c.ctx, c.mh.mb.Info().DetailingHref(c.recordKey))
+	field := &presets.FieldContext{Name: d.Path[strings.LastIndex(d.Path, ".")+1:], Obj: c.right.obj, ModelInfo: c.mh.mb.Info()}
+	if n != nil && n.Field != nil {
+		own := *n.Field
+		field = &own
+	}
+	field.Mode, field.EventContext, field.Diff = presets.FieldModeStack{mode}, pctx, d
+	// named by what shows it already
+	field.Label, field.Hint, field.HiddenLabel, field.HiddenHint = "", "", true, true
+	return draw(field, pctx)
 }
 
 // readEdited is raw, what the input of f says, as its field keeps it; nil, none.
 func (c *fieldsCompare) readEdited(f string, raw json.RawMessage) (json.RawMessage, error) {
-	at, e := c.mh.editorOf(f)
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
-	if e.Read != nil {
+	if n := c.formNode(f); n != nil && n.Read != nil {
 		var err error
-		if value, err = e.Read(c.editorInput(at, f), value); err != nil {
+		if value, err = n.Read(value); err != nil {
 			return nil, err
 		}
 	}
@@ -265,75 +301,50 @@ func formValues(raw string) (url.Values, error) {
 	return out, nil
 }
 
-// fieldEdit is the field f with its old value and the input it is written
-// with; nil, it is written as text.
+// fieldEdit is the field f with its old value and the input it is written with,
+// by the component of its mode REVERT; nil, it is written as text.
 func (c *fieldsCompare) fieldEdit(f string) h.HTMLComponent {
 	if _, ok := c.mh.fieldCodecs[f]; ok || c.isCode(f) || c.mh.IsHTML(f) {
 		return nil
 	}
-	const bind = "field.value"
-	if at, e := c.mh.editorOf(f); at != "" {
-		if input := e.Draw(c.editorInput(at, f)); input != nil {
-			return c.editedBy(f, input)
+	if !c.dynamic(f) {
+		for at := f; ; at = at[:strings.LastIndex(at, ".")] {
+			if c.mh.fieldDiffers[at] != nil {
+				return nil
+			}
+			if !strings.Contains(at, ".") {
+				break
+			}
 		}
-		return nil
-	}
-	for at := f; ; at = at[:strings.LastIndex(at, ".")] {
-		if c.mh.fieldDiffers[at] != nil {
+		if t, ok := snapType(c.mh.mb.NewModel(), f); !ok || !plainType(t) {
 			return nil
 		}
-		if !strings.Contains(at, ".") {
-			break
-		}
 	}
-	t, ok := snapType(c.mh.mb.NewModel(), f)
-	if !ok || !plainType(t) {
-		return nil
-	}
-	input := c.formInput(f)
-	if input != nil {
-		return c.editedBy(f, input).Submit(pendingPrefix+f,
-			c.viewEventIn("{form, state}", f).Query("set", "1").Go(), c.viewEvent(f).Go())
-	}
-	part := partOf(c.mh.mb, strings.Split(f, "."), c.ctx)
-	if part == nil {
-		// drawn by nothing: a switch, a number say theirs better than a text
-		el := t
-		for el.Kind() == reflect.Pointer {
-			el = el.Elem()
-		}
-		if el.Kind() != reflect.Bool && (el.Kind() < reflect.Int || el.Kind() > reflect.Float64) {
-			return nil
-		}
-		part = &presets.FieldPart{}
-	}
-	return c.editedBy(f, partInput(part, t, bind))
+	l, r, _ := c.detail(f)
+	return c.diffComponent(c.fieldDiff(f, editedPrefix+f, l, r), presets.REVERT)
 }
 
-// formInput is the input of the form that writes the value f: its field's, or of
-// an ID the one of its record; nil, none does.
-func (c *fieldsCompare) formInput(f string) h.HTMLComponent {
-	pctx := detailRequestCtx(c.ctx, c.mh.mb.Info().DetailingHref(c.recordKey))
+// formInput is what of the form writes the value f: its field, or of an ID the
+// one of its record; nil, none does.
+func (c *fieldsCompare) formInput(f string) *presets.PathNode {
+	if n := c.formNode(f); n != nil && n.Read != nil {
+		return n
+	}
 	for _, at := range []string{f, recordField(f)} {
 		if at == "" {
 			continue
 		}
-		input := c.mh.mb.Editing().PathComponent(&presets.ToComponentOptions{OmitErrors: true}, c.mh.mb.Info(), c.right.obj,
-			strings.Split(at, "."), presets.FieldModeStack{presets.EDIT}, pctx, func(field *presets.FieldContext) {
-				field.HiddenLabel, field.HiddenHint = true, true
-			})
-		if renderHTML(input, pctx) != "" {
-			return input
+		if n := c.node(c.right, at, presets.EDIT); n != nil && n.Editor != nil && !blankHTML(c.html(n.Editor(presets.DiffBind))) {
+			return n
 		}
 	}
 	return nil
 }
 
-// hasInput says the form writes the value f alone: by its input, or as a part
-// of a field.
+// hasInput says the form writes the value f alone.
 func (c *fieldsCompare) hasInput(f string) bool {
 	t, ok := snapType(c.mh.mb.NewModel(), f)
-	return ok && plainType(t) && (partOf(c.mh.mb, strings.Split(f, "."), c.ctx) != nil || c.formInput(f) != nil)
+	return ok && plainType(t) && c.formInput(f) != nil
 }
 
 // recordField is the field of the record whose ID is the field f ("PageID":
@@ -346,26 +357,9 @@ func recordField(f string) string {
 	return r
 }
 
-// editedBy is the field f edited by input.
-func (c *fieldsCompare) editedBy(f string, input h.HTMLComponent) *vx.VXFieldEditBuilder {
-	language := c.language(f)
-	var old h.HTMLComponent
-	if !c.absent(c.left, f) {
-		l, _, _ := c.detail(f)
-		if s := c.drawn(l, c.left, f); s != "" {
-			old = h.RawHTML(s)
-		}
-	}
-	return vx.VXFieldEdit(old, input).
-		Edited("form", editedPrefix+f).
-		Texts(c.text(c.left.snap, f, language), c.text(c.right.snap, f, language), c.isText(f)).
-		Shown(c.shown(c.left, f), c.shown(c.right, f)).
-		Labels(c.left.label, c.right.label, c.msgr.KeepCurrent)
-}
-
 // isText says the value of the field f is a text, as rawOf reads it.
 func (c *fieldsCompare) isText(f string) bool {
-	if at, _ := c.mh.editorOf(f); at != "" {
+	if c.dynamic(f) {
 		for _, s := range []string{c.shown(c.right, f), c.shown(c.left, f)} {
 			if s != "" {
 				return s[0] == '"'
@@ -402,62 +396,4 @@ func plainType(t reflect.Type) bool {
 		return t.Len() == 16 && t.Elem().Kind() == reflect.Uint8
 	}
 	return t.String() == "time.Time"
-}
-
-// partInput is the input of a part of a field: a select of what it may be, else
-// the one of its type.
-func partInput(p *presets.FieldPart, t reflect.Type, bind string) h.HTMLComponent {
-	var items []map[string]any
-	if p.Items != nil {
-		if items = p.Items(); items == nil {
-			items = []map[string]any{}
-		}
-	}
-	for t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	switch {
-	case t.Kind() == reflect.Slice:
-		if items != nil {
-			return v.VAutocomplete().Items(items).ItemTitle("title").ItemValue("value").Multiple(true).Chips(true).ClosableChips(true).
-				Variant(v.FieldVariantUnderlined).Attr("v-model", bind)
-		}
-		return v.VCombobox().Multiple(true).Chips(true).ClosableChips(true).Variant(v.FieldVariantUnderlined).Attr("v-model", bind)
-	case items != nil:
-		return v.VSelect().Items(items).ItemTitle("title").ItemValue("value").Variant(v.FieldVariantUnderlined).Attr("v-model", bind)
-	case t.Kind() == reflect.Bool:
-		return v.VSwitch().Color("primary").Density(v.DensityCompact).HideDetails(true).Attr("v-model", bind)
-	case t.Kind() >= reflect.Int && t.Kind() <= reflect.Float64:
-		return v.VTextField().Type("number").Variant(v.FieldVariantUnderlined).Attr("v-model.number", bind)
-	}
-	return v.VTextField().Variant(v.FieldVariantUnderlined).Attr("v-model", bind)
-}
-
-// partWords is the value of a part of a field in words: the titles of what it
-// may be; "" when it says none.
-func partWords(p *presets.FieldPart, value json.RawMessage) string {
-	if p.Items == nil {
-		return ""
-	}
-	var x any
-	if json.Unmarshal(value, &x) != nil || x == nil {
-		return ""
-	}
-	list, ok := x.([]any)
-	if !ok {
-		list = []any{x}
-	}
-	titles := map[string]string{}
-	for _, it := range p.Items() {
-		titles[fmt.Sprint(it["value"])] = fmt.Sprint(it["title"])
-	}
-	var out []string
-	for _, it := range list {
-		s := fmt.Sprint(it)
-		if t, ok := titles[s]; ok {
-			s = t
-		}
-		out = append(out, s)
-	}
-	return strings.Join(out, ", ")
 }

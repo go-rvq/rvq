@@ -79,6 +79,7 @@ type Builder struct {
 	writeFieldDefaults      *FieldDefaults
 	listFieldDefaults       *FieldDefaults
 	detailFieldDefaults     *FieldDefaults
+	diffDefaults            diffDefaults
 	extraAssets             []*extraAsset
 	// groupPagesSet: the indexes of the menu groups registered
 	// (setupGroupPages)
@@ -167,6 +168,7 @@ func New(i18nB *i18n.Builder) *Builder {
 		writeFieldDefaults:   NewFieldDefaults(WRITE),
 		listFieldDefaults:    NewFieldDefaults(LIST),
 		detailFieldDefaults:  NewFieldDefaults(DETAIL),
+		diffDefaults:         diffDefaults{NewFieldDefaults(DIFF), NewFieldDefaults(COMPARE), NewFieldDefaults(REVERT)},
 		progressBarColor:     "amber",
 		menuTopItems:         make(map[string]ComponentFunc),
 		brandTitle:           "Admin",
@@ -504,6 +506,15 @@ func (b *Builder) FieldDefaults(v FieldMode) (r *FieldDefaults) {
 
 	if v == DETAIL {
 		return b.detailFieldDefaults
+	}
+
+	switch v {
+	case DIFF:
+		return b.diffDefaults.both
+	case COMPARE:
+		return b.diffDefaults.compare
+	case REVERT:
+		return b.diffDefaults.revert
 	}
 
 	return r

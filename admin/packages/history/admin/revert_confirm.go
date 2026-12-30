@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,6 +31,13 @@ func (mh *ModelHistory) installRevertConfirm(child *presets.ModelBuilder) {
 		SetI18nLabel(func(c context.Context) string { return getMessages(c).Revert }).
 		ComponentFunc(func(id string, ctx *web.EventContext) (h.HTMLComponent, error) {
 			return mh.revertPreview(ctx), nil
+		}).
+		BuildComponentFunc(func(id string, ctx *web.EventContext, b *presets.ContentComponentBuilder) error {
+			if ctx.R.Context().Value(nothingToRevert{}) != nil {
+				// nothing the user may edit: nothing to confirm
+				b.PrimaryAction, b.BottomActions = nil, nil
+			}
+			return nil
 		}).
 		UpdateFunc(func(id string, ctx *web.EventContext) error {
 			return mh.applyRevert(ctx)
@@ -84,9 +92,13 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 	}
 
 	field, edits := ctx.R.FormValue("field"), editedParam(ctx)
+	if err = mh.verifyStamp(obj, ctx); err != nil {
+		return
+	}
+	if err = mh.checkRequested(obj, edits, ctx); err != nil {
+		return
+	}
 	switch {
-	case len(edits) > 0 || len(pendingParam(ctx)) > 0:
-		err = mh.revertEdited(obj, edits, ctx)
 	case field != "" && ctx.R.FormValue("hunks") != "":
 		var target string
 		if rev, rerr := mh.Revision(recordKey, hash); rerr == nil {
@@ -96,12 +108,12 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 		}
 		value := applyHunks(mh.currentText(obj, field), target, hunksParam(ctx), mh.IsHTML(field))
 		err = mh.applyFieldText(obj, field, value, ctx)
-	case field != "":
+	case field != "" && !mh.Revertible(field):
+		// (it refuses)
 		err = mh.RevertField(obj, hash, field, ctx)
-	case ctx.R.FormValue("fields") != "":
-		err = mh.RevertFields(obj, hash, splitCSV(ctx.R.FormValue("fields")), ctx)
 	default:
-		err = mh.RevertRecord(obj, hash, ctx)
+		// what its preview shows, value by value: those the user may edit
+		err = mh.revertEdited(obj, edits, ctx)
 	}
 	if err != nil {
 		return
@@ -157,7 +169,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	}
 	msgr := getMessages(ctx.Context())
 	c = &fieldsCompare{
-		mh: mh, recordKey: recordKey, ctx: ctx, msgr: msgr,
+		mode: presets.REVERT, mh: mh, recordKey: recordKey, ctx: ctx, msgr: msgr,
 		left:  compareSide{label: msgr.Current, obj: cur, snap: curMap},
 		right: compareSide{label: msgr.AfterRevert, obj: target, snap: targetMap},
 	}
@@ -173,6 +185,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 		newVal := applyHunks(curVal, mh.snapshotText(targetMap, field), hunksParam(ctx), mh.IsHTML(field))
 		if curVal != newVal {
 			entries = []*fieldEntry{c.textEntry(field, c.language(field), curVal, newVal)}
+			entries[0].denied = !mh.mayWrite(cur, field, ctx)
 		}
 		return
 	}
@@ -193,6 +206,9 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 		}
 	}
 	entries = c.entries(restored)
+	for _, e := range entries {
+		e.denied = !mh.mayWrite(cur, e.field, ctx)
+	}
 	return
 }
 
@@ -209,6 +225,9 @@ func hunksParam(ctx *web.EventContext) map[int]bool {
 	}
 	return out
 }
+
+// nothingToRevert marks the request of a preview with no field the user may edit.
+type nothingToRevert struct{}
 
 // revertPreview renders the confirmation body: the fields the revert changes,
 // browsed as the changes of a git — each one's value now and after the revert
@@ -230,11 +249,37 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 			}
 		}
 	}
-	body := h.Div()
+	var reverted []string
+	for _, e := range entries {
+		if !e.denied {
+			reverted = append(reverted, e.field)
+		}
+	}
+	if len(reverted) == 0 {
+		ctx.R = ctx.R.WithContext(context.WithValue(ctx.R.Context(), nothingToRevert{}, true))
+	}
+	verr, _ := ctx.Flash.(*web.ValidationErrors)
+	body := h.Div(mh.stampFields(c.left.obj, verr != nil, ctx),
+		h.Input("").Type("hidden").Attr(web.VField(revertFieldsKey, strings.Join(reverted, ","))...))
 	// refused: its errors, and the texts as they were edited
-	if verr, _ := ctx.Flash.(*web.ValidationErrors); verr != nil {
-		body.AppendChildren(validationAlert(verr))
+	if verr != nil {
+		// the record's are said over the form already
+		var fields web.ValidationErrors
+		for f, errs := range verr.AllFieldErrors() {
+			for _, e := range errs {
+				fields.FieldError(f, e)
+			}
+		}
+		body.AppendChildren(validationAlert(&fields))
+		if mh.verifyStamp(c.left.obj, ctx) != nil {
+			body.AppendChildren(mh.reopen(ctx))
+		}
 		edits := editedParam(ctx)
+		for f := range edits {
+			if !slices.Contains(reverted, f) {
+				delete(edits, f)
+			}
+		}
 		// (what was wrong in one is told above: it is as it was)
 		_ = c.pendingTexts(edits, ctx)
 		if now, err := c.withEdits(edits); err == nil {

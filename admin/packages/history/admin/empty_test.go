@@ -69,18 +69,20 @@ func TestDefaultShown(t *testing.T) {
 	b.DataOperator(gorm2op.DataOperator(db))
 	mb := b.Model(&browsedDoc{}).URIName("docs")
 	mb.Editing("Title", "Config")
-	mh := New(db).Model(mb).Fields("Title", "Config").Build().
-		FieldEditor("Config", FieldEditor{Shown: func(in *FieldEditorInput) any {
-			m := map[string]any{"on": true}
-			for k, v := range in.Obj.(map[string]any) {
-				m[k] = v
-			}
-			return m[in.Path]
-		}})
+	mb.Editing().Field("Config").PathOpener(func(field *presets.FieldContext, _ *web.EventContext) *presets.PathNode {
+		m := map[string]any{"on": true}
+		for k, v := range field.Obj.(*browsedDoc).Config {
+			m[k] = v
+		}
+		return &presets.PathNode{Kind: presets.PathStruct, Open: func(name string) *presets.PathNode {
+			return &presets.PathNode{Shown: func() any { return m[name] }}
+		}}
+	})
+	mh := New(db).Model(mb).Fields("Title", "Config").Build()
 	c := &fieldsCompare{mh: mh, ctx: &web.EventContext{R: httptest.NewRequest("GET", "/", nil)}}
 	side := func(raw string) compareSide {
-		obj := map[string]any{}
-		_ = json.Unmarshal([]byte(raw), &obj)
+		obj := &browsedDoc{}
+		_ = json.Unmarshal([]byte(raw), &obj.Config)
 		return compareSide{obj: obj, snap: map[string]json.RawMessage{"Config": json.RawMessage(raw)}}
 	}
 	c.left = side(`{"a":"x"}`)

@@ -102,6 +102,34 @@ in `FieldDefaults.builtInFieldTypes()`:
 Wrappers: `FieldComponentWrapper` (adds a label container),
 `FormFieldComponentWrapper`, `FieldWithHint` (adds the hint).
 
+## Two versions of a value — `Diffing()` and `Reverting()`
+
+A comparison (the history of a record) is a mode of the fields, as the listing, the
+detail and the form are:
+
+- `mb.Diffing()` — `COMPARE`: two versions, only read;
+- `mb.Diffing().Reverting()` — `REVERT`: the old one read, the new one edited.
+
+The component of a field in them reads the versions from `field.Diff` (`FieldDiff`): `Old`
+and `Current` (`DiffSide`: the raw value, its text, its detail), the form key of what is
+edited (`Key`). It is, in order: the field's (`Reverting()`'s, else `Diffing()`'s), what its
+form of its own says (a schemaform type: `Builder.Diff`, `Builder.Revert`), its type's
+(`FieldDefaults(presets.DIFF | presets.COMPARE | presets.REVERT)`), and the general one: the
+detail on both sides, the editor of the form on the right of a revert.
+
+```go
+mb.Diffing().Field("Color").ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
+	return field.Diff.Sides(ctx, func(side *presets.DiffSide) h.HTMLComponent { return swatch(side.Text) })
+})
+b.FieldDefaults(presets.DIFF).FieldType(Money{}).ComponentFunc(moneyDiff).SameFunc(sameMoney)
+```
+
+Their layout is the form's (`Editing`), taken at the request; `LayoutFunc` gives another.
+
+What is inside a value is reached by its path (`FieldsBuilder.PathNode(…).At("Look.Color")`).
+A field with a form of its own says it by `PathOpener` (`schemaform.Builder.PathOpener`):
+never list its parts by hand.
+
 ## A field of bits — `BitsComponentFunc`
 
 An unsigned integer whose bits are options is drawn as chips, one an option:

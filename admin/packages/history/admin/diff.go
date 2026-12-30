@@ -257,11 +257,6 @@ func pathLabelsOf(mb *presets.ModelBuilder, path []string, ctx *web.EventContext
 			name, idx = seg[:j], seg[j:]
 		}
 		label := fieldLabelOf(modelAt(mb, path[:i]), name, ctx)
-		if label == name {
-			if p := partOf(mb, path[:i+1], ctx); p != nil && p.Label != "" {
-				label = p.Label
-			}
-		}
 		out[i] = label + idx
 	}
 	return out
@@ -275,49 +270,6 @@ func modelAt(mb *presets.ModelBuilder, path []string) *presets.ModelBuilder {
 		mb = nestedModelOf(mb, name)
 	}
 	return mb
-}
-
-// partOf is the part at the path of mb's: of the field it is in that has
-// parts, or that field itself; nil, it is none.
-func partOf(mb *presets.ModelBuilder, path []string, ctx *web.EventContext) *presets.FieldPart {
-	if ctx == nil {
-		return nil
-	}
-	find := func(parts []presets.FieldPart, name string) *presets.FieldPart {
-		for _, p := range parts {
-			if p.Name == name {
-				return &p
-			}
-		}
-		return nil
-	}
-	for _, mh := range revisionsByTable {
-		if mh.mb != mb {
-			continue
-		}
-		for i := range path {
-			if fn := mh.parts[strings.Join(path[:i+1], ".")]; fn != nil {
-				if p := find(fn(ctx.Context()), strings.Join(path[i+1:], ".")); p != nil {
-					return p
-				}
-			}
-		}
-	}
-	for i := range path {
-		at := modelAt(mb, path[:i])
-		if at == nil {
-			return nil
-		}
-		field, _, _ := strings.Cut(path[i], "[")
-		for _, fb := range fieldsBuildersOf(at) {
-			if f := fb.GetField(field); f != nil {
-				if p := find(f.GetParts(ctx.Context()), strings.Join(path[i+1:], ".")); p != nil {
-					return p
-				}
-			}
-		}
-	}
-	return nil
 }
 
 // fieldsBuildersOf are the fields builders a field of mb is looked in.

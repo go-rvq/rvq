@@ -1,6 +1,7 @@
 package schemaform
 
 import (
+	"encoding/json"
 	"io/fs"
 
 	"github.com/gad-lang/gad"
@@ -36,16 +37,20 @@ type EnumItem struct {
 //	    Type("int", myNumberField).
 //	    Type("color", myColorPicker)
 type Builder struct {
-	types     map[string]ComponentFunc
-	displays  map[string]ComponentFunc
-	readers   map[string]TypeReader
-	info      FieldInfoFunc
-	enumInfo  EnumInfoFunc
-	enumItems EnumItemsFunc
-	encode    EncodeFunc
-	decode    DecodeFunc
-	typeOf    TypeOfFunc
-	className ClassNameFunc
+	types    map[string]ComponentFunc
+	displays map[string]ComponentFunc
+	readers  map[string]TypeReader
+	// diffs, reverts and sames are how two values of a type are compared (Diff,
+	// Revert, DiffSame)
+	diffs, reverts map[string]ComponentFunc
+	sames          map[string]func(old, current json.RawMessage) bool
+	info           FieldInfoFunc
+	enumInfo       EnumInfoFunc
+	enumItems      EnumItemsFunc
+	encode         EncodeFunc
+	decode         DecodeFunc
+	typeOf         TypeOfFunc
+	className      ClassNameFunc
 	// choiceAsName reads a union of classes as the choice of a class's NAME
 	// (ChoiceAsName).
 	choiceAsName bool

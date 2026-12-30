@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -350,6 +351,26 @@ func (mh *ModelHistory) fieldPaths(obj any, ctx *web.EventContext) []FieldPath {
 			}
 			continue
 		}
+		if obj != nil && mh.opens(f) {
+			// by its form
+			top := mh.pathLabels(f, ctx)
+			out = append(out, FieldPath{Path: f, Label: strings.Join(top, LabelSep)})
+			root := mh.recordNode(&mh.mb.Editing().FieldsBuilder, obj, presets.EDIT, mh.mb.MustRecordID(obj).String(), ctx)
+			var walk func(n *presets.PathNode, labels []string)
+			walk = func(n *presets.PathNode, labels []string) {
+				for _, in := range n.Children() {
+					label := in.Label
+					if label == "" {
+						label = in.Name
+					}
+					ls := append(slices.Clone(labels), label)
+					out = append(out, FieldPath{Path: in.Path, Label: strings.Join(ls, LabelSep)})
+					walk(in, ls)
+				}
+			}
+			walk(root.At(f), top)
+			continue
+		}
 		if ft, ok := structFieldType(model, f); ok {
 			walk(f, ft, 2)
 		} else {
@@ -369,7 +390,7 @@ const LabelSep = " › "
 
 // pathLabels are the labels of the path p (dotted), from the top: its field's
 // by the model, each sub-field's by the nested model of the one above it, or by
-// the part of it (FieldBuilder.Parts; its name when there is none); nil without ctx.
+// its name when there is none; nil without ctx.
 func (mh *ModelHistory) pathLabels(p string, ctx *web.EventContext) []string {
 	if ctx == nil {
 		return nil
@@ -421,6 +442,32 @@ func (mh *ModelHistory) unknownPaths(ctx *web.EventContext, offered map[string]b
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
+}
+
+// opens says the field f has a form of its own that says what is inside it
+// (presets.PathOpener).
+func (mh *ModelHistory) opens(f string) bool {
+	if mh.mb == nil {
+		return false
+	}
+	fb := &mh.mb.Editing().FieldsBuilder
+	segs := strings.Split(f, ".")
+	for _, seg := range segs[:len(segs)-1] {
+		if fb = nestedFields(fb, seg); fb == nil {
+			return false
+		}
+	}
+	field := fb.GetField(segs[len(segs)-1])
+	return field != nil && field.GetPathOpener() != nil
+}
+
+// recordNode is the record obj as the form fb says it (presets.PathNode), in mode
+// (DETAIL, EDIT): its fields with no label, said by what shows them.
+func (mh *ModelHistory) recordNode(fb *presets.FieldsBuilder, obj any, mode presets.FieldMode, recordKey string, ctx *web.EventContext) *presets.PathNode {
+	pctx := detailRequestCtx(ctx, mh.mb.Info().DetailingHref(recordKey))
+	presets.SetDiff(pctx)
+	return fb.PathNode(&presets.ToComponentOptions{OmitErrors: true}, mh.mb.Info(), obj, presets.FieldModeStack{mode}, pctx,
+		func(field *presets.FieldContext) { field.HiddenLabel, field.HiddenHint = true, true })
 }
 
 // FieldSubPaths gives the paths inside the field (a map: the settings of a
