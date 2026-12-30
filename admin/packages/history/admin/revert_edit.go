@@ -412,7 +412,7 @@ func (c *fieldsCompare) htmlBlocks(f, l, r string) h.HTMLComponent {
 func (c *fieldsCompare) viewEvent(f any) *web.VueEventTagBuilder { return c.viewEventIn("{form}", f) }
 
 func (c *fieldsCompare) viewEventIn(scope string, f any) *web.VueEventTagBuilder {
-	return web.Plaid().MergeQuery(true).Scope(web.Var(scope)).EventFunc(c.mh.revertViewEventName()).
+	return c.mh.revisionsEvent(c.ctx).MergeQuery(true).Scope(web.Var(scope)).EventFunc(c.mh.revertViewEventName()).
 		Query("record", c.recordKey).Query("hash", targetHash(c.ctx)).
 		Query("field", c.ctx.R.FormValue("field")).Query("fields", c.ctx.R.FormValue("fields")).
 		Query("hunks", c.ctx.R.FormValue("hunks")).

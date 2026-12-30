@@ -47,8 +47,8 @@ func (mh *ModelHistory) installRevertConfirm(child *presets.ModelBuilder) {
 // revertButtonClick builds the @click that opens the revert confirmation with
 // the given scope. hash is the target revision; field (a
 // name, or a web.Var)/fields/hunks scope it (all empty = whole record). hunksExpr, when set, is a JS expression (locals.hunks).
-func (mh *ModelHistory) revertButtonClick(recordKey, targetHash string, field any, fields, hunksExpr string) string {
-	b := web.Plaid().
+func (mh *ModelHistory) revertButtonClick(ctx *web.EventContext, recordKey, targetHash string, field any, fields, hunksExpr string) string {
+	b := mh.revisionsEvent(ctx).
 		EventFunc(actions.Action).
 		Query(presets.ParamAction, revertActionName).
 		Query(presets.ParamID, targetHash).
@@ -67,6 +67,13 @@ func (mh *ModelHistory) revertButtonClick(recordKey, targetHash string, field an
 		b.Query("hunks", web.Var(hunksExpr))
 	}
 	return b.Go()
+}
+
+// revisionsEvent is an event of the revisions of the record of the request, sent
+// to their address: what shows them may be a dialog over another page (the
+// listing of the records), whose address would not know the event.
+func (mh *ModelHistory) revisionsEvent(ctx *web.EventContext) *web.VueEventTagBuilder {
+	return web.Plaid().URL(mh.revisions.Info().ListingHrefCtx(ctx))
 }
 
 // targetHash is the revision a revert of the request goes to: its "hash", else

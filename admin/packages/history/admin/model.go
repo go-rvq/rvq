@@ -36,8 +36,10 @@ import (
 // whose value would be corrupted by a hunk-level patch (foreign keys, JSON,
 // relations). By default such fields are inferred; WholeFields adds overrides.
 type ModelHistory struct {
-	db          *gorm.DB
-	mb          *presets.ModelBuilder
+	db *gorm.DB
+	mb *presets.ModelBuilder
+	// revisions is the model of the revisions, under mb
+	revisions   *presets.ModelBuilder
 	fields      []string
 	extraFields []string
 	allFields   bool

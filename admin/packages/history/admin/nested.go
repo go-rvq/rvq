@@ -83,6 +83,7 @@ func (mh *ModelHistory) installChild() {
 	child.RegisterEventFunc(mh.compareEventName(), mh.compareEvent)
 	child.RegisterEventFunc(mh.revertViewEventName(), mh.revertViewEvent)
 
+	mh.revisions = child
 	mh.mb.AddChild(child)
 	mh.configChildListing(child)
 	mh.configChildDetailing(child)

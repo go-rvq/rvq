@@ -1,10 +1,12 @@
 package admin
 
 import (
+	"html"
 	"net/url"
 	"strings"
 	"testing"
 
+	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
 )
@@ -112,5 +114,35 @@ func TestRevertByMenu(t *testing.T) {
 	var got unitDoc
 	if g.db.First(&got, d.ID); got.Title != "t1" {
 		t.Errorf("%+v", got)
+	}
+}
+
+// The buttons of a comparison and of a revert send their events to the address
+// of the revisions: they may be in a dialog over the listing of the records,
+// which does not know them.
+func TestRevisionsEventsAddress(t *testing.T) {
+	g, _, _ := openUnit(t)
+	revs, err := g.mh.Chain(g.id.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := g.ctx(nil)
+	compared, err := g.mh.compareInner(g.id.String(), revs[0].Hash, revs[1].Hash, ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &fieldsCompare{mh: g.mh, recordKey: g.id.String(), ctx: ctx}
+	out := html.UnescapeString(h.MustString(compared, web.ContextWithEventContext(ctx.R.Context(), ctx)))
+	url := `.url("/admin/docs/` + g.id.String() + `/revisions")`
+	for name, s := range map[string]string{"compare": out, "view": c.viewEvent("Title").Go(), "reopen": html.UnescapeString(h.MustString(g.mh.reopen(ctx), ctx.R.Context()))} {
+		events := strings.Split(s, "plaid()")[1:]
+		if len(events) == 0 || name == "compare" && len(events) < 3 {
+			t.Errorf("%s: %d events", name, len(events))
+		}
+		for _, e := range events {
+			if !strings.Contains(e, url) {
+				t.Errorf("%s: not to the revisions: %.200s", name, e)
+			}
+		}
 	}
 }

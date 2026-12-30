@@ -152,7 +152,7 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 	invertBtn := v.VBtn("").Icon("mdi-swap-horizontal").
 		Variant(v.VariantTonal).Size(v.SizeSmall).
 		Attr("title", msgr.Invert).
-		Attr("@click", web.Plaid().
+		Attr("@click", mh.revisionsEvent(ctx).
 			EventFunc(mh.compareEventName()).
 			Query("record", recordKey).
 			Query("a", bHash.String()).
@@ -164,7 +164,7 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 	revertAllBtn := v.VBtn("").Icon("mdi-history").
 		Variant(v.VariantTonal).Size(v.SizeSmall).Color("warning").Class("me-2").
 		Attr("title", msgr.Revert).
-		Attr("@click", mh.revertButtonClick(recordKey, target.String(), "", "", ""))
+		Attr("@click", mh.revertButtonClick(ctx, recordKey, target.String(), "", "", ""))
 
 	head := h.Div(
 		h.Div(
@@ -188,7 +188,7 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 	revertBtn := v.VBtn("").Icon("mdi-history").
 		Variant(v.VariantText).Size(v.SizeXSmall).Color("warning").
 		Attr("title", msgr.RevertField).Attr("data-history-revert-field", true).
-		Attr("@click.stop", mh.revertButtonClick(recordKey, target.String(),
+		Attr("@click.stop", mh.revertButtonClick(ctx, recordKey, target.String(),
 			web.Var("locals.fields[file.path].field"), "", ""))
 	return h.Div(head, c.browser(entries, browserOptions{height: "70vh", revert: revertBtn, revertible: mh.revertibleAlone})), nil
 }

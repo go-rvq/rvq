@@ -260,7 +260,7 @@ func (mh *ModelHistory) hunkSelectPanel(recordKey, field string, current, target
 		Color("warning").Variant(v.VariantTonal).PrependIcon("mdi-history").
 		Attr("title", msgr.RevertSelected).
 		Attr(":disabled", "!locals.hunks.length").
-		Attr("@click", mh.revertButtonClick(recordKey, targetHash, field, "", "locals.hunks"))
+		Attr("@click", mh.revertButtonClick(ctx, recordKey, targetHash, field, "", "locals.hunks"))
 
 	return web.Scope(
 		h.Div(

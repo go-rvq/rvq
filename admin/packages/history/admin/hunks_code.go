@@ -151,7 +151,7 @@ func (mh *ModelHistory) prismCodeHunkPanel(recordKey, field, language, current, 
 		Color("warning").Variant(v.VariantTonal).PrependIcon("mdi-history").
 		Attr("title", msgr.RevertSelected).
 		Attr(":disabled", "!locals.hunks.length").
-		Attr("@click", mh.revertButtonClick(recordKey, targetHash, field, "", "locals.hunks"))
+		Attr("@click", mh.revertButtonClick(ctx, recordKey, targetHash, field, "", "locals.hunks"))
 
 	return web.Scope(
 		h.Div(
