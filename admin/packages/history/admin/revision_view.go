@@ -234,14 +234,7 @@ func (mh *ModelHistory) compareRowEvent(ctx *web.EventContext) (r web.EventRespo
 			return
 		}
 	}
-	// the older the OLD side; the current one, NEW
-	a, b := row, other
-	if ra, rerr := mh.Revision(recordKey, row); rerr == nil {
-		if rb, rerr := mh.Revision(recordKey, other); rerr == nil && rb.CreatedAt.Before(ra.CreatedAt) {
-			a, b = other, row
-		}
-	}
-	comp, err := mh.compare(recordKey, a, b, ctx)
+	comp, err := mh.compare(recordKey, row, other, ctx)
 	if err != nil {
 		return
 	}

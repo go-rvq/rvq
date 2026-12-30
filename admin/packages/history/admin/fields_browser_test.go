@@ -17,6 +17,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets/gorm2op"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
+	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -29,6 +30,8 @@ type browsedOptions struct {
 type browsedDoc struct {
 	ID      uint `gorm:"primarykey"`
 	Title   string
+	Notes   string
+	Kind    string
 	Script  string
 	Body    string
 	Options browsedOptions `gorm:"serializer:json"`
@@ -49,7 +52,13 @@ func TestFieldsBrowser(t *testing.T) {
 	b := presets.New(i18n.New()).URIPrefix("/admin")
 	b.DataOperator(gorm2op.DataOperator(db))
 	mb := b.Model(&browsedDoc{}).URIName("docs")
-	mb.Editing("Title", "Script", "Body", "Options", "Config")
+	mb.Editing("Title", "Notes", "Kind", "Script", "Body", "Options", "Config")
+	mb.Editing().Field("Notes").ComponentFunc(func(field *presets.FieldContext, _ *web.EventContext) h.HTMLComponent {
+		return v.VTextarea().Attr(web.VField(field.FormKey, field.StringValue())...)
+	})
+	mb.Editing().Field("Kind").ComponentFunc(func(field *presets.FieldContext, _ *web.EventContext) h.HTMLComponent {
+		return v.VSelect().Items([]string{"a", "b"}).Attr(web.VField(field.FormKey, field.StringValue())...)
+	})
 	options := b.Model(&browsedOptions{})
 	mb.Editing().Field("Options").Nested(presets.NestedStruct(options, presets.NewFieldsBuilder(b).
 		Model(&browsedOptions{}).Defaults(presets.NewFieldDefaults(presets.WRITE)).Only("Layout", "Wide")))
@@ -67,10 +76,11 @@ func TestFieldsBrowser(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	obj := &browsedDoc{Title: "one {{evil}}", Script: "a := 1", Body: "<p>one</p><p>same</p>",
+	obj := &browsedDoc{Title: "one {{evil}}", Notes: "a\nb", Kind: "a", Script: "a := 1", Body: "<p>one</p><p>same</p>",
 		Options: browsedOptions{Layout: "list"}, Config: map[string]any{"page": map[string]any{"top": 1, "left": 2}, "a.b": 1}}
 	put(obj, model.ID{})
 	id := mb.MustRecordID(obj)
+	obj.Notes, obj.Kind = "a\nc", "b"
 	obj.Title, obj.Script, obj.Body = "two", "a := 2", "<p>two</p><p>same</p>"
 	obj.Options = browsedOptions{Layout: "grid", Wide: true}
 	obj.Config = map[string]any{"page": map[string]any{"top": 3, "left": 2}, "a.b": 1}
@@ -99,10 +109,12 @@ func TestFieldsBrowser(t *testing.T) {
 		got[e.file.Path] = e
 	}
 	for path, want := range map[string]struct{ field, start, language, old, new string }{
-		"Title":           {"Title", viewDetail, "", "two", "one {{evil}}"},
+		"Title":           {"Title", viewText, "", "two", "one {{evil}}"},
+		"Notes":           {"Notes", viewText, "", "a\nc", "a\nb"},
+		"Kind":            {"Kind", viewDetail, "", "b", "a"},
 		"Script":          {"Script", viewText, "gad", "a := 2", "a := 1"},
 		"Body":            {"Body", viewDetail, "html", "<p>two</p>\n<p>same</p>", "<p>one</p>\n<p>same</p>"},
-		"Options/Layout":  {"Options.Layout", viewDetail, "", "grid", "list"},
+		"Options/Layout":  {"Options.Layout", viewText, "", "grid", "list"},
 		"Options/Wide":    {"Options.Wide", viewDetail, "", "true", "false"},
 		"Config/page/top": {"Config.page.top", viewText, "", "3", "1"},
 	} {
@@ -120,7 +132,7 @@ func TestFieldsBrowser(t *testing.T) {
 		t.Errorf("not a change: %s", path)
 	}
 	out := h.MustString(c.browser(entries, browserOptions{height: "1px", edit: true}), web.ContextWithEventContext(ctx.R.Context(), ctx))
-	for _, want := range []string{"<vx-diff-browser", "Current", "After the revert", "data-history-fields='6'", `"Options/Layout"`, ":edited='form'"} {
+	for _, want := range []string{"<vx-diff-browser", "Current", "After the revert", "data-history-fields='8'", `"Options/Layout"`, ":edited='form'"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %s", want)
 		}
@@ -137,13 +149,38 @@ func TestFieldsBrowser(t *testing.T) {
 	}
 	out = h.MustString(comp, web.ContextWithEventContext(ctx.R.Context(), ctx))
 	for _, want := range []string{
-		`"Script":{"field":"Script","start":"text","views":["detail","text","partial"],"revert":true}`,
+		`"Script":{"field":"Script","start":"text","views":["text","partial"],"revert":true}`,
 		`"Config/page/top":{"field":"Config.page.top","start":"text","views":["text"],"revert":false}`,
-		`"Options/Layout":{"field":"Options.Layout","start":"detail","views":["detail","text"],"revert":true}`,
+		`"Title":{"field":"Title","start":"text","views":["text","partial"],"revert":true}`,
+		`"Kind":{"field":"Kind","start":"detail","views":["detail","text","partial"],"revert":true}`,
+		"old-label='Revision' new-label='Current'",
 	} {
 		if !strings.Contains(html.UnescapeString(out), want) {
 			t.Errorf("no %s in %s", want, regexp.MustCompile(`"Script":\{[^}]*\}`).FindString(html.UnescapeString(out)))
 		}
+	}
+
+	// the older on the left, whatever is asked first
+	for _, two := range [][2]int{{0, 1}, {1, 0}} {
+		comp, err := mh.compare(id.String(), revs[two[0]].Hash, revs[two[1]].Hash, ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out := h.MustString(comp, web.ContextWithEventContext(ctx.R.Context(), ctx)); !strings.Contains(out, "old-label='Revision' new-label='Current'") {
+			t.Errorf("%v: the older is not on the left", two)
+		}
+	}
+
+	// inverted: each side keeps its name
+	latest := revs[0]
+	if string(latest.Hash) == string(first.Hash) {
+		latest = revs[1]
+	}
+	if comp, err = mh.compareInner(id.String(), latest.Hash, first.Hash, ctx); err != nil {
+		t.Fatal(err)
+	}
+	if out := h.MustString(comp, web.ContextWithEventContext(ctx.R.Context(), ctx)); !strings.Contains(out, "old-label='Current' new-label='Revision'") {
+		t.Error("inverted: the names do not follow their sides")
 	}
 
 	// the preview edited: what it says is what is saved — a text, a value

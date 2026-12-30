@@ -30,3 +30,7 @@ alone has its button in the list.
 
 Select two revisions in the listing of the revisions and choose **Compare
 selected** among the bulk actions.
+
+The older version is always on the left and the newer on the right; the button
+with the two arrows swaps them. A plain text — of one line or of many — is
+compared as text, what changed in it marked.

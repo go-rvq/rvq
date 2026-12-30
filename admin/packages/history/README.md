@@ -234,6 +234,11 @@ Um lado sem valor é um painel hachurado (`vx.DiffEmpty`): sem valor é o vazio 
 JSON, ou o que o tipo diz (`zeroer`: `IsZero() bool`) — `false` e `0` são valores —,
 e nenhum padrão a mostrar (`PathNode.Shown`).
 
+A revisão mais antiga fica à esquerda e a mais recente à direita (`compare`); só o botão
+de inverter troca os lados, e cada um leva o seu nome. Um texto simples — cujo detalhe é
+o próprio texto, de uma linha ou de um textarea — abre no merge view (`plainText`); na
+reversão, o input do formulário fica no olho.
+
 **Permissão** (`admin/revert_guard.go`), por campo e pelos que ele tem dentro: o que o
 usuário não pode editar é só comparado, com uma nota e um cadeado, e fica como está; o que
 não pode ler não aparece. No envio tudo é conferido de novo: pedir um campo negado (por

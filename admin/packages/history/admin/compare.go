@@ -44,8 +44,14 @@ func newSide(merged string) string { return histDelRe.ReplaceAllString(merged, "
 const comparePortal = "historyComparePortal"
 
 // compare wraps the comparison in a portal, so the "invert" button can re-render
-// it (OLD ↔ NEW swapped) in place.
+// it (its sides swapped) in place. The older of the two revisions is on the
+// left, the newer on the right, whatever the order they are given in.
 func (mh *ModelHistory) compare(recordKey string, aHash, bHash histmodels.Hash, ctx *web.EventContext) (h.HTMLComponent, error) {
+	if a, err := mh.Revision(recordKey, aHash); err == nil {
+		if b, err := mh.Revision(recordKey, bHash); err == nil && b.CreatedAt.Before(a.CreatedAt) {
+			aHash, bHash = bHash, aHash
+		}
+	}
 	inner, err := mh.compareInner(recordKey, aHash, bHash, ctx)
 	if err != nil {
 		return nil, err
@@ -80,10 +86,11 @@ func (mh *ModelHistory) compareEvent(ctx *web.EventContext) (r web.EventResponse
 	return
 }
 
-// compareInner shows the differences between revision aHash (OLD) and bHash
-// (NEW): the fields that changed, browsed as the files of a git
+// compareInner shows the differences between the revisions aHash, on the left,
+// and bHash, on the right (the older on the left: compare): the fields that changed, browsed as the files of a git
 // (fieldsCompare) — a structured field a folder of what changed inside it —,
-// each one's two values side by side. A top "invert" button swaps OLD and NEW.
+// each one's two values side by side. A top "invert" button
+// swaps the sides: each keeps its name, the older is Before on either side.
 func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.Hash, ctx *web.EventContext) (h.HTMLComponent, error) {
 	revA, err := mh.Revision(recordKey, aHash)
 	if err != nil {
@@ -119,14 +126,29 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 		fields = sel
 	}
 
-	// Whether NEW (bHash) is the record's current revision — "compare with
-	// current". Then the sides read Current | Revision; otherwise Before | After.
+	left := compareSide{label: msgr.Old, obj: oldObj, snap: am}
+	right := compareSide{label: msgr.New, obj: newObj, snap: bm}
+	// the older of the two, which a revert goes back to
+	target, targetSide := aHash, &left
+	if revB.CreatedAt.Before(revA.CreatedAt) {
+		target, targetSide = bHash, &right
+		left.label, right.label = msgr.New, msgr.Old
+	}
+	// one of them the current revision ("compare with current"): Revision and
+	// Current, in place of Before and After
 	withCurrent := false
 	if latest, lerr := mh.latestHash(recordKey); lerr == nil && len(latest) > 0 {
-		withCurrent = bytes.Equal(bHash, latest)
+		switch {
+		case bytes.Equal(bHash, latest):
+			withCurrent, target, targetSide = true, aHash, &left
+			left.label, right.label = msgr.Revision, msgr.Current
+		case bytes.Equal(aHash, latest):
+			withCurrent, target, targetSide = true, bHash, &right
+			left.label, right.label = msgr.Current, msgr.Revision
+		}
 	}
 
-	// Invert swaps OLD and NEW: re-render the portal with a/b exchanged.
+	// Invert swaps the sides: re-render the portal with a/b exchanged.
 	invertBtn := v.VBtn("").Icon("mdi-swap-horizontal").
 		Variant(v.VariantTonal).Size(v.SizeSmall).
 		Attr("title", msgr.Invert).
@@ -137,12 +159,12 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 			Query("b", aHash.String()).
 			Go())
 
-	// Revert the whole record to the OLD revision (revA) — a new revision is
+	// Revert the whole record to the older revision — a new revision is
 	// recorded (git-revert). The event reloads the parent detail afterwards.
 	revertAllBtn := v.VBtn("").Icon("mdi-history").
 		Variant(v.VariantTonal).Size(v.SizeSmall).Color("warning").Class("me-2").
 		Attr("title", msgr.Revert).
-		Attr("@click", mh.revertButtonClick(recordKey, aHash.String(), "", "", ""))
+		Attr("@click", mh.revertButtonClick(recordKey, target.String(), "", "", ""))
 
 	head := h.Div(
 		h.Div(
@@ -153,28 +175,20 @@ func (mh *ModelHistory) compareInner(recordKey string, aHash, bHash histmodels.H
 		h.Div(revertAllBtn, invertBtn).Class("ms-auto d-flex align-center"),
 	).Class("d-flex align-center justify-space-between mb-3")
 
-	older := compareSide{label: msgr.Old, obj: oldObj, snap: am}
-	newer := compareSide{label: msgr.New, obj: newObj, snap: bm}
-	c := &fieldsCompare{mh: mh, recordKey: recordKey, left: older, right: newer, ctx: ctx, msgr: msgr}
-	if withCurrent {
-		// NEW is the current; OLD is the selected revision: what a revert to it
-		// makes of the record
-		c.left, c.right = newer, older
-		c.left.label, c.right.label = msgr.Current, msgr.Revision
-	}
+	c := &fieldsCompare{mh: mh, recordKey: recordKey, left: left, right: right, ctx: ctx, msgr: msgr}
 	entries := c.entries(fields)
 	if len(entries) == 0 {
 		return h.Div(head, v.VAlert(h.Text(msgr.NoChanges)).
 			Type("info").Variant(v.VariantTonal).Density(v.DensityComfortable)), nil
 	}
 	if withCurrent {
-		mh.partialViews(c, entries, aHash)
+		mh.partialViews(c, entries, target, targetSide.snap)
 	}
 
 	revertBtn := v.VBtn("").Icon("mdi-history").
 		Variant(v.VariantText).Size(v.SizeXSmall).Color("warning").
 		Attr("title", msgr.RevertField).Attr("data-history-revert-field", true).
-		Attr("@click.stop", mh.revertButtonClick(recordKey, aHash.String(),
+		Attr("@click.stop", mh.revertButtonClick(recordKey, target.String(),
 			web.Var("locals.fields[file.path].field"), "", ""))
 	return h.Div(head, c.browser(entries, browserOptions{height: "70vh", revert: revertBtn, revertible: mh.revertibleAlone})), nil
 }
@@ -194,8 +208,9 @@ func (mh *ModelHistory) revertibleAlone(f string) bool {
 }
 
 // partialViews gives each field whose changes can be chosen one by one the
-// panel to revert some of them, on the record as it is.
-func (mh *ModelHistory) partialViews(c *fieldsCompare, entries []*fieldEntry, target histmodels.Hash) {
+// panel to revert some of them, on the record as it is, to the revision target
+// (its values snap).
+func (mh *ModelHistory) partialViews(c *fieldsCompare, entries []*fieldEntry, target histmodels.Hash, snap map[string]json.RawMessage) {
 	cur, err := mh.loadedRecord(c.recordKey, c.ctx)
 	if err != nil {
 		return
@@ -205,7 +220,7 @@ func (mh *ModelHistory) partialViews(c *fieldsCompare, entries []*fieldEntry, ta
 		if strings.ContainsAny(f, ".[") || !mh.AcceptsPartial(f) {
 			continue
 		}
-		curVal, revVal := mh.currentText(cur, f), mh.snapshotText(c.right.snap, f)
+		curVal, revVal := mh.currentText(cur, f), mh.snapshotText(snap, f)
 		var panel h.HTMLComponent
 		if mh.IsHTML(f) {
 			// whole blocks (vx-diff-hunks): a <p>…</p>, not a shard

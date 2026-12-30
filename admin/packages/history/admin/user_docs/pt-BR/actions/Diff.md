@@ -30,3 +30,7 @@ sozinho tem o seu botão na lista.
 
 Selecione duas revisões na listagem das revisões e escolha **Comparar
 selecionadas** entre as ações em massa.
+
+A versão mais antiga fica sempre à esquerda e a mais recente à direita; o botão
+das duas setas troca os lados. Um texto simples — de uma linha ou de várias — é
+comparado como texto, com o que mudou marcado.

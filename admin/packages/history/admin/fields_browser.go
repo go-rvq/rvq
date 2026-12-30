@@ -51,6 +51,8 @@ type fieldEntry struct {
 	// editor compares its values in the editor it is written in, instead of
 	// the detail's (nil: it has none); key, where the page keeps what is edited
 	editor func(key string) h.HTMLComponent
+	// plain: a text and nothing else (plainText)
+	plain bool
 	// denied: of a revert, the user may not edit it — it is only compared —;
 	// outside: the layout has it not
 	denied, outside bool
@@ -327,6 +329,11 @@ func (c *fieldsCompare) entry(f string) *fieldEntry {
 		// the detail does not tell them apart (or draws neither)
 		return e
 	}
+	if merged == nil && c.plainText(f, d) {
+		// nothing but the text: as text, what changed in it marked
+		e.plain = true
+		return e
+	}
 	e.views = append(e.views, fieldView{viewDetail, body})
 	if merged != nil {
 		e.views = append(e.views, fieldView{viewMerged, merged})
@@ -335,6 +342,36 @@ func (c *fieldsCompare) entry(f string) *fieldEntry {
 		e.start = viewDetail
 	}
 	return e
+}
+
+// plainText says the value of the field f is a text its detail draws as it is:
+// not one that stands for something else (a choice by its label, an icon, a
+// color).
+func (c *fieldsCompare) plainText(f string, d *presets.FieldDiff) bool {
+	if !d.IsText {
+		return false
+	}
+	for _, s := range []*presets.DiffSide{&d.Old, &d.Current} {
+		if s.Absent {
+			continue
+		}
+		html := c.html(s.Detail())
+		if textInput(html) {
+			// a model with no detail: by the input it is typed in
+			continue
+		}
+		html = stripScaffold(html)
+		// (but for the spaces: a break of line is a tag)
+		if htmlDrawer.MatchString(html) || strings.Join(strings.Fields(textOf(html)), "") != strings.Join(strings.Fields(s.Text), "") {
+			return false
+		}
+	}
+	return true
+}
+
+// textInput says an input is one a text is typed in, not a choice.
+func textInput(html string) bool {
+	return textInputTag.MatchString(html) && !choiceInputTag.MatchString(html)
 }
 
 // textEntry is the field f by its two texts.
@@ -555,14 +592,20 @@ func (c *fieldsCompare) drawn(comp h.HTMLComponent, side compareSide, f string) 
 }
 
 var (
-	htmlTag    = regexp.MustCompile(`<[^>]*>`)
-	htmlDrawer = regexp.MustCompile(`<(v-|vx-|i\b|img|svg|iframe|video|audio|canvas|hr|input|table|script|style)`)
+	htmlTag = regexp.MustCompile(`<[^>]*>`)
+	// the inputs a text is typed in, and those it is chosen in
+	textInputTag   = regexp.MustCompile(`<(v-text-field|v-textarea|vx-text-field|vx-textarea)\b`)
+	choiceInputTag = regexp.MustCompile(`<(v-select|v-autocomplete|v-combobox|vx-autocomplete|vx-select|v-radio|v-btn-toggle|v-color)|type='(password|color)'`)
+	htmlDrawer     = regexp.MustCompile(`<(v-|vx-|i\b|img|svg|iframe|video|audio|canvas|hr|input|table|script|style)`)
 )
 
 // blankHTML says nothing is seen of s: no text, no picture nor component.
 func blankHTML(s string) bool {
-	return !htmlDrawer.MatchString(s) && strings.TrimSpace(html.UnescapeString(htmlTag.ReplaceAllString(s, ""))) == ""
+	return !htmlDrawer.MatchString(s) && strings.TrimSpace(textOf(s)) == ""
 }
+
+// textOf is the text of an HTML.
+func textOf(s string) string { return html.UnescapeString(htmlTag.ReplaceAllString(s, "")) }
 
 // renderHTML is comp drawn ("" for one that draws nothing).
 func renderHTML(comp h.HTMLComponent, ctx *web.EventContext) string {
@@ -619,7 +662,11 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 		var input h.HTMLComponent
 		if key != "" && e.editor == nil {
 			if input = c.fieldEdit(e.field); input != nil {
-				if e.start = viewDetail; !e.has(viewDetail) {
+				// (a plain text: edited in the merge view, its input an eye away)
+				if !e.plain || !textInput(c.html(input)) {
+					e.start = viewDetail
+				}
+				if !e.has(viewDetail) {
 					e.views = append([]fieldView{{name: viewDetail}}, e.views...)
 				}
 			}
