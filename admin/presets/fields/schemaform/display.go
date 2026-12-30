@@ -75,6 +75,7 @@ func (b *Builder) FieldDisplay(ctx *web.EventContext, schema *Schema, value any)
 		Event:   ctx,
 		Builder: b,
 		Portal:  NewPortalName(),
+		dyn:     b.dynOptions(ctx, schema, value),
 	}
 	show = func(path string) h.HTMLComponent {
 		c, s, data := root, schema, value
@@ -128,6 +129,7 @@ func (b *Builder) showRoot(ctx *web.EventContext, schema *Schema, value any, com
 		Event:   ctx,
 		Builder: b,
 		Compact: compact,
+		dyn:     b.dynOptions(ctx, schema, value),
 	}
 	if compact {
 		// a listing cell embeds no portal: one per cell would weigh on the
@@ -157,12 +159,18 @@ func compactCell(comp h.HTMLComponent, title string) h.HTMLComponent {
 }
 
 // displayFieldFunc is the component that shows this field — the same choice
-// fieldFunc makes for editing: a display registered for the type wins, a closed
-// list of values shows the label of the one held, and whatever is left shows
-// as text. A read view never refuses a value for its type.
+// fieldFunc makes for editing: the field's own options win, then a display
+// registered for the type; a closed list of values shows the label of the one
+// held, and whatever is left shows as text. A read view never refuses a value for its type.
 func (b *Builder) displayFieldFunc(c *Context) ComponentFunc {
 	if c.Field.DirChoice != nil {
 		return b.showDirChoice
+	}
+	if c.Field.Enum != nil && c.Field.Enum.Options {
+		// the field's own `[options=…]`, whatever its type (fieldFunc)
+		if items, err := c.EnumItems(); err == nil && len(items) > 0 {
+			return EnumDisplayFunc
+		}
 	}
 	draw, registered := b.DisplayFunc(c.Field.Type)
 	if registered && c.Field.Type != DefaultType {
@@ -243,7 +251,7 @@ func (b *Builder) fieldContext(c *Context, f *Field, data any) *Context {
 		Data:   data,
 		record: c.Data,
 		Path:   join(c.Path, f.Name),
-		Event:  c.Event, Portal: c.Portal,
+		Event:  c.Event, Portal: c.Portal, dyn: c.dyn,
 		Builder: b,
 		Compact: c.Compact,
 	}
@@ -410,7 +418,7 @@ func (b *Builder) showValues(schema *Schema, c *Context, items []any) h.HTMLComp
 	show := func(data any) h.HTMLComponent {
 		return b.showField(&Context{
 			Field: schema.Item, Data: data, Path: c.Path,
-			Event: c.Event, Portal: c.Portal, Builder: b, Compact: c.Compact, noLabel: true,
+			Event: c.Event, Portal: c.Portal, dyn: c.dyn, Builder: b, Compact: c.Compact, noLabel: true,
 		})
 	}
 	if c.Compact {
@@ -689,6 +697,7 @@ func roundShown(ctx context.Context, f *Field, v any, record any) any {
 		places = 0
 	}
 	named := gad.NewNamedArgs(gad.KeyValueArray{&gad.KeyValue{K: gad.Str("places"), V: gad.Int(places)}})
+	defer lockVM(f.roundVM)()
 	ret, err := gad.NewInvoker(f.roundVM, f.RoundDisplayFunc).WithContext(ctx).
 		Invoke(gad.Args{gad.Array{this, gad.Array{}, gad.Float(n)}}, named)
 	if err != nil {

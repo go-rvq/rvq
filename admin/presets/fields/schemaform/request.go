@@ -153,7 +153,10 @@ func (r *Request) Resolve(ctx context.Context, vm *gad.VM) (gad.Object, error) {
 	}
 	obj := JSONObject(body)
 	for _, fn := range r.thens {
-		if obj, err = gad.NewInvoker(vm, fn).WithContext(ctx).Invoke(gad.Args{gad.Array{obj}}, nil); err != nil {
+		unlock := lockVM(vm)
+		obj, err = gad.NewInvoker(vm, fn).WithContext(ctx).Invoke(gad.Args{gad.Array{obj}}, nil)
+		unlock()
+		if err != nil {
 			return nil, fmt.Errorf("%s: then: %w", r.ToString(), err)
 		}
 		if next, ok := obj.(*Request); ok {

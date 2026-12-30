@@ -167,6 +167,7 @@ func (fl *Flow) Next(key string, data map[string]any) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), StepTimeout)
 	defer cancel()
+	defer lockVM(fl.vm)()
 	ret, err := gad.NewInvoker(fl.vm, fn).WithContext(ctx).Invoke(gad.Args{gad.Array{GadValue(data)}}, nil)
 	if err != nil {
 		return "", fmt.Errorf("form: the next of %s: %w", key, err)
@@ -194,6 +195,7 @@ func (fl *Flow) Next(key string, data map[string]any) (string, error) {
 // instance is the record of the step of a class, as an instance of it: what
 // its method next is of.
 func (fl *Flow) instance(step *Step, data map[string]any) (*gad.ClassInstance, error) {
+	defer lockVM(fl.vm)()
 	obj, err := gad.NewInvoker(fl.vm, step.class).Invoke(gad.Args{}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("form: the step %s: %w", step.Key, err)

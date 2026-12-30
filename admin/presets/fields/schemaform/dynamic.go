@@ -202,6 +202,8 @@ type scope struct {
 	name   string
 	parent *scope
 	this   gad.Object
+	// root: above a value that is not a record (valueScope): no parent
+	root bool
 }
 
 // child is the scope of the record of the field name of s — its fields,
@@ -234,6 +236,7 @@ func (s *scope) This(d *Decoder) gad.Object {
 	}
 	s.this = values
 	if s.class != nil && d.VM != nil {
+		defer lockVM(d.VM)()
 		if obj, err := gad.NewInvoker(d.VM, s.class).Invoke(gad.Args{}, nil); err == nil {
 			if inst, ok := obj.(*gad.ClassInstance); ok && inst.Init(d.VM, values) == nil {
 				s.this = inst
@@ -246,7 +249,7 @@ func (s *scope) This(d *Decoder) gad.Object {
 // Parents are the records above s, from the nearest: {fieldName, self}.
 func (s *scope) Parents(d *Decoder) gad.Array {
 	var out gad.Array
-	for c := s; c != nil && c.parent != nil; c = c.parent {
+	for c := s; c != nil && c.parent != nil && !c.parent.root; c = c.parent {
 		out = append(out, gad.Dict{"fieldName": gad.Str(c.name), "self": c.parent.This(d)})
 	}
 	if out == nil {
@@ -413,6 +416,47 @@ func (d *Decoder) rootScope(data map[string]any) *scope {
 	return &scope{class: class, fields: fields, typed: d.Typed(data).Map()}
 }
 
+// valueScope is the scope above a value of the form that is not a record — a
+// list, a choice —: the value its only field, of no name.
+func (d *Decoder) valueScope(raw any) *scope {
+	quiet := *d
+	quiet.NoValidations, quiet.plain = true, true
+	quiet.Ctx, quiet.cancel, quiet.scope = nil, nil, nil
+	v, _ := quiet.Value(raw)
+	return &scope{typed: map[string]any{"": v}, root: true}
+}
+
+// eachOptions calls fn with each field of options of a function of the value
+// raw — of the form's shape, as Value takes it —, at its path: its values, a
+// request fetched, or why they could not be had.
+func (d *Decoder) eachOptions(raw any, fn func(f *Field, path string, items []EnumItem, err error)) {
+	d.prepare()
+	defer d.done()
+	visit := func(f *Field, path string) {
+		if f.OptionsFunc == nil {
+			return
+		}
+		ret, err := d.optionsOf(f)
+		if err == nil {
+			if req, ok := ret.(*Request); ok {
+				ret, err = req.Resolve(d.Ctx, d.VM)
+			}
+		}
+		var items []EnumItem
+		if err == nil {
+			items, err = itemsOf(ret)
+		}
+		fn(f, path, items, err)
+	}
+	if s := d.Schema; s.Slice || s.Choice {
+		d.scope = d.valueScope(raw)
+		d.walk([]*Field{{Schema: s}}, "", visit)
+		return
+	}
+	d.scope = d.rootScope(asMap(raw))
+	d.walk(d.Schema.Fields, "", visit)
+}
+
 // State is how each field drawn by what is answered (IsDynamic) is, by
 // data — the values the page holds, as Unflatten makes them —: by its path.
 // Options of a request are not fetched: the page asks them (Options).
@@ -528,6 +572,7 @@ func (d *Decoder) Changed(path string, data map[string]any) (map[string]any, err
 // recordValues are the values of the fields of the record of sc — of a
 // value, not of a record —, as this holds them.
 func (d *Decoder) recordValues(sc *scope, this gad.Object) map[string]any {
+	defer lockVM(d.VM)()
 	getter, _ := this.(gad.IndexGetter)
 	out := map[string]any{}
 	for _, f := range sc.fields {
@@ -556,7 +601,17 @@ func (d *Decoder) walk(fields []*Field, path string, fn func(f *Field, path stri
 			d.walkList(f, f.Schema.Fields, f.Schema.recClass, p, fn)
 		case f.Schema != nil && f.Schema.Slice && f.Schema.Item.Schema != nil:
 			d.walkList(f, f.Schema.Item.Schema.Fields, f.Schema.Item.Schema.recClass, p, fn)
-		case f.Schema != nil && !f.Schema.Slice && !f.Schema.Choice:
+		case f.Schema != nil && f.Schema.Choice:
+			outer := d.scope
+			m := asMap(outer.typed[f.Name])
+			for _, cf := range f.Schema.Fields {
+				if sub, ok := m[cf.Name]; ok && cf.Schema != nil && !cf.Schema.Slice && !cf.Schema.Choice {
+					d.scope = outer.child(f.Name, cf.Schema.recClass, cf.Schema.Fields, sub)
+					d.walk(cf.Schema.Fields, join(p, cf.Name), fn)
+				}
+			}
+			d.scope = outer
+		case f.Schema != nil && !f.Schema.Slice:
 			outer := d.scope
 			d.scope = outer.child(f.Name, f.Schema.recClass, f.Schema.Fields, outer.typed[f.Name])
 			d.walk(f.Schema.Fields, p, fn)

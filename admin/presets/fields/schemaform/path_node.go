@@ -4,6 +4,7 @@ package schemaform
 
 import (
 	"encoding/json"
+	"fmt"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
@@ -126,7 +127,16 @@ func (b *Builder) pathNode(ctx *web.EventContext, schema *Schema, value any, f *
 			}
 			return h.Components(input, portal)
 		}
-		n.Read = func(v any) (any, error) { return b.FieldValue(ctx, schema, path, v) }
+		n.Read = func(v any) (any, error) {
+			if f.OptionsFunc == nil {
+				return b.FieldValue(ctx, schema, path, v)
+			}
+			items, err := b.dynOptions(ctx, schema, filled()).of(path)
+			if err != nil && f.OptionsError != OptionsErrorWarn {
+				return nil, fmt.Errorf("%s: %s: %w", n.Label, messagesOf(ctx).ItemsUnavailableOnSave, err)
+			}
+			return b.fieldValue(ctx, schema, path, v, map[string][]EnumItem{path: items})
+		}
 	}
 	n.Diff = func(mode presets.FieldMode) presets.FieldComponentFunc {
 		draw := b.DiffFunc(f.Type, mode)

@@ -43,7 +43,7 @@ func (b *Builder) dirChoiceForm(c *Context) h.HTMLComponent {
 			Value: fieldsValue,
 			Path:  fieldsPath,
 			Form:  c.Form,
-			Event: c.Event, Portal: c.Portal,
+			Event: c.Event, Portal: c.Portal, dyn: c.dyn,
 			Builder: b,
 			errVar:  c.errVar,
 		}

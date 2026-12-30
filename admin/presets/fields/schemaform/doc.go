@@ -229,6 +229,11 @@
 //     number for a number field), the label is only shown. It is a select
 //     whatever the field's type — it wins over a registered component —, and
 //     on a list of plain values (`tags []str`) each item is one.
+//     A detail, and the comparison of two versions, show the label too.
+//     A function answers them from the record (`[options=(this, parents) =>
+//     …]`), one that asks a service (http.get) included: in the admin's form
+//     the select is filled when it is drawn, and asks for them again, with
+//     what the form says, when it is opened.
 //   - an `enum` the schema declares, beside it or inline —
 //     `enum Perm { Read, Write }` / `perm enum { Read, Write }`. What goes
 //     into the record is the member's NAME (`Read`), never the number behind

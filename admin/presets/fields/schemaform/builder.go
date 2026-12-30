@@ -135,6 +135,10 @@ type Context struct {
 	info     *FieldInfo
 	infoRead bool
 
+	// dyn are the values of the fields of options of a function, by the value
+	// shown (dynOptions)
+	dyn *dynOptions
+
 	items     []EnumItem
 	itemsErr  error
 	itemsRead bool
@@ -410,7 +414,7 @@ func (c *Context) sub(f *Field, value, path string) *Context {
 		Data:   data,
 		record: record,
 		Form:   c.Form,
-		Event:  c.Event, Portal: c.Portal,
+		Event:  c.Event, Portal: c.Portal, dyn: c.dyn,
 		Builder: c.Builder,
 		Key:     key,
 		errVar:  c.errVar,
@@ -439,6 +443,10 @@ func (c *Context) EnumItems() ([]EnumItem, error) {
 		return c.items, c.itemsErr
 	}
 	c.itemsRead = true
+	if c.Field != nil && c.Field.OptionsFunc != nil {
+		c.items, c.itemsErr = c.dyn.of(c.Path)
+		return c.items, c.itemsErr
+	}
 	if c.Builder != nil {
 		c.items, c.itemsErr = c.Builder.itemsOf(c.Event, c.Path, c.Field)
 	}
@@ -648,6 +656,9 @@ func (b *Builder) ComponentFunc(schema *Schema) presets.FieldComponentFunc {
 		}
 		// its texts in the language of the request (go-rvq/rvq#47)
 		schema := schema.In(languageOfEvent(ctx))
+		if b.answerOptions(ctx, schema, field.FormKey) {
+			return nil
+		}
 		portal := NewPortalName()
 		// what the server found wrong on save, by the keys under the field
 		// (presets: FieldContext.SubErrors), in the scope: each input says its
@@ -663,6 +674,10 @@ func (b *Builder) ComponentFunc(schema *Schema) presets.FieldComponentFunc {
 		if showsValues(field) {
 			data = b.readOnlyData(field)
 		}
+		var dyn *dynOptions
+		if schema.dynamic() {
+			dyn = b.dynOptions(ctx, schema, schema.Filled(plainValue(b.readOnlyData(field))))
+		}
 		return h.Components(
 			web.Scope(b.draw(schema, &Context{
 				Field:   &Field{Name: field.Name, Type: FormType, Schema: schema},
@@ -675,7 +690,8 @@ func (b *Builder) ComponentFunc(schema *Schema) presets.FieldComponentFunc {
 				Portal:  portal,
 				Key:     strconv.Quote(field.FormKey),
 				errVar:  errVar,
-			})).Setup(fmt.Sprintf("vars.%s = %s", errVar, errs)),
+				dyn:     dyn,
+			})).Setup(fmt.Sprintf("vars.%s = %s", errVar, errs)+dyn.setup(errVar, field.FormKey)),
 			web.Portal().Name(portal),
 		)
 	}
@@ -872,7 +888,7 @@ func (b *Builder) itemContext(item *Field, c *Context) *Context {
 		Value: fmt.Sprintf("%s[itemIndex]", c.Value),
 		Path:  c.Path,
 		Form:  c.Form,
-		Event: c.Event, Portal: c.Portal,
+		Event: c.Event, Portal: c.Portal, dyn: c.dyn,
 		Builder: b,
 		noLabel: true,
 		Key:     key,
@@ -963,7 +979,7 @@ func (b *Builder) choice(schema *Schema, c *Context) h.HTMLComponent {
 			Value: fmt.Sprintf("%s[%q]", c.Value, f.Name),
 			Path:  join(c.Path, f.Name),
 			Form:  c.Form,
-			Event: c.Event, Portal: c.Portal,
+			Event: c.Event, Portal: c.Portal, dyn: c.dyn,
 			Builder: b,
 			errVar:  c.errVar,
 		}
@@ -1050,7 +1066,7 @@ func (b *Builder) table(schema *Schema, c *Context) h.HTMLComponent {
 		path := join(c.Path, f.Name)
 
 		// The header is what a label and a hint are in a form.
-		hc := &Context{Field: f, Path: path, Form: c.Form, Event: c.Event, Portal: c.Portal, Builder: b}
+		hc := &Context{Field: f, Path: path, Form: c.Form, Event: c.Event, Portal: c.Portal, dyn: c.dyn, Builder: b}
 		th := h.Th(hc.Label()).Class("text-left text-no-wrap")
 		if hint := hc.Hint(); hint != "" {
 			th.Attr("title", hint)
@@ -1062,7 +1078,7 @@ func (b *Builder) table(schema *Schema, c *Context) h.HTMLComponent {
 			Value: ItemVar + "." + f.Name,
 			Path:  path,
 			Form:  c.Form,
-			Event: c.Event, Portal: c.Portal,
+			Event: c.Event, Portal: c.Portal, dyn: c.dyn,
 			Builder: b,
 			errVar:  c.errVar,
 			Key:     cellKey(c, f),
@@ -1337,6 +1353,9 @@ func withReset(c *Context, comp h.HTMLComponent) h.HTMLComponent {
 // same answer the posted value is checked against.
 func EnumComponentFunc(c *Context) h.HTMLComponent {
 	readOnly := c.Form != nil && (c.Form.ReadOnly || !c.Form.Mode.IsWrite())
+	if c.Field.OptionsFunc != nil && !readOnly {
+		return dynamicSelect(c)
+	}
 	items, err := c.EnumItems()
 	if (err != nil || len(items) == 0) && readOnly {
 		// not to be chosen — a record shown —, its items the ones another
@@ -1400,7 +1419,7 @@ func EnumComponentFunc(c *Context) h.HTMLComponent {
 }
 
 // enumSelect is the select of the items options of the enum field of c.
-func enumSelect(c *Context, options []map[string]any, anyHint, readOnly bool) h.HTMLComponent {
+func enumSelect(c *Context, options []map[string]any, anyHint, readOnly bool) *v.VSelectBuilder {
 	return v.VSelect().
 		Label(c.Label()).
 		Variant(v.FieldVariantUnderlined).

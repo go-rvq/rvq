@@ -164,6 +164,10 @@ func (d *Decoder) Value(raw any) (any, []Issue) {
 		d.Ctx = ctx
 		defer func() { d.Ctx = nil }()
 	}
+	if !d.plain && s.scoped() {
+		d.scope = d.valueScope(raw)
+		defer func() { d.scope = nil }()
+	}
 	return d.field(&Field{Schema: s, Nullable: true}, raw, ""), d.issues
 }
 
@@ -275,22 +279,32 @@ func (d *Decoder) field(f *Field, raw any, path string) any {
 	case f.HasDirFields():
 		return d.dirChoice(f, raw, path)
 	case f.Schema != nil:
-		sub, _ := raw.(map[string]any)
-		// an optional card left blank — a form posts its inputs, empty —
-		// is not there
-		if f.Nullable && Blank(sub) {
-			return nil
+		var typed any
+		if d.scope != nil {
+			typed = d.scope.typed[f.Name]
 		}
-		outer := d.scope
-		if outer != nil {
-			d.scope = outer.child(f.Name, f.Schema.recClass, f.Schema.Fields, outer.typed[f.Name])
-		}
-		sr := d.record(f.Schema.Fields, sub, path)
-		d.scope = outer
-		d.recordValidations(append(append([]gad.Object{}, f.Validations...), f.Schema.Validations...), path, sr)
-		return sr
+		return d.recordOf(f, raw, path, f.Name, typed)
 	}
 	return d.value(f, raw, path)
+}
+
+// recordOf reads the record raw of f, at path: name is the field of the record
+// above it, typed its values (scope).
+func (d *Decoder) recordOf(f *Field, raw any, path, name string, typed any) any {
+	sub, _ := raw.(map[string]any)
+	// an optional card left blank — a form posts its inputs, empty — is not
+	// there
+	if f.Nullable && Blank(sub) {
+		return nil
+	}
+	outer := d.scope
+	if outer != nil {
+		d.scope = outer.child(name, f.Schema.recClass, f.Schema.Fields, typed)
+	}
+	sr := d.record(f.Schema.Fields, sub, path)
+	d.scope = outer
+	d.recordValidations(append(append([]gad.Object{}, f.Validations...), f.Schema.Validations...), path, sr)
+	return sr
 }
 
 // IsFileType says t is the type of a file field: a file, an image.
@@ -324,7 +338,12 @@ func (d *Decoder) choice(f *Field, raw any, path string) any {
 		if !ok {
 			continue
 		}
-		return Record{{Name: cf.Name, Value: d.field(cf, sub, join(path, cf.Name))}}
+		at := join(path, cf.Name)
+		if cf.Schema != nil && !cf.Schema.Slice && !cf.Schema.Choice && d.scope != nil {
+			// its record is of the field of the choice
+			return Record{{Name: cf.Name, Value: d.recordOf(cf, sub, at, f.Name, asMap(d.scope.typed[f.Name])[cf.Name])}}
+		}
+		return Record{{Name: cf.Name, Value: d.field(cf, sub, at)}}
 	}
 	if !f.Nullable {
 		d.fail(path, CodeRequired)
@@ -790,6 +809,7 @@ func (d *Decoder) callWith(fn gad.Object, named *gad.NamedArgs, args ...gad.Obje
 			a = a[:len(items)]
 		}
 	}
+	defer lockVM(d.VM)()
 	return gad.NewInvoker(d.VM, fn).WithContext(d.Ctx).Invoke(gad.Args{a}, named)
 }
 

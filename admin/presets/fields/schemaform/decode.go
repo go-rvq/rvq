@@ -42,15 +42,34 @@ func (s *Schema) Decode(values url.Values, key string) any {
 // by the keys the form posts (`key.a`, `key.list[0].b`), said in the
 // request's language: presets has each said under its field.
 func (b *Builder) DecodeForm(ctx *web.EventContext, schema *Schema, values url.Values, key string) (any, error) {
+	return b.decodeForm(ctx, schema, values, key, nil)
+}
+
+// decodeForm is DecodeForm, the values of the fields of options of a function
+// those of options, by path, where it has them (Decoder.PageOptions).
+func (b *Builder) decodeForm(ctx *web.EventContext, schema *Schema, values url.Values, key string, options map[string][]EnumItem) (any, error) {
 	// its words (an error's label) in the language of the request
 	schema = schema.In(languageOfEvent(ctx))
 	d := b.Decoder(schema)
+	d.PageOptions = options
 	d.Items = func(path string, f *Field) ([]EnumItem, error) {
 		return b.itemsOf(ctx, path, f)
 	}
 	value, issues := d.Value(Nest(values, key))
 	if len(issues) == 0 {
 		return value, nil
+	}
+	dyn := b.dynOptions(ctx, schema, Nest(values, key))
+	itemsOf := func(e Issue) []EnumItem {
+		if e.Field != nil && e.Field.OptionsFunc != nil {
+			if items, ok := options[e.Path]; ok {
+				return items
+			}
+			items, _ := dyn.at(e.Path)
+			return items
+		}
+		items, _ := b.itemsOf(ctx, SchemaPath(e.Path), e.Field)
+		return items
 	}
 	msgs := messagesOf(ctx)
 	fields := map[string][]string{}
@@ -75,12 +94,12 @@ func (b *Builder) DecodeForm(ctx *web.EventContext, schema *Schema, values url.V
 			continue
 		case CodeRequired:
 			// of a list of values: one must be chosen
-			if items, _ := b.itemsOf(ctx, SchemaPath(e.Path), e.Field); len(items) > 0 {
+			if len(itemsOf(e)) > 0 {
 				fields[k] = append(fields[k], msgs.ChooseValue)
 				continue
 			}
 		case CodeChoice:
-			items, _ := b.itemsOf(ctx, SchemaPath(e.Path), e.Field)
+			items := itemsOf(e)
 			names := make([]string, len(items))
 			for i, it := range items {
 				names[i] = it.Name

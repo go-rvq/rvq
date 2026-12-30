@@ -36,6 +36,7 @@ func (b *Builder) FieldForm(ctx *web.EventContext, schema *Schema, value any) (d
 		Event:   ctx,
 		Builder: b,
 		Portal:  NewPortalName(),
+		dyn:     b.dynOptions(ctx, schema, value),
 	}
 	draw = func(path, bind string) h.HTMLComponent {
 		c, s := root, schema
@@ -83,6 +84,12 @@ func (b *Builder) FieldForm(ctx *web.EventContext, schema *Schema, value any) (d
 // reads it: of the type of the field, checked as it is on save (DecodeForm).
 // Nil, none; else its JSON. The error says what is wrong with it.
 func (b *Builder) FieldValue(ctx *web.EventContext, schema *Schema, path string, value any) (any, error) {
+	return b.fieldValue(ctx, schema, path, value, nil)
+}
+
+// fieldValue is FieldValue, the values of a field of options of a function
+// those of options, by path: the record it is of is not in what is read.
+func (b *Builder) fieldValue(ctx *web.EventContext, schema *Schema, path string, value any, options map[string][]EnumItem) (any, error) {
 	names := strings.Split(path, ".")
 	// the schema of the fields of the path alone
 	var only func(s *Schema, names []string) *Schema
@@ -134,7 +141,7 @@ func (b *Builder) FieldValue(ctx *web.EventContext, schema *Schema, path string,
 		}
 	}
 	post(at, value)
-	out, err := b.DecodeForm(ctx, s, form, key)
+	out, err := b.decodeForm(ctx, s, form, key, options)
 	if err != nil {
 		var fe *FieldErrors
 		if errors.As(err, &fe) {

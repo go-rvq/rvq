@@ -26,7 +26,10 @@ const (
 	Detailing            = "presets_Detailing"
 	// PageDialog draws a page — of Layout, RecordLayout, RecordIDLayout — in
 	// a dialog over another (go-rvq/rvq#46)
-	PageDialog                  = "presets_PageDialog"
+	PageDialog = "presets_PageDialog"
+	// AskField is what the component of a field asks as its form is edited
+	// (FieldContext.AskEvent)
+	AskField                    = "presets_AskField"
 	ReloadDetail                = "presets_ReloadDetail"
 	DetailingContent            = "presets_DetailingContent"
 	DoSaveDetailingField        = "presets_Detailing_Field_Save"

@@ -1,11 +1,14 @@
 package schemaform
 
 import (
+	"html"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/gad-lang/gad"
+	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
 )
 
@@ -175,5 +178,43 @@ return Banner
 	}
 	if _, err := b.Class(vm, ret.(*gad.Class)); err == nil || !strings.Contains(err.Error(), "x:") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// A field with options of its own is a select, and shown by the label of its
+// value, whatever its type: in the form, the detail, a comparison, a revert.
+func TestOptionsOfAnyType(t *testing.T) {
+	s, err := Parse(`export class default {
+	[options=(;a="Letter A", b="Letter B")]
+	s? str
+	[options=[[1, "One"], [2, "Two"]]]
+	i? int
+	[options=[[1, "One"], [2, "Two"]]]
+	u? uint
+	[options=[[1.5, "One and a half"], [2, "Two"]]]
+	f? float
+	[options=(;"#ff0000"="Red", "#00ff00"="Green")]
+	c? color
+	[options=(;a="Letter A", b="Letter B")]
+	l []str
+	[options=[[1, "One"], [2, "Two"]]]
+	n []int
+}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := &web.EventContext{R: httptest.NewRequest("GET", "/", nil)}
+	root := New().PathNode(ctx, s, map[string]any{"s": "a", "i": 1, "u": 1, "f": 1.5, "c": "#ff0000", "l": []any{"a"}, "n": []any{1}})
+	str := func(c h.HTMLComponent) string {
+		return html.UnescapeString(h.MustString(c, web.ContextWithEventContext(ctx.R.Context(), ctx)))
+	}
+	for name, label := range map[string]string{"s": "Letter A", "i": "One", "u": "One", "f": "One and a half", "c": "Red", "l": "Letter A", "n": "One"} {
+		n := root.Open(name)
+		if out := str(n.Detail()); !strings.Contains(out, ">"+label+"<") {
+			t.Errorf("%s: shown %s", name, out)
+		}
+		if out := str(n.Editor("field.value")); !strings.Contains(out, `"title":"`+label+`"`) || !strings.Contains(out, "<v-select") && !strings.Contains(out, "<v-autocomplete") {
+			t.Errorf("%s: its input %s", name, out)
+		}
 	}
 }

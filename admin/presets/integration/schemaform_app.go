@@ -98,8 +98,55 @@ func NewSchemaformApp(db *gorm.DB) (*presets.Builder, error) {
 		obj.(*SFQuote).Options, err = b.EncodeValue(value)
 		return err
 	})
+
+	trips, err := b.Parse(SchemaformTripCode)
+	if err != nil {
+		return nil, err
+	}
+	tm := p.Model(&SFTrip{}).URIName(SchemaformTripURI)
+	tm.Listing("Options")
+	ted := tm.Editing("Options")
+	ted.Field("Options").ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
+		value, _ := b.DecodeValue(field.Obj.(*SFTrip).Options)
+		return vue.UserComponent(b.ComponentFunc(trips)(field, ctx)).Assign("form", field.FormKey, trips.Filled(value))
+	}).SetterFunc(func(obj any, field *presets.FieldContext, ctx *web.EventContext) error {
+		value, err := b.DecodeForm(ctx, trips, ctx.R.Form, field.FormKey)
+		if err != nil {
+			return err
+		}
+		obj.(*SFTrip).Options, err = b.EncodeValue(value)
+		return err
+	})
 	return p, nil
 }
+
+// SFTrip is a record whose Options have options of a function
+// (SchemaformTripCode).
+type SFTrip struct {
+	ID      uint
+	Options string
+}
+
+// SchemaformTripURI is the trips'.
+const SchemaformTripURI = "trips"
+
+// SchemaformTripCode is the class of their Options: the city one of those of
+// the state chosen, in the record and in each stop.
+const SchemaformTripCode = `
+const cities = {MA: (;bos="Boston", sal="Salem"), ME: (;por="Portland")}
+class Stop {
+	[options=(;MA="Massachusetts", ME="Maine")]
+	stopState? str
+	[options=(this) => this.stopState ? cities[this.stopState] : nil]
+	stopCity? str
+}
+export class default {
+	[options=(;MA="Massachusetts", ME="Maine")]
+	state? str
+	[options=(this) => this.state ? cities[this.state] : nil]
+	city? str
+	stops? []Stop
+}`
 
 // NewSchemaformSeededHandler builds NewSchemaformApp with its one record.
 func NewSchemaformSeededHandler() (http.Handler, error) {
@@ -107,10 +154,13 @@ func NewSchemaformSeededHandler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = db.AutoMigrate(&SFQuote{}); err != nil {
+	if err = db.AutoMigrate(&SFQuote{}, &SFTrip{}); err != nil {
 		return nil, err
 	}
 	if err = db.Create(&SFQuote{ID: 1}).Error; err != nil {
+		return nil, err
+	}
+	if err = db.Create(&SFTrip{ID: 1, Options: "state: MA\ncity: sal\n"}).Error; err != nil {
 		return nil, err
 	}
 	return NewSchemaformApp(db)
