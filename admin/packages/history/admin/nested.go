@@ -304,7 +304,7 @@ func (mh *ModelHistory) configChildListing(child *presets.ModelBuilder) {
 			// ellipsis on one line; clicking toggles to wrap and show the rest.
 			return h.Td(
 				web.Scope(
-					h.Div(h.Text(label)).
+					h.Div(literal(label)).
 						Attr("title", label).
 						Attr("@click", "locals.expanded = !locals.expanded").
 						Attr(":style", "locals.expanded ? 'white-space:normal;word-break:break-word;cursor:pointer' : 'display:inline-block;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;cursor:pointer'"),

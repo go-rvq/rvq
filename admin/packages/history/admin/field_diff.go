@@ -100,7 +100,7 @@ func HTMLValueDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, han
 		oldC, newC, mergedC = htmlSideDiff(stripScaffold(oldHTML), stripScaffold(newHTML))
 		return oldC, newC, mergedC, true
 	}
-	oldC, newC, mergedC = htmlSideDiff(fieldValue(in.OldSnap, f), fieldValue(in.NewSnap, f))
+	oldC, newC, mergedC = literalSides(htmlSideDiff(fieldValue(in.OldSnap, f), fieldValue(in.NewSnap, f)))
 	return oldC, newC, mergedC, true
 }
 
@@ -320,9 +320,9 @@ func refList(items []refItem, state func(refItem) refState) h.HTMLComponent {
 // refListItem is one item of a to-many list: its label, the id as a VChip, and a
 // theme color per state (removed → error struck, added → success, kept → none).
 func refListItem(it refItem, state refState) h.HTMLComponent {
-	row := h.HTMLComponents{h.Span(it.label)}
+	row := h.HTMLComponents{literal(it.label)}
 	if it.id != "" {
-		row = append(row, v.VChip(h.Text("#"+it.id)).Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2"))
+		row = append(row, v.VChip(literal("#"+it.id)).Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2"))
 	}
 	cls := "px-0"
 	switch state {
@@ -384,7 +384,7 @@ func RenderedDiff(in *FieldDiffInput) (oldC, newC, mergedC h.HTMLComponent, hand
 	}
 	ov := "<p>" + html.EscapeString(fieldValue(in.OldSnap, f)) + "</p>"
 	nv := "<p>" + html.EscapeString(fieldValue(in.NewSnap, f)) + "</p>"
-	oldC, newC, mergedC = htmlSideDiff(ov, nv)
+	oldC, newC, mergedC = literalSides(htmlSideDiff(ov, nv))
 	return oldC, newC, mergedC, true
 }
 
@@ -395,7 +395,7 @@ func referenceSide(in *FieldDiffInput, obj any, snap map[string]json.RawMessage,
 	rendered, _ := in.MH.detailHTML(obj, in.RecordKey, []string{in.Field}, in.Ctx)
 	body := h.HTMLComponents{h.RawHTML(stripScaffold(rendered))}
 	if id := referenceID(snap, in.Field); id != "" {
-		body = append(body, v.VChip(h.Text("#"+id)).Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2"))
+		body = append(body, v.VChip(literal("#"+id)).Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2"))
 	}
 	cls := "d-flex align-center"
 	if changed {
@@ -465,6 +465,18 @@ func htmlSideDiff(oldHTML, newHTML string) (oldC, newC, mergedC h.HTMLComponent)
 		mergedC = h.RawHTML(diffs[0])
 	}
 	return
+}
+
+// literalSides are the sides of a comparison of recorded values, none of them
+// read as a Vue template (literal).
+func literalSides(oldC, newC, mergedC h.HTMLComponent) (_, _, _ h.HTMLComponent) {
+	pre := func(c h.HTMLComponent) h.HTMLComponent {
+		if c == nil {
+			return nil
+		}
+		return h.Div(c).Attr("v-pre", true)
+	}
+	return pre(oldC), pre(newC), pre(mergedC)
 }
 
 // boolSide renders a boolean snapshot value as a check/cross icon.

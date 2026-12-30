@@ -230,7 +230,7 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 	msgr := getMessages(ctx.Context())
 	_, byField, err := mh.revertChanges(ctx)
 	if err != nil {
-		return v.VAlert(h.Text(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
+		return v.VAlert(literal(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
 	}
 	if len(byField) == 0 {
 		return v.VAlert(h.Text(msgr.NoChanges)).Type("info").Variant(v.VariantTonal)
@@ -246,9 +246,9 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 		for _, r := range rows {
 			var content h.HTMLComponent
 			if htmlMode {
-				content = h.RawHTML(r.text)
+				content = h.Div(h.RawHTML(r.text)).Attr("v-pre", true)
 			} else {
-				content = h.Text(r.text)
+				content = literal(r.text)
 			}
 			sign, cls := "−", "text-error"
 			if r.add {
@@ -261,7 +261,7 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 		}
 
 		sections = append(sections, h.Div(
-			h.Div(h.Strong(field)).Class("text-subtitle-2 mb-1"),
+			h.Div(h.Strong("").Children(literal(field))).Class("text-subtitle-2 mb-1"),
 			v.VTable(h.Tbody(trs...)).Density(v.DensityCompact).Class("mb-3").
 				Attr("style", "white-space:pre-wrap"),
 		))

@@ -87,7 +87,7 @@ func (mh *ModelHistory) installRevisionView(child *presets.ModelBuilder) {
 		ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 			comp, err := mh.revisionView(field.Obj.(*histmodels.Revision), ctx)
 			if err != nil {
-				return v.VAlert(h.Text(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
+				return v.VAlert(literal(err.Error())).Type(v.TypeError).Variant(v.VariantTonal)
 			}
 			return comp
 		})
@@ -120,7 +120,7 @@ func (mh *ModelHistory) revisionBar(rev *histmodels.Revision, ctx *web.EventCont
 		h.Span(" · " + presets.InTimeLocation(ctx, rev.CreatedAt).Format("02/01/2006 15:04")),
 	}
 	if rev.Creator != "" {
-		head = append(head, h.Span(" · "+rev.Creator))
+		head = append(head, literal(" · "+rev.Creator))
 	}
 	if cur := mh.cachedLatestHash(rev.RecordKey, ctx); len(cur) > 0 && bytes.Equal(cur, rev.Hash) {
 		head = append(head, v.VChip(h.Text(msgr.Current)).Color("success").Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-2"))
@@ -144,7 +144,7 @@ func (mh *ModelHistory) revisionBar(rev *histmodels.Revision, ctx *web.EventCont
 			text = fmt.Sprintf(msgr.RecordDeletedAt,
 				presets.InTimeLocation(ctx, del.CreatedAt).Format("02/01/2006 15:04"), del.Creator)
 		}
-		comps = append(comps, v.VAlert(h.Text(text)).Type(v.TypeWarning).Variant(v.VariantTonal).
+		comps = append(comps, v.VAlert(literal(text)).Type(v.TypeWarning).Variant(v.VariantTonal).
 			Density(v.DensityCompact).Class("mb-2").Attr("data-history-record-deleted", true))
 	}
 	return append(comps, web.Portal().Name(referenceListPortal(rev.Hash)))
@@ -199,7 +199,7 @@ func (mh *ModelHistory) revisionView(rev *histmodels.Revision, ctx *web.EventCon
 		}
 		_, value, _ := mh.diffField(f, obj, obj, snap, snap, rev.RecordKey, ctx, msgr)
 		rest = append(rest, h.Div(
-			h.Div(h.Text(mh.fieldLabelPath(f, ctx))).Class("text-caption text-medium-emphasis mb-1"),
+			h.Div(literal(mh.fieldLabelPath(f, ctx))).Class("text-caption text-medium-emphasis mb-1"),
 			value,
 		).Class("mb-4").Attr("data-history-field", f))
 	}

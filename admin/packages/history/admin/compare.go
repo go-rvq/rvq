@@ -273,7 +273,7 @@ func (mh *ModelHistory) fieldPanel(f string, oldObj, newObj any, am, bm map[stri
 	return v.VExpansionPanel(
 		v.VExpansionPanelTitle().Children(
 			h.Div(
-				h.Strong(mh.fieldLabelPath(f, ctx)),
+				h.Strong("").Children(literal(mh.fieldLabelPath(f, ctx))),
 				titleExtra,
 			).Class("d-flex align-center flex-grow-1"),
 		),
@@ -320,13 +320,13 @@ func revInfoHeader(ctx *web.EventContext, rev *histmodels.Revision, msgr *Messag
 	meta := h.HTMLComponents{
 		h.Code(shortHash(rev.Hash)),
 		h.Span(" · " + presets.InTimeLocation(ctx, rev.CreatedAt).Format("2006-01-02 15:04")).Class("text-medium-emphasis"),
-		h.Span(" · " + rev.Creator).Class("text-medium-emphasis"),
+		literal(" · " + rev.Creator).Class("text-medium-emphasis"),
 	}
 	if rev.Published {
 		meta = append(meta, v.VChip(h.Text(msgr.Published)).Color("success").Size(v.SizeXSmall).Variant(v.VariantTonal).Class("ms-1"))
 	}
 	if rev.Tag != "" {
-		meta = append(meta, v.VChip(h.Text(msgr.Tag+": "+rev.Tag)).Size(v.SizeXSmall).Variant(v.VariantOutlined).Class("ms-1"))
+		meta = append(meta, v.VChip(literal(msgr.Tag+": "+rev.Tag)).Size(v.SizeXSmall).Variant(v.VariantOutlined).Class("ms-1"))
 	}
 	if rev.AccessCount > 0 {
 		meta = append(meta, v.VChip(h.Text(fmt.Sprintf("%s: %d", msgr.Accesses, rev.AccessCount))).Size(v.SizeXSmall).Variant(v.VariantOutlined).Class("ms-1"))

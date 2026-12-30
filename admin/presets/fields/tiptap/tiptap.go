@@ -163,8 +163,9 @@ func (b *Builder) DetailComponentFunc(field *presets.FieldContext, ctx *web.Even
 	// In a diff/comparison, render the content as plain HTML instead of the
 	// interactive TipTap editor: the editor is a Vue widget that does not survive
 	// being injected as diff markup, and a visual diff wants the raw HTML anyway.
+	// v-pre: a text is never a Vue template, its "{{ … }}" is not run.
 	if presets.IsDiff(ctx) {
-		r = h.Div(h.RawHTML(value)).Class(web.StdContentClass)
+		r = h.Div(h.RawHTML(value)).Class(web.StdContentClass).Attr("v-pre", true)
 		if b.wrapComp != nil {
 			r = b.wrapComp(field, r)
 		}
