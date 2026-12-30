@@ -302,6 +302,36 @@ func TestModelSelector_NoneIsNil(t *testing.T) {
 	}
 }
 
+// selTree hangs from another of its own locale: a column of its key is one of
+// the foreign key.
+type selTree struct {
+	ID         uint     `gorm:"primaryKey"`
+	LocaleCode string   `gorm:"primaryKey;type:varchar(8)"`
+	Parent     *selTree `gorm:"foreignKey:ParentID,LocaleCode;references:ID,LocaleCode"`
+	ParentID   uint
+}
+
+func (selTree) PrimaryColumnValuesBySlug(slug string) map[string]string {
+	return selType{}.PrimaryColumnValuesBySlug(slug)
+}
+
+// None chosen leaves the key of the record as it is.
+func TestModelSelector_NoneKeepsTheKey(t *testing.T) {
+	db := newSelDB(t, &selTree{})
+	b := presets.New(i18n.New()).DataOperator(gorm2op.DataOperator(db))
+	mb := b.Model(&selTree{})
+	NewModelSelectorBuilder(mb, "Parent").Build()
+	mb.Editing().Only("Parent")
+	rec := &selTree{ID: 2, LocaleCode: "pt-BR", ParentID: 1}
+	ctx := &web.EventContext{R: postFormRequest(url.Values{"ParentID": {""}})}
+	if vErr := mb.Editing().RunSetterFunc(&presets.FieldsSetterOptions{}, ctx, false, rec); vErr.HaveErrors() {
+		t.Fatal(vErr.Error())
+	}
+	if rec.ID != 2 || rec.LocaleCode != "pt-BR" || rec.ParentID != 0 {
+		t.Errorf("none chosen: %+v", rec)
+	}
+}
+
 // A key the user does not reach — none such, or forged — is refused under
 // the field (the setter reads it again: RecordSelect.Chosen), the foreign key
 // left as it was.

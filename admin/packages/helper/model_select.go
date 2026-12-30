@@ -400,8 +400,18 @@ func (b *ModelSelectorBuilder) Build() *ModelSelectorBuilder {
 				if id.IsZero() {
 					f := reflect.ValueOf(obj).Elem().FieldByName(field.Name)
 					f.Set(reflect.Zero(f.Type()))
-					// clear every foreign-key column (composite keys included)
+					// clear every foreign-key column (composite keys included) but
+					// one of the key of the record itself (its locale)
+					own := map[string]bool{}
+					if s, _ := b.Model.CurrentDataOperator().Schema(obj); s != nil {
+						for _, f := range s.PrimaryFields() {
+							own[f.Name()] = true
+						}
+					}
 					for _, fk := range foreignKeyFields {
+						if own[fk] {
+							continue
+						}
 						if ff := reflect.ValueOf(obj).Elem().FieldByName(fk); ff.IsValid() {
 							ff.Set(reflect.Zero(ff.Type()))
 						}
