@@ -218,7 +218,7 @@ func (mh *ModelHistory) reopen(ctx *web.EventContext) h.HTMLComponent {
 	q := ctx.R.FormValue
 	return h.Div(v.VBtn(getMessages(ctx.Context()).RevertReopen).PrependIcon("mdi-refresh").Color("primary").Variant(v.VariantTonal).
 		Attr("data-history-reopen", true).
-		Attr("@click", mh.revertButtonClick(q("record"), q("hash"), q("field"), q("fields"), h.JSONString(q("hunks"))))).Class("mb-3")
+		Attr("@click", mh.revertButtonClick(q("record"), targetHash(ctx), q("field"), q("fields"), h.JSONString(q("hunks"))))).Class("mb-3")
 }
 
 // deniedNote says, over a field compared in a revert, that the user may not edit

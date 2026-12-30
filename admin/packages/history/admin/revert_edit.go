@@ -46,7 +46,7 @@ func editedParam(ctx *web.EventContext) map[string]string {
 // its whole value, the user may write.
 func (c *fieldsCompare) editable(f string) bool {
 	mh := c.mh
-	if !mh.Revertible(f) || c.isReference(f) {
+	if !mh.Revertible(f) || c.isReference(f) || mh.unitName(f) != "" {
 		return false
 	}
 	if _, ok := mh.fieldCodecs[f]; !ok {
@@ -172,6 +172,13 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 	if err != nil {
 		return err
 	}
+	kept := keptParam(ctx)
+	for f := range edits {
+		if kept[f] {
+			// (what was typed in one that stays)
+			delete(edits, f)
+		}
+	}
 	if err = c.pendingTexts(edits, ctx); err != nil {
 		return err
 	}
@@ -184,6 +191,14 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 		if !shown[f] {
 			return fmt.Errorf("history: the field %q is not in this revert", f)
 		}
+	}
+	for f := range kept {
+		if !shown[f] {
+			return fmt.Errorf("history: the field %q is not in this revert", f)
+		}
+	}
+	if err = c.checkUnits(entries, kept); err != nil {
+		return err
 	}
 	// what is not the user's to edit stays as it is
 	keep := slices.Clone(c.hidden)
@@ -202,12 +217,22 @@ func (mh *ModelHistory) revertEdited(obj any, edits map[string]string, ctx *web.
 		verr.GlobalError(fmt.Sprintf(c.msgr.RevertDenied, strings.Join(names, ", ")))
 		return &verr
 	}
+	for _, e := range entries {
+		if !e.denied && kept[e.field] {
+			e.denied, keep = true, append(keep, e.field)
+		}
+	}
 	for _, f := range keep {
 		raw, _ := navigateRaw(c.left.snap, f)
 		c.right.snap = withRaw(c.right.snap, f, raw)
 	}
 	if c, err = c.withEdits(edits); err != nil {
 		return err
+	}
+	if len(entries) > 0 && !slices.ContainsFunc(entries, func(e *fieldEntry) bool { return !e.denied && c.changes(e.field, edits) }) {
+		var verr web.ValidationErrors
+		verr.GlobalError(c.msgr.RevertNothingChosen)
+		return &verr
 	}
 	done := map[string]bool{}
 	for _, e := range entries {
@@ -372,7 +397,7 @@ func (c *fieldsCompare) htmlBlocks(f, l, r string) h.HTMLComponent {
 		}
 		var take h.HTMLComponent = h.Div()
 		if canEdit {
-			take = h.Div(v.VBtn("").Icon("mdi-chevron-double-right").Size(v.SizeXSmall).Variant(v.VariantText).Color("primary").
+			take = h.Div(v.VBtn("").Icon("mdi-chevron-right").Size(v.SizeXSmall).Variant(v.VariantText).Color("primary").
 				Attr("title", c.msgr.KeepCurrent).Attr("data-history-take", i).
 				Attr("@click", c.viewEvent(f).Query("take", fmt.Sprint(i)).Go())).Class("text-center")
 		}
@@ -388,7 +413,7 @@ func (c *fieldsCompare) viewEvent(f any) *web.VueEventTagBuilder { return c.view
 
 func (c *fieldsCompare) viewEventIn(scope string, f any) *web.VueEventTagBuilder {
 	return web.Plaid().MergeQuery(true).Scope(web.Var(scope)).EventFunc(c.mh.revertViewEventName()).
-		Query("record", c.recordKey).Query("hash", c.ctx.R.FormValue("hash")).
+		Query("record", c.recordKey).Query("hash", targetHash(c.ctx)).
 		Query("field", c.ctx.R.FormValue("field")).Query("fields", c.ctx.R.FormValue("fields")).
 		Query("hunks", c.ctx.R.FormValue("hunks")).
 		Query("view_field", f)

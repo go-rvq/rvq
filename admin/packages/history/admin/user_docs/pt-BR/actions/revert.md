@@ -17,19 +17,30 @@ O lado direito é uma proposta, e **o que ele mostrar é o que será salvo**:
 - corrija nele o que a revisão tinha: cada campo se edita como no formulário do
   registro — uma escolha, um interruptor, o seletor de ícones —, ou como texto
   (**<>**);
-- em cada alteração, **»** mantém o que o registro tem agora, e **«** aceita o
-  que a revisão tinha — a alteração fica resolvida e deixa de ser marcada;
-- **Desfazer** e **Refazer** percorrem as duas coisas, e **Voltar ao da
-  revisão** devolve ao campo o texto da revisão;
+- a **caixa de seleção** de cada alteração diz se ela é revertida: desmarcada, o
+  que o registro tem agora fica ali, e a alteração continua visível, esmaecida,
+  para ser marcada de novo;
+- em cada alteração, **›** copia o que o registro tem agora, e **‹** aceita o que
+  a revisão tinha — a alteração fica resolvida e deixa de ser marcada;
+- no início da barra, **»** mantém tudo do atual no campo, e **«** usa de novo
+  tudo da revisão, deixando de lado o que foi digitado;
+- **Desfazer** e **Refazer** percorrem tudo isso em um texto;
 - um texto rico ou em Markdown é comparado no próprio editor (o olho), com a
   barra e as ferramentas dele: os parágrafos que mudaram ficam marcados e lado a
-  lado, cada um com os mesmos **«** e **»**; **<>** mostra o texto.
+  lado, cada um com a mesma caixa, **‹** e **›**; **<>** mostra o texto.
 - a configuração de uma tabela, de um diagrama, de abas… (**Comparar a
   configuração**) também se edita, propriedade a propriedade; **Aplicar** a leva
   para o lado direito.
 
+Os campos também têm caixa de seleção, na árvore e na barra deles — a de uma
+pasta vale para os que estão nela; **Todos os campos**, para todos —: o desmarcado
+**fica como está**. Um traço diz que só algumas das alterações dele estão marcadas.
+Campos que só fazem sentido juntos, como quem pode ver uma página e a lista dessas
+pessoas, têm a marca de um elo: são marcados, e revertidos, juntos. Sem nada
+marcado, nada é salvo.
+
 Um campo que não se escreve como texto (um arquivo, um registro escolhido) é
-restaurado inteiro. O que foi digitado é validado como no formulário do
+restaurado inteiro, ou fica como está. O que foi digitado é validado como no formulário do
 registro: se algo for recusado, os erros aparecem e nada é salvo.
 
 Os campos vêm na ordem e nas abas do formulário do registro; os que o formulário

@@ -33,6 +33,11 @@ export default defineComponent({
         treeText: w.diffTree,
         toOldText: w.diffToOld,
         restoreText: w.diffRestore,
+        takeOldText: w.diffTakeOld,
+        partText: w.diffPart,
+        fileText: w.diffFile,
+        allText: w.diffAll,
+        keptText: w.diffKept,
         emptySideText: w.diffEmptySide,
       }
       // the attributes camelized: a label given wins over its word

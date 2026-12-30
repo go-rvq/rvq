@@ -17,18 +17,28 @@ The right side is a proposal, and **what it shows is what is saved**:
 
 - correct in it what the revision had: each field is edited as in the form of the
   record — a choice, a switch, the icon picker —, or as text (**<>**);
-- at each change, **»** keeps what the record has now, and **«** accepts what
+- the **checkbox** of each change says whether it is reverted: not checked, what
+  the record has now stays there, and the change is still shown, dimmed, to be
+  checked again;
+- at each change, **›** copies what the record has now, and **‹** accepts what
   the revision had — the change is settled, and no longer marked;
-- **Undo** and **Redo** go through both, and **The revision's again** gives the
-  field the text of the revision;
+- at the start of the bar, **»** keeps all of the current in the field, and
+  **«** takes all of the revision again, what was typed left out;
+- **Undo** and **Redo** go through all of them in a text;
 - a rich text or a Markdown is compared in its own editor (the eye), its bar
   and its tools at hand: the paragraphs that changed are marked and stand side
-  by side, each with the same **«** and **»**; **<>** shows it as text.
+  by side, each with the same checkbox, **‹** and **›**; **<>** shows it as text.
 - the settings of a table, a diagram, tabs… (**Compare the settings**) are edited
   too, property by property; **Apply** takes them to the right side.
 
+The fields have a checkbox too, in the tree and in their bar — a folder, for those
+in it; **All the fields**, for all —: one not checked **stays as it is**. A dash
+says that only some of its changes are. Fields that only make sense together, as
+who may see a page and the list of them, have a link mark: they are checked, and
+reverted, together. With nothing checked, nothing is saved.
+
 A field that cannot be written as a text (a file, a record chosen) is restored
-whole. What was typed is validated as the form of the record does: when
+whole, or stays. What was typed is validated as the form of the record does: when
 something is refused, the errors are shown and nothing is saved.
 
 The fields come in the order and under the tabs of the form of the record; those

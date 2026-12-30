@@ -174,6 +174,13 @@ type DiffFile struct {
 	// EditKey is the name of its edited text in the browser's Edited: with
 	// none, it is not edited there.
 	EditKey string `json:"editKey,omitempty"`
+	// KeepKey gives it a checkbox, in a browser of Parts: not checked, Edited has
+	// "1" by this name (it is to stay as its old side). PendingKey is the name
+	// of what its own input sent and is not a text yet.
+	KeepKey    string `json:"keepKey,omitempty"`
+	PendingKey string `json:"pendingKey,omitempty"`
+	// Unit names the files checked together, or none of them.
+	Unit string `json:"unit,omitempty"`
 	// Warning highlights its name in the tree: a file to look at (one
 	// removed on purpose).
 	Warning   bool             `json:"warning,omitempty"`
@@ -339,6 +346,14 @@ func (b *VXDiffBrowserBuilder) ActionsSlot(children ...h.HTMLComponent) *VXDiffB
 // change settled).
 func (b *VXDiffBrowserBuilder) Edited(expr string) *VXDiffBrowserBuilder {
 	b.tag.Attr(":edited", expr, ":both", "true")
+	return b
+}
+
+// Parts gives each change of the files edited (Edited) a checkbox, as GoLand's
+// — one not checked stays as the old side in the text kept, and is still shown
+// —, and so each file with a KeepKey, its folders and all of them.
+func (b *VXDiffBrowserBuilder) Parts() *VXDiffBrowserBuilder {
+	b.tag.Attr(":parts", "true")
 	return b
 }
 

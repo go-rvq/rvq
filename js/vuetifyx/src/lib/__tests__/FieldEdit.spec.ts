@@ -31,6 +31,32 @@ describe('vx-field-edit', () => {
     expect(w.find('[data-field-take]').exists()).toBe(false)
   })
 
+  it('a record with nothing is an empty one for its inputs, and nothing is written', async () => {
+    const edited = reactive<Record<string, any>>({k: '1'})
+    const w = mount(FieldEdit, {props: {edited, name: 'e', kept: 'k', value: '', old: '{"a":"x"}', shown: '{}', oldShown: '{"a":"x"}'},
+      slots: input((s) => s.field.value.a ?? '', (s, v) => { s.field.value.a = v })})
+    await nextTick()
+    expect(edited).toEqual({k: '1'})
+    // written in, it is chosen
+    await w.find('input').setValue('y')
+    expect(edited).toEqual({e: '{"a":"y"}'})
+  })
+
+  it('what its input sent, dropped out of it: drawn again', async () => {
+    const edited = reactive<Record<string, any>>({})
+    const redraw = vi.fn()
+    mount(FieldEdit, {props: {edited, name: 'e', value: 'b', old: 'a', text: true, pending: 'p', submit: () => {}, redraw},
+      slots: input((s) => s.form.x ?? '', (s, v) => { s.form.x = v })})
+    edited.p = '{"x":"1"}'
+    await nextTick()
+    delete edited.p
+    await nextTick()
+    expect(redraw).toHaveBeenCalledTimes(1)
+    edited.e = 'a'
+    await nextTick()
+    expect(redraw).toHaveBeenCalledTimes(2)
+  })
+
   it('what is not said shows its default, and is not written', async () => {
     const edited = reactive<Record<string, any>>({})
     const w = mount(FieldEdit, {props: {edited, name: 'k', value: '', old: 'false', shown: 'true', oldShown: 'false'},

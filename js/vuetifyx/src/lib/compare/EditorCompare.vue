@@ -6,11 +6,16 @@
 // the other side; drawn again as the text changes. The current's value is the
 // page's (the v-model of its editor); what is taken to the old side changes
 // only what it shows.
-import {computed, defineAsyncComponent, defineComponent, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch} from 'vue'
+// With edited, the text of the current is kept there, by name, as the merge
+// view of the diff browser does — value when it is not —, its editor bound to
+// the scope of its slot (side.value): each change has a checkbox, and one not
+// checked is shown, and is the old's in the text kept.
+import {draftOf, partKeys, setDraft, take as takeAll} from '@gad-lang/git-vuetify/diff'
+import {computed, defineAsyncComponent, defineComponent, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch} from 'vue'
 import {VBtn, VIcon} from 'vuetify/components'
 import {useVxMessages} from '@/lib/locale'
 import {pairsOf, type Card} from './config'
-import {pointsOf, spacers, type Chunk, type Space} from './diff'
+import {diffKeys, pointsOf, spacers, type Chunk, type Space} from './diff'
 import {changesOf, compareSlotKey, type CompareSide} from './sides'
 
 const props = withDefaults(defineProps<{
@@ -22,14 +27,102 @@ const props = withDefaults(defineProps<{
   // toNewTitle, toOldTitle: the titles of the buttons of a change
   toNewTitle?: string
   toOldTitle?: string
-}>(), {oldLabel: '', newLabel: '', editable: false, lines: false, toNewTitle: '', toOldTitle: ''})
+  edited?: Record<string, any>
+  name?: string
+  value?: string
+  // old is the old side's text; kept, the name that says it is not chosen
+  old?: string
+  kept?: string
+  // the titles of the checkbox, and of the buttons of the whole text
+  partTitle?: string
+  takeOldTitle?: string
+  restoreTitle?: string
+}>(), {edited: undefined, name: '', value: '', old: '', kept: '', partTitle: '', takeOldTitle: '', restoreTitle: '', oldLabel: '', newLabel: '', editable: false, lines: false, toNewTitle: '', toOldTitle: ''})
 
 const vx = useVxMessages()
 const old = shallowRef<CompareSide | null>(null)
 const current = shallowRef<CompareSide | null>(null)
 const root = ref<HTMLElement | null>(null)
 const gutter = ref<HTMLElement | null>(null)
-const buttons = ref<{top: number, chunk: Chunk, cards: boolean}[]>([])
+const buttons = ref<{top: number, chunk: Chunk, cards: boolean, key: string}[]>([])
+
+// what is kept: the text of the current, its parts not checked the old's
+const file = () => ({old: props.old, new: props.value, editKey: props.name, keepKey: props.kept || undefined})
+const bound = computed(() => props.editable && !!props.edited && !!props.name)
+const now = () => String(props.edited?.[props.name] ?? props.value)
+const draft = () => (bound.value ? draftOf(props.edited!, props.name, 'blocks', props.old, props.value) : undefined)
+const off = ref(new Set<string>(draft()?.off))
+const side = reactive({value: draft()?.full ?? now()})
+let kept = now()
+
+interface Part {chunk: Chunk, key: string}
+const partsOf = (chunks: Chunk[]): Part[] => {
+  const ka = old.value!.keys(), kb = current.value!.keys()
+  const keys = partKeys(chunks.map((c) => ({old: ka.slice(c.fromA, c.toA).join('\n'), current: kb.slice(c.fromB, c.toB).join('\n')})))
+  return chunks.map((chunk, i) => ({chunk, key: keys[i]}))
+}
+
+// tell keeps what the current says now
+function tell() {
+  if (!bound.value) return
+  const a = old.value, b = current.value
+  let text = side.value, state
+  if (off.value.size && a?.el() && b?.el() && b.text) {
+    const parts = partsOf(diffKeys(a.keys(), b.keys()))
+    // (one written in again is another: checked)
+    off.value = new Set(parts.filter((p) => off.value.has(p.key)).map((p) => p.key))
+    if (off.value.size) {
+      const out: any[] = []
+      let at = 0
+      for (const {chunk: c, key} of parts) {
+        if (!off.value.has(key)) continue
+        out.push(...b.copy(at, c.fromB), ...a.copy(c.fromA, c.toA))
+        at = c.toB
+      }
+      text = b.text(out.concat(b.copy(at, b.keys().length)))
+      state = {full: side.value, off: [...off.value], none: off.value.size === parts.length, saved: text}
+    }
+  }
+  setDraft(props.edited!, props.name, 'blocks', state, props.old, props.value)
+  kept = text
+  if (text === props.value) delete props.edited![props.name]
+  else props.edited![props.name] = text
+}
+watch(() => side.value, (v) => {
+  // (given by what is kept: nothing to tell)
+  if (!bound.value || (v === kept && !off.value.size)) return
+  if (props.kept) delete props.edited![props.kept]
+  tell()
+})
+// changed out of it: another text, all of its parts checked
+watch(() => props.edited?.[props.name], () => {
+  if (!bound.value || now() === kept) return
+  off.value = new Set()
+  kept = side.value = now()
+  schedule()
+})
+function check(key: string, on: boolean) {
+  if (on) off.value.delete(key)
+  else off.value.add(key)
+  if (props.kept) delete props.edited![props.kept]
+  tell()
+  schedule()
+}
+// whole gives the current all of the old side, or its first text again
+function whole(toCurrent: boolean) {
+  const a = old.value
+  for (let i = 0; a && a.steps() > 0 && i < 1000; i++) a.undo()
+  takeAll(props.edited!, file(), toCurrent)
+  // (its parts not checked, the same text kept)
+  if (off.value.size) {
+    off.value = new Set()
+    side.value = kept = now()
+    setDraft(props.edited!, props.name, 'blocks', undefined)
+  }
+  schedule()
+}
+const checks = computed(() => bound.value && !!current.value?.text)
+
 // the settings of the cards of a change, compared (it compares an HTML inside
 // a card by this component again)
 const ConfigCompare = defineAsyncComponent(() => import('./ConfigCompare.vue'))
@@ -85,6 +178,7 @@ function draw() {
   const scrolled = root.value!.scrollTop
   try {
     const {chunks, marksA, marksB} = changesOf(a, b)
+    if (off.value.size) partsOf(chunks).forEach((p, i) => { marksB[i].off = off.value.has(p.key) })
     const none = new Map<number, Space>()
     a.mark(marksA, none)
     b.mark(marksB, none)
@@ -100,8 +194,9 @@ function draw() {
     if (sp.b.size) b.mark(marksB, sp.b)
     root.value!.scrollTop = scrolled
     const top = gutter.value.getBoundingClientRect().top
-    buttons.value = chunks.map((chunk) => ({
+    buttons.value = partsOf(chunks).map(({chunk, key}) => ({
       chunk,
+      key,
       cards: cardsOf(chunk).length > 0,
       top: (chunk.toB > chunk.fromB ? b.top(chunk.fromB) : a.top(chunk.fromA)) - top
     }))
@@ -190,8 +285,12 @@ defineExpose({draw, go})
           class="text-none ms-2" data-compare-undo-old @click="undoOld">{{ vx.undo }}</v-btn>
       </div>
       <div class="vx-compare__nav">
+        <button v-if="bound" type="button" :title="restoreTitle || vx.diffRestore" :disabled="edited![name] === undefined" data-compare-take-new
+          @mousedown.prevent @click="whole(false)"><v-icon size="16" icon="mdi-chevron-double-left"/></button>
         <button type="button" :title="vx.diffPrev" :disabled="!count" data-compare-prev @click="go(-1)"><v-icon size="16" icon="mdi-arrow-up"/></button>
         <button type="button" :title="vx.diffNext" :disabled="!count" data-compare-next @click="go(1)"><v-icon size="16" icon="mdi-arrow-down"/></button>
+        <button v-if="bound" type="button" :title="takeOldTitle || vx.diffTakeOld" :disabled="!count" data-compare-take-old
+          @mousedown.prevent @click="whole(true)"><v-icon size="16" icon="mdi-chevron-double-right"/></button>
       </div>
       <div class="vx-compare__label">{{ newLabel || vx.diffCurrent }}</div>
     </div>
@@ -201,14 +300,16 @@ defineExpose({draw, go})
       <div ref="gutter" class="vx-compare__gutter">
         <template v-for="(b, i) in buttons" :key="i">
           <div v-if="editable || b.cards" class="vx-compare__take" :style="{top: b.top + 'px'}">
-            <button v-if="editable" type="button" :title="toOldTitle || vx.diffToOld" data-compare-to-old @mousedown.prevent @click="take(b.chunk, true)">«</button>
-            <button v-if="editable" type="button" :title="toNewTitle || vx.diffRevert" data-compare-to-new @mousedown.prevent @click="take(b.chunk, false)">»</button>
+            <input v-if="checks" type="checkbox" :checked="!off.has(b.key)" :title="partTitle || vx.diffPart" data-compare-part
+              @change="check(b.key, ($event.target as HTMLInputElement).checked)">
+            <button v-if="editable" type="button" :title="toOldTitle || vx.diffToOld" data-compare-to-old @mousedown.prevent @click="take(b.chunk, true)">‹</button>
+            <button v-if="editable" type="button" :title="toNewTitle || vx.diffRevert" data-compare-to-new @mousedown.prevent @click="take(b.chunk, false)">›</button>
             <button v-if="b.cards" type="button" class="vx-compare__config" :title="vx.diffConfig" data-compare-config
               @mousedown.prevent @click="config = cardsOf(b.chunk)"><v-icon size="14" icon="mdi-tune-variant"/></button>
           </div>
         </template>
       </div>
-      <div class="vx-compare__side vx-compare__side--new" data-compare-side="new"><Side><slot name="current"/></Side>
+      <div class="vx-compare__side vx-compare__side--new" data-compare-side="new"><Side><slot name="current" :side="side"/></Side>
         <div v-if="emptyNew" class="vx-diff-empty vx-compare__empty" data-diff-empty><span><i class="mdi mdi-circle-off-outline"/>{{ vx.diffEmptySide }}</span></div></div>
     </div>
     <ConfigCompare v-if="config" :pairs="config" :editable="editable" :old-label="oldLabel" :new-label="newLabel"
@@ -218,7 +319,7 @@ defineExpose({draw, go})
 
 <style>
 .vx-compare { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.vx-compare__head, .vx-compare__body { display: grid; grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr); }
+.vx-compare__head, .vx-compare__body { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); }
 .vx-compare__head { flex: 0 0 auto; align-items: center; border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
 .vx-compare__label { padding: 2px 8px; min-height: 24px; font-size: .7rem; text-transform: uppercase; letter-spacing: .02em; display: flex; align-items: center; opacity: .75; }
 .vx-compare__nav { display: flex; justify-content: center; }
@@ -243,6 +344,10 @@ defineExpose({draw, go})
 .vx-compare__side--new .vx-compare-word { background-color: rgba(var(--v-theme-success), .32); border-radius: 2px; }
 .vx-compare-space { flex: 0 0 auto; user-select: none; pointer-events: none; }
 .vx-compare-space--gap { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(var(--v-border-color), .07) 5px 7px); }
+.vx-compare__take input { width: 14px; margin: 0 2px; cursor: pointer; }
+/* a part not checked: it will not be */
+.vx-compare__side--new .vx-compare-changed.vx-compare-off { opacity: .4; background-color: transparent !important; }
+.vx-compare .vx-compare-off-line { opacity: .4; }
 /* the blocks of a rich text one under the other, their margins never merged:
    a spacer adds its height alone */
 .vx-compare .ProseMirror { display: flex; flex-direction: column; }

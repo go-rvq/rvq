@@ -23,6 +23,10 @@ import (
 
 const pendingPrefix = "pending."
 
+// keptPrefix is of the fields not chosen in the preview ("kept.<field>"): they
+// stay as they are.
+const keptPrefix = "kept."
+
 // node is the value f of a side as the record says it, in mode (DETAIL, EDIT):
 // its words, how it is drawn; nil, no field says it.
 func (c *fieldsCompare) node(side compareSide, f string, mode presets.FieldMode) *presets.PathNode {
@@ -78,13 +82,22 @@ func (c *fieldsCompare) dynamic(f string) bool {
 // shown is the value f of a side as the form of its field shows it, as text;
 // "" none is said, nor has it a default.
 func (c *fieldsCompare) shown(side compareSide, f string) string {
+	if s := c.start(side, f); s != "{}" && s != "[]" && s != `""` {
+		return s
+	}
+	return ""
+}
+
+// start is the value f of a side as the form of its field starts with it: as
+// shown, and of a record or a list with nothing an empty one — its inputs are
+// bound to what is in it.
+func (c *fieldsCompare) start(side compareSide, f string) string {
 	n := c.node(side, f, presets.EDIT)
 	if n == nil || n.Shown == nil {
 		return ""
 	}
-	raw, err := json.Marshal(n.Shown())
-	if s := string(raw); err == nil && s != "null" && s != "{}" && s != "[]" && s != `""` {
-		return s
+	if raw, err := json.Marshal(n.Shown()); err == nil && string(raw) != "null" {
+		return string(raw)
 	}
 	return ""
 }
@@ -103,7 +116,7 @@ func (c *fieldsCompare) fieldDiff(f, key string, l, r h.HTMLComponent) *presets.
 		raw, _ := navigateRaw(s.snap, f)
 		return presets.DiffSide{
 			Label: s.label, Value: presets.DiffValue{Raw: raw, Type: t}, Node: c.node(s, f, mode),
-			Text: c.text(s.snap, f, language), Shown: c.shown(s, f), Absent: c.absent(s, f),
+			Text: c.text(s.snap, f, language), Shown: c.start(s, f), Absent: c.absent(s, f),
 			Detail: func() h.HTMLComponent {
 				if s := c.drawn(comp, s, f); s != "" {
 					return h.RawHTML(s)
@@ -115,9 +128,11 @@ func (c *fieldsCompare) fieldDiff(f, key string, l, r h.HTMLComponent) *presets.
 	d := &presets.FieldDiff{
 		Path: f, Key: key, IsText: c.isText(f), Lines: c.mh.IsHTML(f),
 		TakeOld: c.msgr.KeepCurrent, TakeCurrent: c.msgr.AcceptReverted,
+		TakePart: c.msgr.RevertPart, TakeAllOld: c.msgr.KeepAllCurrent, TakeAllCurrent: c.msgr.RestoreRevision,
 		Old: side(c.left, l, presets.DETAIL), Current: side(c.right, r, presets.DETAIL),
 	}
 	if key != "" {
+		d.Keep = keptPrefix + f
 		d.Current.Node = c.formInput(f)
 		d.Submit = func(b *vx.VXFieldEditBuilder) {
 			b.Submit(pendingPrefix+f, c.viewEventIn("{form, state}", f).Query("set", "1").Go(), c.viewEvent(f).Go())
@@ -179,9 +194,9 @@ func (c *fieldsCompare) readEdited(f string, raw json.RawMessage) (json.RawMessa
 // their values (JSON, by the keys of the form).
 func pendingParam(ctx *web.EventContext) map[string]string {
 	_ = ctx.R.FormValue("")
-	out := map[string]string{}
+	kept, out := keptParam(ctx), map[string]string{}
 	for k, vs := range ctx.R.Form {
-		if f, ok := strings.CutPrefix(k, pendingPrefix); ok && f != "" && len(vs) > 0 {
+		if f, ok := strings.CutPrefix(k, pendingPrefix); ok && f != "" && len(vs) > 0 && !kept[f] {
 			out[f] = vs[len(vs)-1]
 		}
 	}

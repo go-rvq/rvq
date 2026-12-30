@@ -203,6 +203,11 @@ type Messages struct {
 	DiffToOld                  string `json:"diffToOld" i18n:"hint='Title of the button that takes a change of a diff into the old side.'"`
 	DiffEmptySide              string `json:"diffEmptySide" i18n:"hint='Said in the middle of a side of a diff with nothing.'"`
 	DiffRestore                string `json:"diffRestore" i18n:"hint='Button that gives an edited side of a diff its first text again.'"`
+	DiffTakeOld                string `json:"diffTakeOld" i18n:"hint='Button that gives the right side of a diff all of the left one.'"`
+	DiffPart                   string `json:"diffPart" i18n:"hint='Checkbox of a change of a diff.'"`
+	DiffFile                   string `json:"diffFile" i18n:"hint='Checkbox of a file of a diff.'"`
+	DiffAll                    string `json:"diffAll" i18n:"hint='Checkbox of all the files of a diff.'"`
+	DiffKept                   string `json:"diffKept" i18n:"hint='Said of a file of a diff that is not checked.'"`
 	DiffTree                   string `json:"diffTree" i18n:"hint='Box that shows the files of a diff as a tree.'"`
 	DiffConfig                 string `json:"diffConfig" i18n:"hint='Title of the button, and of the dialog, that compares the settings of a card of a text (a table, a chart, a diagram, tabs).'"`
 	DiffConfigProps            string `json:"diffConfigProps" i18n:"hint='Title of the list of the settings of a card that changed.'"`
@@ -696,6 +701,11 @@ var Messages_en_US = &Messages{
 	DiffToOld:                   "Into the left side",
 	DiffEmptySide:               "Empty in this version",
 	DiffRestore:                 "Restore",
+	DiffTakeOld:                 "All of the left side into the right one",
+	DiffPart:                    "Include this change",
+	DiffFile:                    "Include",
+	DiffAll:                     "All",
+	DiffKept:                    "Not included",
 	DiffTree:                    "Tree",
 	DiffConfig:                  "Compare the settings",
 	DiffConfigProps:             "Properties",
@@ -1187,6 +1197,11 @@ var Messages_pt_BR = &Messages{
 	DiffToOld:                   "Para o lado esquerdo",
 	DiffEmptySide:               "Vazio nesta versão",
 	DiffRestore:                 "Restaurar",
+	DiffTakeOld:                 "Todo o lado esquerdo para o direito",
+	DiffPart:                    "Incluir esta alteração",
+	DiffFile:                    "Incluir",
+	DiffAll:                     "Todos",
+	DiffKept:                    "Não incluído",
 	DiffTree:                    "Árvore",
 	DiffConfig:                  "Comparar a configuração",
 	DiffConfigProps:             "Propriedades",

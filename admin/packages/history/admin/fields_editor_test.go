@@ -75,7 +75,7 @@ func TestFieldsBrowserEditor(t *testing.T) {
 		return html.UnescapeString(h.MustString(c.browser(entries, browserOptions{height: "1px", edit: edit}), web.ContextWithEventContext(ctx.R.Context(), ctx)))
 	}
 	out := draw(true)
-	for _, want := range []string{"<vx-editor-compare", ":editable='true'", `form["edited.Body"] ?? "`, `form["edited.Body"] = $event`} {
+	for _, want := range []string{"<vx-editor-compare", ":editable='true'", ":edited='form' name='edited.Body' kept='kept.Body'", "v-model='side.value'"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in %s", want, out)
 		}

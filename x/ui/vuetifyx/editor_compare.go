@@ -19,7 +19,25 @@ type VXEditorCompareBuilder struct {
 // VXEditorCompare compares old and current, two editors of the same kind.
 func VXEditorCompare(old, current h.HTMLComponent) *VXEditorCompareBuilder {
 	return v.VTag(&VXEditorCompareBuilder{}, "vx-editor-compare",
-		web.Slot(old).Name("old"), web.Slot(current).Name("current"))
+		web.Slot(old).Name("old"), web.Slot(current).Name("current").Scope("{ side }"))
+}
+
+// EditorCompareBind is the JavaScript expression the current's editor is bound to
+// with Edited.
+const EditorCompareBind = "side.value"
+
+// Edited keeps the text of the current in form[name] while it is not value; its
+// editor is bound to EditorCompareBind. Each change has a checkbox: one not
+// checked is shown, and is the old's in the text kept. kept is the name that
+// says the text is not chosen ("": none).
+func (b *VXEditorCompareBuilder) Edited(form, name, kept, old, value string) *VXEditorCompareBuilder {
+	return b.Attr(":edited", form, "name", name, "kept", kept, ":old", h.JSONString(old), ":value", h.JSONString(value))
+}
+
+// PartTitles are the titles of the checkbox of a change, and of the buttons that
+// give the current all of the old side, and its first text again.
+func (b *VXEditorCompareBuilder) PartTitles(part, takeOld, restore string) *VXEditorCompareBuilder {
+	return b.Attr("part-title", part, "take-old-title", takeOld, "restore-title", restore)
 }
 
 // Labels are the labels of the sides.

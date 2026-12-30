@@ -36,13 +36,15 @@ import (
 // whose value would be corrupted by a hunk-level patch (foreign keys, JSON,
 // relations). By default such fields are inferred; WholeFields adds overrides.
 type ModelHistory struct {
-	db           *gorm.DB
-	mb           *presets.ModelBuilder
-	fields       []string
-	extraFields  []string
-	allFields    bool
-	wholeFields  map[string]bool
-	noRevert     map[string]bool
+	db          *gorm.DB
+	mb          *presets.ModelBuilder
+	fields      []string
+	extraFields []string
+	allFields   bool
+	wholeFields map[string]bool
+	noRevert    map[string]bool
+	// units are the fields restored together (Together)
+	units        [][]string
 	htmlFields   map[string]bool
 	refFields    map[string]bool
 	fieldDiffers map[string]FieldDiffFunc

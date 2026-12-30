@@ -28,10 +28,13 @@ const props = withDefaults(defineProps<{
   newLabel?: string
   takeTitle?: string
   pending?: string
+  // kept is the name, in the page's, that says it is not chosen (its old value
+  // stays): written in, it is
+  kept?: string
   submit?: (state: any) => void
   // redraw asks for the server's input again: its text changed out of it
   redraw?: () => void
-}>(), {edited: () => ({}), name: '', value: '', old: '', shown: '', oldShown: '', text: false, oldLabel: '', newLabel: '', takeTitle: '', pending: ''})
+}>(), {edited: () => ({}), name: '', value: '', old: '', shown: '', oldShown: '', text: false, oldLabel: '', newLabel: '', takeTitle: '', pending: '', kept: ''})
 
 const vx = useVxMessages()
 const now = () => String(props.edited[props.name] ?? props.value)
@@ -50,13 +53,26 @@ const changed = computed(() => !same(writeText(shownOf(props.old), props.text), 
 watch(() => field.value, () => {
   if (props.submit) return
   const s = writeText(field.value, props.text)
-  if (!same(s, writeText(shownOf(now()), props.text))) props.edited[props.name] = s
+  if (same(s, writeText(shownOf(now()), props.text))) return
+  wanted()
+  props.edited[props.name] = s
 }, {deep: true})
 
+const wanted = () => { if (props.kept) delete props.edited[props.kept] }
+
+// its text changed out of it — or what it sent dropped —: shown again
 let own: string | undefined
-watch(() => props.edited[props.name], (v) => {
+let answered = false
+watch(() => [props.edited[props.name], props.pending ? props.edited[props.pending] : undefined], ([v, sent], [, before]) => {
   if (props.submit) {
-    if (v !== own) props.redraw?.()
+    const dropped = before !== undefined && sent === undefined && !answered
+    answered = false
+    if (dropped || (sent === undefined && v !== own)) {
+      own = v
+      clearTimeout(timer)
+      error.value = ''
+      props.redraw?.()
+    }
     return
   }
   const next = shownOf(now())
@@ -75,6 +91,7 @@ function send() {
       // (changed again since: the next answer is of it)
       if (props.edited[props.pending] !== sent) return
       error.value = ''
+      answered = true
       delete props.edited[props.pending]
       own = s
       props.edited[props.name] = s
@@ -96,6 +113,7 @@ watch(form, () => {
   const s = JSON.stringify(form)
   if (!ready || s === last) return
   last = s
+  wanted()
   props.edited[props.pending] = s
   clearTimeout(timer)
   timer = setTimeout(send, 350)
@@ -104,6 +122,7 @@ onBeforeUnmount(() => { if (timer) send() })
 
 function take() {
   if (props.pending) delete props.edited[props.pending]
+  wanted()
   props.edited[props.name] = props.old
 }
 </script>
@@ -116,7 +135,7 @@ function take() {
       <div v-else class="vx-diff-empty" data-diff-empty><span><i class="mdi mdi-circle-off-outline"/>{{ vx.diffEmptySide }}</span></div>
     </div>
     <div class="vx-field-edit__gutter">
-      <button v-if="changed" type="button" :title="takeTitle || vx.diffRevert" data-field-take @click="take">»</button>
+      <button v-if="changed" type="button" :title="takeTitle || vx.diffRevert" data-field-take @click="take">›</button>
     </div>
     <div class="vx-field-edit__side">
       <div class="vx-diff-side-label">{{ newLabel || vx.diffCurrent }}</div>

@@ -2,7 +2,7 @@
 // changes, and a change taken to each side.
 import {afterEach, describe, expect, it} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {defineComponent, h, inject, nextTick} from 'vue'
+import {defineComponent, h, inject, nextTick, reactive, watch} from 'vue'
 import {Editor} from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -125,6 +125,58 @@ describe('vx-editor-compare', () => {
     await frame()
     expect(text).toBe('# T\n\n1\nend')
     expect(w.element.querySelectorAll('[data-compare-to-new]').length).toBe(0)
+    w.unmount()
+  })
+
+  it('its parts, by checkboxes: what is not checked is the old in what is kept', async () => {
+    const Bound = defineComponent({
+      props: ['modelValue'], emits: ['update:modelValue'],
+      setup(p, {emit}) {
+        const slot = inject(compareSlotKey)!
+        const e = make(p.modelValue)
+        e.on('update', () => emit('update:modelValue', e.getHTML()))
+        e.on('transaction', ({transaction}) => { if (transaction.docChanged) slot.changed() })
+        watch(() => p.modelValue, (v) => { if (v !== e.getHTML()) e.commands.setContent(v, {emitUpdate: true}) })
+        slot.ready(tiptapSide(() => e, {textOf: (html) => html}))
+        return () => h('span')
+      }
+    })
+    const old = '<p>one</p><p>same</p>', value = '<p>1</p><p>same</p><p>last</p>'
+    const edited = reactive<Record<string, any>>({k: '1'})
+    const open = async () => {
+      const w = mount({render: () => h(EditorCompare, {editable: true, edited, name: 'e', kept: 'k', old, value}, {
+        old: () => h(Bound, {modelValue: old}),
+        current: ({side}: any) => h(Bound, {modelValue: side.value, 'onUpdate:modelValue': (v: string) => (side.value = v)})
+      })} as any, {attachTo: document.body, global: {stubs: {VBtn: true, VIcon: true}}})
+      await nextTick()
+      await frame()
+      return w
+    }
+    let w = await open()
+    const boxes = () => [...w.element.querySelectorAll('[data-compare-part]')] as HTMLInputElement[]
+    const press = async (s: string, i = 0) => { (w.element.querySelectorAll(s)[i] as HTMLElement).click(); await frame() }
+    expect(boxes().map((b) => b.checked)).toEqual([true, true])
+    await press('[data-compare-part]')
+    expect({...edited}).toEqual({e: '<p>one</p><p>same</p><p>last</p>'})
+    expect(editors.at(-1)!.getHTML()).toBe(value)
+    // another view and back: as it was left
+    w.unmount()
+    w = await open()
+    expect(boxes().map((b) => b.checked)).toEqual([false, true])
+    // written in, checked; the other stays
+    editors.at(-1)!.commands.insertContentAt(1, 'x')
+    await frame()
+    expect(boxes().map((b) => b.checked)).toEqual([true, true])
+    expect(edited.e).toBe('<p>x1</p><p>same</p><p>last</p>')
+    await press('[data-compare-take-old]')
+    expect([edited.e, boxes().length]).toEqual([old, 0])
+    await press('[data-compare-take-new]')
+    expect([{...edited}, boxes().length]).toEqual([{}, 2])
+    // all of the revision again, with a part not checked
+    await press('[data-compare-part]', 1)
+    expect(edited.e).toBe('<p>1</p><p>same</p>')
+    await press('[data-compare-take-new]')
+    expect([{...edited}, boxes().every((b) => b.checked)]).toEqual([{}, true])
     w.unmount()
   })
 })

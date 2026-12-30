@@ -657,6 +657,9 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 			key = editedPrefix + e.field
 			file.EditKey = key
 		}
+		if o.edit && !e.denied {
+			file.KeepKey, file.PendingKey, file.Unit = keptPrefix+e.field, pendingPrefix+e.field, c.mh.unitName(e.field)
+		}
 		files = append(files, file)
 		// edited by its own input
 		var input h.HTMLComponent
@@ -740,11 +743,13 @@ func (c *fieldsCompare) browser(entries []*fieldEntry, o browserOptions) h.HTMLC
 		ToolbarSlot(toolbar...).
 		ViewSlot(`(file) => `+currentView+` !== "text"`, views...)
 	if o.edit {
-		browser.Edited("form").Attr("revert-text", c.msgr.KeepCurrent, "to-old-text", c.msgr.AcceptReverted, "restore-text", c.msgr.RestoreRevision)
-	}
-	if o.edit {
-		browser.ActionsSlot(v.VIcon("mdi-lock-outline").Size(v.SizeXSmall).Attr("title", c.msgr.RevertFieldDenied).
-			Attr("v-if", "locals.fields[file.path]?.denied"))
+		browser.Edited("form").Parts().Attr("revert-text", c.msgr.KeepCurrent, "to-old-text", c.msgr.AcceptReverted, "restore-text", c.msgr.RestoreRevision,
+			"take-old-text", c.msgr.KeepAllCurrent, "part-text", c.msgr.RevertPart, "file-text", c.msgr.RevertThisField,
+			"all-text", c.msgr.RevertAllFields, "kept-text", c.msgr.FieldKept)
+		browser.ActionsSlot(v.VIcon("mdi-link-variant").Size(v.SizeXSmall).Attr("title", c.msgr.RevertTogether).
+			Attr("v-if", "file.unit").Attr("data-history-unit", true),
+			v.VIcon("mdi-lock-outline").Size(v.SizeXSmall).Attr("title", c.msgr.RevertFieldDenied).
+				Attr("v-if", "locals.fields[file.path]?.denied"))
 	}
 	if o.revert != nil {
 		browser.ActionsSlot(h.Span("").Children(o.revert).Attr("v-if", "locals.fields[file.path]?.revert"))

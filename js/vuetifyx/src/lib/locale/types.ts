@@ -358,6 +358,16 @@ export interface VxMessages {
   diffToOld: string
   /** Button that gives an edited side of a diff its first text again. */
   diffRestore: string
+  /** Button that gives the right side of a diff all of the left one. */
+  diffTakeOld: string
+  /** Checkbox of a change of a diff. */
+  diffPart: string
+  /** Checkbox of a file of a diff. */
+  diffFile: string
+  /** Checkbox of all the files of a diff. */
+  diffAll: string
+  /** Said of a file of a diff that is not checked. */
+  diffKept: string
   diffEmptySide: string
   /** Box that shows the files of a diff as a tree. */
   diffTree: string

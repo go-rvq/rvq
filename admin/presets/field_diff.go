@@ -34,6 +34,13 @@ type FieldDiff struct {
 	// TakeOld, TakeCurrent are the titles of the buttons of a change: the
 	// old's into the current, the current's into the old side
 	TakeOld, TakeCurrent string
+	// TakePart is the title of the checkbox of a change; TakeAllOld and
+	// TakeAllCurrent, of the buttons that give the current all of the old, and
+	// its first text again
+	TakePart, TakeAllOld, TakeAllCurrent string
+	// Keep is the name, in the form, that says the value is not chosen, beside
+	// Key
+	Keep string
 	// Submit makes the server read an input of its own keys of the form
 	// (PathNode.FormKeys); nil, none does
 	Submit func(b *vx.VXFieldEditBuilder)
@@ -179,7 +186,8 @@ func (d *FieldDiff) Edit(ctx *web.EventContext, show func(side *DiffSide) h.HTML
 		Edited("form", d.Key).
 		Texts(d.Old.Text, d.Current.Text, d.IsText).
 		Shown(d.Old.Shown, d.Current.Shown).
-		Labels(d.Old.Label, d.Current.Label, d.TakeOld)
+		Labels(d.Old.Label, d.Current.Label, d.TakeOld).
+		Kept(d.Keep)
 	if keys && d.Submit != nil {
 		d.Submit(b)
 	}
@@ -195,11 +203,14 @@ func (d *FieldDiff) Editors(editor func(value ...any) h.HTMLComponent) h.HTMLCom
 	d.Live = true
 	current := []any{":model-value", h.JSONString(d.Current.Text)}
 	if d.Key != "" {
-		at := "form[" + h.JSONString(d.Key) + "]"
-		current = []any{":model-value", at + " ?? " + h.JSONString(d.Current.Text), "@update:model-value", at + " = $event"}
+		current = []any{"v-model", vx.EditorCompareBind}
 	}
-	return vx.VXEditorCompare(editor(":model-value", h.JSONString(d.Old.Text)), editor(current...)).
+	b := vx.VXEditorCompare(editor(":model-value", h.JSONString(d.Old.Text)), editor(current...)).
 		Labels(d.Old.Label, d.Current.Label).Titles(d.TakeOld, d.TakeCurrent).Editable(d.Key != "").Lines(d.Lines)
+	if d.Key != "" {
+		b.Edited("form", d.Key, d.Keep, d.Old.Text, d.Current.Text).PartTitles(d.TakePart, d.TakeAllOld, d.TakeAllCurrent)
+	}
+	return b
 }
 
 // DiffShowFunc draws one of the versions of a value.

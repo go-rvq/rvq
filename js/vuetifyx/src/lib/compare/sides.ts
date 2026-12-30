@@ -2,7 +2,8 @@
 // or its lines (a source's) told to the comparison, which marks those changed,
 // moves them to their pair's height and copies them from side to side.
 import type {InjectionKey} from 'vue'
-import {Extension, type Editor} from '@tiptap/core'
+import {Extension, getHTMLFromFragment, type Editor} from '@tiptap/core'
+import {Fragment} from '@tiptap/pm/model'
 import {Plugin, PluginKey} from '@tiptap/pm/state'
 import {Decoration, DecorationSet} from '@tiptap/pm/view'
 import {dataLine, dataRef, diagramEdit, diagrams, parseDataLine, tables, widgets} from '@rvq/mdkit'
@@ -14,6 +15,8 @@ export interface Mark {
   from: number
   to: number
   words: [number, number][]
+  /** off: it is not checked */
+  off?: boolean
 }
 
 export interface CompareSide {
@@ -31,6 +34,8 @@ export interface CompareSide {
   copy(from: number, to: number): any
   paste(from: number, to: number, content: any): void
   undo(): void
+  /** text is what its editor says of a whole made of these blocks (copy) */
+  text?(blocks: any[]): any
   /** cards are the nodes of settings (config.ts) in the blocks [from, to) */
   cards?(from: number, to: number): Card[]
   /** titleOf is what a card is called */
@@ -99,7 +104,11 @@ const isCard = (n: any) => n.type.name === 'table' || (n.isAtom && !n.isText && 
 // writes by a frame with their name
 const rendered = ['mdkitDiagram', 'mdkitTabs', 'mdkitButtons', 'blockMath', 'linkCard']
 
-export function tiptapSide(editor: () => Editor | undefined, card: Pick<CompareSide, 'titleOf' | 'editorProps'> = {}): CompareSide {
+export function tiptapSide(editor: () => Editor | undefined, card: Pick<CompareSide, 'titleOf' | 'editorProps'> & {
+  /** textOf is what is told of the HTML of the text */
+  textOf?: (html: string) => any
+} = {}): CompareSide {
+  const {textOf, ...rest} = card
   const view = () => editor()!.view
   const doc = () => editor()!.state.doc
   // where the block i starts, in the text
@@ -115,7 +124,12 @@ export function tiptapSide(editor: () => Editor | undefined, card: Pick<CompareS
   }
   const keyOf = (n: any) => JSON.stringify(jsonOf(n))
   return {
-    ...card,
+    ...rest,
+    text: textOf && ((blocks) => {
+      const {schema} = editor()!.state
+      const nodes = blocks.map((n) => schema.nodeFromJSON(n))
+      return textOf(getHTMLFromFragment(Fragment.from(nodes.length ? nodes : [schema.nodes.paragraph.create()]), schema))
+    }),
     cards: (from, to) => {
       const out: Card[] = []
       doc().nodesBetween(pos(from), pos(to), (n, p) => {
@@ -177,7 +191,7 @@ export function tiptapSide(editor: () => Editor | undefined, card: Pick<CompareS
       for (const m of marks) {
         for (let i = m.from; i < m.to; i++) {
           const p = pos(i)
-          out.push(Decoration.node(p, p + doc().child(i).nodeSize, {class: 'vx-compare-changed'}))
+          out.push(Decoration.node(p, p + doc().child(i).nodeSize, {class: 'vx-compare-changed' + (m.off ? ' vx-compare-off' : '')}))
         }
         for (const [from, to] of m.words) {
           if (to > from) out.push(Decoration.inline(from, to, {class: 'vx-compare-word'}))
@@ -269,6 +283,7 @@ export function markdownSide(codemirror: () => any, card: Pick<CompareSide, 'tit
       }
     })),
     kind: 'markdown',
+    text: (blocks) => blocks.join('\n'),
     el: () => codemirror()?.getWrapperElement() ?? null,
     keys: () => codemirror().getValue().split('\n'),
     top: (i) => {
@@ -297,7 +312,10 @@ export function markdownSide(codemirror: () => any, card: Pick<CompareSide, 'tit
       cm.operation(() => {
         drawn.forEach((d) => d.clear())
         lines.forEach((l) => cm.removeLineClass(l, 'background', 'vx-compare-changed'))
-        framed.forEach((l) => cm.removeLineClass(l, 'wrap', 'vx-compare-source'))
+        framed.forEach((l) => {
+          cm.removeLineClass(l, 'wrap', 'vx-compare-source')
+          cm.removeLineClass(l, 'wrap', 'vx-compare-off-line')
+        })
         drawn = []
         lines = []
         framed = []
@@ -310,7 +328,10 @@ export function markdownSide(codemirror: () => any, card: Pick<CompareSide, 'tit
           drawn.push(cm.addLineWidget(Math.min(i, n - 1), el, {above: i < n, coverGutter: true}))
         }
         for (const m of marks) {
-          for (let i = m.from; i < m.to; i++) lines.push(cm.addLineClass(i, 'background', 'vx-compare-changed'))
+          for (let i = m.from; i < m.to; i++) {
+            lines.push(cm.addLineClass(i, 'background', 'vx-compare-changed'))
+            if (m.off) framed.push(cm.addLineClass(i, 'wrap', 'vx-compare-off-line'))
+          }
           for (const [from, to] of m.words) {
             if (to > from) drawn.push(cm.markText(cm.posFromIndex(from), cm.posFromIndex(to), {className: 'vx-compare-word'}))
           }

@@ -37,6 +37,12 @@ func (b *VXFieldEditBuilder) Texts(old, current string, isText bool) *VXFieldEdi
 	return b.Attr(":old", h.JSONString(old), ":value", h.JSONString(current), ":text", h.JSONString(isText))
 }
 
+// Kept is the name, in the form, that says the value is not chosen: written in,
+// it is.
+func (b *VXFieldEditBuilder) Kept(name string) *VXFieldEditBuilder {
+	return b.Attr("kept", name)
+}
+
 // Shown are the values as the input shows them — what they do not say, its
 // default —, as text ("", as they are).
 func (b *VXFieldEditBuilder) Shown(old, current string) *VXFieldEditBuilder {

@@ -69,6 +69,15 @@ func (mh *ModelHistory) revertButtonClick(recordKey, targetHash string, field an
 	return b.Go()
 }
 
+// targetHash is the revision a revert of the request goes to: its "hash", else
+// the record of the action (opened by the menu of the revision's detail).
+func targetHash(ctx *web.EventContext) string {
+	if s := ctx.R.FormValue("hash"); s != "" {
+		return s
+	}
+	return ctx.R.FormValue(presets.ParamID)
+}
+
 // applyRevert reads the scope from the request and reverts the parent record to
 // the target revision (whole record, named field(s), or selected hunks of one
 // field), then navigates to the parent detail. Each revert records a new
@@ -78,7 +87,7 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 	if err != nil {
 		return
 	}
-	hash, err := decodeHash(ctx.R.FormValue("hash"))
+	hash, err := decodeHash(targetHash(ctx))
 	if err != nil {
 		return
 	}
@@ -99,7 +108,7 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 		return
 	}
 	switch {
-	case field != "" && ctx.R.FormValue("hunks") != "":
+	case field != "" && ctx.R.FormValue("hunks") != "" && mh.unitName(field) == "":
 		var target string
 		if rev, rerr := mh.Revision(recordKey, hash); rerr == nil {
 			if m, merr := fieldMap(rev); merr == nil {
@@ -143,7 +152,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	if err != nil {
 		return
 	}
-	hash, err := decodeHash(ctx.R.FormValue("hash"))
+	hash, err := decodeHash(targetHash(ctx))
 	if err != nil {
 		return
 	}
@@ -176,7 +185,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 
 	field := ctx.R.FormValue("field")
 	_ = ctx.R.ParseForm()
-	if field != "" && ctx.R.FormValue("hunks") != "" {
+	if field != "" && ctx.R.FormValue("hunks") != "" && mh.unitName(field) == "" {
 		// some of its changes: on its text (its codec's: a YAML)
 		if !mh.Revertible(field) {
 			return
@@ -200,7 +209,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	// What the preview promises is what the revert does: a field it may not
 	// restore, or the revision does not have, is not part of either.
 	var restored []string
-	for _, f := range mh.revertible(fields) {
+	for _, f := range mh.revertible(mh.withUnits(fields)) {
 		if _, ok := navigateRaw(targetMap, f); ok {
 			restored = append(restored, f)
 		}
@@ -209,6 +218,7 @@ func (mh *ModelHistory) revertCompare(ctx *web.EventContext) (c *fieldsCompare, 
 	for _, e := range entries {
 		e.denied = !mh.mayWrite(cur, e.field, ctx)
 	}
+	mh.denyUnits(entries)
 	return
 }
 
@@ -288,6 +298,9 @@ func (mh *ModelHistory) revertPreview(ctx *web.EventContext) h.HTMLComponent {
 		edited := map[string]string{}
 		for f, text := range edits {
 			edited[editedPrefix+f] = text
+		}
+		for f := range keptParam(ctx) {
+			edited[keptPrefix+f] = "1"
 		}
 		body.Attr(web.VAssign("form", edited)...)
 	}

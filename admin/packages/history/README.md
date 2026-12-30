@@ -80,6 +80,7 @@ o boot), então rodam a cada boot sem efeito depois de aplicados.
 | `ExtraFields("Seo")` | adiciona campos além do conjunto resolvido — úteis para valores editados **fora** do form (ex. um SEO gerido por nested model). |
 | `HTMLFields("Body")` | trata como HTML (diff e revert parcial por bloco). |
 | `WholeFields("Cover")` | só revert inteiro (nunca por trechos) — para FK/estruturados. |
+| `Together("Mode","IDs")` | campos (caminhos) que só fazem sentido juntos: no revert são escolhidos juntos — marcar ou desmarcar um leva os outros — e o servidor recusa a unidade dividida. Uma chamada por unidade; o nome de um campo inclui tudo o que está dentro dele. |
 | `ReferenceFields("Author")` | força tratamento de referência (ver Diff); relações são autodetectadas do schema gorm. |
 | `FieldDiffHandler(field, fn)` | handler de diff próprio para um campo (ver Diff). |
 | `Access(fn)` | se o usuário da requisição pode ler, comparar e reverter o histórico de um registro (pela chave): um model cujos registros não são de todos os usuários das suas rotas (de um usuário, compartilhados) diz por ele; um erro, o histórico daquele registro é nenhum (como de um registro que não existe). Sem ele, quem alcança as rotas do model lê. |

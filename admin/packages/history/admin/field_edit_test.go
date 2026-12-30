@@ -205,3 +205,19 @@ func TestFieldEditSaved(t *testing.T) {
 		t.Errorf("saved: %+v", got)
 	}
 }
+
+// A record with nothing starts its form as an empty one, and is absent still.
+func TestFieldStart(t *testing.T) {
+	c := &fieldsCompare{roots: map[string]*presets.PathNode{}}
+	for shown, want := range map[string][2]string{`{}`: {"{}", ""}, `[]`: {"[]", ""}, `null`: {"", ""}, `{"a":1}`: {`{"a":1}`, `{"a":1}`}} {
+		node := &presets.PathNode{Shown: func() any { return json.RawMessage(shown) }, Editor: func(string) h.HTMLComponent { return nil }}
+		side := compareSide{obj: &editDoc{}}
+		c.mh = New(nil).Model(presets.New(i18n.New()).Model(&editDoc{}))
+		c.roots = map[string]*presets.PathNode{
+			fmt.Sprintf("%p|%d|%d", side.obj, presets.EDIT, 0): {Open: func(string) *presets.PathNode { return node }},
+		}
+		if got := [2]string{c.start(side, "Look"), c.shown(side, "Look")}; got != want {
+			t.Errorf("%s: %q, want %q", shown, got, want)
+		}
+	}
+}

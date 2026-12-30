@@ -712,7 +712,7 @@ export const VXTipTapEditor = genericComponent<new <T extends readonly any[]>(
         const changed = ({transaction}: any) => { if (transaction.docChanged) compare.changed() }
         ed.on('transaction', changed)
         onCleanup(() => ed.off('transaction', changed))
-        compare.ready(tiptapSide(() => editor.value, {titleOf: cardTitle, editorProps: {
+        compare.ready(tiptapSide(() => editor.value, {titleOf: cardTitle, textOf: props.output === 'json' ? undefined : output, editorProps: {
           // (tabs have none inside)
           plugins: ((props.plugins || []) as string[]).filter((p) => p !== 'tabs'), mediaStores: props.mediaStores, uploadStore: props.uploadStore
         }}))
