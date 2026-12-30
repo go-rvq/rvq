@@ -1,13 +1,26 @@
 import {LANGUAGES} from '@gad-lang/git-vuetify/diff'
-import {defineComponent, ExtractPublicPropTypes, h, shallowRef} from 'vue'
+import {defineComponent, ExtractPublicPropTypes, h, PropType, shallowRef} from 'vue'
 import {useVxMessages} from '@/lib/locale'
 import {Codemirror} from 'vue-codemirror'
 import {EditorView} from '@codemirror/view'
 import {EditorState, Extension} from '@codemirror/state'
 import {redo, redoDepth, undo, undoDepth} from '@codemirror/commands'
 import {StreamLanguage} from '@codemirror/language'
+import {Diagnostic, linter, lintGutter, setDiagnostics} from '@codemirror/lint'
 import Dialog from '@/lib/Dialog.vue'
 import {ResizeHandle, useStoredSize} from '@gad-lang/git-vuetify/resize'
+
+// CodeDiagnostic is an error (or a warning) of the code, told by who checked it
+// (the server): at line and column (1-based, the column in characters), to the
+// end of the word there when its own end is not said.
+export type CodeDiagnostic = {
+  line: number
+  column: number
+  endLine?: number
+  endColumn?: number
+  message: string
+  severity?: 'error' | 'warning' | 'info' | 'hint'
+}
 
 const propsOptions = {
   modelValue: {
@@ -30,6 +43,13 @@ const propsOptions = {
     default: '',
   },
   readonly: Boolean,
+  // the errors of the code: each underlined, its line marked at the left, its
+  // message shown over them; the cursor goes to the first. An editor given
+  // none (undefined) has no column for the marks.
+  diagnostics: {
+    type: Array as PropType<CodeDiagnostic[]>,
+    default: undefined,
+  },
   minHeight: {
     type: String,
     default: '8rem',
@@ -113,6 +133,32 @@ export default defineComponent({
       view.dispatch({selection: {anchor: pos}, scrollIntoView: true})
       view.focus()
     },
+    // showDiagnostics marks the errors given, and brings the first into view
+    showDiagnostics() {
+      const view = this.view
+      if (!view || !this.diagnostics) return
+      const doc = view.state.doc
+      const at = (line: number, column: number) => {
+        const l = doc.line(Math.min(Math.max(line, 1), doc.lines))
+        return Math.min(l.from + Math.max(column, 1) - 1, l.to)
+      }
+      const found: Diagnostic[] = this.diagnostics.map((d) => {
+        const from = at(d.line, d.column)
+        const mark = {from, to: from, severity: d.severity ?? 'error', message: d.message}
+        const word = view.state.wordAt(from)
+        if (d.endColumn) mark.to = Math.max(from, at(d.endLine ?? d.line, d.endColumn))
+        else if (word && word.to > from) mark.to = word.to
+        // the ( of a call: its name
+        else if (word && doc.sliceString(from, from + 1) === '(') mark.from = word.from
+        else mark.to = Math.min(from + 1, doc.lineAt(from).to)
+        return mark
+      })
+      view.dispatch(setDiagnostics(view.state, found))
+      if (found.length) {
+        const first = Math.min(...found.map((d) => d.from))
+        view.dispatch({selection: {anchor: first}, effects: EditorView.scrollIntoView(first, {y: 'center'})})
+      }
+    },
     // undo and redo go back and forth in its history
     undo() {
       if (this.view) undo(this.view)
@@ -132,6 +178,14 @@ export default defineComponent({
   },
 
   watch: {
+    diagnostics: {
+      deep: true,
+      // once the code that came with them is in the editor
+      flush: 'post',
+      handler() {
+        this.showDiagnostics()
+      },
+    },
     language() {
       this.loadLang().then((e) => (this.resolvedLang = e))
     },
@@ -171,6 +225,9 @@ export default defineComponent({
           }
         }),
       ]
+      if (this.diagnostics) {
+        base.push(linter(null), lintGutter())
+      }
       if (this.readonly) {
         base.push(EditorState.readOnly.of(true))
         base.push(EditorView.editable.of(false))
@@ -187,7 +244,10 @@ export default defineComponent({
         disabled={this.readonly}
         extensions={this.extensions}
         indent-with-tab={true}
-        onReady={(p: {view: EditorView}) => (this.view = p.view)}
+        onReady={(p: {view: EditorView}) => {
+          this.view = p.view
+          this.$nextTick(() => this.showDiagnostics())
+        }}
         tab-size={this.tabSize}
         style={{
           minHeight: this.minHeight,

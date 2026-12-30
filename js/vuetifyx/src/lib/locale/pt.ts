@@ -219,6 +219,7 @@ const messages: Omit<VxMessages, 'monthNames' | 'abbrMonthNames'> = {
   mdkitTableSheetUnpin: "Soltar dados",
   mdkitTableSheetFx: "=SOMA(B2:B5)",
   mdkitTableSheetFailed: "Não foi possível carregar o cálculo da Sheet.",
+  mdkitTableSheetAt: "Linha {line}, coluna {column}",
   mdkitTableSheetHelp: "Ajuda das fórmulas",
   mdkitTableCollapsed: "Recolher no editor",
   mdkitTableCollapsedHint: "Um cartão no editor; inteira no construtor e na página.",

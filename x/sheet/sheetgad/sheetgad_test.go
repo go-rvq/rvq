@@ -86,6 +86,31 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+// An error of a formula says why and where in the text of its cell — its = and
+// the characters of the browser counted, what gad compiles it in not.
+func TestErrorPlaces(t *testing.T) {
+	for _, c := range []struct {
+		f, why       string
+		line, column int
+	}{
+		{"=1 +", "Parse Error: expected operand, found the end", 1, 5},
+		{"=nada + 1", `Compile Error: unresolved reference "nada"`, 1, 2},
+		{`  = "é😀" + nada`, `Compile Error: unresolved reference "nada"`, 1, 13},
+		{"=(1", "Parse Error: expected ')', found the end", 1, 4},
+		{"=1 2", "Parse Error: expected ')', found 2", 1, 4},
+		{"=(() => {\n return nada\n})()", `Compile Error: unresolved reference "nada"`, 2, 9},
+		{`=1 + row.zz`, `no column "zz"`, 1, 6},
+		{`=1 + cell("zz")`, `cell("zz")`, 1, 10},
+		{"=1/0", "ZeroDivisionError", 1, 2},
+	} {
+		res := sheet.Evaluate(&sheet.Table{Engine: New(), Header: true, Cells: [][]string{{"a"}, {c.f}}})
+		at := [2]int{1, 0}
+		if res.Errors[at] != c.why || res.Places[at] != (sheet.Place{Line: c.line, Column: c.column}) {
+			t.Errorf("%q: %q at %+v, want %q at %d:%d", c.f, res.Errors[at], res.Places[at], c.why, c.line, c.column)
+		}
+	}
+}
+
 // A formula that runs forever is killed at its deadline.
 func TestTimeout(t *testing.T) {
 	e := New()

@@ -31,10 +31,17 @@ func (b *VXDynamicSheetBuilder) Header(v interface{}) *VXDynamicSheetBuilder {
 	return b.Attr(":header", h.JSONString(v))
 }
 
+// Problems are the formulas that failed (x/sheet/dynamic's Problems of its
+// Table), each marked where it is written, until it is written again: a slice
+// of them, or the variable of the page that holds them (web.Var).
+func (b *VXDynamicSheetBuilder) Problems(v any) *VXDynamicSheetBuilder {
+	return b.Attr(":problems", varOrJSON(v))
+}
+
 // Labels are its words, by key (header, addGroup, addColumn, restore,
 // missing, title, hint, hide, group, ungroup, computed, addComputed,
 // computedHint, name, formula, remove, before, after, addRow, rowsHint,
-// styleSheet, styleGad, tableName); a key not given, English.
+// styleSheet, styleGad, tableName, place); a key not given, English.
 func (b *VXDynamicSheetBuilder) Labels(v map[string]string) *VXDynamicSheetBuilder {
 	return b.Attr(":labels", h.JSONString(v))
 }

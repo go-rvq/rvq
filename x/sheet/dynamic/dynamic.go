@@ -123,6 +123,13 @@ type Problem struct {
 	Kind   string `json:"kind"`
 	Column string `json:"column,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Of a formula: Side, "before" or "after", of the row Row (from 0) of
+	// those rows; none, of the calculated column, Row the first row of the
+	// data it failed in (a problem a column, not one each row). At is where
+	// in its text as it is written, when it is known.
+	Side string       `json:"side,omitempty"`
+	Row  int          `json:"row,omitempty"`
+	At   *sheet.Place `json:"at,omitempty"`
 }
 
 // The kinds of a problem.
@@ -293,12 +300,40 @@ func Build(ex *Export, o *Overrides) *Table {
 	if res.Error != "" {
 		t.Problems = append(t.Problems, Problem{Kind: ProblemFormula, Detail: res.Error})
 	}
-	for rc, why := range res.Errors {
-		r, c, _ := strings.Cut(rc, ",")
-		ri, _ := strconv.Atoi(r)
-		ci, _ := strconv.Atoi(c)
-		if ci < len(order) {
-			t.Problems = append(t.Problems, Problem{Kind: ProblemFormula, Column: order[ci], Detail: fmt.Sprintf("row %d: %s", ri, why)})
+	data := len(ex.Rows)
+	failed := map[string]bool{}
+	for ri := range cells {
+		for ci, name := range order {
+			rc := strconv.Itoa(ri) + "," + strconv.Itoa(ci)
+			why, ok := res.Errors[rc]
+			if !ok {
+				continue
+			}
+			p := Problem{Kind: ProblemFormula, Column: name, Detail: why}
+			if at, ok := res.Places[rc]; ok {
+				p.At = &at
+			}
+			switch i := ri - 1 - len(before); {
+			case i < 0:
+				p.Side, p.Row = "before", ri-1
+			case i >= data:
+				p.Side, p.Row = "after", i-data
+			case failed[name]:
+				continue
+			default:
+				failed[name] = true
+				p.Row = i
+				if p.At != nil && p.At.Line == 1 {
+					// as it is written: its = may be left out (formulaOf)
+					f := formulas[name]
+					trimmed := strings.TrimLeft(f, " \t")
+					p.At.Column += len(f) - len(trimmed)
+					if !strings.HasPrefix(trimmed, "=") {
+						p.At.Column--
+					}
+				}
+			}
+			t.Problems = append(t.Problems, p)
 		}
 	}
 	t.Before, t.After = len(before), len(after)

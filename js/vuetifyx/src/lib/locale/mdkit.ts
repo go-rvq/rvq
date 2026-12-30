@@ -43,6 +43,7 @@ export const mdkitKeys: Record<string, Record<string, string>> = {
     sheetUnpin: 'mdkitTableSheetUnpin',
     sheetFx: 'mdkitTableSheetFx',
     sheetFailed: 'mdkitTableSheetFailed',
+    sheetAt: 'mdkitTableSheetAt',
     sheetHelp: 'mdkitTableSheetHelp',
     collapsed: 'mdkitTableCollapsed',
     collapsedHint: 'mdkitTableCollapsedHint',

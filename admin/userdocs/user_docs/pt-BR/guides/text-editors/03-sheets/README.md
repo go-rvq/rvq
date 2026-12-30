@@ -13,8 +13,11 @@ saídas com os valores calculados.
 - A célula mostra o **valor**; enquanto você escreve nela, a **fórmula**.
 - A **barra da fórmula**, acima da planilha, mostra a célula escolhida (`B2`)
   e a fórmula dela, para escrever com mais espaço.
-- Um erro aparece em vermelho; passe o cursor sobre a célula para ver o
-  motivo.
+- Um erro aparece em vermelho; o motivo aparece sob a barra da fórmula da
+  célula escolhida, e ao passar o cursor sobre a célula.
+- No **estilo Gad**, a barra é um editor de código: o lugar do erro fica
+  sublinhado nela, e o motivo começa pela **linha** e pela **coluna** dele
+  (`Linha 1, coluna 6: …`). Shift+Enter escreve outra linha.
 - O cálculo é feito no navegador. Na primeira fórmula, o construtor carrega o
   cálculo (uma vez; depois fica em cache) e mostra a barra de carregamento
   enquanto isso.

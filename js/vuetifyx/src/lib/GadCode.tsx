@@ -21,7 +21,7 @@ import {useVxMessages, type VxMessages} from '@/lib/locale'
 import {StructureTree, type OutlineSym} from '@gad-lang/ide-vuetify/structure'
 import {DiffMergeView} from '@gad-lang/git-vuetify/diff'
 import {ResizeHandle, useStoredSize} from '@gad-lang/git-vuetify/resize'
-import CodeMirror from '@/lib/CodeMirror'
+import CodeMirror, {type CodeDiagnostic} from '@/lib/CodeMirror'
 
 const propsOptions = {
   modelValue: {type: String, default: ''},
@@ -33,6 +33,8 @@ const propsOptions = {
   // where the code is asked of: <prefix>/__gadcode/
   api: {type: String, required: true as const},
   readonly: Boolean,
+  // the errors of the code, marked in it (<vx-codemirror>'s)
+  diagnostics: {type: Array as PropType<CodeDiagnostic[]>, default: undefined},
   // the value Compare compares the code with; the value it started from
   // when not said
   original: {type: String, default: undefined},
@@ -317,6 +319,7 @@ export default defineComponent({
             templateStart: this.templateStart,
             templateEnd: this.templateEnd,
             readonly: this.readonly,
+            diagnostics: this.diagnostics,
             minHeight: height,
             maxHeight: height,
             help: this.help,

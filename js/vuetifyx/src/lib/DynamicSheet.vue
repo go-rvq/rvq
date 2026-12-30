@@ -40,11 +40,26 @@
       <v-spacer />
       <v-btn size="small" variant="tonal" prepend-icon="mdi-function-variant" data-act="computed" @click="addComputed">{{ L.addComputed }}</v-btn>
     </div>
-    <div v-for="(c, i) in state.computed" :key="'c' + i" class="d-flex align-center ga-2 mb-1 vx-dynamic-sheet__computed">
+    <div v-for="(c, i) in state.computed" :key="'c' + i" class="mb-1">
+    <div class="d-flex align-center ga-2 vx-dynamic-sheet__computed">
       <input v-model="c.name" class="vx-dynamic-sheet__in vx-dynamic-sheet__in--name" :placeholder="L.name" :aria-label="L.name" @change="renameComputed(i, c)" />
       <input v-model="c.title" class="vx-dynamic-sheet__in" :placeholder="L.title" :aria-label="L.title" @change="changed" />
-      <input v-model="c.formula" class="vx-dynamic-sheet__in vx-dynamic-sheet__in--formula" placeholder="=[@valor]*[@qtd]" :aria-label="L.formula" @change="changed" />
+      <!-- gad's: in CodeMirror, the place of its error marked -->
+      <div v-if="state.formulas === 'gad'" class="vx-dynamic-sheet__code">
+        <code-mirror
+          language="gad"
+          min-height="0"
+          max-height="9rem"
+          :model-value="c.formula"
+          :diagnostics="marksOf(computedKey(c), c.formula)"
+          data-act="formula-code"
+          @update:model-value="(v: string) => setFormula(c, v)"
+        />
+      </div>
+      <input v-else v-model="c.formula" class="vx-dynamic-sheet__in vx-dynamic-sheet__in--formula" placeholder="=[@valor]*[@qtd]" :aria-label="L.formula" @change="changed" />
       <v-btn icon="mdi-delete-outline" size="x-small" variant="text" :title="L.remove" @click="removeComputed(i)" />
+    </div>
+    <div v-if="whyOf(computedKey(c), c.formula)" class="vx-dynamic-sheet__error" data-problem>{{ whyOf(computedKey(c), c.formula) }}</div>
     </div>
     <div class="text-caption text-medium-emphasis">{{ L.computedHint }}</div>
 
@@ -66,7 +81,15 @@
           <tbody>
             <tr v-for="(r, i) in state[side]" :key="side + i">
               <td v-for="n in shown" :key="n">
-                <input v-model="r[n]" class="vx-dynamic-sheet__in" :aria-label="shownLabel(n)" @change="changed" />
+                <input
+                  v-model="r[n]"
+                  class="vx-dynamic-sheet__in"
+                  :class="{'vx-dynamic-sheet__in--error': whyOf(cellKey(side, i, n), r[n])}"
+                  :title="whyOf(cellKey(side, i, n), r[n]) || undefined"
+                  :aria-label="shownLabel(n)"
+                  @change="changed"
+                />
+                <div v-if="whyOf(cellKey(side, i, n), r[n])" class="vx-dynamic-sheet__error" data-problem>{{ whyOf(cellKey(side, i, n), r[n]) }}</div>
               </td>
               <td><v-btn icon="mdi-delete-outline" size="x-small" variant="text" :title="L.remove" @click="removeRow(side, i)" /></td>
             </tr>
@@ -101,6 +124,7 @@
 // table's name. The rows of the data are never here: the host makes them (its source), and the same overrides
 // apply when they are made again.
 import {computed, reactive, ref, watch} from 'vue'
+import CodeMirror, {type CodeDiagnostic} from '@/lib/CodeMirror'
 
 defineOptions({name: 'VxDynamicSheet'})
 
@@ -108,6 +132,9 @@ type Column = {name: string; title?: string; hint?: string}
 type Node = {column?: string; title?: string; hint?: string; children?: Node[]}
 type Computed = {name: string; title?: string; hint?: string; formula: string}
 type Row = Record<string, string>
+// a formula that failed, as x/sheet/dynamic's Build tells it: the calculated
+// column, or the cell of a row before or after the data (row: of those written)
+type Problem = {kind: string; column?: string; detail?: string; side?: string; row?: number; at?: {line: number; column: number}}
 type TreeItem = {id: string; leaf: boolean; icon: string; column?: string; title: string; hint: string; children: TreeItem[]}
 
 const props = withDefaults(
@@ -117,8 +144,11 @@ const props = withDefaults(
     // the export's header (none: its columns)
     header?: Node[]
     labels?: Record<string, string>
+    // the formulas that failed, as the host calculated them: each marked where
+    // it is written, until it is written again
+    problems?: Problem[]
   }>(),
-  {modelValue: '', columns: () => [], header: () => [], labels: () => ({})}
+  {modelValue: '', columns: () => [], header: () => [], labels: () => ({}), problems: () => []}
 )
 const emit = defineEmits<{(e: 'update:modelValue', v: string): void}>()
 
@@ -146,7 +176,8 @@ const English: Record<string, string> = {
   rowsHint: 'Titles, totals, notes: =SUM(T[valor]) sums the data, never these rows.',
   styleSheet: 'Spreadsheet',
   styleGad: 'Gad',
-  tableName: 'Table name'
+  tableName: 'Table name',
+  place: 'Line {line}, column {column}'
 }
 const L = computed(() => ({...English, ...props.labels}))
 const sides = ['before', 'after'] as const
@@ -349,6 +380,56 @@ const setStyle = (s: string) => {
   emitNow()
 }
 
+// the problems of the formulas by where each is written (key), with the formula
+// that has it: another written there, it is no more told
+const computedKey = (c: Computed) => 'c ' + c.name.trim()
+// (the rows of nothing are not saved: not counted)
+const written = (r: Row) => Object.values(r).some((v) => v)
+const cellKey = (side: 'before' | 'after', i: number, name: string) =>
+  side + ' ' + state[side].slice(0, i).filter(written).length + ' ' + name
+const failed = ref<Record<string, {formula: string; problem: Problem}>>({})
+watch(
+  () => props.problems,
+  (list) => {
+    const out: typeof failed.value = {}
+    for (const p of list || []) {
+      if (p.kind !== 'formula' || !p.column) continue
+      if (p.side === 'before' || p.side === 'after') {
+        const r = state[p.side].filter(written)[p.row || 0]
+        if (r) out[p.side + ' ' + (p.row || 0) + ' ' + p.column] = {formula: r[p.column] || '', problem: p}
+      } else {
+        const c = state.computed.find((x) => x.name.trim() === p.column)
+        if (c) out[computedKey(c)] = {formula: c.formula, problem: p}
+      }
+    }
+    failed.value = out
+  },
+  {immediate: true, deep: true}
+)
+const problemOf = (key: string, formula?: string) => {
+  const f = failed.value[key]
+  return f && formula && f.formula === formula ? f.problem : null
+}
+const whyOf = (key: string, formula?: string) => {
+  const p = problemOf(key, formula)
+  if (!p) return ''
+  const at = p.at ? L.value.place.replace('{line}', '' + p.at.line).replace('{column}', '' + p.at.column) + ': ' : ''
+  return at + (p.detail || '')
+}
+const none: CodeDiagnostic[] = []
+const marks = computed(() => {
+  const m: Record<string, CodeDiagnostic[]> = {}
+  for (const [key, {problem: p}] of Object.entries(failed.value)) if (p.at) m[key] = [{...p.at, message: p.detail || ''}]
+  return m
+})
+const marksOf = (key: string, formula: string) => (problemOf(key, formula) && marks.value[key]) || none
+
+const setFormula = (c: Computed, v: string) => {
+  if (v === c.formula) return
+  c.formula = v
+  changed()
+}
+
 const addRow = (side: 'before' | 'after') => {
   state[side].push({})
 }
@@ -386,6 +467,19 @@ defineExpose({state, tree, shown})
 .vx-dynamic-sheet__in--formula {
   flex: 2;
   font-family: monospace;
+}
+.vx-dynamic-sheet__code {
+  flex: 2;
+  min-width: 0;
+}
+.vx-dynamic-sheet__in--error {
+  border-color: rgb(var(--v-theme-error));
+}
+.vx-dynamic-sheet__error {
+  color: rgb(var(--v-theme-error));
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .vx-dynamic-sheet__rows {
   overflow-x: auto;

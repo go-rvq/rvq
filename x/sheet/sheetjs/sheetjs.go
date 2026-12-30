@@ -32,11 +32,13 @@ type Request struct {
 }
 
 // Response is what its cells show: Values (rows of columns), Errors (the
-// cell "r,c": why its formula failed), Error (the request not understood).
+// cell "r,c": why its formula failed), Places (where in its text, when it is
+// known), Error (the request not understood).
 type Response struct {
-	Values [][]string        `json:"values"`
-	Errors map[string]string `json:"errors,omitempty"`
-	Error  string            `json:"error,omitempty"`
+	Values [][]string             `json:"values"`
+	Errors map[string]string      `json:"errors,omitempty"`
+	Places map[string]sheet.Place `json:"places,omitempty"`
+	Error  string                 `json:"error,omitempty"`
 }
 
 // Engines are the styles other than Excel's, by name: an Engine made for
@@ -79,6 +81,12 @@ func Calculate(r Request) Response {
 		out.Errors = map[string]string{}
 		for rc, why := range res.Errors {
 			out.Errors[strconv.Itoa(rc[0])+","+strconv.Itoa(rc[1])] = why
+		}
+	}
+	if len(res.Places) > 0 {
+		out.Places = map[string]sheet.Place{}
+		for rc, at := range res.Places {
+			out.Places[strconv.Itoa(rc[0])+","+strconv.Itoa(rc[1])] = at
 		}
 	}
 	return out

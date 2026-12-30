@@ -36,6 +36,8 @@ import * as T from './table-model.js'
 import { config, wordsOf } from './config.js'
 import { dialogOf, formMixin, panelOf } from './shell.js'
 import { loadSheet } from './sheet-engine.js'
+import { load } from './blocks.js'
+import { formulaEditor } from './codemirror/formula-editor.js'
 
 const letters = (n) => {
   let s = ''
@@ -74,6 +76,10 @@ function style() {
     '.htb-fx{display:flex;align-items:center;gap:.4rem;padding:.25rem .75rem;border-top:1px solid #e5e7eb}' +
     '.htb-fx-ref{min-width:3rem;font-size:.75rem;color:#6b7280;font-weight:600}' +
     '.htb-fx-input{flex:1;border:1px solid #d1d5db;border-radius:4px;padding:.2rem .5rem;font:inherit;font-family:monospace;outline:0}' +
+    '.htb-fx-code{flex:1;min-width:0;border:1px solid #d1d5db;border-radius:4px}' +
+    '.htb-fx-code .cm-editor.cm-focused{outline:0}' +
+    '.htb-fx-code .cm-scroller{max-height:9rem;overflow:auto}' +
+    '.htb-fx-error{padding:0 .75rem .25rem;font-size:.75rem;color:#dc2626;white-space:pre-wrap;overflow-wrap:anywhere}' +
     '.htb-grid td.htb-formula textarea{color:#1d4ed8}' +
     '.htb-grid td.htb-error textarea{color:#dc2626}' +
     '.htb-grid textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;padding:.35rem .5rem;font:inherit;line-height:1.4;min-height:2.1rem;user-select:text}'
@@ -99,6 +105,9 @@ export const TableBuilderForm = {
     // sheet is the engine of the Sheets of a style (a promise): the wasm of
     // the page, loaded on demand
     sheet: { type: Function, default: (style) => loadSheet(style) },
+    // codemirror is the CodeMirror of the bar of the formula of a Sheet of
+    // gad's (a promise): the page's, loaded on demand; none, a plain input
+    codemirror: { type: Function, default: () => load('codemirror', 'RvqCodeMirror') },
   },
   data: () => ({
     editing: false, t: T.create(), sel: { r1: 0, c1: 0, r2: 0, c2: 0 },
@@ -107,7 +116,9 @@ export const TableBuilderForm = {
     pasting: false, pasteText: '', pasteHTML: '', sep: '', sepOther: '', pasteMode: 'replace',
     // the Sheet: its engine (of its style), loading it, its failure, why
     // each formula failed ("r,c"), the cell being written
-    engine: null, engineStyle: '', sheetLoading: false, sheetError: '', errors: {}, writing: null,
+    engine: null, engineStyle: '', sheetLoading: false, sheetError: '', errors: {}, places: {}, writing: null,
+    // the CodeMirror of the bar of the formula is there
+    fxReady: false,
     // the hint of a large table dismissed
     largeDismissed: false,
   }),
@@ -227,6 +238,15 @@ export const TableBuilderForm = {
       get() { return (this.t.cells[this.sel.r1] || [])[this.sel.c1] || '' },
       set(v) { this.setCell(this.sel.r1, this.sel.c1, v) },
     },
+    // the bar of the formula in CodeMirror: gad's
+    fxCode() { return this.fxReady && this.t.formulas === 'gad' },
+    // the error of the formula of the bar: why, where (line 0: not known)
+    fxError() {
+      const { r1: r, c1: c } = this.sel
+      if (!this.t.cells[r] || !this.errorOf(r, c)) return null
+      const at = this.placeOf(r, c)
+      return { message: this.errorOf(r, c), line: at ? at.line : 0, column: at ? at.column : 0 }
+    },
     styles() {
       const w = this.words
       return [{ value: 'sheet', title: w.sheetStyleSheet || 'Spreadsheet' }, { value: 'gad', title: w.sheetStyleGad || 'Gad' }]
@@ -334,8 +354,10 @@ export const TableBuilderForm = {
   <div class="htb-fx" data-table-fx>
     <span class="htb-fx-ref" data-table-fx-ref>{{ fxRef }}</span>
     <v-icon icon="mdi-function-variant" size="small" class="text-medium-emphasis"></v-icon>
-    <input class="htb-fx-input" v-model="fxText" :placeholder="words.sheetFx || '=SUM(B2:B5)'" data-table-fx-input>
+    <div v-if="fxCode" class="htb-fx-code" :ref="mountFx" data-table-fx-code></div>
+    <input v-else ref="fxInput" class="htb-fx-input" v-model="fxText" :placeholder="words.sheetFx || '=SUM(B2:B5)'" data-table-fx-input>
   </div>
+  <div v-if="fxError" class="htb-fx-error" role="status" data-table-fx-error>{{ whyOf(sel.r1, sel.c1) }}</div>
   <v-alert v-if="large && !t.collapsed && !largeDismissed" type="info" density="compact" variant="tonal" class="ma-2" closable
     @click:close="largeDismissed = true" data-table-large>
     {{ words.largeHint || 'A large table: collapse it in the editor, to keep the text light?' }}
@@ -367,7 +389,7 @@ export const TableBuilderForm = {
           <template v-for="(cell, c) in row" :key="c">
             <td v-if="!covered(r, c)" :colspan="spanOf(r, c).cs" :rowspan="spanOf(r, c).rs" :style="cellStyle(r, c)"
               :class="{ 'htb-sel': inSel(r, c), 'htb-head': t.header && r === 0, 'htb-formula': isFormula(r, c), 'htb-error': errorOf(r, c) }"
-              :title="errorOf(r, c) || undefined"
+              :title="whyOf(r, c) || undefined"
               @mousedown="down($event, r, c)" @mouseenter="enter(r, c)" :data-cell="r + ',' + c">
               <textarea rows="1" :value="shown(r, c)" @paste="pasteCells($event, r, c)" :style="{ textAlign: cellAlign(r, c) || 'left' }"
                 @focus="focus(r, c, $event.target)" @blur="writing = null" @input="setCell(r, c, $event.target.value); grow($event.target)"
@@ -442,10 +464,28 @@ export const TableBuilderForm = {
     },
     // the Sheet calculated again, a moment after what it depends on changed
     calcKey() { this.scheduleCalc() },
+    // CodeMirror, once the formulas are gad's; none (no network), the input
+    't.formulas': {
+      immediate: true,
+      handler(v) {
+        if (v !== 'gad' || this.fxReady) return
+        this.codemirror().then((CM) => {
+          this.fxCM = CM
+          // who writes in the input goes on in it
+          this.fxFocus = !!this.$refs.fxInput && document.activeElement === this.$refs.fxInput
+          this.fxReady = true
+        }).catch(() => {})
+      },
+    },
+    fxText(v) {
+      if (this.fx && this.fx.setText(v || '')) this.fx.mark(this.fxError)
+    },
+    fxError() { if (this.fx) this.fx.mark(this.fxError) },
   },
   mounted() {
     style()
   },
+  beforeUnmount() { this.mountFx(null) },
   methods: {
     // open shows the builder with table (a copy; none, a new one of 3 × 3),
     // done given the text of the table when it is finished
@@ -453,6 +493,8 @@ export const TableBuilderForm = {
       this.editing = !!table
       this.t = T.normalize(table ? JSON.parse(JSON.stringify(table)) : T.create(3, 3))
       this.unit = T.percent(this.t) ? '%' : 'px'
+      this.errors = {}
+      this.places = {}
       this.done = done
       this.cell = null
       this.pick(0, 0, 0, 0)
@@ -771,6 +813,31 @@ export const TableBuilderForm = {
       const v = (this.t.values[r] || [])[c] || ''
       return /^#[A-Z/0!?]+/.test(v) ? (this.errors[r + ',' + c] || v) : ''
     },
+    // placeOf is where in the formula of the cell its error is, when known
+    placeOf(r, c) { return this.places[r + ',' + c] || null },
+    // whyOf is errorOf after its place
+    whyOf(r, c) {
+      const why = this.errorOf(r, c)
+      const at = why && this.placeOf(r, c)
+      return at ? (this.words.sheetAt || 'Line {line}, column {column}').replace('{line}', at.line).replace('{column}', at.column) + ': ' + why : why
+    },
+    // mountFx puts CodeMirror in el, the bar of the formula; null, takes it
+    // out
+    mountFx(el) {
+      if (this.fx && (!el || this.fxEl !== el)) {
+        this.fx.destroy()
+        this.fx = null
+      }
+      this.fxEl = el
+      if (!el || this.fx) return
+      this.fx = formulaEditor(this.fxCM, el, {
+        text: this.fxText, label: this.words.sheetStyle || 'Formulas',
+        onChange: (v) => { this.fxText = v },
+      })
+      this.fx.mark(this.fxError)
+      if (this.fxFocus) this.fx.focus()
+      this.fxFocus = false
+    },
     // setCell writes the text of the cell; a column of the header renamed
     // (no internal name) is renamed in the formulas
     setCell(r, c, v) {
@@ -827,6 +894,7 @@ export const TableBuilderForm = {
       }
       t.values = (res.values || []).map((row) => row.map((v) => v ?? ''))
       this.errors = res.errors || {}
+      this.places = res.places || {}
     },
     // rewrite moves the references of the formulas for the rows or columns
     // put (count > 0) or taken out (count < 0) at at

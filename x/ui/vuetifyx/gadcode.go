@@ -49,6 +49,11 @@ func (b *VXGadCodeBuilder) MaxHeight(v string) *VXGadCodeBuilder {
 	return b.Attr("max-height", v)
 }
 
+// Diagnostics marks the errors of the code, as VXCodeMirror's.
+func (b *VXGadCodeBuilder) Diagnostics(v any) *VXGadCodeBuilder {
+	return b.Attr(":diagnostics", varOrJSON(v))
+}
+
 // Labels are the words of its buttons and panels (format, expand, collapse,
 // structure, doc, refresh, noStructure, noDoc, notFormatted, undo, redo,
 // compare, edit, prevChange, nextChange, revert): the admin's gadcode.Labels

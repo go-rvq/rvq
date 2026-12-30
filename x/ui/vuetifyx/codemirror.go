@@ -43,6 +43,36 @@ func (b *VXCodeMirrorBuilder) MaxHeight(v string) *VXCodeMirrorBuilder {
 	return b.Attr("max-height", v)
 }
 
+// CodeDiagnostic is an error of the code of an editor, told by who checked it:
+// at Line and Column (from 1; the column in UTF-16 units, as the browser counts
+// them), to EndLine and EndColumn — not said, to the end of the word there.
+// Severity is error (when empty), warning, info or hint.
+type CodeDiagnostic struct {
+	Line      int    `json:"line"`
+	Column    int    `json:"column"`
+	EndLine   int    `json:"endLine,omitempty"`
+	EndColumn int    `json:"endColumn,omitempty"`
+	Message   string `json:"message"`
+	Severity  string `json:"severity,omitempty"`
+}
+
+// Diagnostics marks the errors of the code: each underlined, its line marked at
+// the left, its message shown over them; the cursor goes to the first. v is a
+// []CodeDiagnostic, or the variable of the page that holds them (web.Var) —
+// marked again when it changes.
+func (b *VXCodeMirrorBuilder) Diagnostics(v any) *VXCodeMirrorBuilder {
+	return b.Attr(":diagnostics", varOrJSON(v))
+}
+
+// varOrJSON is v as the value of a bound attribute: a variable of the page, its
+// name; else its JSON.
+func varOrJSON(v any) string {
+	if e, ok := v.(web.Var); ok {
+		return string(e)
+	}
+	return h.JSONString(v)
+}
+
 // HelpSlot fills the "help" slot: its presence adds a "?" button in the top-right
 // corner (with a tooltip) that opens the help (a dialog or a side panel).
 func (b *VXCodeMirrorBuilder) HelpSlot(children ...h.HTMLComponent) *VXCodeMirrorBuilder {

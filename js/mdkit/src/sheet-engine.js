@@ -4,7 +4,7 @@
 // asks it (the table builder waits for it, its loading on), from where the
 // page's meta mdkit-vendor says (Go's wasm_exec.js first). Once loaded:
 //
-//	engine.evaluate({ style, name, header, columns, cells, now }) → { values, errors, error }
+//	engine.evaluate({ style, name, header, columns, cells, now }) → { values, errors, places, error }
 //	engine.rewrite(src, 'rows' | 'cols', at, count) → src
 //	engine.renameColumn(src, old, new) → src
 //

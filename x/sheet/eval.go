@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 // Table is a table to calculate: its cells as written — a formula begins
@@ -106,11 +107,34 @@ func (cx *Context) Width() int { return cx.e.width }
 // Fail records why the formula failed (Result.Errors).
 func (cx *Context) Fail(reason string) { cx.e.errs[[2]int{cx.Row, cx.Col}] = reason }
 
+// FailAt is Fail, and where in the formula the Engine was given: its line and
+// its column, from 1, the column in UTF-16 units (Result.Places).
+func (cx *Context) FailAt(reason string, line, column int) {
+	cx.Fail(reason)
+	// in the text of the cell: what is before the formula (its =) counted
+	src := cx.e.raw(cx.Row, cx.Col)
+	head := src[:strings.IndexByte(src, '=')+1]
+	if line == 1 {
+		column += len(utf16.Encode([]rune(head[strings.LastIndexByte(head, '\n')+1:])))
+	}
+	line += strings.Count(head, "\n")
+	cx.e.places[[2]int{cx.Row, cx.Col}] = Place{Line: line, Column: column}
+}
+
+// Place is a place in the text of a cell: its line and its column, from 1,
+// the column in UTF-16 units (as an editor of the browser counts it).
+type Place struct {
+	Line   int `json:"line"`
+	Column int `json:"column"`
+}
+
 // Result is the values of the cells of a table, as its cells (rows of
-// columns); Errors, the formulas that could not be read (row, column: why).
+// columns); Errors, the formulas that could not be read (row, column: why);
+// Places, where in their texts, of those an Engine tells.
 type Result struct {
 	Values [][]Value
 	Errors map[[2]int]string
+	Places map[[2]int]Place
 }
 
 // MaxText is the most bytes of a text a formula makes (Excel's limit of
@@ -140,7 +164,9 @@ type evaluator struct {
 	vals  [][]Value
 	state [][]uint8
 	errs  map[[2]int]string
-	cols  map[string]int
+	// places are where errs are in the texts of their cells
+	places map[[2]int]Place
+	cols   map[string]int
 	// stack are the cells being calculated (a cycle: those of it, circ)
 	stack  [][2]int
 	circ   map[[2]int]bool
@@ -170,7 +196,7 @@ func (e *evaluator) spend(n int) bool {
 // understood: #NAME?, its reason in Errors; a cell that depends on itself:
 // #CIRC!).
 func Evaluate(t *Table) Result {
-	e := &evaluator{t: t, errs: map[[2]int]string{}, cols: map[string]int{},
+	e := &evaluator{t: t, errs: map[[2]int]string{}, places: map[[2]int]Place{}, cols: map[string]int{},
 		circ: map[[2]int]bool{}}
 	for _, r := range t.Cells {
 		if len(r) > e.width {
@@ -215,7 +241,7 @@ func Evaluate(t *Table) Result {
 			e.cell(r, c)
 		}
 	}
-	return Result{Values: e.vals, Errors: e.errs}
+	return Result{Values: e.vals, Errors: e.errs, Places: e.places}
 }
 
 // IsFormula says s is a formula (= first, more after it).

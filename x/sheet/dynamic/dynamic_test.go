@@ -1,6 +1,7 @@
 package dynamic
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -114,5 +115,27 @@ func TestGadUnlinked(t *testing.T) {
 		{"item", "valor"}, {"a", "10"}, {"b", "5"}, {"Soma", `=sum(range("B2:B3"))`}}})
 	if res.Values[3][1] != "15" {
 		t.Fatalf("static: %v %v", res.Values, res.Errors)
+	}
+}
+
+// A formula that failed is a problem of what is written: a calculated column
+// once, whatever its rows; a cell of the rows before or after; where in it.
+func TestFormulaProblems(t *testing.T) {
+	ex := &Export{Columns: []Column{{Name: "a"}}, Rows: [][]string{{"1"}, {"2"}, {"3"}}}
+	tb := Build(ex, &Overrides{Formulas: "gad",
+		Computed: []Computed{{Name: "x", Formula: "=row.a + nada"}, {Name: "y", Formula: "nada"}, {Name: "ok", Formula: "=row.a"}},
+		Before:   []Row{{"a": "Title"}, {"a": "=1 +"}},
+		After:    []Row{{"a": "=zz"}},
+	})
+	got := []string{}
+	for _, p := range tb.Problems {
+		if p.At == nil {
+			t.Fatalf("no place: %+v", p)
+		}
+		got = append(got, fmt.Sprintf("%s %s%d %d:%d", p.Column, p.Side, p.Row, p.At.Line, p.At.Column))
+	}
+	want := []string{"a before1 1:5", "x 0 1:10", "y 0 1:1", "a after0 1:2"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("got %q\nwant %q", got, want)
 	}
 }

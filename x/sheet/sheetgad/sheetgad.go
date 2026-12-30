@@ -263,10 +263,10 @@ func (g *Engine) compile(src string) (*gad.Bytecode, error) {
 		g.errs[src] = err
 		return nil, err
 	}
-	code := "return (" + src + "\n)"
+	code := before + src + "\n)"
 	res, err := gad.Compile(gad.NewSymbolTable(vmNames), []byte(code), gad.CompileOptions{})
 	if err != nil {
-		err = fmt.Errorf("sheetgad: %w", err)
+		err = formulaError(src, err)
 		g.errs[src] = err
 		return nil, err
 	}
@@ -319,7 +319,12 @@ func AddsMethods(bc *gad.Bytecode) bool {
 func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	bc, err := g.compile(src)
 	if err != nil {
-		cx.Fail(err.Error())
+		var at At
+		if errors.As(err, &at) && at.Line > 0 {
+			cx.FailAt(at.Message, at.Line, at.Column)
+		} else {
+			cx.Fail(strings.TrimPrefix(err.Error(), "sheetgad: "))
+		}
 		return sheet.ErrorOf(sheet.ErrName)
 	}
 	now := time.Now()
@@ -336,7 +341,7 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	}
 	left := g.deadline.Sub(now)
 	if left <= 0 {
-		cx.Fail("sheetgad: the time of the table's formulas spent")
+		cx.Fail("the time of the table's formulas spent")
 		return sheet.ErrorOf(sheet.ErrValue)
 	}
 	timeout = min(timeout, left)
@@ -346,7 +351,7 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	}
 	quota := min(int64(MaxAlloc), g.allocLeft/2)
 	if quota < MinAlloc {
-		cx.Fail("sheetgad: the memory of the table's formulas spent")
+		cx.Fail("the memory of the table's formulas spent")
 		return sheet.ErrorOf(sheet.ErrValue)
 	}
 	g.allocLeft -= quota
@@ -375,10 +380,14 @@ func (g *Engine) Formula(src string, cx *sheet.Context) sheet.Value {
 	}
 	if err != nil {
 		if err == gad.ErrAllocLimit {
-			cx.Fail(fmt.Sprintf("sheetgad: the formula allocates more than %d bytes", quota))
+			cx.Fail(fmt.Sprintf("the formula allocates more than %d bytes", quota))
 			return sheet.ErrorOf(sheet.ErrValue)
 		}
-		cx.Fail(panicText(err.Error()))
+		if at := formulaError(src, err); at.Line > 0 {
+			cx.FailAt(at.Message, at.Line, at.Column)
+		} else {
+			cx.Fail(at.Message)
+		}
 		var ge *gad.Error
 		if errors.As(err, &ge) && ge.Name == gad.ErrZeroDivision.Name {
 			return sheet.ErrorOf(sheet.ErrDiv0)

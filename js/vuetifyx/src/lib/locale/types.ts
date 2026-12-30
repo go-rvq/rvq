@@ -428,6 +428,8 @@ export interface VxMessages {
   mdkitTableSheetFx: string
   /** The table builder: the calculation of a Sheet not loaded. */
   mdkitTableSheetFailed: string
+  /** where in a formula its error is: before why ({line}, {column}) */
+  mdkitTableSheetAt: string
   /** The table builder: the help of the formulas of a Sheet (its guide). */
   mdkitTableSheetHelp: string
   /** The table builder: the table drawn as a card in the editor. */

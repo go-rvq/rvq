@@ -12,6 +12,9 @@ import {mountTemplate} from '@/lib/__tests__/testutils'
 // jsdom has no visualViewport, which the VMenu reads
 ;(globalThis as any).visualViewport ??= Object.assign(new EventTarget(), {width: 1024, height: 768, scale: 1, offsetLeft: 0, offsetTop: 0})
 
+// jsdom draws nothing: CodeMirror measures its text
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+
 const ticks = async (n = 6) => { for (let i = 0; i < n; i++) await nextTick() }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -50,8 +53,8 @@ function fake() {
   return {calls, sheet, setFail: (v: boolean) => (fail = v)}
 }
 
-async function open(table: any, f: ReturnType<typeof fake>) {
-  const w = mountTemplate(TableBuilderPanel, {sheet: f.sheet})
+async function open(table: any, f: ReturnType<typeof fake>, props: any = {}) {
+  const w = mountTemplate(TableBuilderPanel, {sheet: f.sheet, ...props})
   const got: any[] = []
   await (w.vm as any).open(table, (v: any) => got.push(v))
   await ticks()
@@ -161,5 +164,63 @@ describe('the help of the Sheets', () => {
     const a = document.querySelector('[data-table-sheet-help]')
     expect(a && a.getAttribute('href')).toBe('/docs/guides/text-editors/03-sheets')
     w.unmount()
+  })
+
+  // a formula of gad's: the bar in CodeMirror, the error at its place — in the
+  // bar, under it, in the tooltip of the cell —, gone once it is right; another
+  // cell chosen, its own
+  it('gad: the error of a formula marked at its line and column', async () => {
+    const f = fake()
+    const sheet = async () => ({
+      styles: ['gad'],
+      evaluate: (req: any) => {
+        const errors: any = {}, places: any = {}
+        const values = req.cells.map((row: string[], r: number) => row.map((c, i) => {
+          const at = c.indexOf('nada')
+          if (c[0] !== '=' || at < 0) return c
+          errors[r + ',' + i] = 'unresolved reference "nada"'
+          places[r + ',' + i] = {line: 1, column: at + 1}
+          return '#NAME?'
+        }))
+        return {values, errors, places}
+      },
+      rewrite: (src: string) => src,
+      renameColumn: (src: string) => src,
+    })
+    await import('../../../../mdkit/src/codemirror/bundle.js' as any)
+    const CM = (window as any).RvqCodeMirror
+    const table = {rows: 2, cols: 2, header: true, cells: [['a', 'b'], ['=1 + nada', '=2']], merges: [], formulas: 'gad'}
+    const {w, form} = await open(table, f, {sheet, codemirror: async () => CM})
+    await ticks()
+    expect(w.find('[data-table-fx-input]').exists()).toBe(false)
+    await form().calc()
+    await w.find('[data-cell="1,0"]').trigger('mousedown')
+    await ticks()
+    const marked = () => w.findAll('[data-table-fx-code] .cm-lintRange-error').map((x) => x.text())
+    expect(form().fx.view.state.doc.toString()).toBe('=1 + nada')
+    expect(marked()).toEqual(['nada'])
+    const why = 'Line 1, column 6: unresolved reference "nada"'
+    expect(w.find('[data-table-fx-error]').text()).toBe(why)
+    expect(w.find('[data-cell="1,0"]').attributes('title')).toBe(why)
+    // another cell
+    await w.find('[data-cell="1,1"]').trigger('mousedown')
+    await ticks()
+    expect(form().fx.view.state.doc.toString()).toBe('=2')
+    expect(marked()).toEqual([])
+    expect(w.find('[data-table-fx-error]').exists()).toBe(false)
+    // written in the bar: in the cell; right, nothing marked
+    await w.find('[data-cell="1,0"]').trigger('mousedown')
+    await ticks()
+    const view = form().fx.view
+    view.dispatch({changes: {from: 5, to: 9, insert: '3'}})
+    await wait(160)
+    await ticks()
+    expect(form().t.cells[1][0]).toBe('=1 + 3')
+    expect(marked()).toEqual([])
+    // the other style: the input
+    form().t.formulas = 'sheet'
+    await ticks()
+    expect(form().fx).toBe(null)
+    expect((w.find('[data-table-fx-input]').element as HTMLInputElement).value).toBe('=1 + 3')
   })
 })

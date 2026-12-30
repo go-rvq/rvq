@@ -13,7 +13,11 @@ details and in the outputs with its values calculated.
 - The cell shows the **value**; while you write in it, the **formula**.
 - The **formula bar**, above the sheet, shows the chosen cell (`B2`) and its
   formula, to write it with more room.
-- An error is shown in red; hover the cell to see why.
+- An error is shown in red; why shows under the formula bar of the cell
+  chosen, and when you hover the cell.
+- In the **Gad style** the bar is a code editor: the place of the error is
+  underlined in it, and why starts with its **line** and its **column**
+  (`Line 1, column 6: …`). Shift+Enter writes another line.
 - The calculation is made in the browser. At the first formula, the builder
   loads the calculation (once; then it is cached) and shows its loading bar
   meanwhile.
