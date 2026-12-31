@@ -130,6 +130,8 @@ What is inside a value is reached by its path (`FieldsBuilder.PathNode(…).At("
 A field with a form of its own says it by `PathOpener` (`schemaform.Builder.PathOpener`):
 never list its parts by hand.
 
+The whole of it, with examples that run: [a JSON field in the history, value by value](../../packages/history/docs/JSON_FIELDS.md).
+
 ## A field of bits — `BitsComponentFunc`
 
 An unsigned integer whose bits are options is drawn as chips, one an option:

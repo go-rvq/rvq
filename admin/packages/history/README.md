@@ -1,194 +1,198 @@
-# history — histórico de revisões (git-like) para models
+# history — revision history (git-like) for models
 
-Plugin genérico de histórico para o admin `go-rvq/rvq`: cada save de um model
-ativado grava uma **revisão** dos campos versionados, com hash de conteúdo,
-autor, cadeia pai→filho, tag de publicação e contador de acessos. Fornece
-comparação (diff por campo, inclusive HTML/JSON), navegação por campo e
-**revert** total, por campo e parcial (por trechos), tudo pela UI do admin.
+A generic history plugin for the `go-rvq/rvq` admin: each save of an activated model
+records a **revision** of its versioned fields, with a content hash, an author, a
+parent→child chain, a publication tag and an access counter. It provides comparison (a
+diff per field, HTML and JSON included), navigation by field, and **revert** — whole, by
+field and partial (by chunks) —, all from the admin UI.
 
 Import: `history "github.com/go-rvq/rvq/admin/packages/history/admin"`
-Modelos: `github.com/go-rvq/rvq/admin/packages/history/models`.
+Models: `github.com/go-rvq/rvq/admin/packages/history/models`.
 
 ---
 
-## Modelo de dados
+## Data model
 
-Cada model versionado ganha **sua própria** tabela `<tabela>_revisions` (ex.
-`posts_revisions`) — sem coluna `ModelName`. Uma única struct Go `Revision` é
-mapeada para cada tabela por `db.Table(name)`.
+Each versioned model gets a `<table>_revisions` table **of its own** (e.g.
+`posts_revisions`) — with no `ModelName` column. A single Go struct, `Revision`, is mapped
+to each table by `db.Table(name)`.
 
 `models.Revision`:
 
-| Campo | Tipo | Papel |
-|-------|------|-------|
-| `Hash` | `models.Hash` (bytea, PK) | sha256(recordKey + snapshot canônico). Dedup: estados iguais → mesmo hash, sem nova revisão. É a PK e o id na URL (hex, via `PrimarySlug`). |
-| `RecordKey` | string (index) | PK do registro serializada (ex. `12_pt-BR`). |
-| `Parent` | `models.Hash` | hash da revisão anterior do registro (cadeia/DAG); NULL na 1ª. |
-| `Fields` | JSONB | snapshot `{campo: valor}` **completo** dos campos versionados. |
-| `ChangedFields` | JSONB `[]string` | fields que mudaram vs o pai (todos na 1ª) e, de um field objeto (um map, um struct), os caminhos dentro dele que mudaram (`Settings.page.margins.top`; até 200). Torna o histórico consultável por campo e por caminho interno. |
-| `CreatedAt` | time | quando. |
-| `CreatorID` / `Creator` | uuid / string | autor (nunca nil: usuário logado ou AnonymousID). |
-| `Origin` | `models.Origin` (colunas `origin_*`) | de onde o autor fez a revisão: IP, navegador e — quando a aplicação localiza endereços (`SetOriginFunc`) — país, região, cidade e coordenadas aproximadas. Vazio no seed. |
-| `Event` | string | o que a revisão registra além de uma edição: `deleted` (`EventDeleted`), a exclusão do registro — o registro como estava, quem excluiu e de onde —; vazio numa edição. |
-| `Tag` / `Published` | string / bool | a revisão publicada (o "git tag"). |
-| `AccessCount` / `LastAccess` | int64 / time | contador de acessos por revisão (público). |
+| Field | Type | Role |
+|-------|------|------|
+| `Hash` | `models.Hash` (bytea, PK) | sha256(recordKey + canonical snapshot). Dedup: equal states → the same hash, no new revision. It is the PK and the id in the URL (hex, by `PrimarySlug`). |
+| `RecordKey` | string (index) | the serialized PK of the record (e.g. `12_pt-BR`). |
+| `Parent` | `models.Hash` | the hash of the previous revision of the record (chain/DAG); NULL in the first. |
+| `Fields` | JSONB | the **full** `{field: value}` snapshot of the versioned fields. |
+| `ChangedFields` | JSONB `[]string` | the fields that changed vs the parent (all of them in the first) and, of an object field (a map, a struct), the paths inside it that changed (`Settings.page.margins.top`; up to 200). Makes the history searchable by field and by inner path. |
+| `CreatedAt` | time | when. |
+| `CreatorID` / `Creator` | uuid / string | the author (never nil: the logged-in user or AnonymousID). |
+| `Origin` | `models.Origin` (`origin_*` columns) | where the author made the revision from: IP, browser and — when the application locates addresses (`SetOriginFunc`) — country, region, city and approximate coordinates. Empty in the seed. |
+| `Event` | string | what the revision records other than an edit: `deleted` (`EventDeleted`), the deletion of the record — the record as it was, who deleted it and from where —; empty in an edit. |
+| `Tag` / `Published` | string / bool | the published revision (the "git tag"). |
+| `AccessCount` / `LastAccess` | int64 / time | the access counter per revision (public). |
 
-`models.Hash` é `[]byte` com `String()` (hex), `Parse`, e `Value`/`Scan` (bytea).
+`models.Hash` is a `[]byte` with `String()` (hex), `Parse`, and `Value`/`Scan` (bytea).
 
 ---
 
-## Uso
+## Usage
 
-### 1. Instalar o plugin (uma vez por admin)
+### 1. Install the plugin (once per admin)
 
 ```go
-history.Configure(p, db) // p é o *presets.Builder
+history.Configure(p, db) // p is the *presets.Builder
 ```
 
-Instala o `Recorder` (contador de acessos), liga o diff do `activity_log` às
-revisões e registra as mensagens i18n.
+It installs the `Recorder` (access counter), connects the diff of the `activity_log` to
+the revisions and registers the i18n messages.
 
-### 2. Ativar por model
+### 2. Activate it per model
 
 ```go
 history.New(db).
     Model(postM).            // *presets.ModelBuilder
-    HTMLFields("Body").      // diff HTML
-    WholeFields("Cover").    // revert só inteiro (sem trechos)
+    HTMLFields("Body").      // HTML diff
+    WholeFields("Cover").    // reverted whole only (no chunks)
     Build()
 ```
 
-`Build()`, na ordem, faz:
-1. resolve a tabela `<tabela>_revisions` e a migra (`AutoMigrate`);
-2. **backfill** do `ChangedFields` em revisões legadas (anteriores à coluna);
-3. **seed inicial** — para cada registro do model sem revisão, cria a primeira
-   como espelho do registro atual (ver "Seed inicial");
-4. embrulha o save (create **e** update) do model para capturar a revisão;
-5. monta o NestedModel de revisões (`/<model>/{id}/revisions`) e o gancho de
-   publicação.
+`Build()` does, in this order:
+1. resolves the `<table>_revisions` table and migrates it (`AutoMigrate`);
+2. **backfills** `ChangedFields` in legacy revisions (older than the column);
+3. makes the **initial seed** — for each record of the model with no revision, creates the
+   first one as a mirror of the current record (see "Initial seed");
+4. wraps the save (create **and** update) of the model to capture the revision;
+5. mounts the NestedModel of the revisions (`/<model>/{id}/revisions`) and the
+   publication hook.
 
-Os passos 2 e 3 são idempotentes e best-effort (uma falha é logada, não bloqueia
-o boot), então rodam a cada boot sem efeito depois de aplicados.
+Steps 2 and 3 are idempotent and best-effort (a failure is logged and does not block the
+boot), so they run at every boot with no effect once applied.
 
-### API fluente (`*ModelHistory`)
+### Fluent API (`*ModelHistory`)
 
-| Método | Efeito |
+| Method | Effect |
 |--------|--------|
-| `Model(mb)` | model a versionar (obrigatório). |
-| `Fields("A","B")` | campos versionados explícitos (default: os do mode EDIT). |
-| `AllFields()` | versiona todos os campos do schema. |
-| `ExtraFields("Seo")` | adiciona campos além do conjunto resolvido — úteis para valores editados **fora** do form (ex. um SEO gerido por nested model). |
-| `HTMLFields("Body")` | trata como HTML (diff e revert parcial por bloco). |
-| `WholeFields("Cover")` | só revert inteiro (nunca por trechos) — para FK/estruturados. |
-| `Together("Mode","IDs")` | campos (caminhos) que só fazem sentido juntos: no revert são escolhidos juntos — marcar ou desmarcar um leva os outros — e o servidor recusa a unidade dividida. Uma chamada por unidade; o nome de um campo inclui tudo o que está dentro dele. |
-| `ReferenceFields("Author")` | força tratamento de referência (ver Diff); relações são autodetectadas do schema gorm. |
-| `FieldDiffHandler(field, fn)` | handler de diff próprio para um campo (ver Diff). |
-| `Access(fn)` | se o usuário da requisição pode ler, comparar e reverter o histórico de um registro (pela chave): um model cujos registros não são de todos os usuários das suas rotas (de um usuário, compartilhados) diz por ele; um erro, o histórico daquele registro é nenhum (como de um registro que não existe). Sem ele, quem alcança as rotas do model lê. |
-| `FieldSubPaths(field, fn)` | (um campo com `PathOpener` não precisa) os caminhos dentro de um field map que o filtro "Field" oferece, com as suas palavras (`page.margins.top — Página › Margens › Superior`), do registro corrente: a busca do filtro acha um caminho interno ("top") e lista as revisões que o mudaram. |
-| `FieldContentHandler(field, lang, codec)` | codec de texto para um campo estruturado (ver Revert parcial de campo estruturado): faz um map JSON participar do revert parcial, editado como texto (ex. YAML). Registrar um codec habilita `AcceptsPartial` no campo. |
-| `Fetcher(fn)` | como recarregar o registro antes do snapshot (default: o fetcher de Editing do model, que aplica os preloads). |
-| `Build()` | aplica tudo. |
-| `Record(obj, creatorID, creator, r)` | grava a revisão de um registro alterado **fora** dos forms do admin (um site, um job, um comando), com o autor e a origem (a requisição `r`; nil: nenhuma); `obj` carregado inteiro. Nada quando não mudou (dedup). |
+| `Model(mb)` | the model to version (required). |
+| `Fields("A","B")` | explicit versioned fields (default: those of the EDIT mode). |
+| `AllFields()` | versions every field of the schema. |
+| `ExtraFields("Seo")` | adds fields beyond the resolved set — for values edited **outside** the form (e.g. an SEO managed by a nested model). |
+| `HTMLFields("Body")` | treats them as HTML (diff and partial revert by block). |
+| `FieldLanguage(field, lang)` | the language (a Prism grammar) of a text field that is code. |
+| `WholeFields("Cover")` | reverted whole only (never by chunks) — for FKs and structured values. |
+| `NoRevertFields("Status")` | versioned and compared, but never restored by a revert. |
+| `Together("Mode","IDs")` | fields (paths) that only make sense together: in a revert they are chosen together — checking or unchecking one takes the others — and the server refuses a split unit. One call per unit; the name of a field includes everything inside it. |
+| `Group(path, members…)` | the field at `path` is one value, kept in the members beside it: compared and reverted as one. |
+| `ReferenceFields("Author")` | forces the treatment as a reference (see Diff); relations are detected from the gorm schema. |
+| `FieldDiffHandler(field, fn)` | a diff handler of its own for a field (see Diff). |
+| `Access(fn)` | whether the user of the request may read, compare and revert the history of a record (by its key): a model whose records are not for every user of its routes (a user's own, shared ones) answers through it; on an error, that record has no history (as one that does not exist). Without it, whoever reaches the routes of the model reads. |
+| `FieldSubPaths(field, fn)` | (not needed by a field with a `PathOpener`) the paths inside a map field that the "Field" filter offers, with their words (`page.margins.top — Page › Margins › Top`), of the current record: the search of the filter finds an inner path ("top") and lists the revisions that changed it. |
+| `FieldContentHandler(field, lang, codec)` | a text codec for a structured field (see Partial revert of a structured field): makes a JSON map take part in the partial revert, edited as text (e.g. YAML). Registering a codec enables `AcceptsPartial` on the field. |
+| `Fetcher(fn)` | how to reload the record before the snapshot (default: the Editing fetcher of the model, which applies its preloads). |
+| `SeedOmit(columns…)` | columns the initial seed does not load (the bytes of a file). |
+| `NotInMenu()` | leaves the revisions out of the menu of the record: the model opens them by an action of its own. |
+| `Build()` | applies everything. |
+| `Record(obj, creatorID, creator, r)` | records the revision of a record changed **outside** the forms of the admin (a site, a job, a command), with its author and its origin (the request `r`; nil: none); `obj` fully loaded. Nothing when it did not change (dedup). |
 
-`Build()` devolve o `*ModelHistory` — encadeie `FieldDiffHandler`/`FieldContentHandler` **depois** de `Build()`.
+`Build()` returns the `*ModelHistory` — chain `FieldDiffHandler`/`FieldContentHandler`
+**after** `Build()`.
 
 ---
 
-## Captura
+## Capture
 
-A cada save (create ou update), `capture`:
-1. recarrega o registro pelo `Fetcher` (preloads) — evita associações nulas no snapshot;
-2. serializa os campos versionados → snapshot + hash `sha256(recordKey + canonical(snapshot))`;
-3. se já existe revisão com aquele (hash, recordKey), não faz nada (**dedup**);
-4. calcula `ChangedFields` vs o pai e grava a `Revision` com `Parent` = revisão atual;
-5. anota no request (`activity.WithRevisionRef`) para o `activity_log` referenciar a revisão em vez de duplicar o diff.
+At each save (create or update), `capture`:
+1. reloads the record with the `Fetcher` (preloads) — avoids null associations in the snapshot;
+2. serializes the versioned fields → snapshot + hash `sha256(recordKey + canonical(snapshot))`;
+3. does nothing if a revision with that (hash, recordKey) already exists (**dedup**);
+4. computes `ChangedFields` vs the parent and saves the `Revision` with `Parent` = the current revision;
+5. notes it in the request (`activity.WithRevisionRef`) so that the `activity_log` references the revision instead of duplicating the diff.
 
-A criação e a atualização são capturadas (o admin usa `Saver` e `Creator`
-separados; ambos são embrulhados), então criar um registro já grava sua 1ª
-revisão.
+Both creation and update are captured (the admin uses a separate `Saver` and `Creator`;
+both are wrapped), so creating a record already saves its first revision.
 
-### Fora do admin: `Record`
+### Outside the admin: `Record`
 
-Um registro que muda por outro caminho que não os forms do admin — o site que
-deixa o autor editar o próprio comentário, um job — grava a sua revisão com
-`Record`, depois de salvar, com o registro recarregado e o autor:
+A record that changes by a way other than the forms of the admin — a site that lets
+authors edit their own comments, a job — saves its revision with `Record`, after saving,
+with the record reloaded and its author:
 
 ```go
 mh := history.New(db).Model(commentM).Fields("Body").Build()
 
-// no handler do site, depois de salvar
+// in the handler of the site, after saving
 var c PostComment
 db.First(&c, "id = ?", id)
-mh.Record(&c, user.ID, user.Name, r) // r: a requisição, a origem da revisão
+mh.Record(&c, user.ID, user.Name, r) // r: the request, the origin of the revision
 ```
 
-A revisão é a mesma de um save do admin: entra na cadeia, é deduplicada e
-aparece no histórico do registro (`/<model>/{id}/revisions`).
+The revision is the same as that of a save in the admin: it joins the chain, is
+deduplicated and shows in the history of the record (`/<model>/{id}/revisions`).
 
-### A origem de uma revisão
+### The origin of a revision
 
-Cada revisão guarda de onde o autor a fez (`Revision.Origin`): o endereço — atrás
-de um proxy reverso, o primeiro do `X-Forwarded-For` (ou `X-Real-Ip`) — e o
-navegador, tirados da requisição do save (ou da passada a `Record`). Onde fica o
-endereço, o history não sabe: a aplicação que localiza endereços (uma base GeoIP)
-diz, trocando a função que faz a origem:
+Each revision keeps where its author made it from (`Revision.Origin`): the address —
+behind a reverse proxy, the first of `X-Forwarded-For` (or `X-Real-Ip`) — and the browser,
+taken from the request of the save (or the one given to `Record`). Where the address is,
+the history does not know: an application that locates addresses (a GeoIP database) says
+it, by replacing the function that makes the origin:
 
 ```go
 history.SetOriginFunc(func(r *http.Request) histmodels.Origin {
-    o := history.DefaultOrigin(r) // o endereço e o navegador
-    loc := geo.Lookup(o.IP)       // da aplicação
+    o := history.DefaultOrigin(r) // the address and the browser
+    loc := geo.Lookup(o.IP)       // the application's
     o.Country, o.CountryName, o.Region, o.City = loc.Country, loc.CountryName, loc.Region, loc.City
     return o
 })
 ```
 
-A listagem das revisões mostra a origem ("Viçosa, Minas Gerais, Brazil
-(200.1.2.3)", o navegador ao passar o mouse).
+The listing of the revisions shows the origin ("Viçosa, Minas Gerais, Brazil
+(200.1.2.3)", the browser on hover).
 
-A origem é do pacote `admin/origin` (`origin.Origin`, `origin.SetFunc`,
-`origin.Of`): `SetOriginFunc` troca a função de todos que a usam — o history e
-a lixeira (`perms`), que guarda de onde um registro foi excluído.
+The origin belongs to the package `admin/origin` (`origin.Origin`, `origin.SetFunc`,
+`origin.Of`): `SetOriginFunc` replaces the function for everyone who uses it — the history
+and the trash (`perms`), which keeps where a record was deleted from.
 
-### Exclusões
+### Deletions
 
-A exclusão de um registro pelo admin (o `Delete` do data operator gorm2op) é
-uma revisão própria — `Event` `deleted`, nunca deduplicada —: o registro como
-estava antes, quem excluiu e de onde. A listagem das revisões a marca
-("Exclusão"). Fora do admin — um site, um job —, `RecordDeletion(obj,
-creatorID, creator, r)` grava a mesma revisão, com `obj` carregado inteiro.
+The deletion of a record in the admin (the `Delete` of the gorm2op data operator) is a
+revision of its own — `Event` `deleted`, never deduplicated —: the record as it was
+before, who deleted it and from where. The listing of the revisions marks it ("Deleted").
+Outside the admin — a site, a job —, `RecordDeletion(obj, creatorID, creator, r)` saves the
+same revision, with `obj` fully loaded.
 
 ---
 
-## Seed inicial (BD já populado)
+## Initial seed (a database with records already)
 
-Ao ativar o history sobre um banco **que já tem registros** (anteriores à tabela
-de revisões), esses registros não teriam baseline para comparar/reverter. No
-boot, `SeedInitialRevisions()` (chamada por `Build`) cria, para cada registro
-**sem nenhuma revisão**, a primeira como **espelho do registro atual** (root),
-carregando as associações pelo `Fetcher` para um snapshot fiel. É idempotente
-(registros que já têm revisão são pulados) e best-effort por registro. O autor
-fica vazio (seed de sistema).
+When the history is activated on a database that **already has records** (older than the
+revisions table), those records would have no baseline to compare with or revert to. At
+boot, `SeedInitialRevisions()` (called by `Build`) creates, for each record **with no
+revision**, the first one as a **mirror of the current record** (root), loading its
+associations with the `Fetcher` for a faithful snapshot. It is idempotent (records that
+already have a revision are skipped) and best-effort per record. The author is empty (a
+system seed).
 
 ---
 
 ## Diff
 
-O diff do Model é a **soma** dos diffs dos campos alterados (um painel por
-campo). Cada campo é diffado por um **handler**; o padrão é escolhido pelo valor,
-e pode ser sobrescrito com `FieldDiffHandler(field, fn)`.
+The diff of the model is the **sum** of the diffs of its changed fields (one panel per
+field). Each field is diffed by a **handler**; the default is chosen by the value, and can
+be overridden with `FieldDiffHandler(field, fn)`.
 
-Handlers reutilizáveis (assinatura `FieldDiffFunc`):
+Reusable handlers (signature `FieldDiffFunc`):
 
-| Handler | Quando (default) | O que faz |
-|---------|------------------|-----------|
-| `PrismDiff(lang)` | HTML, JSON (struct/slice/map), texto puro e templates gad | **default de todo campo com forma de texto**. Render lado a lado com Prism (`json`, `html`/`markup`, `yaml`, `gad`/`gadt`/`gadx`, `css`, …): números de linha, linhas add/removidas marcadas e — estilo GoLand/IntelliJ — o **conteúdo alterado destacado dentro de cada linha** (char-a-char). `JSONDiff` = `PrismDiff("json")`. |
-| `BoolDiff` | campo bool | ícones antes/depois. |
-| `ReferenceDiff` | FK/relação (autodetectada) e M2M | compara por valor exato; belongs-to mostra o registro renderizado + id (chip); to-many lista os itens marcando adicionados/removidos. |
+| Handler | When (default) | What it does |
+|---------|----------------|--------------|
+| `PrismDiff(lang)` | HTML, JSON (struct/slice/map), plain text and gad templates | **the default of every field with a text form**. Rendered side by side with Prism (`json`, `html`/`markup`, `yaml`, `gad`/`gadt`/`gadx`, `css`, …): line numbers, added/removed lines marked and — GoLand/IntelliJ style — the **changed content highlighted within each line** (char by char). `JSONDiff` = `PrismDiff("json")`. |
+| `BoolDiff` | a bool field | before/after icons. |
+| `ReferenceDiff` | an FK/relation (detected) and M2M | compares by exact value; a belongs-to shows the rendered record + its id (chip); a to-many lists the items, marking those added/removed. |
 
-`PrismDiffComponents(lang, oldTxt, newTxt) (oldC, newC)` é o núcleo reutilizável:
-recebe os dois textos já prontos (ex. YAML) e devolve os dois lados. Útil num
-`FieldDiffHandler` para mostrar um campo com outra linguagem — ex. um map JSON
-como YAML:
+`PrismDiffComponents(lang, oldTxt, newTxt) (oldC, newC)` is the reusable core: it receives
+both texts ready (e.g. YAML) and returns the two sides. Useful in a `FieldDiffHandler` to
+show a field in another language — e.g. a JSON map as YAML:
 
 ```go
 mh.FieldDiffHandler("Data", func(in *history.FieldDiffInput) (o, n, m h.HTMLComponent, ok bool) {
@@ -197,143 +201,145 @@ mh.FieldDiffHandler("Data", func(in *history.FieldDiffInput) (o, n, m h.HTMLComp
 })
 ```
 
-Consultas programáticas:
-- `Diff(recordKey, aHash, bHash) []FieldChange` — campos que diferem.
-- `FieldDiff(recordKey, field, aHash, bHash) (old, now)` — um campo.
-- `FieldHistory(recordKey, field) []FieldRevision` — timeline de um campo (as revisões que o alteraram).
-- `Chain(recordKey)` / `Revision(recordKey, hash)` — cadeia e leitura.
+Programmatic queries:
+- `Diff(recordKey, aHash, bHash) []FieldChange` — the fields that differ.
+- `FieldDiff(recordKey, field, aHash, bHash) (old, now)` — one field.
+- `FieldHistory(recordKey, field) []FieldRevision` — the timeline of a field (the revisions that changed it).
+- `Chain(recordKey)` / `Revision(recordKey, hash)` — the chain, and reading one.
 
 ---
 
 ## Revert
 
-Todo revert cria uma **nova** revisão (estilo `git revert`, sem reescrever
-histórico) e salva pelo pipeline de edição (logga em activity + history). Pela
-UI passa por uma **confirmação** que agrupa por campo e mostra, em tabela, as
-alterações a reverter (+ adição / − remoção).
+Every revert creates a **new** revision (`git revert` style, without rewriting history)
+and saves through the editing pipeline (logged in activity + history). In the UI it goes
+through a **confirmation** that groups by field and shows the changes to revert.
 
-A prévia é editável (`admin/revert_edit.go`): o lado "Depois de reverter" de cada
-campo cujo texto volta a ser o valor (texto, código, HTML, Markdown, número,
-booleano, JSON, codec) vai no formulário da confirmação (`edited.<campo>`), é
-validado como o form do registro (`EditingBuilder.ValidateObj`) e é o que se
-salva. `WholeFields`, relações e campos que o usuário não pode escrever são
-restaurados inteiros.
+The preview is editable (`admin/revert_edit.go`): the "After the revert" side of each field
+whose text becomes the value again (text, code, HTML, Markdown, number, boolean, JSON,
+codec) goes in the form of the confirmation (`edited.<field>`), is validated as the form of
+the record is (`EditingBuilder.ValidateObj`) and is what gets saved. `WholeFields`,
+relations and fields the user may not write are restored whole.
 
-A comparação é um **modo dos campos** (`presets/docs/fields.md`, "Two versions of a
-value"): `mb.Diffing()` (comparar, só leitura) e `mb.Diffing().Reverting()` (reverter:
-o detalhe à esquerda, o editor à direita). O histórico não conhece campo algum: acha o
-valor pelo caminho (`presets.PathNode` — campos, structs e listas aninhados, e o que o
-`PathOpener` do campo abre: um schemaform, pelo schema dele, com os rótulos e as opções
-da língua da requisição) e o desenha pelo componente do campo ou do tipo no modo. Um tipo
-novo registrado aparece aqui sem mudar o histórico. O rich text e o Markdown se comparam
-no próprio editor (`FieldDiff.Editors`, `vx-editor-compare`).
+The comparison is a **mode of the fields** (`presets/docs/fields.md`, "Two versions of a
+value"): `mb.Diffing()` (compare, read only) and `mb.Diffing().Reverting()` (revert: the
+detail on the left, the editor on the right). The history knows no field: it finds the
+value by its path (`presets.PathNode` — fields, nested structs and lists, and what the
+`PathOpener` of the field opens: a schemaform, by its schema, with the labels and options
+in the language of the request) and draws it with the component of the field or of the type
+in that mode. A newly registered type shows here without changing the history. Rich text
+and Markdown are compared in their own editor (`FieldDiff.Editors`, `vx-editor-compare`).
 
-A árvore segue o **layout do Editing** — ordem, abas e grupos —, lido na requisição
-(`Diffing().LayoutFunc` troca); o que mudou e não está nele fica no fim, em "Outros".
+A JSON field compared and reverted value by value (the `PathOpener`, with examples):
+**[docs/JSON_FIELDS.md](docs/JSON_FIELDS.md)**.
 
-Um lado sem valor é um painel hachurado (`vx.DiffEmpty`): sem valor é o vazio do
-JSON, ou o que o tipo diz (`zeroer`: `IsZero() bool`) — `false` e `0` são valores —,
-e nenhum padrão a mostrar (`PathNode.Shown`).
+The tree follows the **layout of Editing** — order, tabs and groups —, read at the request
+(`Diffing().LayoutFunc` replaces it); what changed and is not in it goes last, under
+"Others".
 
-A revisão mais antiga fica à esquerda e a mais recente à direita (`compare`); só o botão
-de inverter troca os lados, e cada um leva o seu nome. Um texto simples — cujo detalhe é
-o próprio texto, de uma linha ou de um textarea — abre no merge view (`plainText`); na
-reversão, o input do formulário fica no olho.
+A side with no value is a hatched panel (`vx.DiffEmpty`): no value is the empty of JSON, or
+what the type says (`zeroer`: `IsZero() bool`) — `false` and `0` are values —, with no
+default to show (`PathNode.Shown`).
 
-**Permissão** (`admin/revert_guard.go`), por campo e pelos que ele tem dentro: o que o
-usuário não pode editar é só comparado, com uma nota e um cadeado, e fica como está; o que
-não pode ler não aparece. No envio tudo é conferido de novo: pedir um campo negado (por
-nome, editado, ou na lista que a prévia mostrou) é erro, e nada é gravado.
+The older revision is on the left and the newer on the right (`compare`); only the swap
+button changes the sides, and each carries its name. A plain text — whose detail is the
+text itself, of one line or of a textarea — opens in the merge view (`plainText`); in a
+revert, the input of the form is under the eye button.
 
-**Duas telas**: a prévia leva a assinatura do formulário do registro (`__formSign`) — e,
-de um model sem `UpdatedAt`, a do estado dos campos do histórico (`__revertSign`). Se o
-registro mudou depois de aberta, a reversão é recusada, com o botão que a abre de novo.
-Quem chama a ação por HTTP lê as duas da prévia, como as do formulário.
+**Permission** (`admin/revert_guard.go`), per field and for those inside it: what the user
+may not edit is only compared, with a note and a padlock, and stays as it is; what they may
+not read is not shown. On submit everything is checked again: asking for a denied field (by
+name, edited, or in the list the preview showed) is an error, and nothing is saved.
 
-- `RevertRecord(obj, hash, ctx)` — todos os campos versionados.
-- `RevertFields(obj, hash, fields, ctx)` — um subconjunto.
-- `RevertField(obj, hash, field, ctx)` — um campo inteiro (sempre disponível).
-- `RevertFieldPartial` / hunks — só trechos selecionados de um campo que aceita
-  parcial. Fields em `WholeFields` ou reference/relação recusam parcial
-  (`AcceptsPartial(field) == false`) — **exceto** quando têm um codec registrado
-  (ver abaixo), que sempre aceita.
+**Two screens**: the preview carries the signature of the form of the record (`__formSign`)
+— and, for a model with no `UpdatedAt`, that of the state of the fields of the history
+(`__revertSign`). If the record changed after it was opened, the revert is refused, with
+the button that opens it again. Whoever calls the action over HTTP reads both from the
+preview, as those of the form.
 
-Na UI, o diff por trechos é **clicável**:
-- **HTML** (ex. `Post.Body`): `vx-diff-hunks`, hunks por bloco (`<p>…</p>`).
-- **texto / campos com codec**: o painel **`vx-code`** (Prism) — cada trecho
-  alterado é um segmento do slot `changed`, clicável, com ✓ + super-highlight ao
-  selecionar. Botão "marcar todas" e contador selecionados/total.
+- `RevertRecord(obj, hash, ctx)` — every versioned field.
+- `RevertFields(obj, hash, fields, ctx)` — a subset.
+- `RevertField(obj, hash, field, ctx)` — one whole field (always available).
+- `RevertFieldPartial` / hunks — only selected chunks of a field that accepts partial
+  reverts. Fields in `WholeFields` and references/relations refuse them
+  (`AcceptsPartial(field) == false`) — **except** when they have a registered codec (see
+  below), which always accepts.
 
-O `vx-code` expõe o slot `changed` (`ChangedSlot`) com escopo
-`{ text, line, start, end, hunk, kind, added }`, o que permite tornar cada trecho
-interativo (é assim que o revert parcial monta os toggles de hunk).
+In the UI, the diff by chunks is **clickable**:
+- **HTML** (e.g. `Post.Body`): `vx-diff-hunks`, hunks by block (`<p>…</p>`).
+- **text / fields with a codec**: the **`vx-code`** panel (Prism) — each changed chunk is a
+  segment of the `changed` slot, clickable, with a ✓ and a stronger highlight when
+  selected. A "Select / clear all changes" button and a selected/total counter.
 
-### Revert parcial de um campo estruturado (map JSON como YAML)
+`vx-code` exposes the slot `changed` (`ChangedSlot`) with the scope
+`{ text, line, start, end, hunk, kind, added }`, which allows making each chunk interactive
+(this is how the partial revert builds the hunk toggles).
 
-Um campo cujo valor é um **map JSON** não é string, então por padrão é whole-only.
-Um **`FieldContentCodec`** o adapta ao fluxo de texto do revert parcial:
+### Partial revert of a structured field (a JSON map as YAML)
 
-- `ToText(rawJSON)` → texto editável (ex. YAML);
-- `Apply(obj, text)` → escreve o campo de volta a partir do texto (ex. parse do
-  YAML no map).
+A field whose value is a **JSON map** is not a string, so by default it is whole-only. A
+**`FieldContentCodec`** adapts it to the text flow of the partial revert:
 
-Registrado com `FieldContentHandler(field, "yaml", codec)`, o campo passa a
-aceitar parcial: é diffado/editado como YAML (Prism + realce intra-linha), e ao
-aplicar os hunks selecionados o texto é reparseado para o map e salvo (nova
-revisão). Todo o fluxo (painel, preview e apply) fica codec-aware.
+- `ToText(rawJSON)` → editable text (e.g. YAML);
+- `Apply(obj, text)` → writes the field back from the text (e.g. parses the YAML into the map).
 
-O exemplo completo (`history.ExampleYAMLConfigHistory`, em `admin/example.go`)
-ativa history + diff YAML + codec num model singleton de configuração — está na
-documentação docgo (grupo *Building Admin → History*, via o snippet
+Registered with `FieldContentHandler(field, "yaml", codec)`, the field accepts partial
+reverts: it is diffed/edited as YAML (Prism + in-line highlight), and when the selected
+hunks are applied the text is parsed back into the map and saved (a new revision). The
+whole flow (panel, preview and apply) is codec-aware.
+
+The full example (`history.ExampleYAMLConfigHistory`, in `admin/example.go`) activates
+history + YAML diff + codec on a singleton configuration model — it is in the docgo
+documentation (group *Building Admin → History*, by the snippet
 `HistoryYAMLConfigExample`).
 
 ### Singleton
 
-Um model singleton (sem `{id}` na rota) é suportado: o comparador resolve a
-`record_key` pelo próprio model (`GetSingleton()` + fetcher → `MustRecordID`),
-não pelo path.
+A singleton model (with no `{id}` in its route) is supported: the comparator resolves the
+`record_key` by the model itself (`GetSingleton()` + fetcher → `MustRecordID`), not by the
+path.
 
 ---
 
-## Contador de acessos
+## Access counter
 
-`Configure` cria um `Recorder` (contador em memória, flush em lote). No handler
-público, conte um acesso da revisão publicada corrente:
+`Configure` creates a `Recorder` (an in-memory counter, flushed in batches). In the public
+handler, count one access of the current published revision:
 
 ```go
 history.DefaultRecorder().Hit("posts_revisions", postID+"_"+locale)
 ```
 
-`RevisionTableFor(db, &models.Post{})` dá o nome da tabela.
+`RevisionTableFor(db, &models.Post{})` gives the name of the table.
 
 ---
 
-## Ligação com activity_log
+## Connection with activity_log
 
-Quando o `activity` está ativo, o log de edição **referencia** a revisão
-(`RevisionTable`/`RevisionHash`) em vez de duplicar o diff; a view do log deriva
-o diff da revisão (via `activity.RevisionDiffFunc`, setado por `Configure`).
+When `activity` is on, the edit log **references** the revision
+(`RevisionTable`/`RevisionHash`) instead of duplicating the diff; the view of the log
+derives the diff from the revision (by `activity.RevisionDiffFunc`, set by `Configure`).
 
 ---
 
-## Arquivos
+## Files
 
-- `models/` — `Revision`, `Hash`.
-- `admin/model.go` — API fluente, captura, backfill e seed inicial.
-- `admin/builder.go` — plugin (`Configure`/`Install`), Recorder, linkage.
-- `admin/diff.go`, `admin/field_diff.go`, `admin/compare.go` — diff e comparação
-  (`PrismDiff`/`PrismDiffComponents`, realce de linha e intra-linha).
-- `admin/field_history.go` — histórico por campo.
+- `models/` — `Revision`, `Hash`, `Origin`.
+- `admin/model.go` — fluent API, capture, backfill and initial seed.
+- `admin/builder.go` — the plugin (`Configure`/`Install`), Recorder, linkage.
+- `admin/diff.go`, `admin/field_diff.go`, `admin/compare.go` — diff and comparison
+  (`PrismDiff`/`PrismDiffComponents`, line and in-line highlight).
+- `admin/field_history.go` — history by field.
 - `admin/revert.go`, `admin/hunks.go`, `admin/hunks_code.go`,
-  `admin/revert_confirm.go` — revert (whole/fields/field/parcial). `hunks.go` é o
-  parcial HTML (`vx-diff-hunks`); `hunks_code.go` é o parcial em `vx-code` (texto
-  e campos com codec) + os codecs de conteúdo.
-- `admin/nested.go` — NestedModel de revisões, listing (coluna "Alterações",
-  filtro de campos em árvore), detail por revisão, resolução de `record_key`
-  (inclui singleton).
-- `admin/access.go` — Recorder. `admin/publish.go` — tag na publicação.
-- `admin/example.go` — exemplo documentado (YAML config), extraído por snippetgo.
+  `admin/revert_confirm.go` — revert (whole/fields/field/partial). `hunks.go` is the
+  partial of HTML (`vx-diff-hunks`); `hunks_code.go` is the partial in `vx-code` (text and
+  fields with a codec) + the content codecs.
+- `admin/nested.go` — the NestedModel of the revisions, its listing (the "Changes" column,
+  the tree filter of fields), the detail per revision, the resolution of `record_key`
+  (singleton included).
+- `admin/access.go` — Recorder. `admin/publish.go` — the tag on publication.
+- `admin/example.go` — the documented example (YAML config), extracted by snippetgo.
 - `admin/messages.go` — i18n (en, pt-BR).
+- `docs/JSON_FIELDS.md` — a JSON field value by value, with examples that run.
 
-Ver `PLAN.md` para o desenho original e as decisões.
-```
+See `PLAN.md` for the original design and the decisions.
