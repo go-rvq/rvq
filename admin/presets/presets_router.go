@@ -107,6 +107,7 @@ func (b *Builder) SetupRoutes(mux *http.ServeMux) {
 
 	// b.handler = mux
 	// Handle 404
+	b.mux = mux
 	b.handler = b.middleware(mux)
 }
 

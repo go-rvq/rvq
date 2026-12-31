@@ -60,6 +60,8 @@ type HttpPageBuilder struct {
 	// dialog: drawn in a dialog of its own (presets_PageDialog,
 	// PageBuilder.Dialog); else, from a trail, in an iframe
 	dialog bool
+	// trailingSlash: its address may end in "/" (TrailingSlash)
+	trailingSlash bool
 }
 
 // HasDialog says the page is drawn in a dialog of its own
@@ -79,6 +81,14 @@ func (b *HttpPageBuilder) Methods(methods ...string) *HttpPageBuilder {
 		methods[i] = strings.ToUpper(method)
 	}
 	b.methods = append(b.methods, methods...)
+	return b
+}
+
+// TrailingSlash lets the address of the page end in "/": the page of a
+// directory ("/preview/{id}/{rest...}"), its files relative to it. Of the
+// other pages, such an address is redirected to the one without the "/".
+func (b *HttpPageBuilder) TrailingSlash() *HttpPageBuilder {
+	b.trailingSlash = true
 	return b
 }
 
@@ -454,6 +464,7 @@ func (b *HttpPageBuilder) Build(prefix string) *PageHandler {
 
 	b.fullPath = path.Join("/", prefix, path.Join(b.menuGroupURIPathNames()...), b.path)
 	ph := NewPageHandler(b.fullPath, b.handler, b.methods...)
+	ph.trailingSlash = b.trailingSlash
 	for _, f := range b.postBuild {
 		f(ph)
 	}

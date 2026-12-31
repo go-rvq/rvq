@@ -37,6 +37,7 @@ type Builder struct {
 	prefix                                string
 	models                                []*ModelBuilder
 	handler                               http.Handler
+	mux                                   *http.ServeMux // the routes of handler
 	builder                               *web.Builder
 	i18nBuilder                           *i18n.Builder
 	vueI18nMessages                       []vueI18nMessages
@@ -1725,7 +1726,7 @@ func (b *Builder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if b.handler == nil {
 		b.Build()
 	}
-	redirectSlashes(b.handler).ServeHTTP(w, withActionSuffix(r))
+	b.redirectSlashes(b.handler).ServeHTTP(w, withActionSuffix(r))
 }
 
 func (b *Builder) Models() []*ModelBuilder {
@@ -1756,11 +1757,13 @@ func (b *Builder) BindVerifiedPageFunc(vf *perm.PermVerifierBuilder, f web.PageF
 	return f
 }
 
-func redirectSlashes(next http.Handler) http.Handler {
+// redirectSlashes sends an address ending in "/" to the one without it, but
+// of a page that takes it (HttpPageBuilder.TrailingSlash).
+func (b *Builder) redirectSlashes(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// escaped: a record ID with a "/" (%2F) stays one segment
 		path := r.URL.EscapedPath()
-		if len(path) > 1 && path[len(path)-1] == '/' {
+		if len(path) > 1 && path[len(path)-1] == '/' && !b.takesSlash(r) {
 			if r.URL.RawQuery != "" {
 				path = fmt.Sprintf("%s?%s", path[:len(path)-1], r.URL.RawQuery)
 			} else {
@@ -1772,4 +1775,14 @@ func redirectSlashes(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// takesSlash says the page of r takes an address ending in "/".
+func (b *Builder) takesSlash(r *http.Request) bool {
+	if b.mux == nil {
+		return false
+	}
+	h, _ := b.mux.Handler(r)
+	ph, ok := h.(*PageHandler)
+	return ok && ph.trailingSlash
 }

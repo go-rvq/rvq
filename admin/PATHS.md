@@ -20,6 +20,9 @@ Every path of the admin — what follows its prefix (`/admin`) — is one of:
    (`PageMenuGroup`: the group's name, title and icon the page's), else its
    index — the items the user sees, a tree with their icons and
    descriptions —; a page already at that path keeps it (go-rvq/rvq#19).
+   An address of the admin ending in `/` is redirected to the one without
+   it. A page that is a directory — its files relative to it
+   (`/preview/{id}/{rest...}`) — keeps it: `HttpPageBuilder.TrailingSlash()`.
 2. **A service's**: a path no page has — of a program, a download, an API,
    a protocol, the assets of the pages —, **registered** with
    `presets.Builder.Service`, in one of two forms:

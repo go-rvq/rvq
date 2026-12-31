@@ -487,7 +487,7 @@ func (b *Builder) Install(p *presets.Builder) error {
 		prefix := strings.TrimSuffix(p.GetURIPrefix(), "/") + b.PreviewPath
 		b.previewPrefix = prefix
 		if b.PreviewURL == "" {
-			// no "/" at the end: the admin sends such a URL to the one without
+			// the preview's own handler adds the "/" when its page needs it
 			b.PreviewURL = prefix
 		}
 		// of an editor by key: under the key (<PreviewPath>/{repo}/…)
@@ -505,7 +505,7 @@ func (b *Builder) Install(p *presets.Builder) error {
 			keyPath: own, keyPath + "/{rest...}": own,
 			keyPath + "/u/{" + userParam + "}": another, keyPath + "/u/{" + userParam + "}/{rest...}": another,
 		} {
-			p.PagesRegistrator().AddHttpPage(presets.HttpPage(path).InMenu(false).Handler(h))
+			p.PagesRegistrator().AddHttpPage(presets.HttpPage(path).InMenu(false).TrailingSlash().Handler(h))
 		}
 	}
 	return nil

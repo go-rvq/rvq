@@ -11,6 +11,8 @@ type PageHandler struct {
 	path    string
 	methods []string
 	handler http.Handler
+	// trailingSlash: its address may end in "/" (HttpPageBuilder.TrailingSlash)
+	trailingSlash bool
 }
 
 func (h *PageHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
