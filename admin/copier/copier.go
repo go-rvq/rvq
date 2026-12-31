@@ -217,7 +217,7 @@ func (b *Builder) ModelInstall(pb *presets.Builder, mb *presets.ModelBuilder) er
 		SetUpdator(func(ctx *web.EventContext, r *web.EventResponse, mids model.IDSlice) error {
 			n, err := b.Copy(ctx, mids, "")
 			if err == nil {
-				presets.ShowMessage(r, b.doneMessage(ctx.Context(), n), "")
+				ctx.ShowMessage(b.doneMessage(ctx.Context(), n))
 			}
 			return err
 		})
@@ -296,12 +296,12 @@ func (b *Builder) do(ctx *web.EventContext) (r web.EventResponse, err error) {
 	}
 	n, err := b.Copy(ctx, model.IDSlice{mid}, ctx.R.FormValue(fieldTitle))
 	if err != nil {
-		presets.ShowMessage(&r, errorMessage(err), "error")
+		ctx.ShowMessage(errorMessage(err), "error")
 		return r, nil
 	}
 	// only said: the dialog closed, a listing on the page reloaded, nothing
 	// opened
-	presets.ShowMessage(&r, b.doneMessage(ctx.Context(), n), "")
+	ctx.ShowMessage(b.doneMessage(ctx.Context(), n))
 	web.AppendRunScripts(&r, "closer.show = false; presetsListing?.loader?.go()")
 	return
 }

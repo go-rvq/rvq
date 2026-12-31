@@ -25,6 +25,9 @@ import {keepScroll} from '@/keepScroll'
 import {assignOnMounted} from '@/assign'
 import {createCloser} from '@/closer'
 
+// The portal "flash", where the messages of the events are drawn, is the root's
+// and not the page's: a page replaced (a reload, a push state) keeps the
+// message said with it until its time is over.
 export const Root = defineComponent({
   props: {
     initialTemplate: {
@@ -100,6 +103,7 @@ export const Root = defineComponent({
   template: `
       <div id="app" v-cloak>
         <component :is="current"></component>
+        <go-plaid-portal :visible="true" portal-name="flash"></go-plaid-portal>
       </div>
     `
 })

@@ -34,7 +34,7 @@ func (b *Builder) openConfirmDialog(ctx *web.EventContext) (er web.EventResponse
 	}
 
 	if cb.handler == "" {
-		ShowMessage(&er, "confirm event is empty", "error")
+		ctx.ShowMessage("confirm event is empty", "error")
 		return
 	}
 

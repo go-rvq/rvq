@@ -317,7 +317,7 @@ func doLocalizeTo(db *gorm.DB, mb *presets.ModelBuilder, lb *Builder) web.EventF
 		// what the switches take along too, by Do (LocalizeRecords); refused,
 		// the dialog stays, saying why
 		if n, err = LocalizeRecords(db, mb, lb, ctx, model.IDSlice{mid}, toForm.LocalizeTo); err != nil {
-			presets.ShowMessage(&r, ErrorMessage(err), "error")
+			ctx.ShowMessage(ErrorMessage(err), "error")
 			return r, nil
 		}
 
@@ -326,7 +326,7 @@ func doLocalizeTo(db *gorm.DB, mb *presets.ModelBuilder, lb *Builder) web.EventF
 			return
 		}
 
-		presets.ShowMessage(&r, LocalizedMessage(ctx.Context(), mb, n), "")
+		ctx.ShowMessage(LocalizedMessage(ctx.Context(), mb, n))
 
 		// refresh current page
 		r.Reload = true

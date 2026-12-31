@@ -91,27 +91,11 @@ func (f *FormBuilder) Build() (form *Form) {
 		form.Portal = overlayType.PortalName()
 	}
 
-	{
-		var (
-			text  string
-			color string
-		)
-
-		if msg, ok := ctx.Flash.(string); ok {
-			if len(msg) > 0 {
-				text = msg
-				color = "success"
-			}
-		}
-		vErr, ok := ctx.Flash.(*web.ValidationErrors)
-		if ok {
-			gErr := vErr.GetGlobalError()
-			if len(gErr) > 0 {
-				text = gErr
-				color = "error"
-			}
-		}
-		if text != "" {
+	// what was saved is said by the event (EventHandlerWrapper); the errors,
+	// here
+	if vErr, ok := ctx.Flash.(*web.ValidationErrors); ok {
+		if text := vErr.GetGlobalError(); text != "" {
+			flashShown(ctx)
 			form.Notice = web.Scope(
 				VSnackbar(
 					h.Text(text),
@@ -122,7 +106,7 @@ func (f *FormBuilder) Build() (form *Form) {
 					).Name("actions"),
 				).Location("top").
 					Timeout(-1).
-					Color(color).
+					Color("error").
 					Attr("v-model", "locals.show"),
 			).Slot("{ locals }").LocalsInit(`{ show: true }`)
 		}

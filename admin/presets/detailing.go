@@ -620,10 +620,6 @@ func (b *DetailingBuilder) configureForm(f *Form) *Form {
 		ctx.WithContextValue(ctxDetailingAfterTitleComponent, b.afterTitleCompFunc(obj, ctx))
 	}
 
-	if msg, ok := ctx.Flash.(string); ok {
-		f.Notice = VSnackbar(h.Text(msg)).ModelValue(true).Location("top").Color("success")
-	}
-
 	f.Portal = portalName
 
 	// a deleted record (DETAIL | TRASH) is read only
@@ -952,7 +948,7 @@ func (b *DetailingBuilder) SaveDetailField(ctx *web.EventContext) (r web.EventRe
 
 	err = f.saver(obj, mid, ctx)
 	if err != nil {
-		ShowMessage(&r, err.Error(), "warning")
+		ctx.ShowMessage(err.Error(), "warning")
 		return r, nil
 	}
 
@@ -1051,7 +1047,7 @@ func (b *DetailingBuilder) SaveDetailListField(ctx *web.EventContext) (r web.Eve
 
 	err = f.saver(obj, mid, ctx)
 	if err != nil {
-		ShowMessage(&r, err.Error(), "warning")
+		ctx.ShowMessage(err.Error(), "warning")
 		return r, nil
 	}
 
@@ -1120,7 +1116,7 @@ func (b *DetailingBuilder) DeleteDetailListField(ctx *web.EventContext) (r web.E
 
 	err = f.saver(obj, mid, ctx)
 	if err != nil {
-		ShowMessage(&r, err.Error(), "warning")
+		ctx.ShowMessage(err.Error(), "warning")
 		return r, nil
 	}
 
@@ -1176,7 +1172,7 @@ func (b *DetailingBuilder) CreateDetailListField(ctx *web.EventContext) (r web.E
 	}
 
 	if err = f.saver(obj, mid, ctx); err != nil {
-		ShowMessage(&r, err.Error(), "warning")
+		ctx.ShowMessage(err.Error(), "warning")
 		return r, nil
 	}
 

@@ -9,7 +9,6 @@ import (
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/media/media_library"
-	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
 	"github.com/go-rvq/rvq/x/ui/cropper"
@@ -143,8 +142,7 @@ func cropImage(b *Builder) web.EventFunc {
 
 			err = base.SaveUploadAndCropImage(&b.Config, db, &m)
 			if err != nil {
-				presets.ShowMessage(&r, err.Error(), "error")
-				return r, nil
+				return r, err
 			}
 
 			mb.Url = m.File.Url

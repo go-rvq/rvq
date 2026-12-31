@@ -416,7 +416,7 @@ func doDelete(mb *Builder) web.EventFunc {
 		// a file in use is not deleted: where it is used, said
 		if uses, uerr := UsesOf(db, obj.ID); uerr == nil && len(uses) > 0 {
 			web.AppendRunScripts(&r, "vars.mediaLibrary_deleteConfirmation = false")
-			presets.ShowMessage(&r, fileInUseMessage(GetMessages(ctx.Context()), uses), "error")
+			ctx.ShowMessage(fileInUseMessage(GetMessages(ctx.Context()), uses), "error")
 			return r, nil
 		}
 

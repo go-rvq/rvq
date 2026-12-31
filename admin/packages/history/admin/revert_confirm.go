@@ -136,7 +136,7 @@ func (mh *ModelHistory) applyRevert(ctx *web.EventContext) (err error) {
 	}
 
 	if ctx.Resp != nil {
-		presets.ShowMessage(ctx.Resp, getMessages(ctx.Context()).Reverted, "success")
+		ctx.ShowMessage(getMessages(ctx.Context()).Reverted)
 		ctx.Resp.PushState = web.Location(nil).URL(mh.recordHref(recordKey, ctx))
 	}
 	return

@@ -247,7 +247,7 @@ func publishAction(mb *presets.ModelBuilder, publisher *Builder, actionName stri
 				msg = msgr.SuccessfullyRepublished
 			}
 
-			presets.ShowMessage(&r, msg, "")
+			ctx.ShowMessage(msg)
 			r.Reload = true
 		}
 		return
@@ -264,7 +264,7 @@ func unpublishAction(mb *presets.ModelBuilder, publisher *Builder, actionName st
 		if _, err = UnPublish.Execute(mb, publisher, actionName, ctx, mid); err != nil {
 			return
 		}
-		presets.ShowMessage(&r, GetMessages(ctx.Context()).SuccessfullyUnpublished, "")
+		ctx.ShowMessage(GetMessages(ctx.Context()).SuccessfullyUnpublished)
 		r.Reload = true
 		return
 	}

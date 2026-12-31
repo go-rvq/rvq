@@ -100,11 +100,11 @@ document.getElementsByTagName("head")[0].appendChild(tag);
 				color = "error"
 			}
 
-			presets.ShowMessage(&r, msg, color)
+			ctx.ShowMessage(msg, color)
 			return r, nil
 		}
 
-		presets.ShowMessage(&r, msgr.InfoPasswordSuccessfullyChanged, "info")
+		ctx.ShowMessage(msgr.InfoPasswordSuccessfullyChanged, "info")
 		web.AppendRunScripts(&r, fmt.Sprintf("vars.%s = false", showVar))
 		return r, nil
 	})

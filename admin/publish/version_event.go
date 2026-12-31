@@ -97,7 +97,6 @@ func duplicateVersionAction(mb *presets.ModelBuilder, pb *Builder) web.EventFunc
 		err = nil
 
 		if err = mb.Editing().Creating().Creator(obj, ctx); err != nil {
-			presets.ShowMessage(&r, err.Error(), "error")
 			return
 		}
 
@@ -117,7 +116,7 @@ func duplicateVersionAction(mb *presets.ModelBuilder, pb *Builder) web.EventFunc
 		)
 
 		msgr := GetMessages(ctx.Context())
-		presets.ShowMessage(&r, msgr.SuccessfullyCreated, "")
+		ctx.ShowMessage(msgr.SuccessfullyCreated)
 
 		r.RunScript = web.Plaid().ThenScript(r.RunScript).Go()
 		return
@@ -243,7 +242,7 @@ func deleteVersionDialog(_ *presets.ModelBuilder) web.EventFunc {
 const paramCurrentDisplaySlug = "current_display_id"
 
 func deleteVersion(mb *presets.ModelBuilder, pm *presets.ModelBuilder, db *gorm.DB) web.EventFunc {
-	return wrapEventFuncWithShowError(func(ctx *web.EventContext) (web.EventResponse, error) {
+	return func(ctx *web.EventContext) (web.EventResponse, error) {
 		var r web.EventResponse
 
 		mid := mb.MustParseRecordID(ctx.R.FormValue(presets.ParamID))
@@ -314,5 +313,5 @@ func deleteVersion(mb *presets.ModelBuilder, pm *presets.ModelBuilder, db *gorm.
 			// web.Plaid().EventFunc(actions.ReloadList).Go(), // TODO: This will reload the dialog list, I don't know how to reload the main list yet.
 		)
 		return r, nil
-	})
+	}
 }

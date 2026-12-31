@@ -606,8 +606,7 @@ func uploadFile(b *Builder) web.EventFunc {
 			// an SVG kept rewritten, an image
 			file, svg, gerr := guardHeader(fh)
 			if gerr != nil {
-				presets.ShowMessage(&r, gerr.Error(), "error")
-				return r, nil
+				return r, gerr
 			}
 			if svg || base.IsImageFormat(fh.Filename) {
 				m.SelectedType = media_library.ALLOW_TYPE_IMAGE
@@ -627,8 +626,7 @@ func uploadFile(b *Builder) web.EventFunc {
 				err = b.afterUpload(ctx, i, &m, cfg)
 			}
 			if err != nil {
-				presets.ShowMessage(&r, err.Error(), "error")
-				return r, nil
+				return r, err
 			}
 		}
 
@@ -654,8 +652,7 @@ func uploadMediaBoxes(b *Builder) web.EventFunc {
 			// checked first (guard.go): refused, said; an SVG kept rewritten
 			file, svg, gerr := guardHeader(fh)
 			if gerr != nil {
-				presets.ShowMessage(&r, gerr.Error(), "error")
-				return r, nil
+				return r, gerr
 			}
 			switch {
 			case svg || base.IsImageFormat(fh.Filename):
@@ -679,8 +676,7 @@ func uploadMediaBoxes(b *Builder) web.EventFunc {
 				err = b.afterUpload(ctx, i, &m, cfg)
 			}
 			if err != nil {
-				presets.ShowMessage(&r, err.Error(), "error")
-				return r, nil
+				return r, err
 			}
 			boxes = append(boxes, media_library.MediaBox{
 				ID:        media_library.MediaID(m.ID.String()),
@@ -741,7 +737,7 @@ func chooseFile(b *Builder) web.EventFunc {
 		// chosen, and cropping it would then read the storage directory itself.
 		if err = db.First(&m, "id = ?", id).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				presets.ShowMessage(&r, msgr.ChosenFileIsGone, "error")
+				ctx.ShowMessage(msgr.ChosenFileIsGone, "error")
 				return r, nil
 			}
 			return
@@ -768,8 +764,7 @@ func chooseFile(b *Builder) web.EventFunc {
 
 			err = base.SaveUploadAndCropImage(&b.Config, b.db, &m)
 			if err != nil {
-				presets.ShowMessage(&r, err.Error(), "error")
-				return r, nil
+				return r, err
 			}
 		}
 

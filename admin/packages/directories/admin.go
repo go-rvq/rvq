@@ -562,7 +562,7 @@ func (n *nav) dialog(ctx *web.EventContext) (r web.EventResponse, err error) {
 	case opRename:
 		d, e := n.a.dirOf(c, u, n.o.Space, id)
 		if e != nil {
-			presets.ShowMessage(&r, errorText(m, e), "error")
+			ctx.ShowMessage(errorText(m, e), "error")
 			return r, nil
 		}
 		names, _ := n.a.Store.NamesOf(u, []*Directory{d})
@@ -575,13 +575,13 @@ func (n *nav) dialog(ctx *web.EventContext) (r web.EventResponse, err error) {
 	case opMove:
 		title = m.MoveTo
 		if body, err = n.dirTargets(ctx, id); err != nil {
-			presets.ShowMessage(&r, errorText(m, err), "error")
+			ctx.ShowMessage(errorText(m, err), "error")
 			return r, nil
 		}
 	case opLink:
 		title = m.AddToMine
 		if body, err = n.targets(ctx, uuid.Nil, uuid.Nil, false); err != nil {
-			presets.ShowMessage(&r, errorText(m, err), "error")
+			ctx.ShowMessage(errorText(m, err), "error")
 			return r, nil
 		}
 	case opDelete:
@@ -732,10 +732,10 @@ func (n *nav) do(ctx *web.EventContext) (r web.EventResponse, err error) {
 		err = ErrNotFound
 	}
 	if err != nil {
-		presets.ShowMessage(&r, errorText(m, err), "error")
+		ctx.ShowMessage(errorText(m, err), "error")
 		return r, nil
 	}
-	presets.ShowMessage(&r, m.Done)
+	ctx.ShowMessage(m.Done)
 	r.UpdatePortals = append(r.UpdatePortals, &web.PortalUpdate{Name: dialogPortal, Body: h.Div()})
 	web.AppendRunScripts(&r, "presetsListing?.loader?.go()")
 	return r, nil
@@ -765,10 +765,10 @@ func (n *nav) drop(ctx *web.EventContext) (r web.EventResponse, err error) {
 		err = ErrNotFound
 	}
 	if err != nil {
-		presets.ShowMessage(&r, errorText(m, err), "error")
+		ctx.ShowMessage(errorText(m, err), "error")
 		return r, nil
 	}
-	presets.ShowMessage(&r, m.Done)
+	ctx.ShowMessage(m.Done)
 	web.AppendRunScripts(&r, "presetsListing?.loader?.go()")
 	return r, nil
 }

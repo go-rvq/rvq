@@ -36,7 +36,7 @@ func (b *ListingBuilder) doDelete(ctx *web.EventContext) (r web.EventResponse, e
 	pk := ctx.R.FormValue(ParamID)
 
 	if pk == "" {
-		ShowMessage(&r, MustGetMessages(ctx.Context()).ErrEmptyParamID.Error(), "warning")
+		ctx.ShowMessage(MustGetMessages(ctx.Context()).ErrEmptyParamID.Error(), "warning")
 		return
 	}
 
@@ -73,7 +73,9 @@ func (b *ListingBuilder) doDelete(ctx *web.EventContext) (r web.EventResponse, e
 		}
 	}
 
-	ShowMessage(&r, MustGetMessages(ctx.Context()).SuccessfullyDeleted)
+	if ctx.Flash == nil {
+		ctx.ShowMessage(MustGetMessages(ctx.Context()).SuccessfullyDeleted)
+	}
 
 	web.AppendRunScripts(&r, "closer.show = false; presetsListing?.loader?.go()")
 

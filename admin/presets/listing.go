@@ -681,6 +681,7 @@ func (b *ListingBuilder) bulkPanel(
 	var errComp h.HTMLComponent
 	if vErr, ok := ctx.Flash.(*web.ValidationErrors); ok {
 		if gErr := vErr.GetGlobalError(); gErr != "" {
+			flashShown(ctx)
 			errComp = VAlert(h.Text(gErr)).
 				Border("left").
 				Type("error").
@@ -786,7 +787,7 @@ func (b *ListingBuilder) openBulkActionDialog(ctx *web.EventContext) (r web.Even
 	}
 
 	if len(selected) == 0 && !a.allowEmpty {
-		ShowMessage(&r, msgr.PleaseSelectRecord, "warning")
+		ctx.ShowMessage(msgr.PleaseSelectRecord, "warning")
 		return
 	}
 
@@ -799,9 +800,9 @@ func (b *ListingBuilder) openBulkActionDialog(ctx *web.EventContext) (r web.Even
 		}
 		if len(processedSelectedIds) == 0 {
 			if a.selectedIdsProcessorNoticeFunc != nil {
-				ShowMessage(&r, a.selectedIdsProcessorNoticeFunc(selected, processedSelectedIds, selected), "warning")
+				ctx.ShowMessage(a.selectedIdsProcessorNoticeFunc(selected, processedSelectedIds, selected), "warning")
 			} else {
-				ShowMessage(&r, msgr.BulkActionNoAvailableRecords, "warning")
+				ctx.ShowMessage(msgr.BulkActionNoAvailableRecords, "warning")
 			}
 			return
 		}
@@ -840,6 +841,10 @@ func (b *ListingBuilder) doBulkAction(ctx *web.EventContext) (r web.EventRespons
 		reset := ctx.WithData(opts)
 		err1 = a.Do(processedSelectedIds, ctx, &r)
 		reset()
+		if err1 == nil && IsErrorFlash(ctx.Flash) {
+			// it says it failed: as an error it returns
+			err1 = flashError(ctx.Flash)
+		}
 	}
 
 	if err1 != nil {
@@ -856,19 +861,17 @@ func (b *ListingBuilder) doBulkAction(ctx *web.EventContext) (r web.EventRespons
 		return
 	}
 
-	if ctx.Flash != nil {
+	switch ctx.Flash.(type) {
+	case nil:
+		ctx.ShowMessage(MustGetMessages(ctx.Context()).SuccessfullyUpdated)
+	case string, *FlashMessage, FlashMessages:
+		// said by it, in place of the default
+	default:
 		r.UpdatePortal(actions.Dialog.ContentPortalName(), b.bulkPanel(a, selectedIds, processedSelectedIds, ctx))
 		return
 	}
 
 	web.AppendRunScripts(&r, "closer.show = false")
-
-	if opts.Flash != nil {
-		ctx.Flash = opts.Flash
-	} else {
-		msgr := MustGetMessages(ctx.Context())
-		ctx.Flash = msgr.SuccessfullyUpdated
-	}
 
 	if opts.ListReloadDisabled {
 		return

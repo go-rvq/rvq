@@ -72,7 +72,6 @@ func changeNameEventFunc(mb *presets.ModelBuilder) web.EventFunc {
 		}
 		obj.(*Customer).Name = "Darwin"
 		err = eb.Saver(obj, mid, ctx)
-		presets.ShowMessage(&r, "Nicely updated", "")
 		eb.UpdateOverlayContent(ctx, &r, obj, "Good work", err)
 		return
 	}

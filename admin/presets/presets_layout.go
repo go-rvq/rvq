@@ -207,12 +207,6 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 			}
 		}
 
-		var flash h.HTMLComponent
-		if ctx.Flash != nil {
-			flash = RenderFlash(ctx.Flash)
-			ctx.Flash = nil
-		}
-
 		portals := append(GetPortals(ctx),
 			web.Portal().Name(actions.RightDrawer.PortalName()),
 			web.Portal().Name(actions.LeftDrawer.PortalName()),
@@ -229,7 +223,7 @@ func (b *Builder) DefaultLayout(in web.PageFunc, cfg *LayoutConfig) (out web.Pag
 			// Where the login shows up when a session dies under an open page —
 			// at the layout root, so it covers everything (see LoginPortalName).
 			web.Portal().Name(LoginPortalName),
-			web.Portal(flash).Name(FlashPortalName),
+			PageFlash(ctx),
 		)
 
 		var menuCloser h.HTMLComponent

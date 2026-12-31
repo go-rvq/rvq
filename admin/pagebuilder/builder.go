@@ -756,6 +756,7 @@ func (b *Builder) configDetailLayoutFunc(
 					web.Portal().Name(presets.DefaultConfirmDialogPortalName),
 					web.Portal().Name(presets.ListingDialogPortalName),
 					web.Portal().Name(dialogPortalName),
+					presets.PageFlash(ctx),
 					utils.ConfirmDialog(pvMsgr.Areyousure, web.Plaid().EventFunc(web.Var("locals.action")).
 						Query(presets.ParamID, primaryID).Go(),
 						utilsMsgr),

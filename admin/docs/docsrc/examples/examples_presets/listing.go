@@ -278,28 +278,26 @@ func PresetsListingCustomizationBulkActions(b *presets.Builder, db *gorm.DB) (
 		UpdateFunc(func(selectedIds []string, ctx *web.EventContext, r *web.EventResponse) (err error) {
 			comment := ctx.R.FormValue("ApprovalComment")
 			if len(comment) < 10 {
-				ctx.Flash = "comment should larger than 10"
-				return
+				verr := &web.ValidationErrors{}
+				verr.FieldError("ApprovalComment", "comment should larger than 10")
+				return verr
 			}
 			err = db.Model(&Customer{}).
 				Where("id IN (?)", selectedIds).
 				Updates(map[string]interface{}{"approved_at": time.Now(), "approval_comment": comment}).Error
-			if err != nil {
-				ctx.Flash = err.Error()
-			}
 			return
 		}).
 		ComponentFunc(func(selectedIds []string, ctx *web.EventContext) (comp h.HTMLComponent, err error) {
 			comment := ctx.R.FormValue("ApprovalComment")
-			errorMessage := ""
-			if ctx.Flash != nil {
-				errorMessage = ctx.Flash.(string)
+			var errorMessages []string
+			if verr, _ := ctx.Flash.(*web.ValidationErrors); verr != nil {
+				errorMessages = verr.GetFieldErrors("ApprovalComment")
 			}
 			return v.VTextField().
 				Variant("underlined").
 				Attr(web.VField("ApprovalComment", comment)...).
 				Label("Comment").
-				ErrorMessages(errorMessage), nil
+				ErrorMessages(errorMessages...), nil
 		})
 
 	cl.BulkAction("Delete").Label("Delete").

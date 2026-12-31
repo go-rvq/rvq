@@ -3,7 +3,6 @@ package media
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/media/media_library"
 	"github.com/go-rvq/rvq/admin/media/oss"
 	"github.com/go-rvq/rvq/admin/media/storage"
@@ -60,7 +60,9 @@ func TestGuardUpload(t *testing.T) {
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Fatal(err)
 		}
-		resp, err := uploadMediaBoxes(b)(&web.EventContext{R: r})
+		// as the admin runs it: a refusal said (EventHandlerWrapper)
+		ctx := &web.EventContext{R: r, W: web.WrapResponseWriter(httptest.NewRecorder())}
+		resp, err := presets.WrapEventHandler(uploadMediaBoxes(b)).Handle(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,8 +71,8 @@ func TestGuardUpload(t *testing.T) {
 	}
 
 	resp, boxes := upload("x.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`))
-	if len(boxes) != 0 || !strings.Contains(string(mustJSON(t, resp)), "SVG with an event") {
-		t.Errorf("a script's SVG: %+v %s", boxes, mustJSON(t, resp))
+	if len(boxes) != 0 || !strings.Contains(shown(t, resp), "SVG with an event") {
+		t.Errorf("a script's SVG: %+v %s", boxes, shown(t, resp))
 	}
 	var n int64
 	db.Model(&media_library.MediaLibrary{}).Count(&n)
@@ -106,6 +108,16 @@ func TestGuardUpload(t *testing.T) {
 
 }
 
+// shown is what the response draws in its portals.
+func shown(t *testing.T, r web.EventResponse) string {
+	t.Helper()
+	var out strings.Builder
+	for _, u := range r.UpdatePortals {
+		out.WriteString(h.MustString(u.Body, context.Background()))
+	}
+	return out.String()
+}
+
 // GuardBytes: an SVG rewritten, one refused, another file as it is.
 func TestGuardBytes(t *testing.T) {
 	clean, err := GuardBytes("a.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg"><!-- c --><rect/></svg>`))
@@ -118,11 +130,6 @@ func TestGuardBytes(t *testing.T) {
 	if data, err := GuardBytes("c.txt", []byte("x")); err != nil || string(data) != "x" {
 		t.Errorf("a text: %v %s", err, data)
 	}
-}
-
-func mustJSON(t *testing.T, r web.EventResponse) []byte {
-	t.Helper()
-	return []byte(fmt.Sprintf("%+v", r))
 }
 
 // The media library a store of media ("global", registered with it): an

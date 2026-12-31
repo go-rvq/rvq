@@ -14,7 +14,6 @@ import (
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/media/base"
 	"github.com/go-rvq/rvq/admin/media/media_library"
-	"github.com/go-rvq/rvq/admin/presets"
 	rvqjs "github.com/go-rvq/rvq/js"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/ui/cropper"
@@ -185,8 +184,7 @@ func saveImageEdit(b *Builder) web.EventFunc {
 			err = db.Save(&m).Error
 		}
 		if err != nil {
-			presets.ShowMessage(&r, err.Error(), "error")
-			return r, nil
+			return r, err
 		}
 
 		if co := ctx.R.FormValue("CropOption"); co != "" && thumb != base.DefaultSizeKey {
@@ -204,8 +202,7 @@ func saveImageEdit(b *Builder) web.EventFunc {
 				return
 			}
 			if err = base.SaveUploadAndCropImage(b.uploadConfig(cfg), db, &m); err != nil {
-				presets.ShowMessage(&r, err.Error(), "error")
-				return r, nil
+				return r, err
 			}
 		}
 

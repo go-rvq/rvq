@@ -434,17 +434,15 @@ func (b *EditingBuilder) UpdateOverlayContent(
 	successMessage string,
 	err error,
 ) {
-	ctx.Flash = err
-
 	if err != nil {
-		if _, ok := err.(*web.ValidationErrors); !ok {
-			vErr := &web.ValidationErrors{}
+		vErr, ok := err.(*web.ValidationErrors)
+		if !ok {
+			vErr = &web.ValidationErrors{}
 			vErr.GlobalError(err.Error())
-			ctx.Flash = vErr
 		}
-	}
-
-	if ctx.Flash == nil {
+		ctx.Flash = vErr
+	} else if ctx.Flash == nil {
+		// what the save says is kept
 		ctx.Flash = successMessage
 	}
 

@@ -18,7 +18,6 @@ type BulkActionLinkHandler func(baseModel *ModelBuilder, ctx *web.EventContext, 
 
 type ListingDoBulkActionOptions struct {
 	ListReloadDisabled bool
-	Flash              any
 }
 
 type BulkActionBuilder struct {
@@ -259,6 +258,7 @@ func (b *BulkActionBuilder) Component(selectedIds []string, overlay actions.Over
 
 	if ctx.Flash != nil {
 		cb.Notice(ctx.Flash)
+		flashShown(ctx)
 	}
 
 	WithRespondDialogHandlers(ctx, func(d *DialogBuilder) {

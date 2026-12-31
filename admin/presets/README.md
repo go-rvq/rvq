@@ -39,6 +39,53 @@ Mount `b` as an `http.Handler`.
 | `DataOperator` | Persistence abstraction (search/fetch/save/delete); `gorm2op` is the GORM impl. |
 | `Plugin` | A unit installed with `b.Use(...)` (e.g. `activity`, `login`, packages). |
 
+## Messages of an event
+
+What an event says to the user goes in its context, and is shown once:
+
+```go
+mb.RegisterEventFunc("archive", func(ctx *web.EventContext) (r web.EventResponse, err error) {
+	n, err := archive(ctx)
+	if err != nil {
+		return r, err // the event ends: its error is shown
+	}
+	ctx.ShowMessage(fmt.Sprintf("%d archived", n)) // of success
+	if n > 100 {
+		ctx.ShowMessage("The index is rebuilt in a few minutes", "warning")
+	}
+	r.Reload = true
+	return
+})
+```
+
+- `ctx.ShowMessage(msg, color...)` adds a text, a `*web.FlashMessage` or an
+  error to `ctx.Flash`, and returns the message (`SetDetail`, `Persistent`,
+  `Body`…). `ctx.ShowError(err)` adds an error, the event going on.
+- Only the `EventHandlerWrapper` draws them, in the portal `flash` — the
+  application's, outside the page: a reload or a push state of the event does
+  not take the message away. Every event runs in one — the models', the
+  pages', those registered in the `web.Builder`. A layout of your own has a
+  `presets.PageFlash(ctx)`: the message that comes with a whole page (after a
+  redirect), by its cookie.
+- An action, a bulk action, a save, a delete has a default message, shown when
+  `ctx.Flash` is empty.
+- A message means done: the dialog of the action closes. An error keeps it
+  open and is shown in it. `*web.ValidationErrors` come before any message:
+  the form is shown again, with them.
+- `vars.presetsMessage` is of what is born in the browser (a request that
+  failed, a file refused as it is dropped): no Go code writes it for a message
+  of the server (`TestOneWayOfMessages`).
+
+| Before | Now |
+|---|---|
+| `presets.ShowMessage(&r, text, "")` | `ctx.ShowMessage(text)` |
+| `presets.ShowMessage(&r, err.Error(), "error"); return r, nil` | `return r, err` |
+| `ctx.FlashMessage(text)` | `ctx.ShowMessage(text)` |
+| `presets.AddFlashMessage(ctx, m)` | `ctx.ShowMessage(m)` |
+| `ListingDoBulkActionOptions.Flash = text` | `ctx.ShowMessage(text)` |
+| `ctx.Flash = err.Error()` in a bulk action | `return err` |
+| `presets.RespondFlash(&r, m)`, `presets.RenderFlash(m)` | `ctx.ShowMessage(m)`, `presets.PageFlash(ctx)` |
+
 ## Documentation
 
 Detailed docs live under [`docs/`](docs/):

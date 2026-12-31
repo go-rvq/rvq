@@ -136,12 +136,16 @@ func actionPage(ctx *web.EventContext, r *web.PageResponse, mb *ModelBuilder, li
 	return
 }
 
-// IsErrorFlash says the flash says something failed: a message, or one of
-// the messages, of the color "error".
+// IsErrorFlash says the flash says something failed: an error, or a message,
+// or one of the messages, of the color "error".
 func IsErrorFlash(flash any) bool {
 	switch m := flash.(type) {
 	case *FlashMessage:
 		return m != nil && m.Color == "error"
+	case FlashMessage:
+		return m.Color == "error"
+	case error:
+		return true
 	case FlashMessages:
 		for _, m := range m {
 			if m != nil && m.Color == "error" {

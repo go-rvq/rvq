@@ -76,6 +76,8 @@ func NewFlashMessage(msg any, color ...string) (m *FlashMessage) {
 		m.Text = t.Error()
 	case string:
 		m.Text = t
+	case h.RawHTML:
+		m.HtmlText = string(t)
 	case h.HTMLComponent:
 		m.Text = "Bad flash message type. Contact your administrator."
 		m.Color = "error"
@@ -100,15 +102,34 @@ func (m *FlashMessage) SetClosable(v bool) *FlashMessage {
 	return m
 }
 
-func (e *EventContext) FlashMessage(msg string, color ...string) *FlashMessage {
-	fm := &FlashMessage{
-		Text: msg,
+// ShowMessage adds msg — a text, a *FlashMessage, an error… (NewFlashMessage) —
+// to what the event says (ctx.Flash), of color; of none, of success (an
+// error, of error). It returns the message, to say more of it (SetDetail,
+// Persistent…). The errors of a form (ctx.Flash a *ValidationErrors) come
+// first: the message is then not shown; nor is an empty one.
+func (e *EventContext) ShowMessage(msg any, color ...string) *FlashMessage {
+	m := NewFlashMessage(msg, color...)
+	if _, ok := e.Flash.(*ValidationErrors); ok || m.Text == "" && m.HtmlText == "" {
+		return m
 	}
-	for _, s := range color {
-		fm.Color = s
+	if e.Flash == nil {
+		e.Flash = m
+		return m
 	}
-	e.Flash = fm
-	return fm
+	// a list of its own: the one there may be another's
+	e.Flash = append(append(FlashMessages{}, NewFlashMessages(e.Flash)...), m)
+	return m
+}
+
+// ShowError adds the error err to what the event says (ShowMessage), which
+// goes on: an event that ends with an error returns it.
+func (e *EventContext) ShowError(err error) *FlashMessage {
+	m := NewFlashMessage(err, "error")
+	if m.Text == "" && m.HtmlText == "" {
+		// the errors of fields: said here, no form to show them
+		m.Text = err.Error()
+	}
+	return e.ShowMessage(m)
 }
 
 type FlashMessages []*FlashMessage

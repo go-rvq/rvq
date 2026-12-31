@@ -9,7 +9,6 @@ import (
 	"time"
 	_ "unsafe"
 
-	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/web/str_utils"
@@ -26,33 +25,6 @@ func RecoverPrimaryColumnValuesBySlug(dec SlugDecoder, slug string) (r map[strin
 	}()
 	r = dec.PrimaryColumnValuesBySlug(slug)
 	return r, nil
-}
-
-func ShowMessage(r *web.EventResponse, msg any, color ...string) {
-	var (
-		m       = NewFlashMessage(msg, color...)
-		text    = m.Text
-		textKey = "message"
-	)
-	if len(text) == 0 {
-		if m.HtmlText != "" {
-			// The snackbar binds vars.presetsMessage.htmlMessage for the HTML
-			// body (see presets_layout.go); "htmlText" is the JSON name of the
-			// field, and writing that key left the snackbar open and empty.
-			textKey = "htmlMessage"
-			text = m.HtmlText
-		} else {
-			return
-		}
-	}
-
-	if m.Color == "" {
-		m.Color = "success"
-	}
-
-	web.AppendRunScripts(r, fmt.Sprintf(
-		`vars.presetsMessage = { show: true, %s: %s, color: %s}`,
-		textKey, h.JSONString(text), h.JSONString(m.Color)))
 }
 
 func GetOverlay(ctx *web.EventContext) actions.OverlayMode {

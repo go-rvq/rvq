@@ -181,4 +181,29 @@ describe('app', () => {
     await wrapper.find('button').trigger('click')
     await flushPromises()
   })
+
+  it('the message of an event stays when its page is replaced', async () => {
+    const template = `<button @click='plaid().eventFunc("save").go()'>save</button>`
+    const wrapper = mountTemplate(template)
+    await nextTick()
+    const form = ref(new FormData())
+    mockFetchWithReturnTemplate(form, (url: any) => {
+      if (url.includes('__reload__')) {
+        return { body: '<h3>drawn again</h3>' }
+      }
+      return {
+        updatePortals: [{ name: 'flash', body: '<p class="said">Saved</p>' }],
+        body: `<button @click='plaid().eventFunc("__reload__").go()'>reload</button>`
+      }
+    })
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    // the body of the same response, then one of a reload after it
+    expect(wrapper.find('button').text()).toEqual('reload')
+    expect(wrapper.findAll('.said').length).toEqual(1)
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('h3').exists()).toBe(true)
+    expect(wrapper.findAll('.said').length).toEqual(1)
+  })
 })

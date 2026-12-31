@@ -159,6 +159,12 @@ func (b *Builder) Wrap(pf web.PageFunc, doPage ...DoPageBuilder) http.Handler {
 	return handlers
 }
 
+// EventHandlerWrapper runs an event and shows what it says: its error, or its
+// ctx.Flash (ctx.ShowMessage) — once, in the portal of the messages; in the page of the
+// push state, when there is one; in the cookie, for a page loaded again
+// (WithEventHandlerWrapperNoFlash). The errors a form drew are left to it.
+// Every event of the admin runs in one: those of the models, of the pages and
+// of the web.Builder.
 type EventHandlerWrapper struct {
 	web.EventHandler
 }
@@ -174,26 +180,25 @@ func (w *EventHandlerWrapper) Handle(ctx *web.EventContext) (r web.EventResponse
 		if err == perm.PermissionDenied {
 			err = MustGetMessages(ctx.Context()).ErrPermissionDenied
 		}
-		msgs.Append(NewFlashMessage(err))
+		m := NewFlashMessage(err)
+		if m.Text == "" && m.HtmlText == "" {
+			// the errors of fields: no form shows them
+			m.Text, m.Color = err.Error(), "error"
+		}
+		msgs.Append(m)
 		err = nil
-	} else {
-		msgs = GetFlashMessages(ctx)
-		if ctx.Flash != nil {
-			msgs.Append(NewFlashMessages(ctx.Flash)...)
+		ctx.Flash = nil
+	} else if ctx.Flash != nil && !isFlashShown(ctx) {
+		msgs = NewFlashMessages(ctx.Flash)
+		switch ctx.Flash.(type) {
+		case string, *FlashMessage, FlashMessage, FlashMessages, []*FlashMessage:
+			// said: not by the page of a Reload too
+			ctx.Flash = nil
 		}
 	}
 
 	if v, ok := ctx.ContextValue(CtxEventHandlerWrapperNoFlash).(bool); !ok || !v {
-		RespondFlash(&r, msgs)
-		if r.PushState != nil {
-			// the page the push state loads replaces this one: the message
-			// shown in it (a code shown once with it, never in a cookie)
-			for _, pu := range r.UpdatePortals {
-				if pu.Name == FlashPortalName {
-					pu.AfterPushState = true
-				}
-			}
-		}
+		respondFlash(&r, msgs)
 	} else {
 		if len(msgs) > 0 {
 			ctx.Flash = msgs

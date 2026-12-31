@@ -318,11 +318,11 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 			roleID, currentUser(ctx.R), originOf(ctx.R))
 		switch {
 		case err != nil:
-			presets.ShowMessage(&r, err.Error(), "error")
+			ctx.ShowError(err)
 		case req != nil:
-			presets.ShowMessage(&r, m.RequestSent, "info")
+			ctx.ShowMessage(m.RequestSent, "info")
 		default:
-			presets.ShowMessage(&r, m.RoleChanged, "success")
+			ctx.ShowMessage(m.RoleChanged, "success")
 		}
 		return r, nil
 	})
@@ -335,10 +335,9 @@ func (s *Service) Install(mb *presets.ModelBuilder, o ModelOptions) error {
 		}
 		if err := s.Revoke(ctx.R.Context(), res.Name, recordOf(ctx.R.FormValue(paramRecord)), ctx.R.FormValue(paramSubject),
 			currentUser(ctx.R), originOf(ctx.R)); err != nil {
-			presets.ShowMessage(&r, err.Error(), "error")
-			return r, nil
+			return r, err
 		}
-		presets.ShowMessage(&r, msgs(ctx.Context()).Revoked, "success")
+		ctx.ShowMessage(msgs(ctx.Context()).Revoked, "success")
 		r.Reload = true
 		return r, nil
 	})
@@ -577,14 +576,13 @@ func (s *Service) InstallConfirm(pb *presets.Builder, path string) {
 				err = s.Reject(ctx.R.Context(), tok, currentUser(ctx.R), originOf(ctx.R))
 			}
 			if err != nil {
-				presets.ShowMessage(&r, err.Error(), "error")
-				return r, nil
+				return r, err
 			}
 			msg := m.Declined
 			if confirm {
 				msg = m.Confirmed
 			}
-			presets.ShowMessage(&r, msg, "success")
+			ctx.ShowMessage(msg, "success")
 			r.Reload = true
 			return r, nil
 		}
@@ -694,7 +692,7 @@ func (s *Service) InstallInvites(pb *presets.Builder) {
 					err = s.Decline(ctx.R.Context(), id, currentUser(ctx.R), originOf(ctx.R))
 				}
 				if err != nil {
-					presets.ShowMessage(&r, err.Error(), "error")
+					ctx.ShowError(err)
 				}
 			}
 			r.UpdatePortals = append(r.UpdatePortals, &web.PortalUpdate{Name: portal, Body: body(ctx)})

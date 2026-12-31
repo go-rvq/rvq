@@ -22,7 +22,7 @@ const (
 	ctxScope
 	ctxItemFormHosts
 	ctxDetailingEditHost
-	ctxFlashMessages
+	ctxFlashShown
 	ctxActionFormContext
 	ctxListEditorActionForm
 	ctxBulkActionFormContext

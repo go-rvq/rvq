@@ -145,7 +145,7 @@ func devicesOf(ctx *web.EventContext) []string {
 func (b *Builder) defaultsDialog(ctx *web.EventContext) (r web.EventResponse, err error) {
 	u, ok := currentUserID(ctx.R)
 	if !ok {
-		return refused(r), nil
+		return r, perm.PermissionDenied
 	}
 	m := GetMessages(ctx.Context())
 	ws := ctx.R.FormValue("ws")
@@ -153,8 +153,11 @@ func (b *Builder) defaultsDialog(ctx *web.EventContext) (r web.EventResponse, er
 	checked := []string{}
 	if ws != AdminName {
 		w, err := b.Store.ByName(u, ws)
-		if err != nil || w == nil {
-			return refused(r), err
+		if err != nil {
+			return r, err
+		}
+		if w == nil {
+			return r, perm.PermissionDenied
 		}
 		title = w.Name
 		devs, err := b.Store.DefaultsOf(u, w.ID)
@@ -214,7 +217,7 @@ func (b *Builder) defaultsDialog(ctx *web.EventContext) (r web.EventResponse, er
 func (b *Builder) saveDefaults(ctx *web.EventContext) (r web.EventResponse, err error) {
 	u, ok := currentUserID(ctx.R)
 	if !ok {
-		return refused(r), nil
+		return r, perm.PermissionDenied
 	}
 	ws := ctx.R.URL.Query().Get("ws")
 	var w *Workspace
@@ -223,7 +226,7 @@ func (b *Builder) saveDefaults(ctx *web.EventContext) (r web.EventResponse, err 
 			return
 		}
 		if w == nil {
-			return refused(r), nil
+			return r, perm.PermissionDenied
 		}
 	}
 	want := map[string]bool{}
@@ -265,13 +268,6 @@ func (b *Builder) saveDefaults(ctx *web.EventContext) (r web.EventResponse, err 
 			http.SetCookie(ctx.W, cookie)
 		}
 	}
-	presets.ShowMessage(&r, GetMessages(ctx.Context()).DefaultsSaved, "")
+	ctx.ShowMessage(GetMessages(ctx.Context()).DefaultsSaved)
 	return
-}
-
-// refused is r saying the request was refused: a workspace the user does not
-// see.
-func refused(r web.EventResponse) web.EventResponse {
-	presets.ShowMessage(&r, perm.PermissionDenied.Error(), "error")
-	return r
 }

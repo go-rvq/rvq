@@ -18,7 +18,9 @@ The behaviour of ~web.EventFunc~ is controlled by it's return type ~web.EventRes
 - ~Body~ is the set to ~web.PageResponse~'s body when ~Reload = true~ is set, Or set to the partial
   html component when using ~ReloadPortals~ together with ~web.Portal().EventFunc("related")~
 - ~Reload~ is to reload the ~web.PageFunc~, before reload, you can set ~ctx.Flash~ object to let the
-  event func render the page differently (flash message, validation errors, etc)
+  event func render the page differently (validation errors, etc)
+- a message to the user is no part of it: ~ctx.ShowMessage("Saved")~, ~ctx.ShowError(err)~ — or the
+  error the event func returns —, shown once by the admin
 - ~Location~ is to change the browser url with push state, and AJAX load the page of that url
 - ~RedirectURL~ is to change the browser url without AJAX, reload the whole page html includes it's
   head script, css assets

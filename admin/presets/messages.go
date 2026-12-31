@@ -320,6 +320,7 @@ var Messages_en_US = &Messages{
 	YouAreHere:                         "You Are Here",
 	BreadcrumbOpenOver:                 "Ctrl+click: open over the page",
 	SuccessfullyUpdated:                "Successfully Updated",
+	SuccessfullyExecutedAction:         "Successfully executed action",
 	SuccessfullyCreated:                "Successfully Created",
 	SaveAndContinueEditing:             "Save and keep editing",
 	SuccessfullyDeleted:                "Successfully Deleted",
@@ -414,8 +415,9 @@ var Messages_en_US = &Messages{
 	MenuRecordList:     "List %s",
 	MenuRecordClear:    "Clear the selection",
 
-	Error:           "ERROR",
-	ErrEmptyParamID: "Empty param ID",
+	Error:               "ERROR",
+	ErrEmptyParamID:     "Empty param ID",
+	ErrPermissionDenied: "Permission denied",
 	ErrRecordChanged: "This record was changed by someone else at %s, after you opened this form. " +
 		"Reload it and make your changes again, so that nothing that has been saved in the meantime is lost.",
 	ErrRecordChangedBy: "This record was changed by %s (%s) at %s, after you opened this form. " +

@@ -103,7 +103,7 @@ func configProfile(b *presets.Builder, db *gorm.DB) {
 			return r, err
 		}
 
-		presets.ShowMessage(&r, msgr.SignOutAllSuccessfullyTips, "")
+		ctx.ShowMessage(msgr.SignOutAllSuccessfullyTips)
 		r.Reload = true
 		return
 	})

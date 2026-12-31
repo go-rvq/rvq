@@ -62,7 +62,7 @@ func configUser(b *presets.Builder, nb *note.Builder, db *gorm.DB, publisher *pu
 		if err = u.UnlockUser(db, &models.User{}); err != nil {
 			return r, err
 		}
-		presets.ShowMessage(&r, "success", "")
+		ctx.ShowMessage("success")
 		ed.UpdateOverlayContent(ctx, &r, &u, "", nil)
 		return r, nil
 	})
@@ -95,7 +95,7 @@ func configUser(b *presets.Builder, nb *note.Builder, db *gorm.DB, publisher *pu
 		if err != nil {
 			return r, err
 		}
-		presets.ShowMessage(&r, "success", "")
+		ctx.ShowMessage("success")
 		ed.UpdateOverlayContent(ctx, &r, u, "", nil)
 		return r, nil
 	})

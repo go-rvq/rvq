@@ -231,7 +231,7 @@ func (c *Builder) Install(p *presets.Builder) (err error) {
 				return err
 			}
 
-			ctx.FlashMessage(login_session.GetMessages(ctx.Context()).SignOutAllSuccessfullyTips)
+			ctx.ShowMessage(login_session.GetMessages(ctx.Context()).SignOutAllSuccessfullyTips)
 			return
 		})
 

@@ -26,7 +26,7 @@ func createNoteAction(b *Builder, mb *presets.ModelBuilder) web.EventFunc {
 		}
 
 		if err = db.Save(&note).Error; err != nil {
-			presets.ShowMessage(&r, err.Error(), "error")
+			ctx.ShowError(err)
 			err = nil
 			return
 		}
@@ -39,7 +39,7 @@ func createNoteAction(b *Builder, mb *presets.ModelBuilder) web.EventFunc {
 		db.Model(&userNote).UpdateColumn("Number", total)
 
 		msgr := i18n.MustGetModuleMessages(ctx.Context(), I18nNoteKey, Messages_en_US).(*Messages)
-		presets.ShowMessage(&r, msgr.SuccessfullyCreated, "")
+		ctx.ShowMessage(msgr.SuccessfullyCreated)
 
 		notesSection := getNotesTab(ctx, db, rt, ri)
 		r.UpdatePortal("notes-section", notesSection)

@@ -102,7 +102,7 @@ func schedulePublishDialog(_ *gorm.DB, mb *presets.ModelBuilder) web.EventFunc {
 }
 
 func schedulePublish(db *gorm.DB, mb *presets.ModelBuilder) web.EventFunc {
-	return wrapEventFuncWithShowError(func(ctx *web.EventContext) (_ web.EventResponse, err error) {
+	return func(ctx *web.EventContext) (_ web.EventResponse, err error) {
 		var r web.EventResponse
 		var mid model.ID
 		if mid, err = mb.ParseRecordID(ctx.Param(presets.ParamID)); err != nil {
@@ -134,7 +134,7 @@ func schedulePublish(db *gorm.DB, mb *presets.ModelBuilder) web.EventFunc {
 			web.AppendRunScripts(&r, web.Plaid().EventFunc(actions.ReloadList).Go())
 		}
 		return r, nil
-	})
+	}
 }
 
 // parseScheduleTimeValue reads a schedule typed in the time zone of the admin

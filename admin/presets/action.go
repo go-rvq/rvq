@@ -499,32 +499,30 @@ func (b *ActionBuilder) Do(baseModel *ModelBuilder, id string, ctx *web.EventCon
 		return
 	}
 
-	if ctx.Flash != nil {
-		switch ctx.Flash.(type) {
-		case string, *FlashMessage, FlashMessages:
-			goto done
-		default:
+	switch ctx.Flash.(type) {
+	case nil:
+		ctx.Flash = MustGetMessages(ctx.Context()).SuccessfullyExecutedAction
+	case string, *FlashMessage, FlashMessages:
+		if !IsErrorFlash(ctx.Flash) {
+			break
+		}
+		// it says it failed: the page of the action stays, the message shown
+		// over it; its dialog stays, the message in it
+		if !IsActionPage(ctx.R) && b.compFunc != nil && !b.fullComponent {
+			ctx.Flash = flashError(ctx.Flash)
 			err = b.respondForm(baseModel, id, ctx)
 		}
 		return
-	} else {
-		ctx.Flash = MustGetMessages(ctx.Context()).SuccessfullyExecutedAction
+	default:
+		err = b.respondForm(baseModel, id, ctx)
+		return
 	}
-done:
+
 	if IsActionPage(ctx.R) {
-		if IsErrorFlash(ctx.Flash) {
-			// it says it failed: the page of the action stays, the message
-			// shown
-			ShowMessage(ctx.Resp, ctx.Flash)
-			return
-		}
 		// done on the page of the action: to what it is of, the message
 		// shown there
 		success = true
 		ctx.Resp.PushState = web.Location(url.Values{}).URL(ctx.R.URL.Path)
-		if ctx.Flash != nil {
-			ShowMessage(ctx.Resp, ctx.Flash)
-		}
 		return
 	}
 	success = true
@@ -580,12 +578,6 @@ done:
 		if !data.ListReloadDisabled {
 			ctx.Resp.AppendRunScript("presetsListing?.loader?.go()")
 		}
-	}
-
-	// the message gone by the flash cookie (the page reloaded shows it): not
-	// shown here too, twice
-	if noFlash, _ := ctx.ContextValue(CtxEventHandlerWrapperNoFlash).(bool); ctx.Flash != nil && !noFlash {
-		ShowMessage(ctx.Resp, ctx.Flash)
 	}
 
 	return

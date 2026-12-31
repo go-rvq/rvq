@@ -162,7 +162,7 @@ func New(i18nB *i18n.Builder) *Builder {
 	l, _ := zap.NewDevelopment()
 	r := datafield.New(&Builder{
 		logger:  l,
-		builder: web.New(),
+		builder: wrapWebBuilder(web.New()),
 		i18nBuilder: i18nB.
 			RegisterForModule(language.English, CoreI18nModuleKey, Messages_en_US).
 			RegisterForModule(language.BrazilianPortuguese, CoreI18nModuleKey, Messages_pt_BR),
@@ -303,8 +303,15 @@ func (b *Builder) NotFoundPageLayoutConfig(v *LayoutConfig) (r *Builder) {
 }
 
 func (b *Builder) Builder(v *web.Builder) (r *Builder) {
-	b.builder = v
+	b.builder = wrapWebBuilder(v)
 	return b
+}
+
+// wrapWebBuilder is v, its events — those there and those to come — shown
+// what they say (EventHandlerWrapper).
+func wrapWebBuilder(v *web.Builder) *web.Builder {
+	v.Wrap(WrapEventHandler).Wraper(WrapEventHandler)
+	return v
 }
 
 func (b *Builder) GetWebBuilder() (r *web.Builder) {
@@ -1508,6 +1515,7 @@ func (b *Builder) PlainLayout(in web.PageFunc) (out web.PageFunc) {
 			web.Portal().Name(actions.Dialog.PortalName()),
 			web.Portal().Name(DeleteConfirmPortalName),
 			web.Portal().Name(DefaultConfirmDialogPortalName),
+			PageFlash(ctx),
 
 			VProgressLinear().
 				Attr(":active", "isFetching").

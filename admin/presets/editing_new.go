@@ -58,9 +58,9 @@ func (b *EditingBuilder) defaultCreate(ctx *web.EventContext) (r web.EventRespon
 		return b.createJSON(ctx), nil
 	}
 	uErr := b.doCreate(ctx, &r, false)
-	if uErr == nil {
-		msgr := MustGetMessages(ctx.Context())
-		ShowMessage(&r, msgr.SuccessfullyCreated, "success")
+	// a save that has something to say — ctx.Flash — keeps it
+	if uErr == nil && ctx.Flash == nil {
+		ctx.ShowMessage(MustGetMessages(ctx.Context()).SuccessfullyCreated)
 	}
 	return r, nil
 }

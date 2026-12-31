@@ -687,9 +687,9 @@ func (b *Panel) onAction(ctx *web.EventContext) (r web.EventResponse, err error)
 		return r, presets.ErrRecordNotFound
 	}
 	if aerr := f(ctx, ctx.R.FormValue("arg")); aerr != nil {
-		presets.ShowMessage(&r, strings.ReplaceAll(msgs.ActionFailed, "{error}", aerr.Error()), "error")
+		ctx.ShowMessage(strings.ReplaceAll(msgs.ActionFailed, "{error}", aerr.Error()), "error")
 	} else {
-		presets.ShowMessage(&r, msgs.ActionDone)
+		ctx.ShowMessage(msgs.ActionDone)
 	}
 	b.Invalidate(w.ID)
 	r.UpdatePortal(PortalName(w.ID), b.Render(ctx, w, b.eventPeriod(ctx), true))

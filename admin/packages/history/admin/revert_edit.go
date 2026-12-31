@@ -329,7 +329,7 @@ func (mh *ModelHistory) revertViewEvent(ctx *web.EventContext) (r web.EventRespo
 	}
 	if verr := mh.verifyStamp(c.left.obj, ctx); verr != nil {
 		// said early: what is confirmed is refused
-		presets.ShowMessage(&r, verr.Error(), "error")
+		ctx.ShowError(verr)
 		return
 	}
 	var entry *fieldEntry

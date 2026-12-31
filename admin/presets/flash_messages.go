@@ -1,7 +1,7 @@
 package presets
 
 import (
-	"fmt"
+	"strings"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
@@ -16,91 +16,91 @@ type FlashMessage = web.FlashMessage
 
 type FlashMessages = web.FlashMessages
 
+// NewFlashMessages are the messages of msg (web.NewFlashMessages).
 func NewFlashMessages(msg any, color ...string) FlashMessages {
-	switch t := msg.(type) {
-	case FlashMessages:
-		return t
-	case []*FlashMessage:
-		return t
-	case *FlashMessage:
-		return FlashMessages{t}
-	default:
-		return FlashMessages{NewFlashMessage(msg, color...)}
-	}
+	return web.NewFlashMessages(msg, color...)
 }
 
-func NewFlashMessage(msg any, color ...string) (m *FlashMessage) {
-	if m, _ = msg.(*FlashMessage); m != nil {
-		return
-	}
-	m = &FlashMessage{}
-	for _, m.Color = range color {
-	}
+// NewFlashMessage is the message of msg (web.NewFlashMessage).
+func NewFlashMessage(msg any, color ...string) *FlashMessage {
+	return web.NewFlashMessage(msg, color...)
+}
 
-	switch t := msg.(type) {
-	case *web.ValidationErrors:
-		gErr := t.GetGlobalError()
-		if len(gErr) > 0 {
-			m.Text = gErr
-			if m.Color == "" {
-				m.Color = "error"
-			}
+// What an event says to the user goes in its ctx.Flash (ctx.ShowMessage,
+// ctx.ShowError) and is drawn once, by the EventHandlerWrapper, in the portal
+// FlashPortalName — the root's of the application (corejs), which the page
+// replaced by a reload or a push state does not take with it. Nothing else
+// draws a message of the server: vars.presetsMessage, the snackbar of the
+// layouts, is of what is born in the browser (a request that failed, a file
+// refused as it is dropped).
+
+// PageFlash is the message that comes with the page (ctx.Flash: the one of
+// the cookie, of the event before), taken from ctx: every layout has it.
+func PageFlash(ctx *web.EventContext) h.HTMLComponent {
+	flash := renderFlash(ctx.Flash)
+	ctx.Flash = nil
+	return flash
+}
+
+// flashShown marks the errors of ctx.Flash as shown where the event drew them
+// (its form, its dialog): not in the portal too.
+func flashShown(ctx *web.EventContext) {
+	ctx.WithContextValue(ctxFlashShown, ctx.Flash)
+}
+
+// isFlashShown says flashShown was called for the ctx.Flash of now.
+func isFlashShown(ctx *web.EventContext) bool {
+	verr, ok := ctx.Flash.(*web.ValidationErrors)
+	if !ok || verr == nil {
+		return false
+	}
+	shown, _ := ctx.ContextValue(ctxFlashShown).(*web.ValidationErrors)
+	return shown == verr
+}
+
+// flashError is the error the flash says (IsErrorFlash): the errors of a
+// form as they are, a message as a global error.
+func flashError(flash any) *web.ValidationErrors {
+	if verr, ok := flash.(*web.ValidationErrors); ok {
+		return verr
+	}
+	var texts []string
+	for _, m := range NewFlashMessages(flash) {
+		if m == nil {
+			continue
 		}
-	case error:
-		if m.Color == "" {
-			m.Color = "error"
+		if m.Text != "" {
+			texts = append(texts, m.Text)
+		} else if m.HtmlText != "" {
+			texts = append(texts, m.HtmlText)
 		}
-		m.Text = t.Error()
-	case string:
-		m.Text = t
-	case h.RawHTML:
-		m.HtmlText = string(t)
-	case h.HTMLComponent:
-		m.Text = "Bad flash message type. Contact your administrator."
-		m.Color = "error"
-	case FlashMessage:
-		*m = t
-	default:
-		m.Text = fmt.Sprintf("%v", t)
 	}
-	return
+	verr := &web.ValidationErrors{}
+	verr.GlobalError(strings.Join(texts, "\n"))
+	return verr
 }
 
-func GetFlashMessages(ctx *web.EventContext) (v FlashMessages) {
-	v, _ = ctx.ContextValue(ctxFlashMessages).(FlashMessages)
-	return v
-}
-
-func AddFlashMessage(ctx *web.EventContext, message ...*FlashMessage) {
-	if old := web.GetContextValuer(ctx.R.Context(), ctxFlashMessages); old != nil {
-		old.Set(append(old.Get().(FlashMessages), message...))
-	} else {
-		ctx.WithContextValue(ctxFlashMessages, FlashMessages(message))
-	}
-}
-
-func RespondFlash(r *web.EventResponse, msg any, color ...string) {
-	comp := RenderFlash(msg, color...)
-	if comp != nil {
+func respondFlash(r *web.EventResponse, msg any) {
+	if comp := renderFlash(msg); comp != nil {
 		r.UpdatePortal(FlashPortalName, comp)
 	}
 }
 
-func RenderFlash(msg any, color ...string) h.HTMLComponent {
+func renderFlash(msg any, color ...string) h.HTMLComponent {
 	if msg == nil {
 		return nil
 	}
 
 	switch t := msg.(type) {
 	case []*FlashMessage:
-		return RenderFlash(FlashMessages(t))
+		return renderFlash(FlashMessages(t))
 	case FlashMessages:
 		if len(t) == 0 {
 			return nil
 		}
 		var comps h.HTMLComponents
 		for _, msg := range t {
-			comps = append(comps, RenderFlash(msg))
+			comps = append(comps, renderFlash(msg))
 		}
 		return comps
 	}
