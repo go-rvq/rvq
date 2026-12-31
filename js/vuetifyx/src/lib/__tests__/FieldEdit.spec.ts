@@ -42,6 +42,12 @@ describe('vx-field-edit', () => {
     expect(edited).toEqual({e: '{"a":"y"}'})
   })
 
+  it('an old value of blanks says it is empty, not its JSON', () => {
+    const w = mount(FieldEdit, {props: {name: 'e', value: '{"ID":"1"}', old: '{"ID":""}', oldEmpty: true}, slots: {default: () => h('i')}})
+    expect(w.find('[data-diff-empty]').exists()).toBe(true)
+    expect(w.text()).not.toContain('{')
+  })
+
   it('what its input sent, dropped out of it: drawn again', async () => {
     const edited = reactive<Record<string, any>>({})
     const redraw = vi.fn()

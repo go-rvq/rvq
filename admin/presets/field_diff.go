@@ -187,7 +187,8 @@ func (d *FieldDiff) Edit(ctx *web.EventContext, show func(side *DiffSide) h.HTML
 		Texts(d.Old.Text, d.Current.Text, d.IsText).
 		Shown(d.Old.Shown, d.Current.Shown).
 		Labels(d.Old.Label, d.Current.Label, d.TakeOld).
-		Kept(d.Keep)
+		Kept(d.Keep).
+		OldEmpty(d.Old.Absent)
 	if keys && d.Submit != nil {
 		d.Submit(b)
 	}

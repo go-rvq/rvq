@@ -45,11 +45,8 @@ func (b *Builder) variablesMenuWithVars(ctx *web.EventContext, setting *Setting)
 	if b.variableGroups != nil {
 		groups = b.variableGroups(ctx)
 	}
-	if g := customVarsMenuGroup(setting); g != nil {
-		msgr := i18n.MustGetModuleMessages(ctx.Context(), I18nSeoKey, Messages_en_US).(*Messages)
-		if msgr.CustomVarsGroup != "" {
-			g.Label = msgr.CustomVarsGroup
-		}
+	msgr := i18n.MustGetModuleMessages(ctx.Context(), I18nSeoKey, Messages_en_US).(*Messages)
+	if g := customVarsMenuGroup(setting, msgr); g != nil {
 		groups = append(groups, *g)
 	}
 	return b.renderVariablesMenu(ctx, groups)

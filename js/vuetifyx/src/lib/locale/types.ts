@@ -260,6 +260,16 @@ export interface VxMessages {
   seoPickPlaces: string
   /** Title of the map of the ZIP codes. */
   seoZipcodesTitle: string
+  /** Column of the description of a SEO variable. */
+  seoDescription: string
+  /** Said of a SEO setting with no variables. */
+  seoNone: string
+  /** Placeholder of the search of the map of the ZIP codes. */
+  seoSearchPlace: string
+  /** Above the places chosen on the map of the ZIP codes. */
+  seoPlaces: string
+  /** Said when no place is chosen on the map of the ZIP codes. */
+  seoNoPlaces: string
   /** Button that tests the key of Google Maps. */
   mapsTest: string
   /** Title of the test of the key. */

@@ -187,15 +187,15 @@ export default defineComponent({
         <v-card-text>
           <v-alert v-if="error" type="warning" density="compact" variant="tonal" class="mb-2">{{ error }}</v-alert>
           <v-progress-linear v-if="loading" indeterminate class="mb-2" />
-          <input ref="search" v-model="search" placeholder="Buscar lugar…" class="vx-zip-search" />
+          <input ref="search" v-model="search" :placeholder="vx.seoSearchPlace" class="vx-zip-search" />
           <div ref="map" class="vx-zip-map"></div>
           <div class="mt-3">
-            <div class="text-caption text-medium-emphasis mb-1">Lugares selecionados (clique no marcador para remover):</div>
+            <div class="text-caption text-medium-emphasis mb-1">{{ vx.seoPlaces }}</div>
             <v-chip v-for="(p, i) in places" :key="i" class="ma-1" closable
                     @click:close="places.splice(i, 1)">
               {{ p.name }}<template v-if="p.zip"> · {{ p.zip }}</template>
             </v-chip>
-            <div v-if="!places.length" class="text-medium-emphasis">Nenhum lugar.</div>
+            <div v-if="!places.length" class="text-medium-emphasis">{{ vx.seoNoPlaces }}</div>
           </div>
         </v-card-text>
         <v-card-actions>

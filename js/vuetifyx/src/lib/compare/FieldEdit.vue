@@ -37,9 +37,11 @@ const props = withDefaults(defineProps<{
   // stays): written in, it is
   kept?: string
   submit?: (state: any) => void
+  // oldEmpty: the old value says nothing, whatever its text (a record of blanks)
+  oldEmpty?: boolean
   // redraw asks for the server's input again: its text changed out of it
   redraw?: () => void
-}>(), {edited: () => ({}), name: '', value: '', old: '', shown: '', oldShown: '', text: false, oldLabel: '', newLabel: '', takeTitle: '', pending: '', kept: ''})
+}>(), {edited: () => ({}), name: '', value: '', old: '', shown: '', oldShown: '', text: false, oldEmpty: false, oldLabel: '', newLabel: '', takeTitle: '', pending: '', kept: ''})
 
 const vx = useVxMessages()
 const now = () => String(props.edited[props.name] ?? props.value)
@@ -150,9 +152,9 @@ function take() {
 
 <template>
   <div class="vx-field-edit" data-vx-field-edit>
-    <div class="vx-field-edit__side" :class="{'vx-field-edit__side--empty': !$slots.old && !old}">
+    <div class="vx-field-edit__side" :class="{'vx-field-edit__side--empty': !$slots.old && (oldEmpty || !old)}">
       <div class="vx-diff-side-label">{{ oldLabel || vx.diffOld }}</div>
-      <div v-if="$slots.old || old" class="pa-3"><slot name="old">{{ old }}</slot></div>
+      <div v-if="$slots.old || (old && !oldEmpty)" class="pa-3"><slot name="old">{{ old }}</slot></div>
       <div v-else class="vx-diff-empty" data-diff-empty><span><i class="mdi mdi-circle-off-outline"/>{{ vx.diffEmptySide }}</span></div>
     </div>
     <div class="vx-field-edit__gutter">

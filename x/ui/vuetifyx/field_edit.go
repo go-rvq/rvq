@@ -37,6 +37,14 @@ func (b *VXFieldEditBuilder) Texts(old, current string, isText bool) *VXFieldEdi
 	return b.Attr(":old", h.JSONString(old), ":value", h.JSONString(current), ":text", h.JSONString(isText))
 }
 
+// OldEmpty: the old value says nothing, whatever its text (a record of blanks).
+func (b *VXFieldEditBuilder) OldEmpty(v bool) *VXFieldEditBuilder {
+	if v {
+		b.Attr(":old-empty", "true")
+	}
+	return b
+}
+
 // Kept is the name, in the form, that says the value is not chosen: written in,
 // it is.
 func (b *VXFieldEditBuilder) Kept(name string) *VXFieldEditBuilder {

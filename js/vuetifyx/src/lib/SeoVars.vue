@@ -120,7 +120,7 @@ export default defineComponent({
       <thead>
         <tr>
           <th class="vx-seo-vars-col-name">{{ vx.seoName }}</th>
-          <th class="vx-seo-vars-col-desc">Descrição</th>
+          <th class="vx-seo-vars-col-desc">{{ vx.seoDescription }}</th>
           <th>{{ vx.seoValue }}</th>
           <th class="vx-seo-vars-col-actions"></th>
         </tr>
@@ -166,7 +166,7 @@ export default defineComponent({
           </td>
         </tr>
         <tr v-if="!vars.length">
-          <td colspan="4" class="text-medium-emphasis">Nenhuma variável.</td>
+          <td colspan="4" class="text-medium-emphasis">{{ vx.seoNone }}</td>
         </tr>
       </tbody>
     </v-table>

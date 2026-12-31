@@ -40,11 +40,11 @@ func (b *Builder) varsTag() *h.HTMLTagBuilder {
 // customVarsMenuGroup builds the "+ Variável" menu group for a setting's own
 // custom variables (name + description). It is nil when there are none. The
 // group is added to the variables menu so a field can insert `{Name}`.
-func customVarsMenuGroup(setting *Setting) *VariableGroup {
+func customVarsMenuGroup(setting *Setting, msgr *Messages) *VariableGroup {
 	if setting == nil || len(setting.Vars) == 0 {
 		return nil
 	}
-	g := &VariableGroup{Name: "CustomVars", Label: "Variáveis", Description: "Variáveis personalizadas deste SEO"}
+	g := &VariableGroup{Name: "CustomVars", Label: msgr.CustomVarsGroup, Description: msgr.CustomVars}
 	for _, v := range setting.Vars {
 		if v.Name == "" {
 			continue

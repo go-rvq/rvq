@@ -153,6 +153,11 @@ type Messages struct {
 	SeoMap                     string `json:"seoMap" i18n:"hint='Button that opens the map.'"`
 	SeoPickPlaces              string `json:"seoPickPlaces" i18n:"hint='Placeholder of the places of a ZIP variable.'"`
 	SeoZipcodesTitle           string `json:"seoZipcodesTitle" i18n:"hint='Title of the map of the ZIP codes.'"`
+	SeoDescription             string `json:"seoDescription" i18n:"hint='Column of the description of a SEO variable.'"`
+	SeoNone                    string `json:"seoNone" i18n:"hint='Said of a SEO setting with no variables.'"`
+	SeoSearchPlace             string `json:"seoSearchPlace" i18n:"hint='Placeholder of the search of the map of the ZIP codes.'"`
+	SeoPlaces                  string `json:"seoPlaces" i18n:"hint='Above the places chosen on the map of the ZIP codes.'"`
+	SeoNoPlaces                string `json:"seoNoPlaces" i18n:"hint='Said when no place is chosen on the map of the ZIP codes.'"`
 	MapsTest                   string `json:"mapsTest" i18n:"hint='Button that tests the key of Google Maps.'"`
 	MapsTestTitle              string `json:"mapsTestTitle" i18n:"hint='Title of the test of the key.'"`
 	MapsTestNoKey              string `json:"mapsTestNoKey" i18n:"hint='Said with no key.'"`
@@ -653,6 +658,11 @@ var Messages_en_US = &Messages{
 	SeoMap:                      "Map",
 	SeoPickPlaces:               "Select places on the map",
 	SeoZipcodesTitle:            "Select ZIP codes on the map",
+	SeoDescription:              "Description",
+	SeoNone:                     "No variables.",
+	SeoSearchPlace:              "Search a place…",
+	SeoPlaces:                   "Selected places (click a marker to remove it):",
+	SeoNoPlaces:                 "No places.",
 	MapsTest:                    "Test",
 	MapsTestTitle:               "Test of the Google Maps key",
 	MapsTestNoKey:               "Type the key first.",
@@ -1151,6 +1161,11 @@ var Messages_pt_BR = &Messages{
 	SeoMap:                      "Mapa",
 	SeoPickPlaces:               "Selecione lugares no mapa",
 	SeoZipcodesTitle:            "Selecionar CEPs no mapa",
+	SeoDescription:              "Descrição",
+	SeoNone:                     "Nenhuma variável.",
+	SeoSearchPlace:              "Buscar lugar…",
+	SeoPlaces:                   "Lugares selecionados (clique no marcador para remover):",
+	SeoNoPlaces:                 "Nenhum lugar.",
 	MapsTest:                    "Testar",
 	MapsTestTitle:               "Teste da chave do Google Maps",
 	MapsTestNoKey:               "Digite a chave primeiro.",

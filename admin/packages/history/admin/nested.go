@@ -33,7 +33,7 @@ func (mh *ModelHistory) installChild() {
 	child.URIName("revisions")
 	// its labels — Revision, Revisions, its fields' — are this package's
 	child.SetModuleKey(MessagesKey)
-	child.MenuIcon("mdi-history")
+	child.MenuIcon("mdi-history").InMenu(!mh.notInMenu)
 	// Revisions are recorded automatically on save; they are never created or
 	// edited by hand. Read-only also makes a row click open the detail (the
 	// compare-with-current view) instead of an edit form.

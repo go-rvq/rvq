@@ -44,6 +44,7 @@ type ModelHistory struct {
 	extraFields []string
 	allFields   bool
 	wholeFields map[string]bool
+	notInMenu   bool
 	noRevert    map[string]bool
 	// units are the fields restored together (Together)
 	units [][]string
@@ -128,6 +129,13 @@ func (h *ModelHistory) AllFields() *ModelHistory { h.allFields = true; return h 
 // managed by a nested model, so changing them still records a revision.
 func (h *ModelHistory) ExtraFields(names ...string) *ModelHistory {
 	h.extraFields = append(h.extraFields, names...)
+	return h
+}
+
+// NotInMenu leaves the revisions out of the menu of the record: the model opens
+// them by an action of its own.
+func (h *ModelHistory) NotInMenu() *ModelHistory {
+	h.notInMenu = true
 	return h
 }
 
