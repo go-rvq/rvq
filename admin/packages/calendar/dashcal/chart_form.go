@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	h "github.com/go-rvq/htmlgo"
-	"github.com/go-rvq/rvq/admin/packages/calendar"
 	"github.com/go-rvq/rvq/admin/packages/helper"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
@@ -38,25 +37,20 @@ func (k *kit) chartForm() {
 	mb := k.t.Model()
 	mb.SetLabel("Chart").SetPluralLabel("Charts").SetModuleKey(MessagesKey)
 	ed := mb.Editing("Title", "By", "Before", "After", "Shape", "Total", "Only", "Connections")
-	choice := func(name string, items func(ctx *web.EventContext) []item, get func(o *Chart) *string) {
+	choice := func(name string, items func(ctx *web.EventContext, value string) []item, get func(o *Chart) *string) {
 		ed.Field(name).ComponentFunc(func(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
 			value := *get(field.Obj.(*Chart).withDefaults())
-			return h.Div(selectOf(field.Label, items(ctx), field.FormKey, value).Attr("data-dashcal-"+strings.ToLower(name), true)).Class("mb-4")
+			return h.Div(selectOf(field.Label, items(ctx, value), field.FormKey, value).Attr("data-dashcal-"+strings.ToLower(name), true)).Class("mb-4")
 		}).SetterFunc(func(obj any, field *presets.FieldContext, ctx *web.EventContext) error {
 			s, ok := given(ctx, field.FormKey)
-			if ok && slices.ContainsFunc(items(ctx), func(i item) bool { return i.Value == s }) {
+			if ok && slices.ContainsFunc(items(ctx, *get(obj.(*Chart))), func(i item) bool { return i.Value == s }) {
 				*get(obj.(*Chart)) = s
 			}
 			return nil
 		})
 	}
-	choice("By", func(ctx *web.EventContext) (out []item) {
-		for _, l := range steps {
-			out = append(out, item{calendar.GetMessages(ctx.Context()).LevelName(l), string(l)})
-		}
-		return
-	}, func(o *Chart) *string { return &o.By })
-	choice("Shape", func(ctx *web.EventContext) []item {
+	choice("By", k.stepItems, func(o *Chart) *string { return &o.By })
+	choice("Shape", func(ctx *web.EventContext, _ string) []item {
 		m := GetMessages(ctx.Context())
 		return []item{{m.ShapeStacked, Stacked}, {m.ShapeBars, Bars}, {m.ShapeLine, Line}}
 	}, func(o *Chart) *string { return &o.Shape })

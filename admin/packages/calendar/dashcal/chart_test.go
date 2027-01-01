@@ -1,11 +1,13 @@
 package dashcal
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-rvq/rvq/admin/dashboard"
 	"github.com/go-rvq/rvq/admin/packages/calendar"
@@ -185,20 +187,32 @@ func TestChartForm(t *testing.T) {
 	}
 }
 
-// The steps around today.
+// The steps around today, and around where the chart was moved to.
 func TestChartDays(t *testing.T) {
 	a := newApp(t)
 	cal := calendar.Of(a.p.GetModelByID("meetings"))
 	ctx := &web.EventContext{R: request()}
-	for by, want := range map[calendar.Level]string{
-		"":             "3 2026-10-01 2027-08-01",
-		calendar.Month: "1 2026-12-01 2027-03-01",
-		calendar.Week:  "1 2027-01-03 2027-01-24",
-		calendar.Day:   "1 2027-01-11 2027-01-14",
+	for _, c := range []struct{ by, state, want string }{
+		// the step it is at, that of today, the first day and the one after the last
+		{"", "", "3 3 2026-10-01 2027-08-01"},
+		{"month", "", "1 1 2026-12-01 2027-03-01"},
+		{"week", "", "1 1 2027-01-03 2027-01-24"},
+		{"day", "", "1 1 2027-01-11 2027-01-14"},
+		{"year", "", "1 1 2026-01-01 2029-01-01"},
+		{"halves:1", "", "1 1 2026-12-16 2027-02-01"},
+		// counted from January of this year
+		{"months:2", "", "1 1 2026-11-01 2027-05-01"},
+		{"months:24", "", "1 1 2025-01-01 2031-01-01"},
+		// moved: a step, more than those shown, the day it begins at
+		{"month", "~1", "1 0 2027-01-01 2027-04-01"},
+		{"month", "~-5", "1 -1 2026-07-01 2026-10-01"},
+		{"months:24", "2026-05-10", "1 1 2024-01-01 2030-01-01"},
+		{"months:24", "2026-05-10~1", "1 0 2026-01-01 2032-01-01"},
+		{"month", "nothing", "1 1 2026-12-01 2027-03-01"},
 	} {
-		at, now := (&Chart{By: string(by), Before: 1, After: 1}).withDefaults().days(ctx, cal)
-		if got := string(rune('0'+now)) + " " + at[0].Format("2006-01-02") + " " + at[len(at)-1].Format("2006-01-02"); got != want {
-			t.Errorf("%q: %s, not %s", by, got, want)
+		days, at, today := (&Chart{By: c.by, Before: 1, After: 1}).withDefaults().days(ctx, cal, movedOf(c.state))
+		if got := fmt.Sprint(at, " ", today, " ", days[0].Format(time.DateOnly), " ", days[len(days)-1].Format(time.DateOnly)); got != c.want {
+			t.Errorf("%q %q: %s, not %s", c.by, c.state, got, c.want)
 		}
 	}
 }

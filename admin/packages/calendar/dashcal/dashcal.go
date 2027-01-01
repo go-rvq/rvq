@@ -176,6 +176,10 @@ type kit struct {
 	// chart: of the template of the charts (InstallChart)
 	chart  bool
 	notice func(ctx *web.EventContext, o *Chart) h.HTMLComponent
+	// steps are the ones of the application, and their names
+	// (ChartBuilder.Steps, StepName)
+	steps    func(ctx *web.EventContext) []NamedStep
+	stepName func(ctx context.Context, s Step, from time.Time) string
 }
 
 // connectionsOf are the connections of obj, the options of a template of the

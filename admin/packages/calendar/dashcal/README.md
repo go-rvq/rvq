@@ -57,7 +57,7 @@ a filter added to the listing is offered there.
 ## The chart
 
 `InstallChart` makes a second widget: the same connections, in a chart by
-month, week or day. Each connection is a series, what its records
+month, week, day, fortnight, quarter… Each connection is a series, what its records
 [sum](../README.md#sums-of-periods) in each step: what a calendar of the same
 connection shows there.
 
@@ -77,7 +77,7 @@ The application migrates `dashcal.Chart` (the table `dashboard_charts`).
 
 | `Chart` | |
 |---|---|
-| `By` | the step: `calendar.Month`, `Week` or `Day` |
+| `By` | the step: `calendar.Month`, `Week` or `Day`, or several of a unit: `dashcal.Step{N: 3, Unit: dashcal.Months}.By()` |
 | `Before`, `After` | how many steps around the one of today, at most 120 in all; with no `By`, 3 and 6 months |
 | `Shape` | `Stacked` (what is below zero, under it), `Bars`, `Line` |
 | `Total` | the sum of the connections turned on: a line, its value, and that of each step under its label |
@@ -97,6 +97,20 @@ The application migrates `dashcal.Chart` (the table `dashboard_charts`).
   refused, and said.
 - **The total adds the connections up**: a record in two of them counts twice.
   The form says so when a listing is connected twice.
+- **The steps are counted from January** of this year, and go on from there,
+  after it and before it: a fortnight is half a month (1–15, 16 on), two weeks
+  are 14 days from the week January 1 is in, 24 months are 2027–2028.
+- **It is moved** a step back and on, back to today, or to begin at a day: then
+  the steps are counted from January of the year of that day (2026: 2026–2027).
+  Where it is is kept in the address of the page, not in its options: one goes
+  back to it, and shares it (`TemplateBuilder.Stateful` of the dashboard).
+- **Every chart offers** the day, the week, the fortnight, the month, two
+  months, the quarter, the half-year and the year. `Steps`, in
+  `InstallChart(g, func(t *dashcal.ChartBuilder) { t.Steps(…) })`, gives the
+  ones of the application in their place, each with its name:
+  `{Step: dashcal.Step{N: 24, Unit: dashcal.Months}, Name: "Biennial"}`; `StepName`, how
+  each one is called in the axis ("1st quarter of 2027"). A chart keeps the
+  step, not its name: one no longer there stays as it was.
 - `Notice`, in `InstallChart(g, func(t *dashcal.ChartBuilder) { t.Notice(…) })`,
   is what the application says under it: what the listings do not have.
 

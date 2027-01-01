@@ -82,13 +82,15 @@ func (u *dcUser) GetAccountName() string        { return "test" }
 var _ user.User = (*dcUser)(nil)
 
 type app struct {
-	t      *testing.T
-	p      *presets.Builder
-	db     *gorm.DB
-	tpl    *dashboard.TemplateBuilder
-	chart  *dashboard.TemplateBuilder
-	denied map[string]bool
-	noTab  bool
+	t        *testing.T
+	p        *presets.Builder
+	db       *gorm.DB
+	tpl      *dashboard.TemplateBuilder
+	chart    *dashboard.TemplateBuilder
+	denied   map[string]bool
+	noTab    bool
+	steps    func(ctx *web.EventContext) []NamedStep
+	stepName func(ctx context.Context, s Step, from time.Time) string
 }
 
 func at(s string) time.Time {
@@ -179,7 +181,20 @@ func newApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	g := d.Group("general").Global().Records(teams).Title(func(context.Context) string { return "General" })
-	a.tpl, a.chart = Install(g), InstallChart(g)
+	a.tpl, a.chart = Install(g), InstallChart(g, func(t *ChartBuilder) {
+		t.Steps(func(ctx *web.EventContext) []NamedStep {
+			if a.steps == nil {
+				return nil
+			}
+			return a.steps(ctx)
+		})
+		t.StepName(func(ctx context.Context, s Step, from time.Time) string {
+			if a.stepName == nil {
+				return ""
+			}
+			return a.stepName(ctx, s, from)
+		})
+	})
 	// (installed after: found all the same)
 	meetings.Use(calendar.New().Date("At"))
 	d.Panel(dashboard.PanelHome).AllGroups().Home()

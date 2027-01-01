@@ -48,7 +48,7 @@ type Messages struct {
 	Filters    string `i18n:"hint='Field of a connection: the filters of the listing.'"`
 	BeginsOn   string `i18n:"hint='Field of a connection: it begins turned on in the calendar.'"`
 
-	Chart            string `i18n:"hint='The widget: a chart of several listings, by month, week or day.'"`
+	Chart            string `i18n:"hint='The widget: a chart of several listings, by month, week, quarter….'"`
 	Charts           string `i18n:"hint='The widget, plural.'"`
 	ChartTitle       string `i18n:"hint='Field: the title of the chart.'"`
 	ChartBy          string `i18n:"hint='Field: what each step of the chart is — a month, a week, a day.'"`
@@ -58,6 +58,14 @@ type Messages struct {
 	ChartTotal       string `i18n:"hint='Field: whether the chart shows the sum of its listings.'"`
 	ChartOnly        string `i18n:"hint='Field: the records the chart is of, of those above its listings.'"`
 	ChartConnections string `i18n:"hint='Field: the listings connected to the chart.'"`
+	HalfMonth        string `i18n:"hint='A step of the chart: half a month, its first 15 days or the others.'"`
+	PreviousStep     string `i18n:"hint='Button that moves the chart a step back.'"`
+	NextStep         string `i18n:"hint='Button that moves the chart a step on.'"`
+	Today            string `i18n:"hint='Button that moves the chart to today.'"`
+	StartsAt         string `i18n:"hint='Field: the day the chart begins at.'"`
+	TwoMonths        string `i18n:"hint='A step of the chart: two months.'"`
+	Quarter          string `i18n:"hint='A step of the chart: three months.'"`
+	HalfYear         string `i18n:"hint='A step of the chart: six months.'"`
 	ShapeStacked     string `i18n:"hint='How the chart is drawn: bars one over the other.'"`
 	ShapeBars        string `i18n:"hint='How the chart is drawn: bars side by side.'"`
 	ShapeLine        string `i18n:"hint='How the chart is drawn: lines.'"`
@@ -127,6 +135,14 @@ var Messages_en_US = &Messages{
 	ChartTotal:          "Show the total",
 	ChartOnly:           "Only of",
 	ChartConnections:    "Connected listings",
+	HalfMonth:           "Fortnight",
+	PreviousStep:        "Previous period",
+	NextStep:            "Next period",
+	Today:               "Today",
+	StartsAt:            "Start date",
+	TwoMonths:           "Two months",
+	Quarter:             "Quarter",
+	HalfYear:            "Half-year",
 	ShapeStacked:        "Stacked bars",
 	ShapeBars:           "Bars side by side",
 	ShapeLine:           "Lines",
@@ -195,6 +211,14 @@ var Messages_pt_BR = &Messages{
 	ChartTotal:          "Mostrar o total",
 	ChartOnly:           "Somente de",
 	ChartConnections:    "Listagens conectadas",
+	HalfMonth:           "Quinzena",
+	PreviousStep:        "Período anterior",
+	NextStep:            "Próximo período",
+	Today:               "Hoje",
+	StartsAt:            "Data de começo",
+	TwoMonths:           "Bimestre",
+	Quarter:             "Trimestre",
+	HalfYear:            "Semestre",
 	ShapeStacked:        "Barras empilhadas",
 	ShapeBars:           "Barras lado a lado",
 	ShapeLine:           "Linhas",

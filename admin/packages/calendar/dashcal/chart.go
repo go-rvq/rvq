@@ -38,8 +38,6 @@ const (
 	Line    = "line"
 )
 
-var steps = []calendar.Level{calendar.Month, calendar.Week, calendar.Day}
-
 const (
 	// maxSteps is how many steps a chart has at most.
 	maxSteps = 120
@@ -49,12 +47,13 @@ const (
 
 // Chart are the options of a chart of a dashboard: the same connections of a
 // calendar (Widget), the records of each added up (calendar.Builder.Measure)
-// by month, week or day — what a calendar of them shows there.
+// by step: a month, a week, a fortnight, a quarter — what a calendar of them
+// shows there.
 type Chart struct {
 	dashboard.InstanceBase
-	// By is the step: calendar.Month (the default), Week or Day. Before and
-	// After are how many there are around the one of today; of no By, as of a
-	// new one, 3 and 6.
+	// By is the step (Step.By): calendar.Month (the default), Week or Day, or
+	// several of a unit. Before and After are how many there are around the
+	// one of today; of no By, as of a new one, 3 and 6.
 	By     string `gorm:"size:10"`
 	Before int
 	After  int
@@ -82,27 +81,32 @@ func (o *Chart) withDefaults() *Chart {
 	return &out
 }
 
-// days are the days its steps begin on, and the one after them all; now is
-// the step of today.
-func (o *Chart) days(ctx *web.EventContext, cal *calendar.Builder) (at []time.Time, now int) {
-	today := cal.Today(ctx)
-	next := func(n int) time.Time { return today.AddDate(0, 0, n) }
-	switch calendar.Level(o.By) {
-	case calendar.Month:
-		next = func(n int) time.Time { return calendar.Date(today.Year(), today.Month()+time.Month(n), 1) }
-	case calendar.Week:
-		from, _ := cal.WeekOf(ctx, today)
-		next = func(n int) time.Time { return from.AddDate(0, 0, 7*n) }
+// days are the days its steps begin on, and the one after them all; at is the
+// step it is at — of today, or where it was moved to —, today that of today,
+// -1 when it is not among them.
+func (o *Chart) days(ctx *web.EventContext, cal *calendar.Builder, m moved) (days []time.Time, at, today int) {
+	now := cal.Today(ctx)
+	day := m.start
+	if day.IsZero() {
+		day = now
 	}
+	week, _ := cal.WeekOf(ctx, day)
+	s := o.step()
 	before, after := max(o.Before, 0), max(o.After, 0)
 	for before+after+1 > maxSteps {
 		// (kept of another limit)
 		before, after = before/2, after/2
 	}
 	for n := -before; n <= after+1; n++ {
-		at = append(at, next(n))
+		days = append(days, s.At(day, n+m.by, day.Year(), week.Weekday()))
 	}
-	return at, before
+	today = -1
+	for i := range len(days) - 1 {
+		if !now.Before(days[i]) && now.Before(days[i+1]) {
+			today = i
+		}
+	}
+	return days, before, today
 }
 
 // ChartBuilder is the template of the charts: what of it is set.
@@ -143,6 +147,7 @@ func InstallChart(g *dashboard.GroupBuilder, configure ...func(t *ChartBuilder))
 			Anywhere().
 			// (what is done in the calendar of a step is seen when it is loaded again)
 			TTL(time.Nanosecond).
+			Stateful().
 			Allowed(func(r *http.Request) bool { return len(k.listings(&web.EventContext{R: r})) > 0 }).
 			AllowedFor(func(r *http.Request, obj dashboard.Instance) bool { return k.sees(r, obj.(*Chart).Connections) }).
 			Load(k.loadChart)
@@ -442,16 +447,20 @@ func (k *kit) loadChart(ctx *web.EventContext, _ dashboard.Period) ([]dashboard.
 	if len(o.Connections) == 0 {
 		return nil, dashboard.NeedsConfiguring(msgs.NoConnection)
 	}
-	at, now := o.days(ctx, k.cal)
+	m := movedOf(dashboard.State(ctx))
+	at, current, today := o.days(ctx, k.cal, m)
 	ls, problems := k.lines(ctx, o, at)
-	n, words, ref := len(at)-1, calendar.GetMessages(ctx.Context()), k.t.Ref(ctx)
+	n, ref := len(at)-1, k.t.Ref(ctx)
 	labels, hints, points := make([]string, n), make([]string, n), make([]any, n)
 	for i := range n {
-		labels[i] = words.ShortPeriodName(ctx.Context(), calendar.Level(o.By), at[i])
-		hints[i] = words.PeriodName(ctx.Context(), calendar.Level(o.By), at[i])
+		labels[i] = k.nameOf(ctx.Context(), o, at[i], true)
+		hints[i] = k.nameOf(ctx.Context(), o, at[i], false)
 		points[i] = map[string]string{"from": at[i].Format(time.DateOnly), "to": at[i+1].Format(time.DateOnly)}
 	}
 	var bs []dashboard.Block
+	if c := k.mover(ctx, m, hints[current]); c != nil {
+		bs = append(bs, &dashboard.Custom{Component: c})
+	}
 	if len(problems) > 0 {
 		var ps h.HTMLComponents
 		for _, p := range problems {
@@ -467,7 +476,7 @@ func (k *kit) loadChart(ctx *web.EventContext, _ dashboard.Period) ([]dashboard.
 		c := &dashboard.Chart{Kind: dashboard.ChartKind(o.Shape), Title: strings.TrimSpace(msgs.Chart + " " + u.Label), Labels: labels, Hints: hints,
 			Points: points, OnPoint: k.openStep(ref, web.Var("$event.from"), web.Var("$event.to"), ""),
 			Sources: &vx.VXChartList{Title: msgs.Sources, All: msgs.AllSources, None: msgs.NoSources},
-			Key:     k.storageKey(ctx, ref), Number: &u.Number, Mark: now + 1, MarkLabel: msgs.TodayMark}
+			Key:     k.storageKey(ctx, ref), Number: &u.Number, Mark: today + 1, MarkLabel: msgs.TodayMark}
 		if len(us) > 1 {
 			bs = append(bs, &dashboard.Heading{Text: u.Label})
 		}
@@ -570,7 +579,7 @@ func (k *kit) open(ctx *web.EventContext) (r web.EventResponse, err error) {
 	var (
 		body  h.HTMLComponent
 		back  bool
-		title = calendar.GetMessages(ctx.Context()).PeriodName(ctx.Context(), calendar.Level(o.By), from)
+		title = k.nameOf(ctx.Context(), o, from, false)
 	)
 	ls, _ := k.lines(rctx, o, []time.Time{from, to})
 	places := placesOf(ls)
