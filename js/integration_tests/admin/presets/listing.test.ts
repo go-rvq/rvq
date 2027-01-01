@@ -46,7 +46,9 @@ describe("listing form hosts", () => {
     expect(body).toContain('$presetsItemDetailing.id = "1"; $presetsItemDetailing.show = true');
     // … carrying no plaid of its own (the request is issued by the host's
     // run-script, once, when the scope is turned on)
-    const rowClick = body.match(/@click\.self='([^']*)'/)?.[1] ?? "";
+    // (RowClick: the cell's @click, of any content with no click of its own)
+    const rowClick =
+      [...body.matchAll(/@click='([^']*)'/g)].map((m) => m[1]).find((c) => c.includes("$presetsItemDetailing.id =")) ?? "";
     expect(rowClick).toContain("$presetsItemDetailing.show = true");
     expect(rowClick).not.toContain("plaid()");
   });
