@@ -200,7 +200,7 @@ type Chart struct {
 	Sources *vx.VXChartList
 	Key     string
 	// Total is the name of the sum of the series turned on: a line over the
-	// steps (and its value, with Sources).
+	// steps, the total of each under its label (and the whole, with Sources).
 	Total string
 	// Number is how the values are written.
 	Number *vx.VXChartNumber

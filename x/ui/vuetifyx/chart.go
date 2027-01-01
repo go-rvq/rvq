@@ -147,7 +147,8 @@ func (b *VXChartBuilder) List(v VXChartList) *VXChartBuilder {
 }
 
 // Total is the name of the sum of the series: a line over the steps and, in
-// the List, its value — of those turned on.
+// the List, its value — of those turned on; and the total of each step, under
+// its label.
 func (b *VXChartBuilder) Total(v string) *VXChartBuilder { return b.Attr("total", v) }
 
 // StorageKey is where the browser keeps what its user turned on and off.

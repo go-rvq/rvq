@@ -4,6 +4,7 @@ import {App} from 'vue'
 import Datepicker from '@/lib/Datepicker.vue'
 import Datetimepicker from '@/lib/Datetimepicker.vue'
 import Monthpicker from '@/lib/Monthpicker.vue'
+import MonthStepper from '@/lib/MonthStepper.vue'
 import LinkageSelect from '@/lib/LinkageSelect.vue'
 import Autocomplete from '@/lib/Autocomplete.vue'
 import TextDatepicker from '@/lib/TextDatepicker.vue'
@@ -68,6 +69,7 @@ const vuetifyx = {
     app.component('vx-file-upload', FileUpload)
     app.component('vx-datetimepicker', Datetimepicker)
     app.component('vx-monthpicker', Monthpicker)
+    app.component('vx-month-stepper', MonthStepper)
     app.component('vx-advanced-select', AdvancedSelect)
     app.component('vx-linkageselect', LinkageSelect)
     app.component('vx-filter', Filter)

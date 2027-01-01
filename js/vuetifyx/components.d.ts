@@ -71,6 +71,7 @@ declare module 'vue' {
     MonthItem: typeof import('./src/lib/Filter/components/MonthItem.vue')['default']
     Monthpicker: typeof import('./src/lib/Monthpicker.vue')['default']
     MonthRangeItem: typeof import('./src/lib/Filter/components/MonthRangeItem.vue')['default']
+    MonthStepper: typeof import('./src/lib/MonthStepper.vue')['default']
     MultipleSelectItem: typeof import('./src/lib/Filter/components/MultipleSelectItem.vue')['default']
     NavigationDrawer: typeof import('./src/lib/NavigationDrawer.vue')['default']
     NotesPanel: typeof import('./src/lib/TipTap/components/NotesPanel.vue')['default']

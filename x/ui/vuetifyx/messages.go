@@ -60,6 +60,10 @@ type Messages struct {
 	ThemeDark               string `json:"themeDark" i18n:"hint='Title of the button that turns the theme dark.'"`
 	Year                    string `json:"year" i18n:"hint='Label of a year (a month picker).'"`
 	Month                   string `json:"month" i18n:"hint='Label of a month (a month picker).'"`
+	PreviousMonth           string `json:"previousMonth" i18n:"hint='Button of a month walked.'"`
+	NextMonth               string `json:"nextMonth" i18n:"hint='Button of a month walked.'"`
+	PreviousYear            string `json:"previousYear" i18n:"hint='Button of a month walked.'"`
+	NextYear                string `json:"nextYear" i18n:"hint='Button of a month walked.'"`
 	FilterClearAll          string `json:"filterClearAll" i18n:"hint='Button that removes every filter.'"`
 	FilterAdd               string `json:"filterAdd" i18n:"hint='Button that adds a filter.'"`
 	FilterBy                string `json:"filterBy" i18n:"hint='Title of a filter ({filter}: its name).'"`
@@ -567,6 +571,10 @@ var Messages_en_US = &Messages{
 	ThemeDark:                   "Dark",
 	Year:                        "Year",
 	Month:                       "Month",
+	PreviousMonth:               "Previous month",
+	NextMonth:                   "Next month",
+	PreviousYear:                "Previous year",
+	NextYear:                    "Next year",
 	FilterClearAll:              "Clear Filters",
 	FilterAdd:                   "Add Filters",
 	FilterBy:                    "Filter by {filter}",
@@ -1070,6 +1078,10 @@ var Messages_pt_BR = &Messages{
 	ThemeDark:                   "Escuro",
 	Year:                        "Ano",
 	Month:                       "Mês",
+	PreviousMonth:               "Mês anterior",
+	NextMonth:                   "Próximo mês",
+	PreviousYear:                "Ano anterior",
+	NextYear:                    "Próximo ano",
 	FilterClearAll:              "Limpar Filtros",
 	FilterAdd:                   "Adicionar Filtro",
 	FilterBy:                    "Filtrar por {filter}",

@@ -38,10 +38,7 @@ const (
 	Line    = "line"
 )
 
-var (
-	shapes = []string{Stacked, Bars, Line}
-	steps  = []calendar.Level{calendar.Month, calendar.Week, calendar.Day}
-)
+var steps = []calendar.Level{calendar.Month, calendar.Week, calendar.Day}
 
 const (
 	// maxSteps is how many steps a chart has at most.

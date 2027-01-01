@@ -182,7 +182,7 @@ func TestChartBelowZero(t *testing.T) {
 		Sources: &vx.VXChartList{Title: "Sources"}, Key: "k", Mark: 1, MarkLabel: "today",
 		Series: []Series{{ID: "in", Name: "In", Values: []float64{10, 0}}, {ID: "out", Name: "Out", Values: []float64{-10, -5}, Off: true}}}
 	s := renderIn(t, "/", c)
-	for _, want := range []string{"In: $10.00", "Out: $-15.00", "Total: $-5.00", `data-chart-total="1"`, ":mark='0'", "mark-label='today'", "storage-key='k'", `"off":true`} {
+	for _, want := range []string{"In: $10.00", "Out: $-15.00", "Total: $-5.00", `>$0.00</text>`, `>$-5.00</text>`, `data-chart-total="1"`, ":mark='0'", "mark-label='today'", "storage-key='k'", `"off":true`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("no %q in %s", want, s)
 		}

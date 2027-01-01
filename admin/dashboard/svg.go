@@ -123,7 +123,7 @@ func (c *Chart) withTotal() []Series {
 // lineSVG draws series as lines (the first filled), labels under the axis.
 func lineSVG(c *Chart) string {
 	const w, h, pad = 600, 180, 18.0
-	b := svgOpen(w, h+18, c.Title)
+	b := svgOpen(w, h+18+c.totalsHeight(), c.Title)
 	for i := 1; i <= 3; i++ {
 		y := h - float64(i)*h/4
 		b.f(`<line x1="0" y1="%.1f" x2="%d" y2="%.1f" style="stroke:%s"/>`, y, w, y, grid)
@@ -160,7 +160,7 @@ func lineSVG(c *Chart) string {
 		b.f(`<polyline points="%s" style="fill:none;stroke:%s;stroke-width:2;vector-effect:non-scaling-stroke"/>`, strings.Join(pts, " "), col)
 	}
 	if len(c.Labels) > 1 {
-		b.axisLabels(c.Labels, w, h+14, func(i int) float64 { return float64(i) * w / float64(len(c.Labels)-1) })
+		c.stepLabels(b, w, h, func(i int) float64 { return float64(i) * w / float64(len(c.Labels)-1) })
 	}
 	b.f(`</svg>`)
 	return b.String()
@@ -170,9 +170,13 @@ func lineSVG(c *Chart) string {
 // that would touch the one drawn before it is left out, and the first and the
 // last are kept inside the chart (anchored at their start, their end).
 func (b *svgBuf) axisLabels(labels []string, w, y float64, x func(int) float64) {
-	const size, gap = 10, 8.0
-	// the width of a label: about 0.6 of the size a character
-	width := func(l string) float64 { return float64(len([]rune(l))) * size * 0.6 }
+	// about 0.6 of the size a character
+	b.labels(labels, w, y, 10, 0.6, 8, x)
+}
+
+// labels draws labels of size, each character em of it wide, gap between them.
+func (b *svgBuf) labels(labels []string, w, y float64, size int, em, gap float64, x func(int) float64) {
+	width := func(l string) float64 { return float64(len([]rune(l))) * float64(size) * em }
 	right := -1e9
 	for i, l := range labels {
 		if l == "" {
@@ -194,10 +198,35 @@ func (b *svgBuf) axisLabels(labels []string, w, y float64, x func(int) float64) 
 	}
 }
 
+// totalsHeight is the height of the line of the totals of the steps.
+func (c *Chart) totalsHeight() int {
+	if c.Total == "" {
+		return 0
+	}
+	return 12
+}
+
+// stepLabels draws the labels of the steps under the axis, at h, and the total
+// of each.
+func (c *Chart) stepLabels(b *svgBuf, w, h float64, x func(int) float64) {
+	b.axisLabels(c.Labels, w, h+14, x)
+	if c.Total == "" {
+		return
+	}
+	texts := make([]string, len(c.Labels))
+	for i, v := range c.totals() {
+		if i < len(texts) && c.Labels[i] != "" {
+			texts[i] = c.format(v)
+		}
+	}
+	// (digits: narrower than the letters)
+	b.labels(texts, w, h+26, 8, 0.5, 2, x)
+}
+
 // barsSVG draws series as bars, side by side or stacked ((c.Kind == ChartStacked)).
 func barsSVG(c *Chart) string {
 	const w, h, pad = 600, 180, 12.0
-	b := svgOpen(w, h+18, c.Title)
+	b := svgOpen(w, h+18+c.totalsHeight(), c.Title)
 	b.f(`<line x1="0" y1="%d" x2="%d" y2="%d" style="stroke:%s"/>`, h, w, h, grid)
 	stacked := c.Kind == ChartStacked
 	mx, mn := maxOf(c.Series, stacked), minOf(c.Series, stacked)
@@ -263,7 +292,7 @@ func barsSVG(c *Chart) string {
 		b.f(`<polyline points="%s" data-chart-total="1" style="fill:none;stroke:%s;stroke-width:2;vector-effect:non-scaling-stroke"/>`,
 			strings.Join(pts, " "), cssColor("on-surface"))
 	}
-	b.axisLabels(c.Labels, w, h+14, func(i int) float64 { return float64(i)*slot + slot/2 })
+	c.stepLabels(b, w, h, func(i int) float64 { return float64(i)*slot + slot/2 })
 	b.f(`</svg>`)
 	return b.String()
 }

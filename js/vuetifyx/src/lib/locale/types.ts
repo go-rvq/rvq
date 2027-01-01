@@ -68,6 +68,10 @@ export interface VxMessages {
   year: string
   /** Label of a month (a month picker). */
   month: string
+  previousMonth: string
+  nextMonth: string
+  previousYear: string
+  nextYear: string
   /** The names of the months, January first (the admin's i18n default
    * module's; out of it, Intl's in the vue-i18n's locale) */
   monthNames: string[]

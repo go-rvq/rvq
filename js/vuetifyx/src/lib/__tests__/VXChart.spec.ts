@@ -90,10 +90,14 @@ describe('chartOption', () => {
     const tip = tooltipHTML({ ...p, format: String }, theme, 1)
     expect(tip).toContain('data-chart-tip-total')
     expect(tip).toContain('>-2</b>')
+    // each step says its total, under its label
+    const said = chartOption({ ...p, format: String }, theme).xAxis.axisLabel.formatter
+    expect([said('a', 0), said('b', 1), said('', 1)]).toEqual(['a\n{sum|0.3}', 'b\n{below|-2}', ''])
     // none marked, none summed: as before
     const plain = chartOption({ ...p, total: '', mark: -1 }, theme)
     expect(plain.series).toHaveLength(2)
     expect(plain.series[1].markLine).toBeUndefined()
+    expect(plain.xAxis.axisLabel.formatter).toBeUndefined()
   })
 
   it('numberFormat', () => {

@@ -80,7 +80,7 @@ The application migrates `dashcal.Chart` (the table `dashboard_charts`).
 | `By` | the step: `calendar.Month`, `Week` or `Day` |
 | `Before`, `After` | how many steps around the one of today, at most 120 in all; with no `By`, 3 and 6 months |
 | `Shape` | `Stacked` (what is below zero, under it), `Bars`, `Line` |
-| `Total` | the sum of the connections turned on: a line, and its value |
+| `Total` | the sum of the connections turned on: a line, its value, and that of each step under its label |
 | `Connections` | as the calendar's; `All` is of the chart alone |
 | `Only` | the records of `All` it is of, their ids comma separated; none, every one |
 

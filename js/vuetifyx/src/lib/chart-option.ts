@@ -205,6 +205,7 @@ export function chartOption(p: ChartProps, theme: Theme): Record<string, any> {
   }
 
   // by step: line, bars, stacked
+  const stepTotals = p.total ? totals(p.series, p.labels.length) : []
   const many = (p.labels.length || 0) > 40
   // the step marked: a line across it
   const marked = (p.mark ?? -1) >= 0 && (p.mark ?? -1) < p.labels.length
@@ -223,7 +224,7 @@ export function chartOption(p: ChartProps, theme: Theme): Record<string, any> {
         {
           type: 'line',
           name: p.total,
-          data: totals(p.series, p.labels.length),
+          data: stepTotals,
           symbol: 'circle',
           symbolSize: 6,
           z: 5,
@@ -254,7 +255,21 @@ export function chartOption(p: ChartProps, theme: Theme): Record<string, any> {
       boundaryGap: p.kind !== 'line',
       axisTick: { show: false },
       axisLine: { lineStyle: { color: theme.grid } },
-      axisLabel: { color: theme.muted, fontSize: 11, interval: 0, hideOverlap: true }
+      axisLabel: {
+        color: theme.muted,
+        fontSize: 11,
+        interval: 0,
+        hideOverlap: true,
+        // the total of each step under its label
+        ...(p.total && {
+          lineHeight: 16,
+          formatter: (label: string, i: number) => label && `${label}\n{${(stepTotals[i] ?? 0) < 0 ? 'below' : 'sum'}|${f(stepTotals[i] ?? 0)}}`,
+          rich: {
+            sum: { color: theme.text, fontSize: 11, fontWeight: 'bold', lineHeight: 16 },
+            below: { color: theme.color('error'), fontSize: 11, fontWeight: 'bold', lineHeight: 16 }
+          }
+        })
+      }
     },
     yAxis: valueAxis,
     // a range dragged zooms in it: the toolbox's selection — shown (hidden,

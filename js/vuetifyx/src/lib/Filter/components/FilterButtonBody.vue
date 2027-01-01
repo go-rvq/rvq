@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {FilterItem} from '@/lib/Filter/Model'
 import {computed} from 'vue'
+import {useVxMessages} from '@/lib/locale'
+import {isMonth, monthName} from '@/lib/month'
 import * as constants from '@/lib/Filter/Constants'
 
 const props = defineProps<{
@@ -8,6 +10,7 @@ const props = defineProps<{
   compTranslations: any
 }>()
 const emit = defineEmits(['clear'])
+const vx = useVxMessages()
 // fullValueComputed is what the filter applied holds, whole; showValueComputed
 // it cut to the chip (the whole on hover).
 const fullValueComputed = computed(() => {
@@ -105,6 +108,9 @@ const fullValueComputed = computed(() => {
         const textsAre = props.op
           .options!.filter((o) => props.op.valuesAre.includes(o.value))
           .map((o) => o.text)
+        if ((props.op as any).config?.months) {
+          textsAre.push(...props.op.valuesAre.filter(isMonth).map((m) => monthName(m, vx.value.monthNames)))
+        }
         if (
           (mod === 'in' || mod === 'notIn') &&
           props.op.valuesAre &&

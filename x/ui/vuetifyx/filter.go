@@ -170,6 +170,11 @@ type SelectItemConfig struct {
 	// Chips: its options as chips (one, or several marked), not a select —
 	// a few values fixed (a state, a type)
 	Chips bool `json:"chips,omitempty"`
+	// Months: a month of any year too (yyyy-MM, a value as the options'),
+	// walked by month and year under the chips. Its condition is the item's
+	// SQLCondition, as of an ItemTypeMonth ("due {op} ?"): in the month. Of
+	// an ItemTypeMultipleSelect with Chips.
+	Months bool `json:"months,omitempty"`
 }
 
 // RecordPickerConfig is the Config of an ItemTypeRecordPicker filter item.
@@ -316,13 +321,16 @@ func (fd FilterData) getSQLCondition(key string, val, mod string) (rawQuery bool
 // condition of its own (SelectItem.SQLCondition, SQLConditionFunc: a type
 // by the sign of a value, say): one of them — their conditions joined by OR
 // (in), none of them (notIn); an option of none, the item's with its value.
+// A month (SelectItemConfig.Months) is its days, in loc.
 // ok false: none has one (the item's condition, of the list of values).
-func multipleOptionsCondition(it *FilterItem, val, mod string) (cond string, args []any, ok bool) {
+func multipleOptionsCondition(it *FilterItem, val, mod string, loc *time.Location) (cond string, args []any, ok bool) {
 	if it.ItemType != ItemTypeMultipleSelect || (mod != "in" && mod != "notIn") || val == "" {
 		return
 	}
 	options := map[string]*SelectItem{}
-	own := false
+	cfg, _ := it.Config.(*SelectItemConfig)
+	months := cfg != nil && cfg.Months && it.SQLCondition != ""
+	own := months
 	for _, o := range it.Options {
 		options[o.Value] = o
 		if o.SQLCondition != "" || o.SQLConditionFunc != nil {
@@ -337,6 +345,10 @@ func multipleOptionsCondition(it *FilterItem, val, mod string) (cond string, arg
 		o := options[v]
 		switch {
 		case o == nil:
+			if m, err := time.ParseInLocation("2006-01", v, loc); months && err == nil {
+				parts = append(parts, "("+sqlcToCond(it.SQLCondition, "gte")+" AND "+sqlcToCond(it.SQLCondition, "lt")+")")
+				args = append(args, m, m.AddDate(0, 1, 0))
+			}
 			continue
 		case o.SQLCondition != "":
 			parts = append(parts, "("+o.SQLCondition+")")
@@ -436,7 +448,7 @@ func (fd FilterData) SetByQueryStringIn(qs string, loc *time.Location) (sqlCondi
 					sqlArgs = append(sqlArgs, v)
 				}
 			}
-		} else if cond, args, ok := multipleOptionsCondition(it, val, mod); ok {
+		} else if cond, args, ok := multipleOptionsCondition(it, val, mod, loc); ok {
 			// several options of a select, of conditions of their own
 			conds = append(conds, cond)
 			sqlArgs = append(sqlArgs, args...)
