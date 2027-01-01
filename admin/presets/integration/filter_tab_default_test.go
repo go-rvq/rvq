@@ -103,4 +103,15 @@ func TestFilterTabDefault(t *testing.T) {
 	if !strings.Contains(body, "zz-text-note") || !strings.Contains(body, "zz-system-note") {
 		t.Error("the tab with no filter picked: everything")
 	}
+
+	// the view the request names stays in every tab, the default one too
+	page = strings.NewReplacer(`\"`, `"`, `\u003c`, "<", `\u003e`, ">").Replace(get("?active_filter_tab=all&view=list"))
+	for _, want := range []string{
+		`.queries({"active_filter_tab":["system"],"view":["list"]})`,
+		`.queries({"view":["list"]}).pushState(true).go()&#39;>Texts<`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the view is lost in the tabs: no %s", want)
+		}
+	}
 }

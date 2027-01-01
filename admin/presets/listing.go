@@ -1084,6 +1084,11 @@ func (b *ListingBuilder) filterTabs(portals *ListingPortals,
 			}
 		}
 
+		// the view stays: a tab chooses the records, not how they are drawn
+		if view := ctx.R.FormValue(ParamView); view != "" {
+			totalQuery.Set(ParamView, view)
+		}
+
 		onclick := web.Plaid().Queries(totalQuery)
 		portalID := ctx.R.FormValue(ParamPortalID)
 		if inDialog {
