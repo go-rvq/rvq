@@ -467,8 +467,14 @@ func iconBtn(icon, tip, click string) *v.VBtnBuilder {
 		Attr("title", tip, "aria-label", tip, "@click.stop", click)
 }
 
+// loadEvent is the load of w, to the page it is drawn at: the address of the
+// browser may be another's meanwhile — a dialog's, which the page opened.
 func (b *Panel) loadEvent(r *http.Request, w *Widget, p Period) *web.VueEventTagBuilder {
-	return periodQuery(b.event(EventLoad).Query("widget", w.ID), r, p)
+	ev := b.event(EventLoad).Query("widget", w.ID)
+	if b.at == "" {
+		ev.URL(r.URL.EscapedPath())
+	}
+	return periodQuery(ev, r, p)
 }
 
 func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Prefs, period Period, customize, first, last bool) h.HTMLComponent {

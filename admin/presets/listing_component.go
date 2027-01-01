@@ -8,6 +8,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/web/datafield"
+	"github.com/go-rvq/rvq/web/js"
 	"github.com/go-rvq/rvq/web/vue"
 	. "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
@@ -370,7 +371,7 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 		cb.BottomBar = VCardActions(web.Portal(dataTableAdditions).Name(lcb.portals.DataTableAdditions()))
 
 		cb.Body = h.HTMLComponents{
-			web.Portal().Name(lcb.portals.Temp()),
+			lcb.tempPortal(),
 			itemHosts.PortalScope(web.Portal(dataTable).Name(lcb.portals.DataTable())),
 		}
 
@@ -423,7 +424,7 @@ func (lcb *ListingComponentBuilder) Build(ctx *web.EventContext) (comp h.HTMLCom
 	cb.PreBody = append(cb.PreBody, VDivider().Class("mb-2"))
 
 	cb.Body = h.HTMLComponents{
-		web.Portal().Name(lcb.portals.Temp()),
+		lcb.tempPortal(),
 		itemHosts.PortalScope(web.Portal(dataTable).Name(lcb.portals.DataTable())),
 		web.Portal(dataTableAdditions).Name(lcb.portals.DataTableAdditions()),
 	}
@@ -576,4 +577,11 @@ func newFromKeywordJS(field, portalID, searched string) string {
 	k := h.JSONString(listingSearchVar(portalID))
 	return fmt.Sprintf(`(((%s in vars) ? vars[%s] : %s) || "").trim() ? JSON.stringify({[%s]: (((%s in vars) ? vars[%s] : %s) || "").trim()}) : ""`,
 		k, k, h.JSONString(searched), h.JSONString(field), k, k, h.JSONString(searched))
+}
+
+// tempPortal is where what the menu of a row opens is drawn: a form saved
+// there — of this model or another — loads the listing again.
+func (lcb *ListingComponentBuilder) tempPortal() h.HTMLComponent {
+	return web.Portal().Name(lcb.portals.Temp()).
+		Scope("onSaveCallbacks", js.Raw("[...(onSaveCallbacks || []), () => presetsListing?.loader?.go()]"))
 }

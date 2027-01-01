@@ -52,3 +52,29 @@ func TestNewCarriesQuery(t *testing.T) {
 		t.Error("the form of the New: no dir in its save")
 	}
 }
+
+// What the menu of a row opens is drawn in a portal of the listing: a form
+// saved there, of any model, loads the listing again.
+func TestRowPortalReloadsListing(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&placedThing{}); err != nil {
+		t.Fatal(err)
+	}
+	b := presets.New(i18n.New()).URIPrefix("/admin").DataOperator(gorm2op.DataOperator(db))
+	b.Model(&placedThing{}).URIName("things")
+	b.Build()
+	w := httptest.NewRecorder()
+	b.ServeHTTP(w, httptest.NewRequest("GET", "/admin/things", nil))
+	body := w.Body.String()
+	i := strings.Index(body, `--listing--Temp`)
+	if i < 0 {
+		t.Fatal("no portal of the rows")
+	}
+	tag := body[strings.LastIndex(body[:i], "<"):]
+	if tag = tag[:strings.Index(tag, "</")]; !strings.Contains(tag, "onSaveCallbacks") || !strings.Contains(tag, "presetsListing?.loader?.go()") {
+		t.Errorf("saved there, the listing is not loaded again: %s", tag)
+	}
+}

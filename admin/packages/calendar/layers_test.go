@@ -414,7 +414,7 @@ func TestLayerContextAndDo(t *testing.T) {
 	a := newLayersApp(t, func(a *layersApp) {
 		a.b.OnDone("others()").Item(func(c *Context, obj any) Item {
 			ids := presets.ParentsModelID(c.R)
-			return Item{Text: "under " + ids.Last().String(), Actions: h.Button("Do").Attr("@click", c.Do("open()", c.EndSelection()), "data-in", c.DialogPortal(), "@dblclick", c.New("/admin/bills", "'tasks=' + 1"))}
+			return Item{Text: "under " + ids.Last().String(), Actions: h.Button("Do").Attr("@click", c.Do("open()", c.EndSelection()), "data-in", c.DialogPortal(), "@contextmenu", c.Redraw(), "@dblclick", c.New("/admin/bills", "'tasks=' + 1"))}
 		})
 	})
 	a.fill()
@@ -433,9 +433,13 @@ func TestLayerContextAndDo(t *testing.T) {
 	if fnExp.MatchString(do[0]) {
 		t.Error("run as it is drawn")
 	}
+	now := find(`@contextmenu='([^']*)'`, s)
+	if len(now) == 0 || !strings.Contains(now[0], `"[data-calendar-reload]"`) || !strings.Contains(now[0], "others()") || fnExp.MatchString(now[0]) {
+		t.Errorf("drawn again now: %v", now)
+	}
 	has(t, "a new record", s, `vars.$calendarNew_w.listing = "/admin/bills", vars.$calendarNew_w.query = 'tasks=' + 1, vars.$calendar_w.refresh = `)
 	page := h.MustString(a.b.Component(&web.EventContext{R: newRequest()}, Show{ID: "w", Source: "layers"}), context.Background())
-	has(t, "the page", page, "calendar-w-dialogs", "$calendarNew_w", "scope.presetsListing.loader")
+	has(t, "the page", page, "calendar-w-dialogs", "$calendarNew_w", `parseUrl(vars.$calendarNew_w.listing + "?" + vars.$calendarNew_w.query)`, "scope.presetsListing.loader")
 }
 
 // A guard of the model refuses a layer as its listing: under its parents.

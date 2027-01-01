@@ -175,8 +175,22 @@ func (c *Context) New(listing, query string, then ...string) string {
 		ref, h.JSONString(listing), query, c.onDone(then...))
 }
 
+// Redraw is the script that draws the calendars of the page again now, where
+// they are, as Do and New do once done: for an action that changes a record
+// by itself.
+func (c *Context) Redraw() string {
+	// (not in parentheses: see openDetail)
+	return fmt.Sprintf("void 0; ((doc) => { %s })($event.view.document)", c.redraw())
+}
+
 // onDone leaves in the page what is run once a record is changed.
 func (c *Context) onDone(then ...string) string {
+	// ($event is the click's: what runs later is given its document)
+	return fmt.Sprintf("%s.refresh = ((doc) => () => { %s })($event.view.document)", detailRef(c.ID), c.redraw(then...))
+}
+
+// redraw is what draws the calendars of the page doc again, after then.
+func (c *Context) redraw(then ...string) string {
 	js := ""
 	for _, t := range then {
 		js += t + "; "
@@ -185,8 +199,7 @@ func (c *Context) onDone(then ...string) string {
 	if d := c.root.Builder.done; d != "" {
 		js += "; " + d
 	}
-	// ($event is the click's: what runs later is given its document)
-	return fmt.Sprintf("%s.refresh = ((doc) => () => { %s })($event.view.document)", detailRef(c.ID), js)
+	return js
 }
 
 // EndSelection is the script that leaves the selection, nothing marked.
@@ -459,7 +472,8 @@ func (b *Builder) detailHost(ctx *web.EventContext, id string) *presets.FormHost
 func (b *Builder) newHost(ctx *web.EventContext, id string) *presets.FormHostBuilder {
 	portal, ref := ctx.UID(), newRef(id)
 	return presets.FormHost(strings.TrimPrefix(ref, "vars."), portal, web.Plaid().
-		URL(web.Var(ref+`.listing + "?" + `+ref+".query")).EventFunc(actions.New).
+		// (parseUrl: a query in the address of url is not sent)
+		Raw("parseUrl("+ref+`.listing + "?" + `+ref+".query)").EventFunc(actions.New).
 		Query(presets.ParamTargetPortal, portal).
 		Query(presets.ParamOverlay, actions.Dialog.String())).
 		InVars(true).Var("listing", "''").Var("query", "''").

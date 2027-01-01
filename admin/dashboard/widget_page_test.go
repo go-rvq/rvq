@@ -100,3 +100,20 @@ func TestCacheByPage(t *testing.T) {
 		t.Errorf("the loads: %v", loads)
 	}
 }
+
+// A card loads at the page it is drawn at, whatever the address of the browser
+// is by then (a dialog's); of a record's panel elsewhere, at the record's.
+func TestLoadEventAddress(t *testing.T) {
+	bd := New(presets.New(i18n.New()).URIPrefix("/admin"), nil)
+	pn := bd.Panel(PanelHome).AllGroups()
+	bd.Group("g").Widget("w", func(w *WidgetBuilder) { w.Title(titled("w")) })
+	r := httptest.NewRequest("GET", "/admin/orgs/a%20b/panel?customize=1", nil)
+	ev := func() string { return pn.loadEvent(r, pn.widget("g/w"), NewPeriod(Period7d, now, "", "")).Go() }
+	if s := ev(); !strings.Contains(s, `.url("/admin/orgs/a%20b/panel")`) {
+		t.Errorf("the page's: %s", s)
+	}
+	pn.at = "/admin/orgs/1"
+	if s := ev(); !strings.Contains(s, `.url("/admin/orgs/1")`) || strings.Count(s, ".url(") != 1 {
+		t.Errorf("the record's: %s", s)
+	}
+}

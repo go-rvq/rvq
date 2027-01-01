@@ -184,6 +184,9 @@ it:
   that form reads. A bill with the tasks marked:
   `c.New("/admin/bills", "'tasks=' + "+c.SelectedIDs()+".join(',')", c.EndSelection())`.
 
+- `c.Redraw()` draws the calendars again now: for an action that changes a
+  record by itself, with no dialog.
+
 `OnDone(js)` of the calendar runs after them: for what else of the page shows
 what was changed.
 
