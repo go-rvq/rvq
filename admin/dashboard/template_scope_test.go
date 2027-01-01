@@ -66,6 +66,8 @@ type scApp struct {
 	db   *gorm.DB
 	proj *Panel
 	tpl  *presets.ModelBuilder
+	// parents are how many the widget own/parents was told of
+	parents int
 }
 
 func newScApp(t *testing.T) *scApp {
@@ -125,15 +127,23 @@ func newScApp(t *testing.T) *scApp {
 			})
 		tb.Model().Editing("Filter", "Label", "Title")
 	})
+	app := &scApp{}
+	d.Group("own").Title(titled("Own")).Records(projects).Widget("parents", func(w *WidgetBuilder) {
+		w.Title(titled("Parents")).Records(projects).Load(func(ctx *web.EventContext, _ Period) ([]Block, error) {
+			app.parents = len(ScopeOf(ctx).Parents)
+			return nil, nil
+		})
+	})
 	tb := g.GetTemplate("list")
 	d.Panel(PanelHome).AllGroups().Home()
 	d.Panel("team").Instance(tb, "week", &scList{Filter: "week"}).Record(teams, "/painel")
 	proj := d.Panel("proj").Title(titled("Follow")).
 		Instance(tb, "overdue", &scList{Filter: "overdue", Mode: "list"}, func(i *InstanceBuilder) { i.Title(titled("Overdue")).Size(Half) }).
 		Instance(tb, "later", &scList{Filter: "later", Mode: "calendar"}, func(i *InstanceBuilder) { i.Title(titled("Later")).Size(Full) }).
-		Record(projects, "/painel")
+		Group(d.GetGroup("own")).Record(projects, "/painel")
 	p.Build()
-	return &scApp{t, p, d, db, proj, tb.Model()}
+	app.t, app.p, app.d, app.db, app.proj, app.tpl = t, p, d, db, proj, tb.Model()
+	return app
 }
 
 func (a *scApp) do(u uuid.UUID, r *http.Request) string {
@@ -311,8 +321,19 @@ func TestScopeParentsRead(t *testing.T) {
 	form := a.form(ana, actions.New, "proj", "1/10", reg, nil)
 	has(t, "a title of braces", form, `\u003cspan v-pre\u003e{{ 6*7 }}`)
 
+	a.load(ana, site, "proj", "own/parents")
+	if a.parents != 1 {
+		t.Errorf("the parents of the record: %d", a.parents)
+	}
+	a.parents = -1
 	a.db.Model(&scTeam{}).Where("id = 1").Update("closed", true)
 	hasNot(t, "a team not theirs", a.get(ana, site), "data-dashboard-widget='"+overdue)
+	// (the page is the project's: not refused, its parents not said)
+	has(t, "a team not theirs", a.get(ana, site), "data-dashboard='proj'")
+	a.load(ana, site, "proj", "own/parents")
+	if a.parents != 0 {
+		t.Errorf("the parents said to a widget: %d", a.parents)
+	}
 	hasNot(t, "a team not theirs, loaded", a.load(ana, site, "proj", overdue), "team 1")
 	hasNot(t, "a team not theirs, its form", a.form(ana, actions.New, "proj", "1/10", reg, nil), "6*7", "Site")
 	a.form(ana, actions.Create, "proj", "1/10", reg, map[string]string{"Filter": "x"})
@@ -343,12 +364,20 @@ func TestOwnInstancesOfARecord(t *testing.T) {
 	}
 	pref(site, "up", id)
 	pref(app, "down", "tasks/list~overdue") // the page of another project
-	ws := a.proj.LoadPrefs(ana).Sections[0].Widgets
+	layout := func() (ws []string) {
+		for _, s := range a.proj.LoadPrefs(ana).Sections {
+			if !slices.Contains(s.Widgets, "own/parents") {
+				ws = append(ws, s.Widgets...)
+			}
+		}
+		return
+	}
+	ws := layout()
 	if !slices.Equal(ws, []string{"tasks/list~later", "tasks/list~overdue", id}) {
 		t.Errorf("the layout: %v", ws)
 	}
 	pref(site, "instance-delete", id)
-	if len(a.rows()) != 0 || slices.Contains(a.proj.LoadPrefs(ana).Sections[0].Widgets, id) {
+	if len(a.rows()) != 0 || slices.Contains(layout(), id) {
 		t.Error("not deleted, or its place kept")
 	}
 }

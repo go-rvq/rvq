@@ -307,7 +307,7 @@ type Scope struct {
 	Panel  string
 	Record string
 	// Parents are the records the record is under, from the top (its
-	// organization, a project's): the path's of its page
+	// organization, a project's), when the user may read them all; else none
 	Parents []model.ID
 }
 
@@ -357,6 +357,12 @@ func (pn *Panel) scoped(ctx *web.EventContext) (_ *web.EventContext, ok bool) {
 		}
 		if pn.recordID != "" {
 			s.Parents = pn.recordParents
+		}
+		// said to the widgets only when the user may read them: of an address,
+		// nobody checked they are the record's. The record's own page is not
+		// refused (one shared, its parents not)
+		if !readsAll(ctx, pn.record.Parents(), s.Parents) {
+			s.Parents = nil
 		}
 	}
 	ctx.R = WithScope(ctx.R, s)

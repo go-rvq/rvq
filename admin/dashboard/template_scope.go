@@ -176,6 +176,20 @@ func reads(ctx *web.EventContext, mb *presets.ModelBuilder, above []model.ID, id
 	return rec, true
 }
 
+// readsAll says the user of ctx may read each of the records ids, of mbs, under
+// the ones before it.
+func readsAll(ctx *web.EventContext, mbs []*presets.ModelBuilder, ids []model.ID) bool {
+	for i := range ids {
+		if i >= len(mbs) {
+			return false
+		}
+		if _, ok := reads(ctx, mbs[i], ids[:i], ids[i]); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // reaches says the user of ctx reaches the records of the scope of obj, each
 // read under the ones above: those before the field from are the panel's (its
 // record's parents, from an address: read, not trusted); from it down, the
