@@ -70,6 +70,12 @@ var style = h.Tag("component").Attr(":is", "'style'").Children(h.Text(`
 .rvq-cal-weekrow { display: grid; grid-template-columns: 170px minmax(0, 1fr); padding: 4px 0; border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
 .rvq-cal-weekday { display: flex; flex-direction: column; align-items: flex-start; padding: 6px 8px !important; border-radius: 6px; }
 .rvq-cal-weekrow.rvq-cal-today .rvq-cal-weekday { color: rgb(var(--v-theme-primary)); font-weight: 600; }
+.rvq-cal-levels { display: flex; flex-wrap: wrap; }
+.rvq-cal-listday { padding: 10px 8px 2px; font-size: .8125rem; font-weight: 600; }
+.rvq-cal-listday::first-letter { text-transform: uppercase; }
+.rvq-cal-listday.rvq-cal-today { color: rgb(var(--v-theme-primary)); }
+.rvq-cal-table { overflow-x: auto; }
+.rvq-cal-table .rvq-cal-lead { width: 1px; white-space: nowrap; }
 .rvq-cal-year { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .rvq-cal-monthcard { padding: 10px 12px !important; min-height: 84px; border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)) !important; border-radius: 8px; }
 .rvq-cal-monthcard > :first-child::first-letter { text-transform: uppercase; }

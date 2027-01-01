@@ -31,6 +31,13 @@ A whole one is in [example_test.go](example_test.go).
 | `Week` | seven days, each with its records and totals | on the day: `Day` |
 | `Month` | a grid; of each day some records (`MonthItems`, 3) and "+n" | on a record: its card, with the actions; on the day: `Day` |
 | `Year` | twelve months, how many records and their totals, no record | on the month: `Month` |
+| `List` | the records in the order of their dates, 25 a page | opens the record |
+| `Table` | the list, with the columns of the model's listing | opens the record |
+
+`List` and `Table` have no period: ‹ › change the page, and the first one is at
+the first record. They have no totals, and a late page reads the ones before
+it. `Table` is of one listing: with layers of several turned on, it is not
+offered, and a calendar that was at it shows the list.
 
 The first of `Levels` is the one it opens at, in the period of the record
 nearest to today. Changing the level keeps the date. An empty period keeps the
@@ -63,6 +70,9 @@ the user is told only that the calendar could not be loaded.
 - `From`, `To` (`calendar.Date(y, m, d)`; `To` is the first day out): the days
   out are grey, and ‹ › stop there.
 - `Conditions`, besides those of the model's listing.
+- `Filter`: a filter of that listing, as its address has it
+  (`"f_status=open&active_filter_tab=late"`). One the listing no longer has is
+  an error, not ignored: more would be shown than was asked.
 - `Parents`, of a nested model.
 - `Mark` and `SelectionBar`: the choice of several, below.
 
@@ -73,6 +83,16 @@ them gets a message.
 The state — level, date, source, arguments — is in the calendar's event, never
 in the address of the page: several calendars on a page do not mix, each with
 its `ID`.
+
+## What a calendar says for all its sources
+
+- `Dates("DueAt", "DoneAt")`: the fields its days may be by. The first is its
+  date; the others are offered where who uses it chooses one.
+- `Mark` and `SelectionBar`, of the sources with no `Mark` of their own.
+
+`calendar.Of(mb)` is the calendar installed in a model: what lets others show
+it — the widget of [dashcal](dashcal/README.md), where the user connects the
+listings.
 
 ## Several calendars, one over the other
 
@@ -101,6 +121,10 @@ cal.Layers("team", func(ctx *web.EventContext, args url.Values) ([]*calendar.Lay
 | `Calendar` | the calendar of another model, installed in it; none: this one |
 | `Source` | what it shows |
 | `Totals` | its totals in the days and the months too |
+| `Problem` | why it may not be shown (a setting no longer good): it is said, and nothing of it is read |
+
+With one layer alone no list is drawn, and it is always on. A calendar with no
+`Date` may be installed for its `Layers` alone, each then with its `Calendar`.
 
 As `Source`, `f` is called each time the calendar is drawn: the layers may be
 of the user, of their permissions, of the database.

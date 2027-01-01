@@ -89,6 +89,22 @@ from the top down, as the models are one under the other.
 its `Load` reads the record by `ScopeOf`. In `Allowed` and `AllowedFor`, use
 `ScopeOfRequest`.
 
+`Anywhere` lets it be on every panel, global or of a record of any model: of a
+template that finds by itself what its options are of. `ScopeRecords` are the
+models and the ids of the record of the panel and of those it is under.
+
+## Events of a template
+
+- **Of what it draws.** An event of the application's has no panel. In `Load`,
+  `Ref(ctx)` names the widget; send it with the event, and `Resolve(ctx, ref)`
+  is the context `Load` had — the scope, the options —, or an error. It reads
+  all of it again, as the user of the request: a ref is no right.
+- **Of its form.** `FormEvent(name, f)` changes the options as they are in the
+  form, unsaved, and the form is drawn again; `FormEventScript(ctx, name)`
+  asks for it.
+
+The [calendar of listings](../packages/calendar/dashcal/README.md) uses them.
+
 ## Options no longer good
 
 When an option names something that is gone, do not ignore it: the widget would

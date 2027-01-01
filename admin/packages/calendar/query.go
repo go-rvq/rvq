@@ -197,8 +197,12 @@ func (c column) within(s span) *presets.SQLCondition {
 }
 
 // bucket is the key of the part bs (in order, of days within them) a record
-// is in: compared with their limits — a day of the clocks changed is one.
+// is in: compared with their limits — a day of the clocks changed is one. Of
+// no part, "" is that of all.
 func (c column) bucket(bs []bucket) string {
+	if len(bs) == 0 {
+		return "CASE WHEN " + c.expr + " IS NOT NULL THEN '' END"
+	}
 	var q strings.Builder
 	q.WriteString("CASE")
 	for _, b := range bs {
@@ -227,11 +231,15 @@ func (c *Context) search(col column, s span, adjust func(p *presets.SearchParams
 	lb := c.Builder.mb.Listing()
 	p := &presets.SearchParams{Context: c.R.Context(), Page: 1}
 	p.SQLConditions = append(p.SQLConditions, lb.GetConditions()...)
+	ctx := *c.EventContext
+	if c.filter != nil {
+		p.SQLConditions = append(p.SQLConditions, c.filter.Conditions...)
+		ctx = *c.filter.Ctx
+	}
 	p.SQLConditions = append(p.SQLConditions, c.Source.Conditions...)
 	p.SQLConditions = append(p.SQLConditions, col.within(s))
 	adjust(p)
-	ctx := *c.EventContext
-	ctx.R = c.R.WithContext(context.WithValue(c.R.Context(), presets.ParentsModelIDKey, model.IDSlice(c.Source.Parents)))
+	ctx.R = ctx.R.WithContext(context.WithValue(c.R.Context(), presets.ParentsModelIDKey, model.IDSlice(c.Source.Parents)))
 	recs, _, err := lb.Searcher(c.Builder.mb.NewModelSlice(), p, &ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("calendar: the records: %w", err)
@@ -359,12 +367,18 @@ type page struct {
 	totals       map[string][]TotalValue
 	total        []TotalValue
 	count        int
-	ids          map[string]bool
+	// of a level of pages: its records, where they are of all, the pages
+	list        []entry
+	from, pages int
+	ids         map[string]bool
 }
 
 // load reads the layers turned on, and puts them together: an error in one of
 // several is of that one.
 func (c *Context) load() (*page, error) {
+	if c.Level.paged() {
+		return c.loadPage()
+	}
 	first := c.firstWeekday()
 	period := periodOf(c.Level, c.Date, first)
 	grid := gridOf(c.Level, period, first)

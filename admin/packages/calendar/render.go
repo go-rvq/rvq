@@ -53,16 +53,20 @@ func (b *Builder) draw(ctx *web.EventContext, s Show, sel string) h.HTMLComponen
 		body = c.weekView(pg)
 	case Year:
 		body = c.yearView(pg)
+	case List:
+		body = c.listView(pg)
+	case Table:
+		body = c.tableView(pg)
 	default:
 		body = c.monthView(pg)
 	}
-	if c.several && len(c.layers) > 0 {
+	if c.listed() {
 		body = h.Div(c.layersList(), h.Div(body).Class("rvq-cal-main")).Class("rvq-cal-with")
 		if s.first && !b.keepsHere() {
 			body = h.Components(c.restore(), body)
 		}
 	}
-	root := h.Div(style, c.bar(pg), body, c.selectionBar()).Class("rvq-cal").
+	root := h.Div(style, c.problems(), c.bar(pg), body, c.selectionBar()).Class("rvq-cal").
 		Attr("data-calendar", c.ID).Attr("data-calendar-level", string(c.Level)).
 		Attr("data-calendar-date", c.Date.Format(dayLayout))
 	if c.markable() {
@@ -90,22 +94,35 @@ func (c *Context) bar(pg *page) h.HTMLComponent {
 	}
 	nav := func(icon, label, name string, n int) h.HTMLComponent {
 		to, ok := move(n)
-		return iconBtn(icon, label).Disabled(!ok).Attr("@click", c.goTo(c.Level, to).Go()).
+		e := c.goTo(c.Level, to)
+		if c.Level.paged() {
+			ok = c.pageNo+n >= 1 && c.pageNo+n <= pg.pages
+			e = c.goTo(c.Level, c.Date).Query(paramPage, c.pageNo+n)
+		}
+		return iconBtn(icon, label).Disabled(!ok).Attr("@click", e.Go()).
 			Attr("data-calendar-nav", name)
+	}
+	title := ""
+	if c.Level.paged() {
+		if len(pg.list) > 0 {
+			title = c.msgs.pageOf(pg.from+1, pg.from+len(pg.list), pg.count)
+		}
+	} else {
+		title = c.msgs.period(c.Context(), c.Level, pg.period)
 	}
 	items := h.HTMLComponents{
 		h.Div(
 			nav("mdi-chevron-left", c.msgs.Previous, "prev", -1),
-			v.VBtn(c.msgs.Today).Size(v.SizeSmall).Variant(v.VariantText).Disabled(!lim.has(c.Today)).
+			v.VBtn(c.msgs.Today).Size(v.SizeSmall).Variant(v.VariantText).Disabled(!c.Level.paged() && !lim.has(c.Today)).
 				Attr("@click", c.goTo(c.Level, c.Today).Go()).Attr("data-calendar-nav", "today"),
 			nav("mdi-chevron-right", c.msgs.Next, "next", 1),
 		).Class("d-flex align-center flex-shrink-0"),
-		h.Div(h.Text(c.msgs.period(c.Context(), c.Level, pg.period))).Class("rvq-cal-title").
+		h.Div(h.Text(title)).Class("rvq-cal-title").
 			Attr("data-calendar-title", true),
 		h.Div(c.totals(pg.total)...).Class("rvq-cal-totals").Attr("data-calendar-total", pg.count),
 		v.VSpacer(),
 	}
-	if c.several && len(c.layers) > 0 {
+	if c.listed() {
 		items = append(items, c.layersButton())
 	}
 	if c.markable() {
@@ -124,9 +141,14 @@ func (c *Context) bar(pg *page) h.HTMLComponent {
 			if l == c.Level {
 				btn.Variant(v.VariantTonal).Color("primary")
 			}
+			if l == Table && !c.tabular() {
+				// (the reason is of what is around it: a disabled button has none)
+				ls = append(ls, h.Span("").Children(btn.Disabled(true)).Attr("title", c.msgs.NoTable))
+				continue
+			}
 			ls = append(ls, btn)
 		}
-		items = append(items, h.Div(ls...).Class("d-flex flex-shrink-0").Attr("role", "group", "aria-label", c.msgs.Levels))
+		items = append(items, h.Div(ls...).Class("rvq-cal-levels").Attr("role", "group", "aria-label", c.msgs.Levels))
 	}
 	return h.Div(items...).Class("rvq-cal-bar")
 }
@@ -274,17 +296,22 @@ func (r record) of(el *h.HTMLTagBuilder) *h.HTMLTagBuilder {
 		AppendChildren(h.Span("").Children(inert.Text(r.c.layerName())).Class("d-sr-only"))
 }
 
+// box is what marks the record r, in the selection.
+func (c *Context) box(r record) h.HTMLComponent {
+	return h.Tag("input").Attr("type", "checkbox").Class("rvq-cal-box").
+		Attr("v-if", c.selection+".on").Attr(":checked", "!!"+c.marked(r.id)).
+		Attr(":disabled", "!"+c.marked(r.id)+" && !!"+c.blocked(r.mark)).
+		Attr("@change", c.toggle(r)).Attr("@click.stop", "void 0").
+		Attr("aria-label", strings.ReplaceAll(c.msgs.MarkRecord, "{title}", r.Text)).
+		Attr("data-calendar-mark", r.id)
+}
+
 // line is a record in a list: a click opens it; in the selection, marks it.
 func (c *Context) line(obj any) h.HTMLComponent {
 	r := c.record(obj)
 	var kids h.HTMLComponents
 	if r.mark != nil {
-		kids = append(kids, h.Tag("input").Attr("type", "checkbox").Class("rvq-cal-box").
-			Attr("v-if", c.selection+".on").Attr(":checked", "!!"+c.marked(r.id)).
-			Attr(":disabled", "!"+c.marked(r.id)+" && !!"+c.blocked(r.mark)).
-			Attr("@change", c.toggle(r)).Attr("@click.stop", "void 0").
-			Attr("aria-label", strings.ReplaceAll(c.msgs.MarkRecord, "{title}", r.Text)).
-			Attr("data-calendar-mark", r.id))
+		kids = append(kids, c.box(r))
 	}
 	if r.Icon != "" {
 		kids = append(kids, v.VIcon(r.Icon).Size(v.SizeSmall).Color(r.Color).Class(r.tint()))

@@ -29,6 +29,11 @@ type Messages struct {
 	Week     string `i18n:"hint='Level of the calendar: a week.'"`
 	Month    string `i18n:"hint='Level of the calendar: a month.'"`
 	Year     string `i18n:"hint='Level of the calendar: a year.'"`
+	List     string `i18n:"hint='Level of the calendar: the records in a list, by date.'"`
+	Table    string `i18n:"hint='Level of the calendar: the records in a table, with the columns of their listing.'"`
+	NoTable  string `i18n:"hint='Why the table may not be shown: the calendars turned on are of different listings.'"`
+	PageOf   string `i18n:"hint='Title of a page of the list: the records {from} to {to}, of {count}.'"`
+	OpenIt   string `i18n:"hint='Button that opens a record of the table, for screen readers: {title}.'"`
 	Levels   string `i18n:"hint='The group of the buttons of the levels, for screen readers.'"`
 	Today    string `i18n:"hint='Button that goes to today.'"`
 	Previous string `i18n:"hint='Button that goes to the previous period.'"`
@@ -73,6 +78,11 @@ var Messages_en_US = &Messages{
 	Week:              "Week",
 	Month:             "Month",
 	Year:              "Year",
+	List:              "List",
+	Table:             "Table",
+	NoTable:           "A table is of one listing: turn on only calendars of the same one.",
+	PageOf:            "{from}–{to} of {count}",
+	OpenIt:            "Open {title}",
 	Levels:            "Show by",
 	Today:             "Today",
 	Previous:          "Previous",
@@ -114,6 +124,11 @@ var Messages_pt_BR = &Messages{
 	Week:              "Semana",
 	Month:             "Mês",
 	Year:              "Ano",
+	List:              "Lista",
+	Table:             "Tabela",
+	NoTable:           "A tabela é de uma listagem só: deixe ligadas apenas agendas da mesma.",
+	PageOf:            "{from}–{to} de {count}",
+	OpenIt:            "Abrir {title}",
 	Levels:            "Mostrar por",
 	Today:             "Hoje",
 	Previous:          "Anterior",
@@ -158,14 +173,21 @@ func (m *Messages) firstWeekday() time.Weekday {
 }
 
 func (m *Messages) level(l Level) string {
-	return map[Level]string{Day: m.Day, Week: m.Week, Month: m.Month, Year: m.Year}[l]
+	return map[Level]string{Day: m.Day, Week: m.Week, Month: m.Month, Year: m.Year, List: m.List, Table: m.Table}[l]
 }
+
+// LevelName is the name of the level l.
+func (m *Messages) LevelName(l Level) string { return m.level(l) }
 
 func (m *Messages) count(n int) string {
 	if n == 1 {
 		return m.Record
 	}
 	return strings.ReplaceAll(m.Records, "{count}", strconv.Itoa(n))
+}
+
+func (m *Messages) pageOf(from, to, count int) string {
+	return strings.NewReplacer("{from}", strconv.Itoa(from), "{to}", strconv.Itoa(to), "{count}", strconv.Itoa(count)).Replace(m.PageOf)
 }
 
 func put(s string, d time.Time, weekday, month string) string {

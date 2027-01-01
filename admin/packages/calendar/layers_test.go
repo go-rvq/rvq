@@ -401,3 +401,8 @@ func TestLayersNameAgain(t *testing.T) {
 	New().Source("x", nil).Layers("x", func(*web.EventContext, url.Values) ([]*Layer, error) { return nil, nil }).
 		Layers("x", nil)
 }
+
+func newRequest() *http.Request {
+	r, _ := http.NewRequest("GET", "/", nil)
+	return r
+}

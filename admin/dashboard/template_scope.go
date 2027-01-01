@@ -58,6 +58,16 @@ func (t *TemplateBuilder) Records(mbs ...*presets.ModelBuilder) *TemplateBuilder
 	return t
 }
 
+// Anywhere says its widgets are made on every panel, global or of a record of
+// any model: of a template that finds by itself what its options are of
+// (ScopeOf, ScopeRecords).
+func (t *TemplateBuilder) Anywhere() *TemplateBuilder {
+	sc := *t.t.widget.Scope
+	sc.Any = true
+	t.t.widget.Scope = &sc
+	return t
+}
+
 // Scope says the option field — the key of a record: a model.UUID, a number,
 // a text — is a record of mb its widgets are loaded for. Given from the top
 // down, as the models are one under the other:
@@ -507,6 +517,27 @@ func (t *Template) chooseOnly(ctx *web.EventContext, obj Instance, from int) {
 // changed: the ones under it and what depends on it cleared, the only record
 // of one chosen.
 func (b *Builder) onTemplateScope(t *Template, ctx *web.EventContext) (r web.EventResponse, err error) {
+	return b.redrawForm(t, ctx, func(o Instance) error {
+		i := slices.IndexFunc(t.scope, func(f scopeField) bool { return f.name == ctx.R.FormValue(paramScopeField) })
+		if i < 0 {
+			return presets.ErrRecordNotFound
+		}
+		for _, f := range t.scope[i+1:] {
+			_ = setKey(o, f.name, model.ID{})
+		}
+		for _, name := range t.dependents {
+			if f := reflect.ValueOf(o).Elem().FieldByName(name); f.IsValid() {
+				f.SetZero()
+			}
+		}
+		t.chooseOnly(ctx, o, i+1)
+		return nil
+	}, paramScopeField)
+}
+
+// redrawForm draws the form of the event again with its values, changed by
+// change; params are the parameters of this event alone.
+func (b *Builder) redrawForm(t *Template, ctx *web.EventContext, change func(obj Instance) error, params ...string) (r web.EventResponse, err error) {
 	ed := t.model.Editing()
 	var id model.ID
 	if s := ctx.R.FormValue(presets.ParamID); s != "" {
@@ -522,23 +553,14 @@ func (b *Builder) onTemplateScope(t *Template, ctx *web.EventContext) (r web.Eve
 	}
 	// what is missing yet is not said: the form is not being saved
 	_ = ed.RunSetterFunc(nil, ctx, false, obj)
-	i := slices.IndexFunc(t.scope, func(f scopeField) bool { return f.name == ctx.R.FormValue(paramScopeField) })
-	if i < 0 {
-		return r, presets.ErrRecordNotFound
+	if err = change(obj.(Instance)); err != nil {
+		return
 	}
-	o := obj.(Instance)
-	for _, f := range t.scope[i+1:] {
-		_ = setKey(o, f.name, model.ID{})
-	}
-	for _, name := range t.dependents {
-		if f := reflect.ValueOf(obj).Elem().FieldByName(name); f.IsValid() {
-			f.SetZero()
-		}
-	}
-	t.chooseOnly(ctx, o, i+1)
-	// the events of the form drawn: not of this field
+	// the events of the form drawn: not of this one
 	q := ctx.R.URL.Query()
-	q.Del(paramScopeField)
+	for _, p := range params {
+		q.Del(p)
+	}
 	ctx.R.URL.RawQuery = q.Encode()
 	ed.UpdateOverlayContent(ctx, &r, obj, "", nil)
 	return

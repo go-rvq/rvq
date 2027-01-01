@@ -42,6 +42,9 @@ type Layer struct {
 	Calendar *Builder
 	// Source is what it shows (none: everything).
 	Source *Source
+	// Problem is why it may not be shown (a setting no longer good), said to
+	// who uses it: it is in the list, and nothing of it is read.
+	Problem string
 	// Totals shows its totals in the days and the months too, beside the
 	// others'; they are always in the list, and a layer on alone has them.
 	Totals bool
@@ -52,7 +55,8 @@ type Layer struct {
 type LayersFunc func(ctx *web.EventContext, args url.Values) ([]*Layer, error)
 
 // Layers is a source (Source) of several calendars, one over the other: where
-// it is shown says its name, as of any source.
+// it is shown says its name, as of any source. With one layer alone there is
+// nothing to turn on or off: no list is drawn.
 func (b *Builder) Layers(name string, f LayersFunc) *Builder {
 	b.taken(name)
 	b.layers[name] = f
@@ -97,7 +101,10 @@ func (c LayersChoice) encode(layers []*Context) string {
 // layered is the context c with the layers ls, those the user may see.
 func (c *Context) layered(ls []*Layer, choice LayersChoice) error {
 	colors, seen := layerColors(ls), map[string]bool{}
-	c.Source, c.several = &Source{Parents: presets.ParentsModelID(c.R)}, true
+	c.Source, c.several = &Source{}, true
+	if c.Builder.date != "" {
+		c.Source.Parents = presets.ParentsModelID(c.R)
+	}
 	routed := false
 	for i, l := range ls {
 		if !idReg.MatchString(l.ID) || seen[l.ID] {
@@ -110,23 +117,29 @@ func (c *Context) layered(ls []*Layer, choice LayersChoice) error {
 		if n.Builder == nil {
 			n.Builder = c.Builder
 		}
-		if n.Source == nil {
-			n.Source = &Source{}
-		}
+		n.Source = n.Builder.withDefaults(n.Source)
 		if n.Builder == c.Builder && !routed {
 			// (where the event of the calendar is asked)
 			c.Source.Parents, routed = n.Source.Parents, true
 		}
-		if n.Builder.mb == nil {
+		if l.Problem != "" {
+			n.err = errors.New(l.Problem)
+		} else if n.Builder.mb == nil || n.Builder.date == "" {
 			n.fail(errors.New("its calendar is not installed in a model (Use)"))
 		} else if n.Builder.mb.Permissioner().Lister(c.R, n.Source.Parents...).Denied() {
 			continue
 		} else {
 			n.scope = n.Builder.mb.Info().ListingHref(n.Source.Parents...)
+			if err := n.filterBy(); err != nil {
+				n.fail(err)
+			}
 		}
 		n.on = !l.Off
 		if on, ok := choice[l.ID]; ok {
 			n.on = on
+		}
+		if len(ls) == 1 {
+			n.on = true
 		}
 		c.layers = append(c.layers, &n)
 	}
@@ -153,6 +166,9 @@ func (c *Context) shown() (out []*Context) {
 	return
 }
 
+// listed says the list of the layers is drawn: of more than one.
+func (c *Context) listed() bool { return c.several && len(c.layers) > 1 }
+
 // layerName is the name of the layer.
 func (c *Context) layerName() string {
 	if c.Layer.Label != "" {
@@ -170,18 +186,28 @@ var (
 // and on a dark one.
 var palette = []string{"#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#00acc1", "#d81b60", "#7cb342", "#6d4c41", "#5c6bc0", "#c0a000", "#00897b", "#f4511e"}
 
+// CSSColor is the color s of a layer (Layer.Color) in CSS; "" of none.
+func CSSColor(s string) string {
+	switch {
+	case hexReg.MatchString(s):
+		return strings.ToLower(s)
+	case themeReg.MatchString(s):
+		return "rgb(var(--v-theme-" + s + ", 120, 120, 120))"
+	}
+	return ""
+}
+
+// Palette are the colors a layer of no color has one of.
+func Palette() []string { return slices.Clone(palette) }
+
 // layerColors are the colors of ls, in CSS. One of the palette is by the ID
 // of its layer, the next free one when another before it has it: turned on
 // and off, or with others after them, they keep theirs.
 func layerColors(ls []*Layer) []string {
 	out, used := make([]string, len(ls)), map[string]bool{}
 	for i, l := range ls {
-		switch {
-		case hexReg.MatchString(l.Color):
-			out[i] = strings.ToLower(l.Color)
+		if out[i] = CSSColor(l.Color); out[i] != "" {
 			used[out[i]] = true
-		case themeReg.MatchString(l.Color):
-			out[i] = "rgb(var(--v-theme-" + l.Color + ", 120, 120, 120))"
 		}
 	}
 	for i, l := range ls {
@@ -212,18 +238,20 @@ type entry struct {
 	obj any
 }
 
+// clock is the hour of the record, before any of one of a whole day.
+func (e entry) clock() time.Duration {
+	t, ok := e.c.instant(e.obj)
+	if !ok || e.c.whole() {
+		return -1
+	}
+	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute +
+		time.Duration(t.Second())*time.Second + time.Duration(t.Nanosecond())
+}
+
 // merge are the records of a day of several layers in one order: the whole
 // days, then by the hour, then by the order of the layers.
 func merge(es []entry) []entry {
-	clock := func(e entry) time.Duration {
-		t, ok := e.c.instant(e.obj)
-		if !ok || e.c.whole() {
-			return -1
-		}
-		return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute +
-			time.Duration(t.Second())*time.Second + time.Duration(t.Nanosecond())
-	}
-	slices.SortStableFunc(es, func(a, b entry) int { return int(max(-1, min(1, clock(a)-clock(b)))) })
+	slices.SortStableFunc(es, func(a, b entry) int { return int(max(-1, min(1, a.clock()-b.clock()))) })
 	return es
 }
 
@@ -304,6 +332,17 @@ func (c *Context) layersList() h.HTMLComponent {
 	return box
 }
 
+// problems say why some layers may not be shown: the list may be closed.
+func (c *Context) problems() (out h.HTMLComponents) {
+	for _, l := range c.layers {
+		if l.Layer != nil && l.Layer.Problem != "" {
+			out = append(out, v.VAlert(inert.Text(l.layerName()+": "+l.Layer.Problem)).Type("warning").Variant(v.VariantTonal).
+				Density(v.DensityCompact).Class("mb-2").Attr("data-calendar-problem", l.Layer.ID))
+		}
+	}
+	return
+}
+
 func (c *Context) layerRow(set func(focus, cond string) string) h.HTMLComponent {
 	id := c.Layer.ID
 	in := h.Tag("input").Attr("type", "checkbox", "value", id).Class("rvq-cal-box").
@@ -323,7 +362,11 @@ func (c *Context) layerRow(set func(focus, cond string) string) h.HTMLComponent 
 	row := h.Div(label).Class("rvq-cal-layer").Style(c.paint())
 	switch {
 	case c.err != nil:
-		label.AppendChildren(v.VIcon("mdi-alert-circle-outline").Size(v.SizeSmall).Color("error").Attr("title", c.msgs.LayerError, "aria-label", c.msgs.LayerError).Attr("data-calendar-layer-error", id))
+		why := c.msgs.LayerError
+		if c.Layer.Problem != "" {
+			why = c.Layer.Problem
+		}
+		label.AppendChildren(v.VIcon("mdi-alert-circle-outline").Size(v.SizeSmall).Color("error").Attr("title", why, "aria-label", why).Attr("data-calendar-layer-error", id))
 	case c.on && c.pg != nil:
 		label.AppendChildren(h.Span(fmt.Sprint(c.pg.count)).Class("rvq-cal-layer-count").
 			Attr("title", c.msgs.count(c.pg.count), "data-calendar-layer-count", c.pg.count))

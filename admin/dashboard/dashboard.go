@@ -80,12 +80,14 @@ type Group struct {
 type Scopes struct {
 	Global  bool
 	Records []*presets.ModelBuilder
+	// Any: every panel, whatever its record (TemplateBuilder.Anywhere).
+	Any bool
 }
 
 // accepts says the scopes take a panel of a record of mb (nil: of none).
 func (s Scopes) accepts(mb *presets.ModelBuilder) bool {
-	if mb == nil {
-		return s.Global
+	if mb == nil || s.Any {
+		return s.Global || s.Any
 	}
 	return slices.Contains(s.Records, mb)
 }

@@ -13,7 +13,15 @@ const (
 	Week  Level = "week"
 	Month Level = "month"
 	Year  Level = "year"
+	// List are the records in the order of their dates, all of them, by pages.
+	List Level = "list"
+	// Table is the list with the columns of the listing: of records of one
+	// listing alone.
+	Table Level = "table"
 )
+
+// paged says the level is of pages of records, not of a period.
+func (l Level) paged() bool { return l == List || l == Table }
 
 // A day is a time.Time at midnight UTC, whatever the zone: a date, not an
 // instant (Date).
