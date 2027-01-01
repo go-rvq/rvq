@@ -510,11 +510,18 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 		if hs := b.hosts[templateID(w)]; hs != nil && w.instance != nil {
 			items = append(items,
 				v.VListItem(v.VListItemTitle(h.Text(msgs.Configure))).PrependIcon("mdi-cog-outline").
-					Attr("@click", hs.configure.OpenExpr(map[string]string{"id": strconv.Quote(w.instance.Base().ID.String())})).
+					Attr("@click", hs.open(w)).
 					Attr("data-dashboard-configure", w.ID),
-				v.VListItem(v.VListItemTitle(h.Text(msgs.DeleteWidget))).PrependIcon("mdi-delete-outline").
-					Attr("@click", "locals.delOpen = true").Attr("data-dashboard-delete", w.ID),
 			)
+			switch {
+			case configured(w):
+				// the program's, configured: as it was registered again
+				items = append(items, v.VListItem(v.VListItemTitle(h.Text(msgs.RestoreWidget))).PrependIcon("mdi-restore").
+					Attr("@click", b.prefEvent("instance-restore", w.ID)).Attr("data-dashboard-restore", w.ID))
+			case w.instance.Base().Registered == "":
+				items = append(items, v.VListItem(v.VListItemTitle(h.Text(msgs.DeleteWidget))).PrependIcon("mdi-delete-outline").
+					Attr("@click", "locals.delOpen = true").Attr("data-dashboard-delete", w.ID))
+			}
 		}
 		items = append(items, v.VListItem(v.VListItemTitle(h.Text(msgs.Remove))).PrependIcon("mdi-close").Attr("@click", b.prefEvent("remove", w.ID)))
 		tools = append(tools, v.VMenu(
@@ -549,7 +556,7 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 		// says so
 		card.Class("dashboard-disabled").Attr("data-dashboard-disabled", w.ID)
 	}
-	if w.instance != nil && b.hosts[templateID(w)] != nil {
+	if w.instance != nil && w.instance.Base().Registered == "" && b.hosts[templateID(w)] != nil {
 		// its deletion, asked
 		del := v.VDialog(
 			v.VCard(
@@ -618,6 +625,11 @@ func (b *Builder) Invalidate(id string) {
 func (b *Panel) Render(ctx *web.EventContext, w *Widget, p Period, refresh bool) h.HTMLComponent {
 	msgs := MessagesOf(ctx.Context())
 	bs, at, err := b.blocks(ctx, w, p, refresh)
+	if e := needsConfiguring(err); e != nil {
+		// its options no longer good: what is wrong, and where to put it right
+		return v.VAlert(h.Div(h.Text(e.msg)), h.Div(h.Text(msgs.ConfigureHint)).Class("text-caption mt-1")).
+			Type("warning").Variant(v.VariantTonal).Density(v.DensityCompact).Attr("data-dashboard-needs-configuring", w.ID)
+	}
 	if err != nil {
 		log.Printf("dashboard: widget %s: %v", w.ID, err)
 		return v.VAlert(
@@ -775,6 +787,18 @@ func (b *Panel) onPref(ctx *web.EventContext) (r web.EventResponse, err error) {
 	case "instance-delete":
 		// a widget made of a template: deleted (theirs only)
 		if !b.deleteInstance(ctx.R, arg) {
+			return r, presets.ErrRecordNotFound
+		}
+		// and its place in the layout
+		prefs.forget(arg)
+		if err = b.SavePrefs(uid, prefs); err != nil {
+			return
+		}
+		r.RunScript = "window.location.reload()"
+		return
+	case "instance-restore":
+		// one of the program's the user configured: as registered again
+		if !b.restoreInstance(ctx, arg) {
 			return r, presets.ErrRecordNotFound
 		}
 		r.RunScript = "window.location.reload()"

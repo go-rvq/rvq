@@ -72,7 +72,7 @@ func (b *Panel) recordWidgetPage(ctx *web.EventContext) (r web.PageResponse, err
 	if !ok {
 		return b.p.DefaultNotFoundPageFunc(ctx)
 	}
-	return b.widgetPage(ctx)
+	return b.forUser(ctx.R).widgetPage(ctx)
 }
 
 // installWidgetPage registers the page of the widgets.
@@ -131,10 +131,17 @@ func (b *Panel) widgetPage(ctx *web.EventContext) (r web.PageResponse, err error
 	tools = append(tools, iconBtn("mdi-refresh", msgs.Refresh, b.fullLoadEvent(ctx.R, w, period).Query("refresh", "1").Go()).
 		Attr("data-dashboard-refresh", w.ID))
 
+	back := b.uriPrefix() + "/"
+	if b.record != nil {
+		// the panel of the record the page is of
+		u := b.widgetPageURL(ctx, w.ID)
+		back = u[:strings.LastIndex(u, WidgetSubPath+"?")]
+	}
+
 	r.Body = h.Div(
 		h.Div(
 			v.VBtn(msgs.BackToDashboard).PrependIcon("mdi-arrow-left").Variant(v.VariantText).Size(v.SizeSmall).
-				Href(b.uriPrefix()+"/").Attr("data-dashboard-back", true),
+				Href(back).Attr("data-dashboard-back", true),
 			h.Div(h.Text(title)).Class("text-h6 text-truncate").Title(title),
 			v.VSpacer(),
 			h.Div(tools...).Class("d-flex align-center ga-2 flex-shrink-0"),

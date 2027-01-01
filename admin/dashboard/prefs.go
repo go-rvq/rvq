@@ -156,6 +156,7 @@ func (b *Panel) normalize(p *Prefs) {
 // SavePrefs keeps the choices of user of the panel.
 func (b *Panel) SavePrefs(user uuid.UUID, p Prefs) error {
 	all := b.loadAll(user)
+	b.keepForeign(all[b.id].Sections, &p)
 	all[b.id] = p
 	return b.saveAll(user, all)
 }

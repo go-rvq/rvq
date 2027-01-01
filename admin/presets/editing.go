@@ -34,6 +34,7 @@ type EditingBuilder struct {
 	canSaveHintFunc     CanSaveHintFunc
 	topRightActionsFunc ObjectComponentFunc
 	editingTitleFunc    EditingTitleComponentFunc
+	creatingTitleFunc   EditingTitleComponentFunc
 	onChangeAction      OnChangeActionFunc
 	pageFunc            web.PageFunc
 	creatingPageFunc    web.PageFunc
@@ -333,6 +334,13 @@ func (b *EditingBuilder) TopRightActionsFunc(v ObjectComponentFunc) (r *EditingB
 
 func (b *EditingBuilder) EditingTitleFunc(v EditingTitleComponentFunc) (r *EditingBuilder) {
 	b.editingTitleFunc = v
+	return b
+}
+
+// CreatingTitleFunc is the title of the form of a new record, of the one by
+// default (EditingTitleFunc is the edit's).
+func (b *EditingBuilder) CreatingTitleFunc(v EditingTitleComponentFunc) (r *EditingBuilder) {
+	b.creatingTitleFunc = v
 	return b
 }
 

@@ -329,7 +329,7 @@ func (b *Panel) templatesToAdd(ctx *web.EventContext, msgs *Messages) h.HTMLComp
 			title = t.widget.Title(ctx.Context())
 		}
 		btns = append(btns, v.VBtn(title).PrependIcon("mdi-plus").Variant(v.VariantTonal).Size(v.SizeSmall).
-			Attr("@click", "locals.addOpen = false; "+hs.create.ShowExpr()).Attr("data-dashboard-template", t.ID))
+			Attr("@click", "locals.addOpen = false; "+hs.openNew()).Attr("data-dashboard-template", t.ID))
 	}
 	if len(btns) == 0 {
 		return nil

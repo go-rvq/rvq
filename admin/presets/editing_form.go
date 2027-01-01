@@ -241,10 +241,14 @@ func (b *EditingBuilder) ConfigureForm(f *Form) *Form {
 	f.Portal = portalName
 
 	if f.b.mode == NEW {
-		f.Title = f.b.msgr.CreatingObjectTitle(
+		title := f.b.msgr.CreatingObjectTitle(
 			b.mb.TTitle(ctx.Context()),
 			b.mb.female,
 		)
+		f.Title = title
+		if b.creatingTitleFunc != nil {
+			f.Title = b.creatingTitleFunc(f.b.obj, title, f.b.ctx)
+		}
 	} else {
 		disableUpdateBtn = f.b.mb.permissioner.ReqObjectUpdater(f.b.ctx.R, f.Obj).Denied()
 		var editingTitleText string

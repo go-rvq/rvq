@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,12 +37,18 @@ import (
 // user, its panel, its title (the user's; empty: the template's
 // InstanceTitle). A template's model embeds it.
 type InstanceBase struct {
-	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
-	UserID    uuid.UUID `gorm:"type:uuid;not null;index"`
-	Panel     string    `gorm:"size:120;not null;index"`
-	Title     string    `gorm:"size:200"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID     uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID uuid.UUID `gorm:"type:uuid;not null;index"`
+	Panel  string    `gorm:"size:120;not null;index"`
+	// PanelRecord is the record of the panel it is on, of a panel of a record
+	// (Panel.Record); "" of a global one
+	PanelRecord string `gorm:"size:120;not null;default:'';index"`
+	// Registered is the name of the one of the program's (Panel.Instance) it
+	// is the user's configuration of; "" one the user made
+	Registered string `gorm:"size:60;not null;default:''"`
+	Title      string `gorm:"size:200"`
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // Base is the instance itself (Instance).
@@ -80,6 +87,10 @@ type Template struct {
 	// allowedFor says the request's user may see the one made obj (the
 	// records its options name still theirs)
 	allowedFor func(r *http.Request, obj Instance) bool
+	// scope are the options that are the records it is loaded for (Scope),
+	// dependents the ones of them (ScopeDependents)
+	scope      []scopeField
+	dependents []string
 }
 
 // TemplateBuilder is a template: what of it is set.
@@ -113,6 +124,8 @@ func (g *GroupBuilder) Template(name string, obj Instance, configure func(t *Tem
 	if t.allowedFor == nil {
 		panic(fmt.Sprintf("dashboard: the template %q has no AllowedFor (who may see each one made)", id))
 	}
+	b.formOptions(t)
+	b.scopeFields(t)
 	return g
 }
 
@@ -243,6 +256,38 @@ func (b *Builder) ownInstances(t *Template) {
 			})
 	})
 	ed := mb.Editing()
+	// a new one: of the program's (Panel.Instance) configured, a copy of its
+	// options; its scope, the panel's
+	ed.WrapNew(func(ctx *web.EventContext, obj any) error {
+		if ctx.R.FormValue(paramPanel) == "" {
+			return nil
+		}
+		pn, sctx, ok := b.formScope(ctx)
+		if !ok {
+			return perm.PermissionDenied
+		}
+		o := obj.(Instance)
+		if name := ctx.R.FormValue(paramRegistered); name != "" {
+			i := pn.registered(t, name)
+			if i == nil {
+				return perm.PermissionDenied
+			}
+			reflect.ValueOf(obj).Elem().Set(reflect.ValueOf(i.options(ScopeOf(sctx))).Elem())
+		}
+		if err := t.fill(pn, ScopeOf(sctx), o); err != nil {
+			return err
+		}
+		t.chooseOnly(sctx, o, t.fixed(pn))
+		return nil
+	})
+	ed.CreatingTitleFunc(func(obj any, title string, ctx *web.EventContext) string {
+		if pn := b.formPanel(ctx, obj.(Instance)); pn != nil {
+			if i := pn.registered(t, ctx.R.FormValue(paramRegistered)); i != nil {
+				return MessagesOf(ctx.Context()).Configure + ": " + t.titleOf(ctx.Context(), obj.(Instance), i)
+			}
+		}
+		return title
+	})
 	// the panel it is made on (its form's query), sent with the form
 	ed.AppendHiddenFunc(func(obj any, ctx *web.EventContext) h.HTMLComponent {
 		if obj.(Instance).Base().ID != uuid.Nil {
@@ -253,17 +298,34 @@ func (b *Builder) ownInstances(t *Template) {
 	ed.WrapCreateFunc(func(in presets.CreateFunc) presets.CreateFunc {
 		return func(obj any, ctx *web.EventContext) error {
 			u := userID(ctx.R)
-			pn := b.GetPanel(ctx.R.FormValue(paramPanel))
-			if u == uuid.Nil || pn == nil || !pn.made || !pn.takesTemplate(t) || !t.widget.visible(ctx.R) {
+			pn, sctx, ok := b.formScope(ctx)
+			if u == uuid.Nil || !ok || !pn.takesTemplate(t) || !t.widget.visible(sctx.R) {
 				return perm.PermissionDenied
 			}
-			base := obj.(Instance).Base()
+			name := ctx.R.FormValue(paramRegistered)
+			if name != "" && pn.registered(t, name) == nil {
+				return perm.PermissionDenied
+			}
+			o := obj.(Instance)
+			base := o.Base()
 			base.ID, base.UserID, base.Panel = uuid.Nil, u, pn.id
+			base.PanelRecord, base.Registered = ScopeOf(sctx).Record, name
+			if err := t.fill(pn, ScopeOf(sctx), o); err != nil {
+				return err
+			}
 			// its options: the template's rule, before it is written
-			if !t.allowedFor(ctx.R, obj.(Instance)) {
+			if !t.mayMake(sctx, pn, o) {
 				return perm.PermissionDenied
 			}
-			return in(obj, ctx)
+			if err := in(obj, ctx); err != nil || name == "" {
+				return err
+			}
+			// one configuration of each of the program's (made in two tabs: the
+			// last)
+			b.Invalidate(t.ID + instanceSep + name)
+			return b.db.WithContext(ctx.R.Context()).
+				Where("user_id = ? AND panel = ? AND panel_record = ? AND registered = ? AND id <> ?", u, pn.id, base.PanelRecord, name, base.ID).
+				Delete(mb.NewModel()).Error
 		}
 	})
 	ed.WrapSaveFunc(func(in presets.SaveFunc) presets.SaveFunc {
@@ -274,12 +336,29 @@ func (b *Builder) ownInstances(t *Template) {
 			}
 			// its owner and its panel as they were
 			var was InstanceBase
-			b.db.Model(mb.NewModel()).Select("user_id, panel").Where("id = ?", base.ID).Take(&was)
-			base.UserID, base.Panel = was.UserID, was.Panel
-			if !t.allowedFor(ctx.R, obj.(Instance)) {
+			if err := b.db.Model(mb.NewModel()).Select("user_id, panel, panel_record, registered").Where("id = ?", base.ID).Take(&was).Error; err != nil {
+				return err
+			}
+			base.UserID, base.Panel, base.PanelRecord, base.Registered = was.UserID, was.Panel, was.PanelRecord, was.Registered
+			pn, sctx := b.formPanel(ctx, obj.(Instance)), ctx
+			if pn != nil && pn.record != nil {
+				// of the panel of a record: by its page, the record read again
+				var ok bool
+				if pn, sctx, ok = b.formScope(ctx); !ok || pn.id != was.Panel || ScopeOf(sctx).Record != was.PanelRecord {
+					return perm.PermissionDenied
+				}
+				if err := t.fill(pn, ScopeOf(sctx), obj.(Instance)); err != nil {
+					return err
+				}
+			}
+			if !t.mayMake(sctx, pn, obj.(Instance)) {
 				return perm.PermissionDenied
 			}
-			return in(obj, id, ctx)
+			if err := in(obj, id, ctx); err != nil {
+				return err
+			}
+			b.Invalidate(t.ID + instanceSep + cmpOr(was.Registered, base.ID.String()))
+			return nil
 		}
 	})
 	mb.Listing().WrapDeleteFunc(func(in presets.DeleteFunc) presets.DeleteFunc {
@@ -291,6 +370,16 @@ func (b *Builder) ownInstances(t *Template) {
 		}
 	})
 	b.templateModels = append(b.templateModels, mb)
+}
+
+// paramRegistered, in the form of a new one: the name of the one of the
+// program's it configures (Panel.Instance).
+const paramRegistered = "registered"
+
+// mayMake says the user of ctx (in the scope of the panel pn) may have the
+// one made obj: the records of its scope reached, and the template's rule.
+func (t *Template) mayMake(ctx *web.EventContext, pn *Panel, obj Instance) bool {
+	return t.reaches(ctx, obj, t.fixed(pn)) && t.allowedFor(ctx.R, obj)
 }
 
 // instanceOf says the instance id of t is the request's user's.
@@ -317,10 +406,11 @@ func (b *Builder) allowTemplateModels() {
 	b.p.GetPermission().CreatePolicies(ps...)
 }
 
-// takesTemplate says the panel takes the widgets made of t: a global one
-// (of no record) taking its group or the template's id.
+// takesTemplate says the panel takes the widgets made of t: one of its scope
+// (global, or of a record of its Records) taking its group or the template's
+// id.
 func (pn *Panel) takesTemplate(t *Template) bool {
-	if pn.record != nil || slices.Contains(pn.without, t.ID) {
+	if !t.widget.Scope.accepts(pn.record) || slices.Contains(pn.without, t.ID) {
 		return false
 	}
 	if slices.Contains(pn.widgetIDs, t.ID) || slices.Contains(pn.groupIDs, t.Group) {
@@ -345,22 +435,32 @@ func (pn *Panel) templates() (out []*Template) {
 	return
 }
 
-// forUser is the panel with the widgets the user of r made on it (of the
-// templates it takes, that they may see).
+// forUser is the panel with its widgets made of the templates it takes, that
+// the user of r may see: the program's (Panel.Instance) — each as the user
+// configured it —, then the ones they made; of a panel of a record, those of
+// the record of r (its scope).
 func (pn *Panel) forUser(r *http.Request) *Panel {
 	u := userID(r)
 	ts := pn.templates()
-	if u == uuid.Nil || len(ts) == 0 {
+	if len(ts) == 0 {
 		return pn
 	}
+	s := ScopeOf(eventContext(r))
 	c := *pn
 	c.extra = nil
+	// what the user configured of the program's, by its template and name (the
+	// last, of more than one)
+	conf := map[string]Instance{}
+	var own []*Widget
 	for _, t := range ts {
 		if !t.widget.visible(r) {
 			continue
 		}
+		if u == uuid.Nil || pn.db == nil {
+			continue
+		}
 		slice := reflect.New(reflect.SliceOf(reflect.TypeOf(t.model.NewModel())))
-		if err := pn.db.Model(t.model.NewModel()).Where("user_id = ? AND panel = ?", u, pn.id).
+		if err := pn.db.Model(t.model.NewModel()).Where("user_id = ? AND panel = ? AND panel_record = ?", u, pn.id, s.Record).
 			Order("created_at").Find(slice.Interface()).Error; err != nil {
 			continue
 		}
@@ -369,37 +469,84 @@ func (pn *Panel) forUser(r *http.Request) *Panel {
 			if !ok {
 				continue
 			}
-			c.extra = append(c.extra, t.instance(obj))
+			if name := obj.Base().Registered; name != "" {
+				conf[t.ID+instanceSep+name] = obj
+				continue
+			}
+			own = append(own, t.instance(pn, s, obj, nil))
 		}
 	}
+	for _, i := range pn.instances {
+		if !slices.Contains(ts, i.t) || !i.t.widget.visible(r) {
+			continue
+		}
+		obj := conf[i.t.ID+instanceSep+i.name]
+		if obj == nil {
+			obj = i.options(s)
+		}
+		c.extra = append(c.extra, i.t.instance(pn, s, obj, i))
+	}
+	c.extra = append(c.extra, own...)
 	return &c
 }
 
-// instance is the widget of the one made obj of t.
-func (t *Template) instance(obj Instance) *Widget {
-	base := obj.Base()
+// titleOf is the title of the one made obj (of the program's reg, nil one of
+// a user's): its user's, the program's, the template's.
+func (t *Template) titleOf(ctx context.Context, obj Instance, reg *registered) string {
+	switch {
+	case obj.Base().Title != "":
+		return obj.Base().Title
+	case reg != nil && reg.title != nil:
+		return reg.title(ctx)
+	case t.instanceTitle != nil:
+		return t.instanceTitle(ctx, obj)
+	case t.widget.Title != nil:
+		return t.widget.Title(ctx)
+	}
+	return t.Name
+}
+
+// instance is the widget of the one made obj of t (of the program's reg, nil
+// one of a user's) on the panel pn, in the scope s.
+func (t *Template) instance(pn *Panel, s Scope, obj Instance, reg *registered) *Widget {
 	w := t.widget
-	w.ID = t.ID + instanceSep + base.ID.String()
-	w.Name = t.Name + instanceSep + base.ID.String()
+	key := obj.Base().ID.String()
+	if reg != nil {
+		key, w.Size = reg.name, reg.width()
+	}
+	// the records that are the panel's: whatever it kept
+	ferr := t.fill(pn, s, obj)
+	w.ID = t.ID + instanceSep + key
+	w.Name = t.Name + instanceSep + key
 	w.Doc = cmpOr(t.widget.Doc, t.ID)
 	w.template, w.instance = t, obj
-	w.Title = func(ctx context.Context) string {
-		switch {
-		case base.Title != "":
-			return base.Title
-		case t.instanceTitle != nil:
-			return t.instanceTitle(ctx, obj)
-		case t.widget.Title != nil:
-			return t.widget.Title(ctx)
-		}
-		return t.Name
-	}
+	w.Title = func(ctx context.Context) string { return t.titleOf(ctx, obj, reg) }
+	// a record of its scope not chosen yet (the program's, on a global panel):
+	// there to be configured, nothing loaded
+	_, complete := t.keys(obj, len(t.scope))
 	allowed := t.widget.Allowed
+	// asked many times of a page, its records read once (the widget is the
+	// request's: forUser)
+	var reached *bool
 	w.Allowed = func(r *http.Request) bool {
-		if allowed != nil && !allowed(r) {
+		if ferr != nil || allowed != nil && !allowed(r) {
 			return false
 		}
-		return t.allowedFor != nil && t.allowedFor(r, obj)
+		if !complete {
+			return true
+		}
+		if reached == nil {
+			ok := t.reaches(eventContext(r), obj, t.fixed(pn))
+			reached = &ok
+		}
+		return *reached && t.allowedFor != nil && t.allowedFor(r, obj)
+	}
+	if !complete {
+		w.Load = func(ctx *web.EventContext, _ Period) ([]Block, error) {
+			return nil, NeedsConfiguring(MessagesOf(ctx.Context()).NotConfigured)
+		}
+		w.Actions, w.Link = nil, nil
+		return &w
 	}
 	if load := t.widget.Load; load != nil {
 		w.Load = func(ctx *web.EventContext, p Period) ([]Block, error) { return load(withOptions(ctx, obj), p) }
@@ -429,6 +576,22 @@ type tplHosts struct {
 	create, configure *presets.FormHostBuilder
 }
 
+// open opens the form of the widget w made of the template: of one of a
+// user's, or of the program's they configured, its options; of the program's
+// as registered, a new one of them (the user's configuration).
+func (hs *tplHosts) open(w *Widget) string {
+	base := w.instance.Base()
+	if base.ID != uuid.Nil {
+		return hs.configure.OpenExpr(map[string]string{"id": strconv.Quote(base.ID.String())})
+	}
+	return hs.create.OpenExpr(map[string]string{"registered": strconv.Quote(base.Registered)})
+}
+
+// openNew opens the form of a new one of the template.
+func (hs *tplHosts) openNew() string {
+	return hs.create.OpenExpr(map[string]string{"registered": "''"})
+}
+
 // formHosts are the drawers of the forms of the templates the panel takes
 // (each saved: the page again), by template.
 func (pn *Panel) formHosts(ctx *web.EventContext) map[string]*tplHosts {
@@ -443,10 +606,15 @@ func (pn *Panel) formHosts(ctx *web.EventContext) map[string]*tplHosts {
 				Query(presets.ParamTargetPortal, portal).
 				Query(presets.ParamOverlay, actions.RightDrawer.String()).
 				Query(paramPanel, pn.id)
+			if chain := recordChain(ScopeOf(ctx)); chain != "" {
+				load = load.Query(paramPanelRecord, chain)
+			}
 			if event == actions.Edit {
 				load = load.Query(presets.ParamID, web.Var("vars."+scope+".id"))
+			} else {
+				load = load.Query(paramRegistered, web.Var("vars."+scope+".registered"))
 			}
-			return presets.FormHost(scope, portal, load).Var("id", "null").
+			return presets.FormHost(scope, portal, load).Var("id", "null").Var("registered", "''").
 				OnSave(web.GET().Reload().Go()).InVars(true)
 		}
 		n := fmt.Sprintf("$dashTpl%d", i)
@@ -471,10 +639,14 @@ func (pn *Panel) deleteInstance(r *http.Request, id string) bool {
 		return false
 	}
 	base := w.instance.Base()
-	if base.UserID != userID(r) {
+	if base.UserID != userID(r) || base.ID == uuid.Nil || base.Registered != "" {
 		return false
 	}
-	return pn.db.Where("id = ? AND user_id = ?", base.ID, base.UserID).Delete(w.template.model.NewModel()).Error == nil
+	if pn.db.Where("id = ? AND user_id = ?", base.ID, base.UserID).Delete(w.template.model.NewModel()).Error != nil {
+		return false
+	}
+	pn.Invalidate(id)
+	return true
 }
 
 // RecordBody is the panel of the record id (Record) drawn in another page —
@@ -485,7 +657,7 @@ func (pn *Panel) RecordBody(ctx *web.EventContext, id string, parents ...model.I
 		return nil
 	}
 	c := pn.atRecord(id, parents...)
-	c.recordID = id
+	c.recordID, c.recordParents = id, parents
 	return c.Body(ctx)
 }
 

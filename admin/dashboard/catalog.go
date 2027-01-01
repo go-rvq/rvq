@@ -332,7 +332,7 @@ func (b *Builder) catalogScope(ctx *web.EventContext, w *Widget) (out h.HTMLComp
 		if pn.record == cur.mb {
 			last := ids[len(ids)-1]
 			pn = pn.atRecord(last.String(), ids[:len(ids)-1]...)
-			ctx.R = WithScope(ctx.R, Scope{Panel: pn.id, Record: last.String()})
+			ctx.R = WithScope(ctx.R, Scope{Panel: pn.id, Record: last.String(), Parents: ids[:len(ids)-1]})
 			return append(out, preview(pn.cards(ctx, w.ID))...)
 		}
 	}

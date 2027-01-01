@@ -1,0 +1,96 @@
+# dashboard
+
+Dashboards of an admin: groups of widgets, registered by any package, and
+panels that take them — the home page, a page of a record (a team, a project),
+the profile's. Each user customizes every panel. The package's Go
+documentation has the whole of it; this is a guide to the **templates**: the
+widgets that are made, by the user or by the program, out of one definition
+with options.
+
+## A template
+
+A template is a widget with options. Its options are a gorm model that embeds
+`InstanceBase`; their form is that model's.
+
+```go
+type TaskList struct {
+	dashboard.InstanceBase
+	TeamID    model.UUID `gorm:"type:uuid"`
+	ProjectID model.UUID `gorm:"type:uuid"`
+	LabelID   model.UUID `gorm:"type:uuid"`
+	Filter    string
+	Mode      string
+}
+
+group.Template("list", &TaskList{}, func(t *dashboard.TemplateBuilder) {
+	t.Title(msg("Tasks")).
+		Scope("TeamID", teams).Scope("ProjectID", projects).
+		ScopeDependents("LabelID").
+		AllowedFor(func(r *http.Request, obj dashboard.Instance) bool { … }).
+		Load(func(ctx *web.EventContext, p dashboard.Period) ([]dashboard.Block, error) {
+			o := dashboard.OptionsOf[*TaskList](ctx)
+			…
+		})
+	t.Model().Editing("Filter", "Mode", "LabelID", "Title")
+})
+```
+
+The application migrates the table of the options, as any of its models.
+
+## The program's instances
+
+A panel is born with widgets of a template, each with its options:
+
+```go
+tpl := group.GetTemplate("list")
+d.Panel("follow").
+	Instance(tpl, "overdue", &TaskList{Filter: "overdue", Mode: "list"}, func(i *dashboard.InstanceBuilder) {
+		i.Title(msg("Overdue")).Size(dashboard.Half)
+	}).
+	Instance(tpl, "later", &TaskList{Filter: "later", Mode: "calendar"}, func(i *dashboard.InstanceBuilder) {
+		i.Title(msg("Coming weeks")).Size(dashboard.Full)
+	}).
+	Record(projects, "/follow")
+```
+
+- They are there for everyone, in the order given. Do not rename one: what each
+  user did with it is kept by its name.
+- **Configure** keeps a copy of the options that is the user's alone — on the
+  panel of a record, for that record alone. **Restore the default** drops it.
+  The options the form does not show keep the program's values.
+- They are removed and added back, never deleted.
+- The panel takes the template: a user makes others there.
+
+The layout (the order, the widths, what was removed) is one for all the records
+of a panel, as for any widget.
+
+## The context
+
+`Scope` says an option is the record the widget is loaded for. Give the fields
+from the top down, as the models are one under the other.
+
+| The panel is | `TeamID` | `ProjectID` |
+|---|---|---|
+| of a project | the panel's | the panel's |
+| of a team | the panel's | asked |
+| global (the home) | asked | asked, once the team is chosen |
+
+- What is the panel's is shown in the form, read only, and always wins over
+  what was kept or sent.
+- What is asked is required. When there is one record alone to choose, it is
+  chosen. Changing a field clears the ones under it and the `ScopeDependents`.
+- A record chosen is read again — by the user, under its parents — when saved,
+  when drawn and before each action. One of another parent is refused; one the
+  user no longer reaches is not drawn, and is back when the access is.
+- An instance of the program's with something still to choose (on a global
+  panel) is drawn, and asks to be configured.
+
+`Records` lets a template with no such option be on the panels of some records;
+its `Load` reads the record by `ScopeOf`. In `Allowed` and `AllowedFor`, use
+`ScopeOfRequest`.
+
+## Options no longer good
+
+When an option names something that is gone, do not ignore it: the widget would
+show more than was asked. Return `NeedsConfiguring("The label is gone.")` from
+`Load`: the widget says it, and where to change it.

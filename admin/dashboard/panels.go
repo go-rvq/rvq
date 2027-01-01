@@ -51,6 +51,11 @@ type Panel struct {
 	recordID string
 	// hosts are the drawers of the forms of its templates on the page drawn
 	hosts map[string]*tplHosts
+	// recordParents are the parents of recordID
+	recordParents []model.ID
+	// instances are the widgets the program made of templates on it
+	// (Instance)
+	instances []*registered
 }
 
 // Panel makes the panel id, its owner's: made twice is an error.
@@ -301,6 +306,9 @@ func (b *Builder) groupOf(id string) *Group {
 type Scope struct {
 	Panel  string
 	Record string
+	// Parents are the records the record is under, from the top (its
+	// organization, a project's): the path's of its page
+	Parents []model.ID
 }
 
 type scopeKey struct{}
@@ -318,6 +326,12 @@ func WithScope(r *http.Request, s Scope) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), scopeKey{}, s))
 }
 
+// ScopeOfRequest is ScopeOf of a request: in the rules of a widget (Allowed,
+// AllowedFor).
+func ScopeOfRequest(r *http.Request) Scope {
+	return ScopeOf(eventContext(r))
+}
+
 // scoped is ctx in the scope of the panel: its record the page's (the
 // {id} of its path — the events are at the page's URL; never a query's).
 // ok false: a panel of a record with none, or one the user may not read —
@@ -326,8 +340,23 @@ func (pn *Panel) scoped(ctx *web.EventContext) (_ *web.EventContext, ok bool) {
 	s := Scope{Panel: pn.id}
 	if pn.record != nil {
 		s.Record = cmp.Or(pn.recordID, ctx.R.PathValue(presets.ParamID))
+		if pn.recordID == "" && len(pn.record.Parents()) > 0 {
+			// under its parents, of the path: those of a page are in its context,
+			// not those of an event at it
+			if s.Parents = presets.ParentsModelID(ctx.R); len(s.Parents) == 0 {
+				ids, err := pn.record.ParseParentsID(ctx.R)
+				if err != nil {
+					return ctx, false
+				}
+				s.Parents = ids
+				ctx.R = ctx.R.WithContext(context.WithValue(ctx.R.Context(), presets.ParentsModelIDKey, model.IDSlice(ids)))
+			}
+		}
 		if s.Record == "" || !pn.readable(ctx, s.Record) {
 			return ctx, false
+		}
+		if pn.recordID != "" {
+			s.Parents = pn.recordParents
 		}
 	}
 	ctx.R = WithScope(ctx.R, s)
@@ -373,7 +402,19 @@ func (b *Builder) check() {
 			panic(fmt.Sprintf("dashboard: the group %q is referred to (GetGroup) but never made (Group)", g.g.ID))
 		}
 	}
+	for _, g := range b.groups {
+		for _, t := range g.templates {
+			if s := t.t.checkScope(); s != "" {
+				panic(fmt.Sprintf("dashboard: the scope of the template %q: %s", t.t.ID, s))
+			}
+		}
+	}
 	for _, pn := range b.panels {
+		for _, i := range pn.instances {
+			if !i.t.widget.Scope.accepts(pn.record) {
+				panic(fmt.Sprintf("dashboard: the panel %q has the instance %q of the template %q, not of its scope (%s)", pn.id, i.name, i.t.ID, pn.scopeName()))
+			}
+		}
 		if !pn.made {
 			panic(fmt.Sprintf("dashboard: the panel %q is referred to (GetPanel) but never made (Panel)", pn.id))
 		}

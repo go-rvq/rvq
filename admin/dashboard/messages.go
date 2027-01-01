@@ -81,6 +81,10 @@ type Messages struct {
 	Configure            string `i18n:"hint='Item of the menu of a widget made of a template: its options, in its form.'"`
 	DeleteWidget         string `i18n:"hint='Item of the menu of a widget made of a template: deletes it.'"`
 	DeleteWidgetConfirm  string `i18n:"hint='Asks whether to delete a widget made of a template.'"`
+	RestoreWidget        string `i18n:"hint='Item of the menu of a widget the program put on the dashboard, configured by the user: as it was at first.'"`
+	NotConfigured        string `i18n:"hint='Said by a widget whose options were never chosen (the record it is of).'"`
+	ConfigureHint        string `i18n:"hint='Under what is wrong with the options of a widget: where to change them. Configure is the item of its menu.'"`
+	ChooseFirst          string `i18n:"hint='In a field of the options of a widget that waits for another one: %s is what to choose first (Organization).'"`
 	AddToDashboard       string `i18n:"hint='Item of the menu of a widget on a page of its own (the dashboard of a record) that puts it on the dashboard of the user.'"`
 	OnDashboard          string `i18n:"hint='Item (disabled) of the menu of a widget on a page of its own that is already on the dashboard of the user.'"`
 	AddSelected          string `i18n:"hint='Button that adds the widgets chosen back to their sections.'"`
@@ -166,6 +170,10 @@ var Messages_en_US = &Messages{
 	Configure:            "Configure",
 	DeleteWidget:         "Delete",
 	DeleteWidgetConfirm:  "Delete this widget? Its options are lost.",
+	RestoreWidget:        "Restore the default",
+	NotConfigured:        "This widget is not configured yet.",
+	ConfigureHint:        "Open the ⋮ menu of the widget and choose Configure.",
+	ChooseFirst:          "First choose: %s",
 	AddToDashboard:       "Add to my dashboard",
 	OnDashboard:          "On my dashboard",
 	AddSelected:          "Add",
@@ -251,6 +259,10 @@ var Messages_pt_BR = &Messages{
 	Configure:            "Configurar",
 	DeleteWidget:         "Excluir",
 	DeleteWidgetConfirm:  "Excluir este widget? As suas opções são perdidas.",
+	RestoreWidget:        "Restaurar o padrão",
+	NotConfigured:        "Este widget ainda não foi configurado.",
+	ConfigureHint:        "Abra o menu ⋮ do widget e escolha Configurar.",
+	ChooseFirst:          "Escolha primeiro: %s",
 	AddToDashboard:       "Adicionar ao meu painel",
 	OnDashboard:          "No meu painel",
 	AddSelected:          "Adicionar",

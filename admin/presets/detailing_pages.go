@@ -103,9 +103,19 @@ func (d *DetailingBuilder) appendPagePath(ctx *web.EventContext, bc *Breadcrumbs
 		return
 	}
 	segs := strings.Split(strings.Trim(rest, "/"), "/")
+	// the pages the one shown is under (SubPage) are its own trail's
+	under := map[*HttpPageBuilder]bool{}
+	if shown := d.pagesRegistrator.GetHttpPage("/" + strings.Join(segs, "/")); shown != nil {
+		for p := shown.parent; p != nil; p = p.parent {
+			under[p] = true
+		}
+	}
 	for i := 1; i < len(segs); i++ {
 		sub := "/" + strings.Join(segs[:i], "/")
 		if page := d.pagesRegistrator.GetHttpPage(sub); page != nil {
+			if under[page] {
+				continue
+			}
 			label := page.TTitle(ctx.Context())
 			bc.Append(&Breadcrumb{Label: label, URI: href + sub, Click: trailPageClick(page, href+sub, label)})
 			continue
