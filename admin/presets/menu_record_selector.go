@@ -73,7 +73,8 @@ type MenuRecordSelectorConfig struct {
 
 // MenuRecordPageGroup is a group of pages of the detail of the record chosen
 // in the menu (MenuRecordSelectorConfig.PageGroups): its name (of its node),
-// title and icon, the paths of its pages.
+// title and icon, the paths of its pages. Without a name it is no group of its
+// own: its pages are items of Group, among its resources (a panel of it).
 type MenuRecordPageGroup struct {
 	Name  string
 	Title func(ctx context.Context) string
@@ -563,6 +564,24 @@ func (mb *ModelBuilder) menuRecordSelectorNode(ctx *web.EventContext, parents ID
 		groupNamed[g.Name()] = gn
 	}
 	for _, pg := range mb.MenuRecordSelectorConfig().PageGroups {
+		if pg.Name == "" {
+			// its pages themselves, in Group (under the record when it is
+			// not shown)
+			in := selector
+			if gn := groupNamed[pg.Group]; pg.Group != "" && gn != nil {
+				in = gn
+			}
+			was := active
+			for _, p := range pg.Pages {
+				if pn := pageNode(p); pn != nil {
+					in.Children = append(in.Children, pn)
+				}
+			}
+			if active != was && in != selector {
+				opened = append(opened, in.Value)
+			}
+			continue
+		}
 		gi := pg.Icon
 		if gi == "" {
 			gi = defaultMenuIcon(pg.Name)

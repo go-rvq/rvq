@@ -435,6 +435,35 @@ func TestMenuRecordPageGroupInGroup(t *testing.T) {
 	}
 }
 
+// A group of pages with no name: its pages themselves in the menu group,
+// which opens with one of them; under the record when that group is not shown.
+func TestMenuRecordPagesInGroup(t *testing.T) {
+	for group, inGroup := range map[string]bool{"fin": true, "none": false} {
+		a := newChoiceAppWith(t, func(a *choiceApp) {
+			a.items.SetMenuGroupName("fin")
+			cfg := a.proj.MenuRecordSelectorConfig()
+			cfg.Pages = nil
+			cfg.PageGroups = []presets.MenuRecordPageGroup{{Group: group, Pages: []string{"/relatorios", "/nada"}}}
+		})
+		a.db.Model(a.p1).Update("padrao", true)
+		page := a.proj.Info().DetailingHref(a.p1.ID.String(), a.mid(t, OrganizacaoModel(a.b), a.org.ID)) + "/relatorios"
+		n := a.menu(t, "/admin/orgs/"+a.org.ID.String(), nil)
+		in, fin := n, n.Children[0]
+		if inGroup {
+			in = fin
+		}
+		if len(in.Children) != 2 || in.Children[1].Value != page {
+			t.Fatalf("%s: the page in it: %s", group, h.JSONString(n))
+		}
+		r := httptest.NewRequest("GET", page, nil)
+		r = r.WithContext(context.WithValue(r.Context(), login.UserKey, &fakeUser{id: a.me}))
+		_, opened, active := orgMenuRoot(a.b, a.db)(&web.EventContext{R: r})
+		if active != page || slices.Contains(opened, fin.Value) != inGroup {
+			t.Errorf("%s: opened %v, active %v", group, opened, active)
+		}
+	}
+}
+
 // A resource of a project: its listing, the project's only; a record saved,
 // of the project of its path.
 func TestScopeToParent(t *testing.T) {
