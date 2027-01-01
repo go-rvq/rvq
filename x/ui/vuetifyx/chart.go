@@ -1,6 +1,11 @@
 package vuetifyx
 
 import (
+	"cmp"
+	"math"
+	"strconv"
+	"strings"
+
 	h "github.com/go-rvq/htmlgo"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 )
@@ -23,6 +28,10 @@ type VXChartSeries struct {
 	Name   string    `json:"name"`
 	Color  string    `json:"color,omitempty"`
 	Values []float64 `json:"values"`
+	// ID tells it from the others where what is turned off is kept (default
+	// its name); Off: it begins turned off. Of a chart with a List.
+	ID  string `json:"id,omitempty"`
+	Off bool   `json:"off,omitempty"`
 }
 
 // Chart kinds.
@@ -90,4 +99,66 @@ func nonNil[T any](v []T) []T {
 		return []T{}
 	}
 	return v
+}
+
+// VXChartNumber is how the values of a chart are written, the sign with the
+// number: "R$ -1.234,50" is {"R$ ", "", ".", ",", 2}.
+type VXChartNumber struct {
+	Prefix    string `json:"prefix,omitempty"`
+	Suffix    string `json:"suffix,omitempty"`
+	Thousands string `json:"thousands,omitempty"`
+	Decimal   string `json:"decimal,omitempty"`
+	Decimals  int    `json:"decimals"`
+}
+
+// Format is v written, as the browser writes it.
+func (n VXChartNumber) Format(v float64) string {
+	s := strconv.FormatFloat(math.Abs(v), 'f', max(n.Decimals, 0), 64)
+	whole, frac, _ := strings.Cut(s, ".")
+	var b strings.Builder
+	b.WriteString(n.Prefix)
+	if v < 0 && strings.Trim(s, "0.") != "" {
+		b.WriteByte('-')
+	}
+	for i := range len(whole) {
+		if i > 0 && (len(whole)-i)%3 == 0 {
+			b.WriteString(n.Thousands)
+		}
+		b.WriteByte(whole[i])
+	}
+	if frac != "" {
+		b.WriteString(cmp.Or(n.Decimal, ".") + frac)
+	}
+	return b.String() + n.Suffix
+}
+
+// VXChartList is the list of the series beside a chart: its title, the texts
+// of the buttons that turn all of them on and off.
+type VXChartList struct {
+	Title string `json:"title"`
+	All   string `json:"all"`
+	None  string `json:"none"`
+}
+
+// List puts beside the chart, in place of its legend, its series: each with
+// its color, its total and a box that turns it on and off.
+func (b *VXChartBuilder) List(v VXChartList) *VXChartBuilder {
+	return b.Attr(":list", h.JSONString(v))
+}
+
+// Total is the name of the sum of the series: a line over the steps and, in
+// the List, its value — of those turned on.
+func (b *VXChartBuilder) Total(v string) *VXChartBuilder { return b.Attr("total", v) }
+
+// StorageKey is where the browser keeps what its user turned on and off.
+func (b *VXChartBuilder) StorageKey(v string) *VXChartBuilder { return b.Attr("storage-key", v) }
+
+// Number is how the values are written (none: as the browser does).
+func (b *VXChartBuilder) Number(v VXChartNumber) *VXChartBuilder {
+	return b.Attr(":number", h.JSONString(v))
+}
+
+// Mark marks the step i (the one of today), label said of it.
+func (b *VXChartBuilder) Mark(i int, label string) *VXChartBuilder {
+	return b.Attr(":mark", i).Attr("mark-label", label)
 }

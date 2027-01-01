@@ -48,6 +48,32 @@ type Messages struct {
 	Filters    string `i18n:"hint='Field of a connection: the filters of the listing.'"`
 	BeginsOn   string `i18n:"hint='Field of a connection: it begins turned on in the calendar.'"`
 
+	Chart            string `i18n:"hint='The widget: a chart of several listings, by month, week or day.'"`
+	Charts           string `i18n:"hint='The widget, plural.'"`
+	ChartTitle       string `i18n:"hint='Field: the title of the chart.'"`
+	ChartBy          string `i18n:"hint='Field: what each step of the chart is — a month, a week, a day.'"`
+	ChartBefore      string `i18n:"hint='Field: how many steps the chart has before the one of today.'"`
+	ChartAfter       string `i18n:"hint='Field: how many steps the chart has after the one of today.'"`
+	ChartShape       string `i18n:"hint='Field: how the chart is drawn.'"`
+	ChartTotal       string `i18n:"hint='Field: whether the chart shows the sum of its listings.'"`
+	ChartOnly        string `i18n:"hint='Field: the records the chart is of, of those above its listings.'"`
+	ChartConnections string `i18n:"hint='Field: the listings connected to the chart.'"`
+	ShapeStacked     string `i18n:"hint='How the chart is drawn: bars one over the other.'"`
+	ShapeBars        string `i18n:"hint='How the chart is drawn: bars side by side.'"`
+	ShapeLine        string `i18n:"hint='How the chart is drawn: lines.'"`
+	OnlyHint         string `i18n:"hint='Under the field of the records: none chosen, all of them.'"`
+	TotalHint        string `i18n:"hint='Under the field of the total, when two connections are of one listing.'"`
+	BadSteps         string `i18n:"hint='Error: too many steps, or fewer than none: {max}, how many there may be.'"`
+	AllRecords       string `i18n:"hint='Field of a connection: of all the records above its listing: {title}, their model, plural.'"`
+	TooMany          string `i18n:"hint='The listing is under more records than a chart adds up: {max}.'"`
+	Sources          string `i18n:"hint='The title of the list of the listings of a chart.'"`
+	AllSources       string `i18n:"hint='Button that turns on all the listings of a chart.'"`
+	NoSources        string `i18n:"hint='Button that turns off all the listings of a chart.'"`
+	Total            string `i18n:"hint='The sum of the listings of a chart.'"`
+	TodayMark        string `i18n:"hint='Said of the step of today in a chart.'"`
+	CloseDetail      string `i18n:"hint='Button that closes what was opened under a chart.'"`
+	Back             string `i18n:"hint='Button that goes back to the totals of each record.'"`
+
 	NoConnection  string `i18n:"hint='The calendar has no listing connected.'"`
 	NoListing     string `i18n:"hint='Error: a connection of no listing.'"`
 	NoAccess      string `i18n:"hint='Error: records the user may not see.'"`
@@ -91,7 +117,32 @@ var Messages_en_US = &Messages{
 	NoTab:               "None",
 	Filters:             "Filters",
 	BeginsOn:            "Begins turned on",
-	NoConnection:        "No listing is connected to this calendar.",
+	Chart:               "Chart",
+	Charts:              "Charts",
+	ChartTitle:          "Title",
+	ChartBy:             "By",
+	ChartBefore:         "Before the current one",
+	ChartAfter:          "After the current one",
+	ChartShape:          "Drawn as",
+	ChartTotal:          "Show the total",
+	ChartOnly:           "Only of",
+	ChartConnections:    "Connected listings",
+	ShapeStacked:        "Stacked bars",
+	ShapeBars:           "Bars side by side",
+	ShapeLine:           "Lines",
+	OnlyHint:            "None chosen: all of them.",
+	TotalHint:           "The total adds up the connections: a record in two of them counts twice.",
+	BadSteps:            "From 0 on, and no more than {max} in all.",
+	AllRecords:          "{title}: all of them, added up",
+	TooMany:             "There are more than {max} records: choose some of them.",
+	Sources:             "Sources",
+	AllSources:          "All",
+	NoSources:           "None",
+	Total:               "Total",
+	TodayMark:           "today",
+	CloseDetail:         "Close",
+	Back:                "Back",
+	NoConnection:        "No listing is connected.",
 	NoListing:           "Choose the listing of each connection.",
 	NoAccess:            "You have no access to these records.",
 	ListingGone:         "This listing is no longer available.",
@@ -134,7 +185,32 @@ var Messages_pt_BR = &Messages{
 	NoTab:               "Nenhuma",
 	Filters:             "Filtros",
 	BeginsOn:            "Começa ligada",
-	NoConnection:        "Nenhuma listagem está conectada a este calendário.",
+	Chart:               "Gráfico",
+	Charts:              "Gráficos",
+	ChartTitle:          "Título",
+	ChartBy:             "Por",
+	ChartBefore:         "Antes do atual",
+	ChartAfter:          "Depois do atual",
+	ChartShape:          "Desenhar como",
+	ChartTotal:          "Mostrar o total",
+	ChartOnly:           "Somente de",
+	ChartConnections:    "Listagens conectadas",
+	ShapeStacked:        "Barras empilhadas",
+	ShapeBars:           "Barras lado a lado",
+	ShapeLine:           "Linhas",
+	OnlyHint:            "Nenhum escolhido: todos.",
+	TotalHint:           "O total soma as conexões: um registro que está em duas conta duas vezes.",
+	BadSteps:            "De 0 em diante, e no máximo {max} ao todo.",
+	AllRecords:          "{title}: todos, somados",
+	TooMany:             "Há mais de {max} registros: escolha alguns.",
+	Sources:             "Fontes",
+	AllSources:          "Todas",
+	NoSources:           "Nenhuma",
+	Total:               "Total",
+	TodayMark:           "hoje",
+	CloseDetail:         "Fechar",
+	Back:                "Voltar",
+	NoConnection:        "Nenhuma listagem está conectada.",
 	NoListing:           "Escolha a listagem de cada conexão.",
 	NoAccess:            "Você não tem acesso a estes registros.",
 	ListingGone:         "Esta listagem não está mais disponível.",

@@ -157,6 +157,13 @@ func (c *Context) fail(err error) {
 	log.Printf("calendar %s, layer %s: %v", c.ID, c.Layer.ID, err)
 }
 
+// LogLayer logs what kept the layer id from being read: who uses it is told
+// only that it could not (Messages.LayerError).
+func LogLayer(id string, err error) { log.Printf("calendar: the layer %s: %v", id, err) }
+
+// LayerColors are the colors in CSS the layers ls have in a calendar.
+func LayerColors(ls ...*Layer) []string { return layerColors(ls) }
+
 // shown are the layers turned on and read; of a calendar of one source, it.
 func (c *Context) shown() (out []*Context) {
 	for _, l := range c.layers {

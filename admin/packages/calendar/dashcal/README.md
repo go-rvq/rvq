@@ -54,6 +54,54 @@ The form is the same for all of them: the tabs and the filters it offers are
 the listing's, drawn by the component of its page. Nothing is mapped by hand:
 a filter added to the listing is offered there.
 
+## The chart
+
+`InstallChart` makes a second widget: the same connections, in a chart by
+month, week or day. Each connection is a series, what its records
+[sum](../README.md#sums-of-periods) in each step: what a calendar of the same
+connection shows there.
+
+```go
+charts := dashcal.InstallChart(group)
+
+d.Panel("follow").Instance(charts, "months", &dashcal.Chart{
+	By: string(calendar.Month), Before: 3, After: 6, Total: true,
+	Connections: dashcal.Connections{
+		{ID: "done", Listing: "projects.tasks", Date: "DoneAt", Filter: "f_status=done", Color: "#2e7d32"},
+		{ID: "open", Listing: "projects.tasks", Filter: "f_status=open", Color: "#a5d6a7"},
+	},
+})
+```
+
+The application migrates `dashcal.Chart` (the table `dashboard_charts`).
+
+| `Chart` | |
+|---|---|
+| `By` | the step: `calendar.Month`, `Week` or `Day` |
+| `Before`, `After` | how many steps around the one of today, at most 120 in all; with no `By`, 3 and 6 months |
+| `Shape` | `Stacked` (what is below zero, under it), `Bars`, `Line` |
+| `Total` | the sum of the connections turned on: a line, and its value |
+| `Connections` | as the calendar's; `All` is of the chart alone |
+| `Only` | the records of `All` it is of, their ids comma separated; none, every one |
+
+- **The list beside it** turns each connection on and off, and the total is of
+  those on. The browser keeps the choice, of each user and widget.
+- **A step clicked** opens its records under the chart, in a calendar of the
+  same connections. Closed, the chart is loaded again.
+- **Values of several groups** (currencies) are never added up: a chart for
+  each.
+- **`Connection.All`** is of every record above the listing the user may list,
+  and whose listing they may: on a panel of all the projects, the tasks of each
+  one added up. A step clicked tells first what each has, and opens one. What
+  is the panel's is the panel's, `All` or not. More than 200 records are
+  refused, and said.
+- **The total adds the connections up**: a record in two of them counts twice.
+  The form says so when a listing is connected twice.
+- `Notice`, in `InstallChart(g, func(t *dashcal.ChartBuilder) { t.Notice(…) })`,
+  is what the application says under it: what the listings do not have.
+
+It makes a query for each connection and each record of `All`.
+
 ## Of the record of the panel
 
 On the panel of a project, a listing under projects is of that project: its

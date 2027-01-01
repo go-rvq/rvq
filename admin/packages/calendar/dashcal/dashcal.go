@@ -1,7 +1,8 @@
 // Package dashcal is a widget of a dashboard (admin/dashboard): a calendar of
 // the listings its user connects to it — those of the models with a calendar
 // (admin/packages/calendar) —, each a calendar over the others, with its
-// color, its date and the filters of its listing. See README.md.
+// color, its date and the filters of its listing —, and another, a chart of the
+// same connections by month, week or day. See README.md.
 package dashcal
 
 import (
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/dashboard"
 	"github.com/go-rvq/rvq/admin/model"
 	"github.com/go-rvq/rvq/admin/packages/calendar"
@@ -95,6 +97,9 @@ type Connection struct {
 	Parents []string `json:"parents,omitempty"`
 	// Off: it begins turned off.
 	Off bool `json:"off,omitempty"`
+	// All: of a chart, a listing under records not chosen is of every one of
+	// them its user may list, added up.
+	All bool `json:"all,omitempty"`
 }
 
 // name is its name for who sees it; "" none of its own.
@@ -168,6 +173,18 @@ type kit struct {
 	t   *dashboard.TemplateBuilder
 	p   *presets.Builder
 	cal *calendar.Builder
+	// chart: of the template of the charts (InstallChart)
+	chart  bool
+	notice func(ctx *web.EventContext, o *Chart) h.HTMLComponent
+}
+
+// connectionsOf are the connections of obj, the options of a template of the
+// package.
+func connectionsOf(obj any) *Connections {
+	if c, ok := obj.(*Chart); ok {
+		return &c.Connections
+	}
+	return &obj.(*Widget).Connections
 }
 
 // source is the name of the layers of the calendar.
@@ -189,21 +206,25 @@ func Install(g *dashboard.GroupBuilder, configure ...func(t *dashboard.TemplateB
 			// (a calendar goes on from what it shows: never of a while ago)
 			TTL(time.Nanosecond).
 			Allowed(func(r *http.Request) bool { return len(k.listings(&web.EventContext{R: r})) > 0 }).
-			AllowedFor(func(r *http.Request, obj dashboard.Instance) bool { return k.sees(r, obj.(*Widget)) }).
+			AllowedFor(func(r *http.Request, obj dashboard.Instance) bool { return k.sees(r, obj.(*Widget).Connections) }).
 			Load(k.load)
 		k.form()
 		for _, f := range configure {
 			f(t)
 		}
 	})
-	k.cal = calendar.New().
+	k.cal = newCalendar().Layers(source, k.layers)
+	k.t.Model().Use(k.cal)
+	return k.t
+}
+
+// newCalendar is the calendar of a template of the package: of layers alone.
+func newCalendar() *calendar.Builder {
+	return calendar.New().
 		Levels(calendar.Month, calendar.Week, calendar.Day, calendar.Year, calendar.List, calendar.Table).
 		// the other widgets of the page, each by its own button: they may be of
 		// what was changed
-		OnDone(`doc.querySelectorAll("[data-dashboard-widget]").forEach((w) => w.querySelector("[data-calendar-reload]") || w.querySelector("[data-dashboard-refresh]")?.click())`).
-		Layers(source, k.layers)
-	k.t.Model().Use(k.cal)
-	return k.t
+		OnDone(`doc.querySelectorAll("[data-dashboard-widget]").forEach((w) => w.querySelector("[data-calendar-reload]") || w.querySelector("[data-dashboard-refresh]")?.click())`)
 }
 
 // load draws the calendar. What goes to the browser is which widget it is:
@@ -273,6 +294,11 @@ func (k *kit) days(ctx *web.EventContext, o *Widget) (from, to time.Time) {
 // they may not see; with a Problem, one no longer good — never shown without
 // what is missing of it.
 func (k *kit) layer(ctx *web.EventContext, s dashboard.Scope, c Connection) *calendar.Layer {
+	return k.layerUnder(ctx, s, c, nil)
+}
+
+// layerUnder is layer under the records ps, read already (nil: to be read).
+func (k *kit) layerUnder(ctx *web.EventContext, s dashboard.Scope, c Connection, ps *parents) *calendar.Layer {
 	msgs := GetMessages(ctx.Context())
 	l := &calendar.Layer{ID: c.ID, Label: c.name(ctx.Context()), Color: c.Color, Off: c.Off}
 	mb := k.listing(c.Listing)
@@ -284,7 +310,10 @@ func (k *kit) layer(ctx *web.EventContext, s dashboard.Scope, c Connection) *cal
 		return l
 	}
 	l.Calendar = calendar.Of(mb)
-	ps := k.parents(ctx, s, mb, c.Parents)
+	if ps == nil {
+		read := k.parents(ctx, s, mb, c.Parents)
+		ps = &read
+	}
 	if l.Label == "" {
 		l.Label = mb.TTitlePlural(ctx.Context())
 		if n := len(ps.ids); n > ps.fixed {
@@ -407,14 +436,14 @@ func (k *kit) parents(ctx *web.EventContext, s dashboard.Scope, mb *presets.Mode
 	return
 }
 
-// sees says the user of r may see some connection of o: of one no longer
+// sees says the user of r may see some connection of cs: of one no longer
 // good, what is wrong. (Asked of every widget of a page: no record is read.)
-func (k *kit) sees(r *http.Request, o *Widget) bool {
-	if len(o.Connections) == 0 {
+func (k *kit) sees(r *http.Request, cs Connections) bool {
+	if len(cs) == 0 {
 		return true
 	}
 	panel, ids := k.t.ScopeRecords(dashboard.ScopeOfRequest(r))
-	return slices.ContainsFunc(o.Connections, func(c Connection) bool {
+	return slices.ContainsFunc(cs, func(c Connection) bool {
 		mb := k.listing(c.Listing)
 		if mb == nil {
 			return true

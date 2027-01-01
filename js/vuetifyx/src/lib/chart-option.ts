@@ -9,6 +9,21 @@ export interface ChartSeries {
   // a color of the theme ("primary", "success"…) or a CSS color
   color?: string
   values: number[]
+  // tells it from the others where what is turned off is kept (default: its
+  // name)
+  id?: string
+  // it begins turned off (in the list of the series)
+  off?: boolean
+}
+
+// NumberFormat is how a value is written: R$ -1.234,50 is
+// {prefix: 'R$ ', thousands: '.', decimal: ',', decimals: 2}
+export interface NumberFormat {
+  prefix?: string
+  suffix?: string
+  thousands?: string
+  decimal?: string
+  decimals?: number
 }
 
 export interface ChartProps {
@@ -22,6 +37,13 @@ export interface ChartProps {
   colors?: string[]
   // says a value: 1234.5 → "1.234,5" (default: the locale's)
   format?: (v: number) => string
+  // the name of the total: a line over the steps, the sum of the series
+  total?: string
+  // the step marked (the one of today) and what is said of it; none: -1
+  mark?: number
+  markLabel?: string
+  // the series are listed beside it: no legend, wider bars
+  listed?: boolean
 }
 
 // Theme is how the chart finds its colors: a color of the theme (or CSS)
@@ -43,6 +65,29 @@ const esc = (s: string) =>
 export const defaultFormat = (v: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(v)
 
+// numberFormat writes the values by f, the sign with the number.
+export function numberFormat(f: NumberFormat): (v: number) => string {
+  const decimals = f.decimals ?? 0
+  return (v: number) => {
+    const [int, frac] = Math.abs(v).toFixed(decimals).split('.')
+    const sign = v < 0 && Number(Math.abs(v).toFixed(decimals)) !== 0 ? '-' : ''
+    return (
+      (f.prefix || '') +
+      sign +
+      int.replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands || '') +
+      (frac ? (f.decimal || '.') + frac : '') +
+      (f.suffix || '')
+    )
+  }
+}
+
+// sum is the sum of vs without the noise of the binary fractions.
+export const sum = (vs: number[]) => Math.round(vs.reduce((a, b) => a + b, 0) * 1e8) / 1e8
+
+// totals are the sums of the series at each of the n steps.
+export const totals = (series: ChartSeries[], n: number) =>
+  Array.from({ length: n }, (_, i) => sum(series.map((s) => s.values[i] ?? 0)))
+
 // compact is an axis' value, short: 1.2k, 3M
 export const compact = (v: number) =>
   new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(v)
@@ -58,15 +103,16 @@ export const pointTitle = (p: ChartProps, i: number) => (p.hints && p.hints[i]) 
 // series with its color and its value — the zeros too.
 export function tooltipHTML(p: ChartProps, theme: Theme, i: number): string {
   const f = p.format || defaultFormat
-  const rows = p.series.map((s, k) => {
-    const v = s.values[i] ?? 0
+  const row = (name: string, v: number, color: string, attr: string) => {
     return (
-      `<div style="display:flex;align-items:center;gap:8px" data-chart-tip-row>` +
-      `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${seriesColor(theme, s, k)}"></span>` +
-      `<span style="flex:1">${esc(s.name)}</span>` +
+      `<div style="display:flex;align-items:center;gap:8px" ${attr}>` +
+      `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${color}"></span>` +
+      `<span style="flex:1">${esc(name)}</span>` +
       `<b style="margin-left:12px">${esc(f(v))}</b></div>`
     )
-  })
+  }
+  const rows = p.series.map((s, k) => row(s.name, s.values[i] ?? 0, seriesColor(theme, s, k), 'data-chart-tip-row'))
+  if (p.total) rows.push(row(p.total, sum(p.series.map((s) => s.values[i] ?? 0)), theme.text, 'data-chart-tip-total'))
   return `<div style="font-weight:600;margin-bottom:4px" data-chart-tip-title>${esc(pointTitle(p, i))}</div>` + rows.join('')
 }
 
@@ -84,7 +130,7 @@ export const zoomable = (kind: ChartKind) => kind === 'line' || kind === 'bars' 
 export function chartOption(p: ChartProps, theme: Theme): Record<string, any> {
   const f = p.format || defaultFormat
   const legend =
-    p.series.length > 1
+    p.series.length > 1 && !p.listed
       ? { show: true, type: 'scroll', top: 0, left: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: theme.muted, fontSize: 12 } }
       : { show: false }
 
@@ -160,11 +206,42 @@ export function chartOption(p: ChartProps, theme: Theme): Record<string, any> {
 
   // by step: line, bars, stacked
   const many = (p.labels.length || 0) > 40
+  // the step marked: a line across it
+  const marked = (p.mark ?? -1) >= 0 && (p.mark ?? -1) < p.labels.length
+  const markLine = marked
+    ? {
+        silent: true,
+        symbol: 'none',
+        animation: false,
+        lineStyle: { type: 'dashed', color: theme.color('error'), width: 1 },
+        label: { show: !!p.markLabel, formatter: () => p.markLabel || '', color: theme.color('error'), fontSize: 11 },
+        data: [{ xAxis: p.mark }]
+      }
+    : undefined
+  const line = p.total
+    ? [
+        {
+          type: 'line',
+          name: p.total,
+          data: totals(p.series, p.labels.length),
+          symbol: 'circle',
+          symbolSize: 6,
+          z: 5,
+          lineStyle: { width: 2.5, color: theme.text },
+          itemStyle: { color: theme.text, borderColor: theme.surface, borderWidth: 1 }
+        } as Record<string, any>
+      ]
+    : []
+  const drawn = [
+    ...p.series.map((s, k) => stepSeries(p, theme, s, k, many)),
+    ...line
+  ]
+  if (drawn.length && markLine) drawn[drawn.length - 1].markLine = markLine
   return {
     animation: true,
     legend,
     // right: room for the last label of the axis, centered at the edge
-    grid: { left: 8, right: 24, top: p.series.length > 1 ? 30 : 10, bottom: 4, containLabel: true },
+    grid: { left: 8, right: 24, top: (p.series.length > 1 && !p.listed) || (marked && p.markLabel) ? 30 : 10, bottom: 4, containLabel: true },
     tooltip: {
       ...tooltipBase(theme),
       trigger: 'axis',
@@ -191,45 +268,49 @@ export function chartOption(p: ChartProps, theme: Theme): Record<string, any> {
       feature: { dataZoom: { yAxisIndex: 'none', icon: { zoom: 'path://M0,0', back: 'path://M0,0' } } }
     },
     dataZoom: [{ type: 'inside', zoomOnMouseWheel: false, moveOnMouseMove: false, moveOnMouseWheel: false }],
-    series: p.series.map((s, k) => {
-      const color = seriesColor(theme, s, k)
-      if (p.kind === 'line') {
-        return {
-          type: 'line',
-          name: s.name,
-          data: s.values,
-          showSymbol: !many,
-          symbolSize: 4,
-          lineStyle: { width: k === 0 ? 2 : 1.25, color },
-          itemStyle: { color },
-          // the first series filled, its color fading
-          areaStyle:
-            k === 0
-              ? {
-                  color: {
-                    type: 'linear',
-                    x: 0,
-                    y: 0,
-                    x2: 0,
-                    y2: 1,
-                    colorStops: [
-                      { offset: 0, color: withAlpha(color, 0.25) },
-                      { offset: 1, color: withAlpha(color, 0) }
-                    ]
-                  }
-                }
-              : undefined
-        }
-      }
-      return {
-        type: 'bar',
-        name: s.name,
-        data: s.values,
-        stack: p.kind === 'stacked' ? 'total' : undefined,
-        barMaxWidth: 18,
-        itemStyle: { color, borderRadius: p.kind === 'stacked' ? 0 : [3, 3, 0, 0] }
-      }
-    })
+    series: drawn
+  }
+}
+
+// stepSeries is the series s, the k-th, of a chart by step; many: of so many
+// steps that their points are not drawn.
+function stepSeries(p: ChartProps, theme: Theme, s: ChartSeries, k: number, many: boolean): Record<string, any> {
+  const color = seriesColor(theme, s, k)
+  if (p.kind === 'line') {
+    return {
+      type: 'line',
+      name: s.name,
+      data: s.values,
+      showSymbol: !many,
+      symbolSize: 4,
+      lineStyle: { width: k === 0 ? 2 : 1.25, color },
+      itemStyle: { color },
+      // the first series filled, its color fading
+      areaStyle:
+        k === 0
+          ? {
+              color: {
+                type: 'linear',
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: withAlpha(color, 0.25) },
+                  { offset: 1, color: withAlpha(color, 0) }
+                ]
+              }
+            }
+          : undefined
+    }
+  }
+  return {
+    type: 'bar',
+    name: s.name,
+    data: s.values,
+    stack: p.kind === 'stacked' ? 'total' : undefined,
+    barMaxWidth: p.listed ? 36 : 18,
+    itemStyle: { color, borderRadius: p.kind === 'stacked' ? 0 : [3, 3, 0, 0] }
   }
 }
 

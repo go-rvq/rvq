@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-rvq/rvq/admin/dashboard"
+	"github.com/go-rvq/rvq/admin/model"
 	"github.com/go-rvq/rvq/admin/packages/calendar"
 	"github.com/go-rvq/rvq/admin/packages/helper"
 	"github.com/go-rvq/rvq/admin/packages/user"
@@ -85,6 +86,7 @@ type app struct {
 	p      *presets.Builder
 	db     *gorm.DB
 	tpl    *dashboard.TemplateBuilder
+	chart  *dashboard.TemplateBuilder
 	denied map[string]bool
 	noTab  bool
 }
@@ -103,10 +105,10 @@ func at(s string) time.Time {
 func newApp(t *testing.T) *app {
 	t.Helper()
 	a := &app{t: t, db: dbtest.Open(t), denied: map[string]bool{}}
-	if err := a.db.AutoMigrate(&dcTeam{}, &dcTask{}, &dcMeeting{}, &Widget{}, &dashboard.Pref{}); err != nil {
+	if err := a.db.AutoMigrate(&dcTeam{}, &dcTask{}, &dcMeeting{}, &Widget{}, &Chart{}, &dashboard.Pref{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range []any{&dcTeam{}, &dcTask{}, &dcMeeting{}, &Widget{}, &dashboard.Pref{}} {
+	for _, m := range []any{&dcTeam{}, &dcTask{}, &dcMeeting{}, &Widget{}, &Chart{}, &dashboard.Pref{}} {
 		a.db.Where("1 = 1").Delete(m)
 	}
 	done := at("2027-01-20 10:00")
@@ -167,7 +169,7 @@ func newApp(t *testing.T) *app {
 		}
 		return []*presets.FilterTab{{ID: "done", Label: "Done ones", Query: url.Values{"status": {"done"}}}}
 	})
-	tasks.Use(calendar.New().Dates("DueAt", "DoneAt"))
+	tasks.Use(measured(calendar.New().Dates("DueAt", "DoneAt")))
 	meetings := p.Model(&dcMeeting{}, presets.ModelConfig().SetId("meetings")).URIName("meetings").SetLabel("Meeting").SetPluralLabel("Meetings")
 	meetings.Detailing("Title")
 
@@ -176,19 +178,29 @@ func newApp(t *testing.T) *app {
 	if err := d.Install(); err != nil {
 		t.Fatal(err)
 	}
-	g := d.Group("general").Title(func(context.Context) string { return "General" })
-	a.tpl = Install(g)
+	g := d.Group("general").Global().Records(teams).Title(func(context.Context) string { return "General" })
+	a.tpl, a.chart = Install(g), InstallChart(g)
 	// (installed after: found all the same)
 	meetings.Use(calendar.New().Date("At"))
 	d.Panel(dashboard.PanelHome).AllGroups().Home()
-	d.Panel("team").Instance(a.tpl, "week", &Widget{Level: string(calendar.Day), Connections: Connections{
+	team := d.Panel("team").Group(g)
+	team.Instance(a.tpl, "week", &Widget{Level: string(calendar.Day), Connections: Connections{
 		{ID: "tasks", Listing: "teams.tasks", Name: "To do", Color: "primary", Filter: "f_status=open"},
 		{Listing: "meetings", Label: func(context.Context) string { return "Talks" }},
 	}}).Instance(a.tpl, "gone", &Widget{Connections: Connections{{Listing: "nothing", Name: "Nothing"}, {ID: "tasks", Listing: "teams.tasks", Filter: "f_old=1"}}}).
+		Instance(a.chart, "months", chartOfTeam(), func(i *dashboard.InstanceBuilder) { i.Order(-1) }).
 		Record(teams, "/painel")
+	// the page of the group of a team
+	teams.Detailing().PagesRegistrator().New(presets.HttpPage("/area")).
+		RecordLayout(func(ctx *web.EventContext, _ model.ID, _ []model.ID, _ func() (any, error)) (r web.PageResponse, err error) {
+			r.Body = team.GroupPage(ctx, "general")
+			return
+		}).Build()
 	p.Build()
 	return a
 }
+
+func request() *http.Request { return httptest.NewRequest("GET", "/", nil) }
 
 func (a *app) do(u uuid.UUID, r *http.Request) string {
 	w := httptest.NewRecorder()

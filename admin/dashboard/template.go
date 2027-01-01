@@ -513,6 +513,9 @@ func (t *Template) instance(pn *Panel, s Scope, obj Instance, reg *registered) *
 	key := obj.Base().ID.String()
 	if reg != nil {
 		key, w.Size = reg.name, reg.width()
+		if reg.order != nil {
+			w.Order = *reg.order
+		}
 	}
 	// the records that are the panel's: whatever it kept
 	ferr := t.fill(pn, s, obj)

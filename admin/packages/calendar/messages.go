@@ -219,4 +219,25 @@ func (m *Messages) period(ctx context.Context, l Level, p span) string {
 	return put(m.MonthTitle, p.from, "", months.MonthNames[p.from.Month()])
 }
 
+// PeriodName is the title of the day, the week, the month or the year (l) that
+// begins on from.
+func (m *Messages) PeriodName(ctx context.Context, l Level, from time.Time) string {
+	from = dayOf(from)
+	to := step(l, from, 1)
+	return m.period(ctx, l, span{from, to})
+}
+
+// ShortPeriodName is PeriodName for an axis: a month is "Jan 27", a week and a
+// day their first day.
+func (m *Messages) ShortPeriodName(ctx context.Context, l Level, from time.Time) string {
+	months := i18n.GetMessages(ctx).AbbrMonthNames
+	switch l {
+	case Year:
+		return strconv.Itoa(from.Year())
+	case Month:
+		return months[from.Month()] + " " + from.Format("06")
+	}
+	return put(m.WeekDay, from, "", months[from.Month()])
+}
+
 func monthNames(ctx context.Context) [13]string { return i18n.GetMessages(ctx).MonthNames }

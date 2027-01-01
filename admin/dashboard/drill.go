@@ -92,11 +92,28 @@ func (rc *renderCtx) crumbs() h.HTMLComponent {
 func (rc *renderCtx) vxChart(c *Chart) h.HTMLComponent {
 	series := make([]vx.VXChartSeries, len(c.Series))
 	for i, s := range c.Series {
-		series[i] = vx.VXChartSeries{Name: s.Name, Color: s.Color, Values: s.Values}
+		series[i] = vx.VXChartSeries{Name: s.Name, Color: s.Color, Values: s.Values, ID: s.ID, Off: s.Off}
 	}
 	ch := vx.VXChart().Src(rc.b.p.ExtraAssetRef(echarts.Path)).Kind(string(c.Kind)).Title(c.Title).
 		Labels(c.Labels).Series(series...).Hints(c.Hints).Colors(c.Colors).ResetLabel(rc.msgs.ResetZoom)
-	if len(c.Drill) > 0 {
+	if c.Sources != nil {
+		ch.List(*c.Sources)
+		if c.Key != "" {
+			ch.StorageKey(c.Key)
+		}
+	}
+	if c.Total != "" {
+		ch.Total(c.Total)
+	}
+	if c.Number != nil {
+		ch.Number(*c.Number)
+	}
+	if c.Mark > 0 {
+		ch.Mark(c.Mark-1, c.MarkLabel)
+	}
+	if c.OnPoint != "" {
+		ch.Drill(c.Points).Attr("@point", c.OnPoint)
+	} else if len(c.Drill) > 0 {
 		drill := make([]any, len(c.Drill))
 		for i, p := range c.Drill {
 			if p == nil {

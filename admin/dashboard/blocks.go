@@ -3,10 +3,12 @@ package dashboard
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
+	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
 // Block is a part of what a widget shows: a Metric, a Chart, a List, a
@@ -165,6 +167,10 @@ type Series struct {
 	Name   string
 	Color  string
 	Values []float64
+	// ID tells it from the others where what its user turned off is kept
+	// (default its name), Off: it begins turned off. Of a chart with Sources.
+	ID  string
+	Off bool
 }
 
 // Chart draws Series: by step (line, bars, stacked: Labels the steps'), or
@@ -184,21 +190,56 @@ type Chart struct {
 	// Drill is the period of each point, opened when it is clicked — the
 	// widget loaded again with it, a way back above (a period's:
 	// Period.Drill); nil: not opened.
-	Drill    []*Period
-	Link     string
-	LinkText string
+	Drill []*Period
+	// Points is what the click of each point gives to OnPoint (its $event), in
+	// place of a Drill; nil: not opened.
+	Points  []any
+	OnPoint string
+	// Sources lists the series beside it, each with its color, its total and a
+	// box that turns it on and off, kept by the browser under Key.
+	Sources *vx.VXChartList
+	Key     string
+	// Total is the name of the sum of the series turned on: a line over the
+	// steps (and its value, with Sources).
+	Total string
+	// Number is how the values are written.
+	Number *vx.VXChartNumber
+	// Mark is the step marked (today's), counted from 1 — 0 none —, and
+	// MarkLabel what is said of it.
+	Mark      int
+	MarkLabel string
+	Link      string
+	LinkText  string
+}
+
+// format is v written.
+func (c *Chart) format(v float64) string {
+	if c.Number != nil {
+		return c.Number.Format(v)
+	}
+	return formatNumber(v)
 }
 
 func (c *Chart) legend() h.HTMLComponent {
 	if len(c.Series) < 2 {
 		return nil
 	}
+	name := func(s Series) string {
+		if c.Sources == nil {
+			return s.Name
+		}
+		return s.Name + ": " + c.format(Total(s.Values))
+	}
 	var items h.HTMLComponents
 	for i, s := range c.Series {
 		items = append(items, h.Span("").Children(
 			h.Span("").Style(fmt.Sprintf("display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;background:%s", seriesColor(s, i))),
-			h.Text(s.Name),
+			h.Text(name(s)),
 		).Class("text-caption text-medium-emphasis me-3"))
+	}
+	if c.Total != "" {
+		t := Total(c.totals())
+		items = append(items, h.Strong(c.Total+": "+c.format(t)).Class("text-caption"))
 	}
 	return h.Div(items...).Class("mb-1")
 }
@@ -210,7 +251,8 @@ func (c *Chart) render(rc *renderCtx) h.HTMLComponent {
 	}
 	empty := true
 	for _, s := range c.Series {
-		if Total(s.Values) != 0 {
+		// (any of them: a sum of both signs may be none)
+		if slices.ContainsFunc(s.Values, func(v float64) bool { return v != 0 }) {
 			empty = false
 		}
 	}

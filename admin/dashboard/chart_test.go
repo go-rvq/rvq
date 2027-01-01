@@ -14,6 +14,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
 	"github.com/go-rvq/rvq/x/i18n"
+	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 )
 
 // renderIn draws bs in a dashboard of an admin (its vx-charts), for the
@@ -171,5 +172,30 @@ func TestChartDrillTrail(t *testing.T) {
 		&Chart{Kind: ChartLine, Labels: p.Labels(4), Drill: p.Drill(), Series: []Series{{Name: "n", Values: make([]float64, 12)}}})
 	if strings.Contains(s, ":drill") {
 		t.Errorf("5 minutes not opened: %s", s)
+	}
+}
+
+// A chart with values below zero, on paper: under the line of zero; its total
+// drawn and said, each source with what it sums.
+func TestChartBelowZero(t *testing.T) {
+	c := &Chart{Kind: ChartStacked, Labels: []string{"a", "b"}, Total: "Total", Number: &vx.VXChartNumber{Prefix: "$", Decimals: 2},
+		Sources: &vx.VXChartList{Title: "Sources"}, Key: "k", Mark: 1, MarkLabel: "today",
+		Series: []Series{{ID: "in", Name: "In", Values: []float64{10, 0}}, {ID: "out", Name: "Out", Values: []float64{-10, -5}, Off: true}}}
+	s := renderIn(t, "/", c)
+	for _, want := range []string{"In: $10.00", "Out: $-15.00", "Total: $-5.00", `data-chart-total="1"`, ":mark='0'", "mark-label='today'", "storage-key='k'", `"off":true`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q in %s", want, s)
+		}
+	}
+	// (from 150, 8 free: 25 units in 142)
+	if mx, mn := maxOf(c.Series, true), minOf(c.Series, true); mx != 10 || mn != -10 {
+		t.Errorf("the scale: %v, %v", mx, mn)
+	}
+	if strings.Contains(s, `height="-`) {
+		t.Errorf("a bar of a negative height: %s", s)
+	}
+	// both signs, summing nothing: not empty
+	if s := renderIn(t, "/", &Chart{Kind: ChartBars, Labels: []string{"a"}, Series: []Series{{Name: "n", Values: []float64{5}}, {Name: "m", Values: []float64{-5}}}}); strings.Contains(s, "data-dashboard-empty") {
+		t.Error("empty")
 	}
 }

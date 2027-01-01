@@ -29,7 +29,8 @@ const (
 	paramConn = "dashcal_conn"
 	paramAt   = "dashcal_at"
 
-	opAdd, opRemove, opUp, opDown, opListing, opParent = "add", "remove", "up", "down", "listing", "parent"
+	// opAll: of every record, or of one chosen — drawn again with it
+	opAdd, opRemove, opUp, opDown, opListing, opParent, opAll = "add", "remove", "up", "down", "listing", "parent", "all"
 )
 
 // maxConnections is how many listings a widget has at most.
@@ -139,7 +140,7 @@ func connectionsSetter(obj any, field *presets.FieldContext, ctx *web.EventConte
 	if !ok {
 		return nil
 	}
-	o := obj.(*Widget)
+	o := connectionsOf(obj)
 	// (another slice: of a configuration of the program's, this one is the
 	// program's)
 	var out Connections
@@ -165,6 +166,7 @@ func connectionsSetter(obj any, field *presets.FieldContext, ctx *web.EventConte
 			q.Set(presets.ActiveFilterTabQueryKey, tab)
 		}
 		c.Filter = q.Encode()
+		c.All = get("All") == "true"
 		for i := range 10 {
 			s, ok := given(ctx, key(id, fmt.Sprint("Parent", i)))
 			if !ok {
@@ -174,14 +176,14 @@ func connectionsSetter(obj any, field *presets.FieldContext, ctx *web.EventConte
 		}
 		out = append(out, c)
 	}
-	o.Connections = out.named()
+	*o = out.named()
 	return nil
 }
 
 // change is what the events of the form do.
 func (k *kit) change(ctx *web.EventContext, obj dashboard.Instance) error {
-	o, q := obj.(*Widget), ctx.R.URL.Query()
-	cs := o.Connections.named()
+	o, q := connectionsOf(obj), ctx.R.URL.Query()
+	cs := o.named()
 	i := slices.IndexFunc(cs, func(c Connection) bool { return c.ID == q.Get(paramConn) })
 	op := q.Get(paramOp)
 	if op == opAdd {
@@ -194,7 +196,7 @@ func (k *kit) change(ctx *web.EventContext, obj dashboard.Instance) error {
 			}
 			cs = append(cs, c)
 		}
-		o.Connections = cs
+		*o = cs
 		return nil
 	}
 	if i < 0 {
@@ -210,7 +212,7 @@ func (k *kit) change(ctx *web.EventContext, obj dashboard.Instance) error {
 		}
 	case opListing:
 		// what was of the other listing goes
-		cs[i].Date, cs[i].Filter, cs[i].Parents = "", "", nil
+		cs[i].Date, cs[i].Filter, cs[i].Parents, cs[i].All = "", "", nil, false
 	case opParent:
 		var at int
 		_, _ = fmt.Sscan(q.Get(paramAt), &at)
@@ -218,12 +220,12 @@ func (k *kit) change(ctx *web.EventContext, obj dashboard.Instance) error {
 			cs[i].Parents = slices.Clone(cs[i].Parents[:at+1])
 		}
 	}
-	o.Connections = cs
+	*o = cs
 	return nil
 }
 
 func (k *kit) connectionsField(field *presets.FieldContext, ctx *web.EventContext) h.HTMLComponent {
-	o, msgs := field.Obj.(*Widget), GetMessages(ctx.Context())
+	msgs := GetMessages(ctx.Context())
 	scope, _ := k.t.FormScope(ctx)
 	ask := func(op, id string, more ...any) string {
 		e := k.t.FormEventScript(ctx, eventForm).Query(paramOp, op).Query(paramConn, id)
@@ -232,7 +234,7 @@ func (k *kit) connectionsField(field *presets.FieldContext, ctx *web.EventContex
 		}
 		return e.Go()
 	}
-	cs := o.Connections.named()
+	cs := connectionsOf(field.Obj).named()
 	ids := make([]string, len(cs))
 	for i, c := range cs {
 		ids[i] = c.ID
@@ -288,13 +290,30 @@ func (k *kit) connection(ctx *web.EventContext, scope dashboard.Scope, ms []*pre
 	}
 
 	ps := k.parents(ctx, scope, mb, c.Parents)
+	if k.chart && ps.fixed < len(mb.Parents()) {
+		// the records above it: one, chosen below, or all of them
+		all := "false"
+		if c.All {
+			all = "true"
+		}
+		card.AppendChildren(v.VCheckbox().Label(put(msgs.AllRecords, mb.Parent().TTitlePlural(ctx.Context()))).
+			Density(v.DensityCompact).HideDetails(true).TrueValue("true").FalseValue("false").
+			Attr(web.VField(key(c.ID, "All"), all)...).Attr("@update:model-value", ask(opAll, c.ID)).Attr("data-dashcal-all", c.ID))
+		if c.All {
+			// its filters are those of any of them
+			places, _, _ := k.places(ctx, scope, mb, c, 1)
+			if len(places) > 0 {
+				ps.ids, ps.recs = places[0].ids, places[0].recs
+			}
+		}
+	}
 	for j, p := range mb.Parents() {
 		if j < ps.fixed {
 			// the panel's: sent as none
 			card.AppendChildren(h.Input("").Type("hidden").Attr(web.VField(key(c.ID, fmt.Sprint("Parent", j)), "")...))
 			continue
 		}
-		if j > len(ps.ids) {
+		if j > len(ps.ids) || c.All {
 			break
 		}
 		value := ""
@@ -427,11 +446,17 @@ func (k *kit) validate(obj any, _ presets.FieldModeStack, ctx *web.EventContext)
 	if !ok {
 		return
 	}
-	msgs := GetMessages(ctx.Context())
 	if o.Period == Custom && o.From != "" && o.To != "" && o.To < o.From {
-		err.FieldError("Period", msgs.BadPeriod)
+		err.FieldError("Period", GetMessages(ctx.Context()).BadPeriod)
 	}
-	if len(o.Connections) == 0 {
+	k.validateConnections(o.Connections, ctx, &err)
+	return
+}
+
+// validateConnections says what is missing of the connections cs.
+func (k *kit) validateConnections(cs Connections, ctx *web.EventContext, err *web.ValidationErrors) {
+	msgs := GetMessages(ctx.Context())
+	if len(cs) == 0 {
 		err.FieldError("Connections", msgs.NoConnection)
 		return
 	}
@@ -440,10 +465,26 @@ func (k *kit) validate(obj any, _ presets.FieldModeStack, ctx *web.EventContext)
 		err.GlobalError(errors.New(msgs.NoAccess).Error())
 		return
 	}
-	for _, c := range o.Connections.named() {
+	for _, c := range cs.named() {
 		if c.Listing == "" {
 			err.FieldError("Connections", msgs.NoListing)
 			continue
+		}
+		if c.All && k.chart {
+			if mb := k.listing(c.Listing); mb != nil {
+				places, problem, denied := k.places(ctx, scope, mb, c, 1)
+				switch {
+				case problem != "":
+					err.FieldError("Connections", c.name(ctx.Context())+": "+problem)
+				case denied:
+					err.FieldError("Connections", msgs.NoAccess)
+				case len(places) > 0:
+					c = places[0].of(c)
+				}
+				if len(places) == 0 {
+					continue
+				}
+			}
 		}
 		l := k.layer(ctx, scope, c)
 		switch {
@@ -453,5 +494,4 @@ func (k *kit) validate(obj any, _ presets.FieldModeStack, ctx *web.EventContext)
 			err.FieldError("Connections", l.Label+": "+l.Problem)
 		}
 	}
-	return
 }

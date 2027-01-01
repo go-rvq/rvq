@@ -220,6 +220,8 @@ type Builder struct {
 	base      []data.NamedExpr
 	groupOf   func(ctx *web.EventContext, key string) string
 	groupBy   string
+	measure   string
+	unitOf    func(ctx *web.EventContext, group string) Unit
 	order     string
 	monthRows int
 	first     *time.Weekday

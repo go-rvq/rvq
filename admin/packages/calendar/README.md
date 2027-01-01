@@ -156,6 +156,26 @@ layer is as `Off` says. A page opened with another choice is then drawn twice.
 `LayersState(load, save)` keeps it in a place of the application's, and the
 page is drawn once.
 
+## Sums of periods
+
+`Measure(expr, unit)` is the one number a chart sums of the records, where the
+totals above may be several. `unit` says how it is written, of each group of
+`TotalsGroupBy`. Without a `Measure`, it is how many records there are.
+
+```go
+tasks.Use(calendar.New().Date("DueAt").
+	TotalBase("price", "tasks.price").
+	TotalsGroupBy("tasks.currency", nil).
+	Measure("SUM(price)", func(ctx *web.EventContext, currency string) calendar.Unit {
+		return calendar.Unit{Label: currency, Number: vuetifyx.VXChartNumber{Prefix: "$", Thousands: ",", Decimal: ".", Decimals: 2}}
+	}))
+```
+
+`Sums(ctx, source, days…)` are its values in the consecutive periods that begin
+on each of the days, the last one the end: one query, no record read, and the
+same search of the calendar — its rights, its conditions, its days. The widget
+[chart](dashcal/README.md#the-chart) is made of them.
+
 ## Totals
 
 `Total(name, expr)` is an aggregate over the columns of `TotalBase`, made by

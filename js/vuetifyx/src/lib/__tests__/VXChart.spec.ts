@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import VXChart from '../VXChart'
-import { chartOption, tooltipHTML, withAlpha, type ChartProps, type Theme } from '../chart-option'
+import { chartOption, numberFormat, tooltipHTML, withAlpha, type ChartProps, type Theme } from '../chart-option'
 import { mountTemplate } from '@/lib/__tests__/testutils'
 
 const theme: Theme = {
@@ -67,6 +67,39 @@ describe('chartOption', () => {
     expect(d.series[0].data[0]).toMatchObject({ name: 'a', value: 3, itemStyle: { color: 'rgb(7, 8, 9)' } })
     expect(d.series[0].data[1].itemStyle.color).toBe('rgb(4, 5, 6)')
     expect(d.tooltip.formatter({ dataIndex: 0, value: 3 })).toContain('75%')
+  })
+
+  it('the total: a line, the sum of each step, in the tooltip too; the step marked', () => {
+    const p: ChartProps = {
+      kind: 'stacked',
+      labels: ['a', 'b'],
+      series: [
+        { name: 'In', values: [0.1, 5] },
+        { name: 'Out', values: [0.2, -7] }
+      ],
+      total: 'Total',
+      mark: 1,
+      markLabel: 'today',
+      listed: true
+    }
+    const o = chartOption(p, theme)
+    expect(o.series).toHaveLength(3)
+    expect(o.series[2]).toMatchObject({ type: 'line', name: 'Total', data: [0.3, -2] })
+    expect(o.series[2].markLine.data).toEqual([{ xAxis: 1 }])
+    expect(o.legend.show).toBe(false)
+    const tip = tooltipHTML({ ...p, format: String }, theme, 1)
+    expect(tip).toContain('data-chart-tip-total')
+    expect(tip).toContain('>-2</b>')
+    // none marked, none summed: as before
+    const plain = chartOption({ ...p, total: '', mark: -1 }, theme)
+    expect(plain.series).toHaveLength(2)
+    expect(plain.series[1].markLine).toBeUndefined()
+  })
+
+  it('numberFormat', () => {
+    const brl = numberFormat({ prefix: 'R$ ', thousands: '.', decimal: ',', decimals: 2 })
+    expect([1234567.5, -89.9, 0, -0.001].map(brl)).toEqual(['R$ 1.234.567,50', 'R$ -89,90', 'R$ 0,00', 'R$ 0,00'])
+    expect(numberFormat({ suffix: ' h' })(1200)).toBe('1200 h')
   })
 
   it('withAlpha', () => {
@@ -154,5 +187,54 @@ describe('vx-chart', () => {
     c.zr.click({ offsetX: 200, offsetY: 10 })
     c.zr.click({ offsetX: 100, offsetY: 10 })
     expect(w.emitted('point')).toEqual([[{ index: 2, from: '2026-11-03', to: '2026-11-03' }]])
+  })
+
+  it('the list: each series turned on and off, the total of those on, kept', async () => {
+    // (node's own, of no file, hides jsdom's)
+    const kept: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => (kept[k] = v) })
+    const mount = async () => {
+      const w = mountTemplate(VXChart, {
+        src: '/admin/!assets/extra/echarts.js?v=1',
+        kind: 'stacked',
+        labels: ['a', 'b'],
+        series: [
+          { id: 'in', name: 'In', color: 'success', values: [10, 5] },
+          { id: 'out', name: 'Out', values: [-4, -1] },
+          { id: 'x', name: 'Extra', values: [100, 0], off: true }
+        ],
+        total: 'Total',
+        list: { title: 'Sources', all: 'All', none: 'None' },
+        number: { prefix: '$', decimals: 0 },
+        storageKey: 'k1'
+      })
+      await new Promise((r) => setTimeout(r, 5))
+      await flushPromises()
+      await nextTick()
+      return w
+    }
+    let w = await mount()
+    const names = () => charts.at(-1).option.series.map((s: any) => s.name)
+    const total = () => w.find('[data-chart-total]').text()
+    expect(names()).toEqual(['In', 'Out', 'Total'])
+    expect(total()).toContain('$10')
+    expect(w.find('[data-chart-source=out]').text()).toContain('$-5')
+
+    await w.find('[data-chart-source=out] input').setValue(false)
+    expect(names()).toEqual(['In', 'Total'])
+    expect(charts.at(-1).option.series[1].data).toEqual([10, 5])
+    expect(total()).toContain('$15')
+
+    // kept: mounted again, as it was left
+    w.unmount()
+    w = await mount()
+    expect(names()).toEqual(['In', 'Total'])
+
+    await w.find('[data-chart-all=true]').trigger('click')
+    expect(names()).toEqual(['In', 'Out', 'Extra', 'Total'])
+    expect(total()).toContain('$110')
+    await w.find('[data-chart-all=false]').trigger('click')
+    expect(names()).toEqual(['Total'])
+    expect(total()).toContain('$0')
   })
 })

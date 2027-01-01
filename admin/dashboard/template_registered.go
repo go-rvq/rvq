@@ -26,6 +26,7 @@ type registered struct {
 	obj   Instance
 	title func(ctx context.Context) string
 	size  Size
+	order *int
 }
 
 // InstanceBuilder is a widget the program makes of a template (Panel.
@@ -42,6 +43,13 @@ func (b *InstanceBuilder) Title(f func(ctx context.Context) string) *InstanceBui
 // Size is its width (the template's by default).
 func (b *InstanceBuilder) Size(v Size) *InstanceBuilder {
 	b.i.size = v
+	return b
+}
+
+// Order is its place among the widgets of its group (the template's by
+// default), until its user moves it.
+func (b *InstanceBuilder) Order(v int) *InstanceBuilder {
+	b.i.order = &v
 	return b
 }
 

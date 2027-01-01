@@ -55,6 +55,10 @@ d.Panel("follow").
 
 - They are there for everyone, in the order given. Do not rename one: what each
   user did with it is kept by its name.
+- `i.Order(n)` places one among the widgets of the template's group; without
+  it, all have the order of the template.
+- The page of the group (`Panel.GroupPage`) shows them too, as their user
+  configured them, with the ones the user made.
 - **Configure** keeps a copy of the options that is the user's alone — on the
   panel of a record, for that record alone. **Restore the default** drops it.
   The options the form does not show keep the program's values.

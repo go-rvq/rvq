@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -55,7 +56,7 @@ func maxOf(series []Series, stacked bool) float64 {
 		for i := range series[0].Values {
 			t := 0.0
 			for _, s := range series {
-				if i < len(s.Values) {
+				if i < len(s.Values) && s.Values[i] > 0 {
 					t += s.Values[i]
 				}
 			}
@@ -71,6 +72,54 @@ func maxOf(series []Series, stacked bool) float64 {
 	return m
 }
 
+// minOf is the lowest of series below zero (stacked: of those below it, one
+// under the other), 0 none.
+func minOf(series []Series, stacked bool) float64 {
+	m := 0.0
+	n := 0
+	for _, s := range series {
+		n = max(n, len(s.Values))
+	}
+	for i := range n {
+		t := 0.0
+		for _, s := range series {
+			if i >= len(s.Values) || s.Values[i] >= 0 {
+				continue
+			}
+			if !stacked {
+				t = 0
+			}
+			t += s.Values[i]
+			m = math.Min(m, t)
+		}
+	}
+	return m
+}
+
+// totals are the sums of the series at each step.
+func (c *Chart) totals() []float64 {
+	n := len(c.Labels)
+	for _, s := range c.Series {
+		n = max(n, len(s.Values))
+	}
+	out := make([]float64, n)
+	for _, s := range c.Series {
+		for i, v := range s.Values {
+			out[i] += v
+		}
+	}
+	return out
+}
+
+// withTotal are the series, and the total when it is drawn: what the scale is
+// of.
+func (c *Chart) withTotal() []Series {
+	if c.Total == "" {
+		return c.Series
+	}
+	return append(slices.Clone(c.Series), Series{Name: c.Total, Color: "on-surface", Values: c.totals()})
+}
+
 // lineSVG draws series as lines (the first filled), labels under the axis.
 func lineSVG(c *Chart) string {
 	const w, h, pad = 600, 180, 18.0
@@ -80,11 +129,18 @@ func lineSVG(c *Chart) string {
 		b.f(`<line x1="0" y1="%.1f" x2="%d" y2="%.1f" style="stroke:%s"/>`, y, w, y, grid)
 	}
 	b.f(`<line x1="0" y1="%d" x2="%d" y2="%d" style="stroke:%s"/>`, h, w, h, grid)
-	mx := maxOf(c.Series, false)
-	if mx == 0 {
+	series := c.withTotal()
+	mx, mn := maxOf(series, false), minOf(series, false)
+	if mx-mn == 0 {
 		mx = 1
 	}
-	for k, s := range c.Series {
+	// where zero is, and the height of a unit
+	unit := (h - pad) / (mx - mn)
+	zero := h + mn*unit
+	if mn < 0 {
+		b.f(`<line x1="0" y1="%.1f" x2="%d" y2="%.1f" style="stroke:%s"/>`, zero, w, zero, muted)
+	}
+	for k, s := range series {
 		n := len(s.Values)
 		if n == 0 {
 			continue
@@ -95,10 +151,10 @@ func lineSVG(c *Chart) string {
 			if n > 1 {
 				x = float64(i) * w / float64(n-1)
 			}
-			pts[i] = fmt.Sprintf("%.1f,%.1f", x, h-v/mx*(h-pad))
+			pts[i] = fmt.Sprintf("%.1f,%.1f", x, zero-v*unit)
 		}
 		col := seriesColor(s, k)
-		if k == 0 {
+		if k == 0 && mn == 0 {
 			b.f(`<polygon points="0,%d %s %d,%d" style="fill:%s;opacity:.15"/>`, h, strings.Join(pts, " "), w, h, col)
 		}
 		b.f(`<polyline points="%s" style="fill:none;stroke:%s;stroke-width:2;vector-effect:non-scaling-stroke"/>`, strings.Join(pts, " "), col)
@@ -143,9 +199,21 @@ func barsSVG(c *Chart) string {
 	const w, h, pad = 600, 180, 12.0
 	b := svgOpen(w, h+18, c.Title)
 	b.f(`<line x1="0" y1="%d" x2="%d" y2="%d" style="stroke:%s"/>`, h, w, h, grid)
-	mx := maxOf(c.Series, (c.Kind == ChartStacked))
-	if mx == 0 {
+	stacked := c.Kind == ChartStacked
+	mx, mn := maxOf(c.Series, stacked), minOf(c.Series, stacked)
+	if c.Total != "" {
+		// (the sum is between them but for bars side by side)
+		t := []Series{{Values: c.totals()}}
+		mx, mn = math.Max(mx, maxOf(t, false)), math.Min(mn, minOf(t, false))
+	}
+	if mx-mn == 0 {
 		mx = 1
+	}
+	// where zero is, and the height of a unit
+	unit := (h - pad) / (mx - mn)
+	zero := h + mn*unit
+	if mn < 0 {
+		b.f(`<line x1="0" y1="%.1f" x2="%d" y2="%.1f" style="stroke:%s"/>`, zero, w, zero, muted)
 	}
 	n := 0
 	for _, s := range c.Series {
@@ -159,23 +227,41 @@ func barsSVG(c *Chart) string {
 	bw := slot * 0.62
 	for i := 0; i < n; i++ {
 		x := float64(i)*slot + (slot-bw)/2
-		base := float64(h)
+		up, down := zero, zero
 		for k, s := range c.Series {
 			if i >= len(s.Values) {
 				continue
 			}
 			v := s.Values[i]
-			bh := v / mx * (h - pad)
-			if c.Kind == ChartStacked {
-				base -= bh
+			bh := math.Abs(v) * unit
+			if stacked {
+				y := down
+				if v >= 0 {
+					up -= bh
+					y = up
+				} else {
+					down += bh
+				}
 				b.f(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1.5" style="fill:%s"><title>%s: %s</title></rect>`,
-					x, base, bw, bh, seriesColor(s, k), html.EscapeString(s.Name), formatNumber(v))
+					x, y, bw, bh, seriesColor(s, k), html.EscapeString(s.Name), c.format(v))
 			} else {
 				sw := bw / float64(len(c.Series))
+				y := zero
+				if v >= 0 {
+					y = zero - bh
+				}
 				b.f(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1.5" style="fill:%s"><title>%s: %s</title></rect>`,
-					x+float64(k)*sw, h-bh, sw, bh, seriesColor(s, k), html.EscapeString(s.Name), formatNumber(v))
+					x+float64(k)*sw, y, sw, bh, seriesColor(s, k), html.EscapeString(s.Name), c.format(v))
 			}
 		}
+	}
+	if c.Total != "" {
+		var pts []string
+		for i, v := range c.totals() {
+			pts = append(pts, fmt.Sprintf("%.1f,%.1f", float64(i)*slot+slot/2, zero-v*unit))
+		}
+		b.f(`<polyline points="%s" data-chart-total="1" style="fill:none;stroke:%s;stroke-width:2;vector-effect:non-scaling-stroke"/>`,
+			strings.Join(pts, " "), cssColor("on-surface"))
 	}
 	b.axisLabels(c.Labels, w, h+14, func(i int) float64 { return float64(i)*slot + slot/2 })
 	b.f(`</svg>`)
