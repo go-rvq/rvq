@@ -7,6 +7,7 @@
 package calendar
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -25,6 +26,7 @@ import (
 	"github.com/go-rvq/rvq/admin/presets/actions"
 	"github.com/go-rvq/rvq/admin/presets/data"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/web/vue"
 	"github.com/go-rvq/rvq/x/perm"
 )
 
@@ -150,6 +152,43 @@ func (c *Context) Selection() string { return c.selection }
 // SelectedIDs is the expression of the ids marked, a list.
 func (c *Context) SelectedIDs() string { return "Object.keys(" + c.selection + ".items)" }
 
+// DialogPortal is the portal, out of the calendar, of what its records and its
+// selection open (Do): inside it, it would go when it is drawn again.
+func (c *Context) DialogPortal() string { return dialogPortal(c.ID) }
+
+func dialogPortal(id string) string { return portalName(id) + "-dialogs" }
+
+// Do is the script that runs script, which opens in DialogPortal what changes
+// a record: done there, this calendar and the others of the page are drawn
+// again, where they are, after the scripts then (EndSelection).
+func (c *Context) Do(script string, then ...string) string {
+	return c.onDone(then...) + "; " + script
+}
+
+// New is the script that opens, in a dialog, the form of a new record of the
+// listing at the address listing — of any model —, with query, an expression
+// of the query of its address: what the form is born with is what it reads
+// there. Saved, the calendars of the page are drawn again, as in Do.
+func (c *Context) New(listing, query string, then ...string) string {
+	ref := newRef(c.ID)
+	return fmt.Sprintf("%s.listing = %s, %[1]s.query = %[3]s, %[4]s, %[1]s.show = true",
+		ref, h.JSONString(listing), query, c.onDone(then...))
+}
+
+// onDone leaves in the page what is run once a record is changed.
+func (c *Context) onDone(then ...string) string {
+	js := ""
+	for _, t := range then {
+		js += t + "; "
+	}
+	js += `doc.querySelectorAll("[data-calendar-reload]").forEach((b) => b.click())`
+	if d := c.root.Builder.done; d != "" {
+		js += "; " + d
+	}
+	// ($event is the click's: what runs later is given its document)
+	return fmt.Sprintf("%s.refresh = ((doc) => () => { %s })($event.view.document)", detailRef(c.ID), js)
+}
+
 // EndSelection is the script that leaves the selection, nothing marked.
 func (c *Context) EndSelection() string {
 	return fmt.Sprintf("(%[1]s.on = false, %[1]s.items = {})", c.selection)
@@ -175,6 +214,7 @@ type Builder struct {
 	layers    map[string]LayersFunc
 	mark      func(c *Context, obj any) Mark
 	bar       func(c *Context) h.HTMLComponent
+	done      string
 
 	loadLayers func(ctx *web.EventContext, s Show) (LayersChoice, error)
 	saveLayers func(ctx *web.EventContext, s Show, choice LayersChoice) error
@@ -217,6 +257,11 @@ func (b *Builder) Mark(f func(c *Context, obj any) Mark) *Builder { b.mark = f; 
 // SelectionBar are the buttons of what is marked, of the sources with no Mark
 // of their own.
 func (b *Builder) SelectionBar(f func(c *Context) h.HTMLComponent) *Builder { b.bar = f; return b }
+
+// OnDone is a script run after a record is changed from the calendar (its
+// detail, Context.Do), the calendars of the page drawn again: for what else of
+// the page shows it. doc is the document.
+func (b *Builder) OnDone(js string) *Builder { b.done = js; return b }
 
 // withDefaults is s with what the calendar says for all its sources.
 func (b *Builder) withDefaults(s *Source) *Source {
@@ -381,9 +426,13 @@ func (b *Builder) Component(ctx *web.EventContext, s Show) h.HTMLComponent {
 		}
 	}
 	var out h.HTMLComponent = web.Portal(b.draw(ctx, s, sel)).Name(portalName(s.ID))
-	if b.mb != nil && (b.mb.Info().HasDetailing() || b.layers[s.Source] != nil) && idReg.MatchString(s.ID) {
-		// out of the portal: drawn again, it keeps the record open
-		out = h.Components(b.detailHost(ctx, s.ID), out)
+	if b.mb != nil && idReg.MatchString(s.ID) {
+		// out of the portal: drawn again, it keeps the record open, and what
+		// its actions opened — which, done, load again the listing they are
+		// of: here, the calendar
+		out = h.Components(b.detailHost(ctx, s.ID), b.newHost(ctx, s.ID), out,
+			vue.UserComponent(web.Portal().Name(dialogPortal(s.ID))).ScopeVar("presetsListing", "{}").
+				Setup("({scope}) => { scope.presetsListing.loader = {go: () => "+detailRef(s.ID)+"?.refresh?.()} }"))
 	}
 	if own {
 		out = web.Scope(out).LocalsInit("{calendarSelection: {on: false, items: {}}}")
@@ -405,6 +454,21 @@ func (b *Builder) detailHost(ctx *web.EventContext, id string) *presets.FormHost
 		OnSave(ref + ".refresh?.()")
 }
 
+// newHost is where the calendar id opens the form of a new record
+// (Context.New).
+func (b *Builder) newHost(ctx *web.EventContext, id string) *presets.FormHostBuilder {
+	portal, ref := ctx.UID(), newRef(id)
+	return presets.FormHost(strings.TrimPrefix(ref, "vars."), portal, web.Plaid().
+		URL(web.Var(ref+`.listing + "?" + `+ref+".query")).EventFunc(actions.New).
+		Query(presets.ParamTargetPortal, portal).
+		Query(presets.ParamOverlay, actions.Dialog.String())).
+		InVars(true).Var("listing", "''").Var("query", "''").
+		URLExpr(`(closer) => closer.listing + "/new?" + closer.query`).
+		OnSave(detailRef(id) + ".refresh?.()")
+}
+
+func newRef(id string) string { return "vars.$calendarNew_" + strings.ReplaceAll(id, "-", "$") }
+
 func detailRef(id string) string { return "vars.$calendar_" + strings.ReplaceAll(id, "-", "$") }
 
 // openDetail is the script that opens the detail at href, an expression. Not
@@ -412,8 +476,8 @@ func detailRef(id string) string { return "vars.$calendar_" + strings.ReplaceAll
 // handler itself and runs it as it draws — the detail opened by itself.
 func (c *Context) openDetail(href string) string {
 	ref := detailRef(c.ID)
-	return fmt.Sprintf("%[1]s.id = %[2]s, %[1]s.listing = %[3]s, %[1]s.refresh = () => { %[4]s }, %[1]s.show = true",
-		ref, h.JSONString(path.Base(href)), h.JSONString(path.Dir(href)), c.Reload())
+	return fmt.Sprintf("%[1]s.id = %[2]s, %[1]s.listing = %[3]s, %[4]s, %[1]s.show = true",
+		ref, h.JSONString(path.Base(href)), h.JSONString(path.Dir(href)), c.onDone())
 }
 
 func portalName(id string) string { return "calendar-" + id }
@@ -499,10 +563,11 @@ func (b *Builder) context(ctx *web.EventContext, s Show, sel string) (*Context, 
 			return nil, err
 		}
 		src = b.withDefaults(src)
-		if b.mb.Permissioner().Lister(ctx.R, src.Parents...).Denied() {
+		if b.Denied(ctx, src.Parents...) {
 			return nil, perm.PermissionDenied
 		}
 		c.Source, c.layers = src, []*Context{c}
+		c.EventContext = under(ctx, src.Parents)
 		if err = c.filterBy(); err != nil {
 			return nil, err
 		}
@@ -534,6 +599,21 @@ func (b *Builder) context(ctx *web.EventContext, s Show, sel string) (*Context, 
 		l.Level, l.Date = c.Level, c.Date
 	}
 	return c, nil
+}
+
+// Denied says the user of ctx may not see the records of the calendar under
+// parents: not theirs to list, or refused by a guard of their model
+// (ModelBuilder.Guard).
+func (b *Builder) Denied(ctx *web.EventContext, parents ...model.ID) bool {
+	return b.mb.Permissioner().Lister(ctx.R, parents...).Denied() || b.mb.Refused(under(ctx, parents).R) != nil
+}
+
+// under is ctx as one of the listing of a model under the parents: what draws
+// its records reads there whose they are, on any page.
+func under(ctx *web.EventContext, parents []model.ID) *web.EventContext {
+	c := *ctx
+	c.R = ctx.R.WithContext(context.WithValue(ctx.R.Context(), presets.ParentsModelIDKey, model.IDSlice(parents)))
+	return &c
 }
 
 // filterBy reads the filter of the source.

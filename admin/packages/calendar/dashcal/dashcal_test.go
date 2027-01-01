@@ -183,7 +183,7 @@ func newApp(t *testing.T) *app {
 	d.Panel(dashboard.PanelHome).AllGroups().Home()
 	d.Panel("team").Instance(a.tpl, "week", &Widget{Level: string(calendar.Day), Connections: Connections{
 		{ID: "tasks", Listing: "teams.tasks", Name: "To do", Color: "primary", Filter: "f_status=open"},
-		{Listing: "meetings"},
+		{Listing: "meetings", Label: func(context.Context) string { return "Talks" }},
 	}}).Instance(a.tpl, "gone", &Widget{Connections: Connections{{Listing: "nothing", Name: "Nothing"}, {ID: "tasks", Listing: "teams.tasks", Filter: "f_old=1"}}}).
 		Record(teams, "/painel")
 	p.Build()
@@ -283,7 +283,7 @@ func TestOfThePanel(t *testing.T) {
 	ana := uuid.New()
 	p := a.load(ana, "/admin/teams/1/painel", "team", week)
 	equal(t, "its records", records(p), "meetings:1", "tasks:1")
-	has(t, "it", p, "To do", "Meetings", "data-calendar-level='day'")
+	has(t, "it", p, "To do", "Talks", "data-calendar-level='day'")
 	// what it is made of stays on the server
 	hasNot(t, "in the browser", p, "f_status", "status=open")
 	equal(t, "another team", records(a.load(ana, "/admin/teams/2/painel", "team", week)), "meetings:1", "tasks:3")
@@ -307,7 +307,7 @@ func TestOfThePanel(t *testing.T) {
 	a.denied["nomeetings"] = true
 	p = a.load(ana, "/admin/teams/1/painel", "team", week)
 	equal(t, "no meetings", records(p), "tasks:1")
-	hasNot(t, "no meetings", p, "Meetings", "data-calendar-layers")
+	hasNot(t, "no meetings", p, "Talks", "data-calendar-layers")
 }
 
 // A connection no longer good is said, and never shown without what it lost.
@@ -458,7 +458,7 @@ func TestConfigured(t *testing.T) {
 	a := newApp(t)
 	ana, bob := uuid.New(), uuid.New()
 	has(t, "its form", a.form(ana, actions.New, "team", "1", url.Values{"registered": {"week"}}, nil),
-		"data-dashcal-connection='tasks'", "data-dashcal-connection='meetings'", "To do", "f_status=open")
+		"data-dashcal-connection='tasks'", "data-dashcal-connection='meetings'", "To do", "Talks", "f_status=open")
 	a.form(ana, actions.Create, "team", "1", url.Values{"registered": {"week"}}, all(
 		url.Values{"Level": {"day"}, "Connections": {"tasks"}},
 		conn("tasks", "Listing", "teams.tasks", "Parent0", "2", "Name", "Mine", "On", "true")))
@@ -482,6 +482,7 @@ func TestPeriods(t *testing.T) {
 	ctx := &web.EventContext{R: httptest.NewRequest("GET", "/", nil)}
 	for p, want := range map[string]string{
 		All: "0001-01-01 0001-01-01", Overdue: "0001-01-01 2027-01-12", ThisWeek: "2027-01-10 2027-01-17",
+		RestOfWeek: "2027-01-12 2027-01-17", AfterWeek: "2027-01-17 0001-01-01",
 		NextWeeks: "2027-01-17 2027-02-14", Days7: "2027-01-12 2027-01-19", Days30: "2027-01-12 2027-02-11", Custom: "2027-03-01 2027-03-11",
 	} {
 		from, to := k.days(ctx, &Widget{Period: p, From: "2027-03-01", To: "2027-03-10"})

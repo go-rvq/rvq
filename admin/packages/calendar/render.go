@@ -69,6 +69,7 @@ func (b *Builder) draw(ctx *web.EventContext, s Show, sel string) h.HTMLComponen
 	root := h.Div(style, c.problems(), c.bar(pg), body, c.selectionBar()).Class("rvq-cal").
 		Attr("data-calendar", c.ID).Attr("data-calendar-level", string(c.Level)).
 		Attr("data-calendar-date", c.Date.Format(dayLayout))
+	root.AppendChildren(h.Tag("button").Attr("type", "button", "hidden", true, "@click", c.Reload()).Attr("data-calendar-reload", c.ID))
 	if c.markable() {
 		root.Attr("@keydown.esc", fmt.Sprintf("%s.on && ($event.stopPropagation(), %s)", sel, c.EndSelection()))
 	}

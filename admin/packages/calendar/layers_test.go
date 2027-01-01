@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -405,4 +406,56 @@ func TestLayersNameAgain(t *testing.T) {
 func newRequest() *http.Request {
 	r, _ := http.NewRequest("GET", "/", nil)
 	return r
+}
+
+// What draws a record of a layer reads there whose it is, on any page; what it
+// opens is out of the calendar, and done, the calendars are drawn again.
+func TestLayerContextAndDo(t *testing.T) {
+	a := newLayersApp(t, func(a *layersApp) {
+		a.b.OnDone("others()").Item(func(c *Context, obj any) Item {
+			ids := presets.ParentsModelID(c.R)
+			return Item{Text: "under " + ids.Last().String(), Actions: h.Button("Do").Attr("@click", c.Do("open()", c.EndSelection()), "data-in", c.DialogPortal(), "@dblclick", c.New("/admin/bills", "'tasks=' + 1"))}
+		})
+	})
+	a.fill()
+	// (the page of another team: the layer says the first)
+	s := a.draw(Day, "2027-01-12", "")
+	has(t, "the layer", s, "under 1<", "data-in='calendar-w-dialogs'", "data-calendar-reload='w'")
+	do := find(`<button @click='([^']*)' data-in`, s)
+	if len(do) == 0 {
+		t.Fatalf("no action: %.2000s", s)
+	}
+	for _, want := range []string{"vars.$calendar_w.refresh = ", "calendarSelection.on = false", `"[data-calendar-reload]"`, "others()", "($event.view.document); open()"} {
+		if !strings.Contains(do[0], want) {
+			t.Errorf("the action has no %q: %s", want, do[0])
+		}
+	}
+	if fnExp.MatchString(do[0]) {
+		t.Error("run as it is drawn")
+	}
+	has(t, "a new record", s, `vars.$calendarNew_w.listing = "/admin/bills", vars.$calendarNew_w.query = 'tasks=' + 1, vars.$calendar_w.refresh = `)
+	page := h.MustString(a.b.Component(&web.EventContext{R: newRequest()}, Show{ID: "w", Source: "layers"}), context.Background())
+	has(t, "the page", page, "calendar-w-dialogs", "$calendarNew_w", "scope.presetsListing.loader")
+}
+
+// A guard of the model refuses a layer as its listing: under its parents.
+func TestLayerGuarded(t *testing.T) {
+	refused := true
+	a := newLayersApp(t, func(a *layersApp) {
+		a.mb.Guard(func(r *http.Request) error {
+			if ids := presets.ParentsModelID(r); refused && len(ids) > 0 && ids.Last().String() == "1" {
+				return perm.PermissionDenied
+			}
+			return nil
+		})
+	})
+	a.fill()
+	pr := func() string { return a.show("w", Day, "2027-01-12", nil, paramSource, "layers") }
+	// (the event of the calendar is at the page of a listing: of another team)
+	a.page = "/admin/teams/2/tasks"
+	s := pr()
+	hasNot(t, "refused", s, "Rent", "Ana's", "data-calendar-error")
+	has(t, "the others", s, "Kickoff")
+	refused = false
+	has(t, "allowed", pr(), "Rent")
 }

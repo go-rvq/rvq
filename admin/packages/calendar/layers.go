@@ -118,6 +118,7 @@ func (c *Context) layered(ls []*Layer, choice LayersChoice) error {
 			n.Builder = c.Builder
 		}
 		n.Source = n.Builder.withDefaults(n.Source)
+		n.EventContext = under(c.EventContext, n.Source.Parents)
 		if n.Builder == c.Builder && !routed {
 			// (where the event of the calendar is asked)
 			c.Source.Parents, routed = n.Source.Parents, true
@@ -126,7 +127,7 @@ func (c *Context) layered(ls []*Layer, choice LayersChoice) error {
 			n.err = errors.New(l.Problem)
 		} else if n.Builder.mb == nil || n.Builder.date == "" {
 			n.fail(errors.New("its calendar is not installed in a model (Use)"))
-		} else if n.Builder.mb.Permissioner().Lister(c.R, n.Source.Parents...).Denied() {
+		} else if n.Builder.Denied(c.EventContext, n.Source.Parents...) {
 			continue
 		} else {
 			n.scope = n.Builder.mb.Info().ListingHref(n.Source.Parents...)

@@ -312,7 +312,7 @@ func (k *kit) connection(ctx *web.EventContext, scope dashboard.Scope, ms []*pre
 	}
 
 	name := v.VTextField().Label(msgs.Name).Attr("placeholder", mb.TTitlePlural(ctx.Context())).Attr("persistent-placeholder", true).
-		Variant(v.VariantOutlined).Density(v.DensityCompact).HideDetails(true).Attr(web.VField(key(c.ID, "Name"), c.Name)...)
+		Variant(v.VariantOutlined).Density(v.DensityCompact).HideDetails(true).Attr(web.VField(key(c.ID, "Name"), c.name(ctx.Context()))...)
 	row := h.Div(h.Div(name).Style("flex: 1 1 180px; min-width: 0")).Class("d-flex flex-wrap ga-3")
 	cal := calendar.Of(mb)
 	if fields := cal.DateFields(); len(fields) > 1 || c.Date != "" {

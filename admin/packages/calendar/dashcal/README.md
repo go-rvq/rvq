@@ -33,7 +33,7 @@ Install it once: its group says where it is offered.
 
 | `Widget` | |
 |---|---|
-| `Period` | the days: `All`, `Overdue`, `ThisWeek`, `NextWeeks` (the four after this one), `Days7`, `Days30`, `Custom` (`From` and `To`, both of it) |
+| `Period` | the days: `All`; `Overdue`, `RestOfWeek` (from today on) and `AfterWeek`, each day in one of the three; `ThisWeek` (the whole of it), `NextWeeks` (the four after this one), `Days7`, `Days30`, `Custom` (`From` and `To`, both of it) |
 | `Level` | the one it opens at, of those of the calendar |
 | `Connections` | the listings, at most 12; the order is that of the list |
 

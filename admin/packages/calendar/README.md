@@ -173,6 +173,23 @@ it is. `Item.Open` is the script that opens a record; without it, its detail
 opens in a dialog, for who may read it, and a save there draws the calendar
 again.
 
+What an action opens goes out of the calendar, which may be drawn again under
+it:
+
+- `c.Do(script, then…)` runs a script that opens its dialog in the portal
+  `c.DialogPortal()`; done there, every calendar of the page is drawn again,
+  each where it is, after the scripts `then` (`c.EndSelection()`);
+- `c.New(listing, query, then…)` opens the form of a new record of any
+  listing, by its address; `query`, an expression, is the query of it, which
+  that form reads. A bill with the tasks marked:
+  `c.New("/admin/bills", "'tasks=' + "+c.SelectedIDs()+".join(',')", c.EndSelection())`.
+
+`OnDone(js)` of the calendar runs after them: for what else of the page shows
+what was changed.
+
+In a layer, and in a source with `Parents`, `c` is a request under them: what
+draws a record finds there whose it is, on any page.
+
 ## Marking several
 
 With `Source.Mark` the calendar has a button that begins the choice; Esc

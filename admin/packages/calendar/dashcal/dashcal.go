@@ -36,6 +36,10 @@ const (
 	Overdue = "overdue"
 	// ThisWeek is the week of today, whole.
 	ThisWeek = "week"
+	// RestOfWeek is what is left of it, from today on; AfterWeek, every day
+	// after it: with Overdue, each day is in one of the three.
+	RestOfWeek = "rest-of-week"
+	AfterWeek  = "after-week"
 	// NextWeeks are the four weeks after it.
 	NextWeeks = "next-weeks"
 	// Days7 and Days30 are as many days, from today on.
@@ -45,7 +49,7 @@ const (
 	Custom = "custom"
 )
 
-var periods = []string{All, Overdue, ThisWeek, NextWeeks, Days7, Days30, Custom}
+var periods = []string{All, Overdue, ThisWeek, RestOfWeek, NextWeeks, AfterWeek, Days7, Days30, Custom}
 
 // Widget are the options of a calendar of a dashboard: the program's
 // (dashboard.Panel.Instance), or those of its user.
@@ -75,8 +79,11 @@ type Connection struct {
 	Listing string `json:"listing"`
 	// Name and Color are those of the layer: by default the model's name, a
 	// color of its own.
-	Name  string `json:"name,omitempty"`
-	Color string `json:"color,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Label is the name of one of the program's with no Name, in the language
+	// of who sees it; configured, it keeps the one it had then.
+	Label func(ctx context.Context) string `json:"-"`
+	Color string                           `json:"color,omitempty"`
 	// Date is the field of the date, one of those of the calendar of the model
 	// (calendar.Builder.Dates): by default the first.
 	Date string `json:"date,omitempty"`
@@ -88,6 +95,14 @@ type Connection struct {
 	Parents []string `json:"parents,omitempty"`
 	// Off: it begins turned off.
 	Off bool `json:"off,omitempty"`
+}
+
+// name is its name for who sees it; "" none of its own.
+func (c Connection) name(ctx context.Context) string {
+	if c.Name == "" && c.Label != nil {
+		return c.Label(ctx)
+	}
+	return c.Name
 }
 
 // Connections are kept as JSON, in a column of text.
@@ -183,6 +198,9 @@ func Install(g *dashboard.GroupBuilder, configure ...func(t *dashboard.TemplateB
 	})
 	k.cal = calendar.New().
 		Levels(calendar.Month, calendar.Week, calendar.Day, calendar.Year, calendar.List, calendar.Table).
+		// the other widgets of the page, each by its own button: they may be of
+		// what was changed
+		OnDone(`doc.querySelectorAll("[data-dashboard-widget]").forEach((w) => w.querySelector("[data-calendar-reload]") || w.querySelector("[data-dashboard-refresh]")?.click())`).
 		Layers(source, k.layers)
 	k.t.Model().Use(k.cal)
 	return k.t
@@ -230,6 +248,11 @@ func (k *kit) days(ctx *web.EventContext, o *Widget) (from, to time.Time) {
 		to = today
 	case ThisWeek:
 		from, to = k.cal.WeekOf(ctx, today)
+	case RestOfWeek:
+		_, to = k.cal.WeekOf(ctx, today)
+		from = today
+	case AfterWeek:
+		_, from = k.cal.WeekOf(ctx, today)
 	case NextWeeks:
 		_, from = k.cal.WeekOf(ctx, today)
 		to = from.AddDate(0, 0, 28)
@@ -251,7 +274,7 @@ func (k *kit) days(ctx *web.EventContext, o *Widget) (from, to time.Time) {
 // what is missing of it.
 func (k *kit) layer(ctx *web.EventContext, s dashboard.Scope, c Connection) *calendar.Layer {
 	msgs := GetMessages(ctx.Context())
-	l := &calendar.Layer{ID: c.ID, Label: c.Name, Color: c.Color, Off: c.Off}
+	l := &calendar.Layer{ID: c.ID, Label: c.name(ctx.Context()), Color: c.Color, Off: c.Off}
 	mb := k.listing(c.Listing)
 	if mb == nil {
 		l.Problem = msgs.ListingGone
@@ -277,7 +300,7 @@ func (k *kit) layer(ctx *web.EventContext, s dashboard.Scope, c Connection) *cal
 	case ps.missing:
 		l.Problem = put(msgs.ParentMissing, mb.Parents()[len(ps.ids)].TTitle(ctx.Context()))
 		return l
-	case mb.Permissioner().Lister(ctx.R, ps.ids...).Denied():
+	case l.Calendar.Denied(ctx, ps.ids...):
 		return nil
 	case c.Date != "" && !slices.Contains(l.Calendar.DateFields(), c.Date):
 		l.Problem = msgs.DateGone
@@ -414,6 +437,6 @@ func (k *kit) sees(r *http.Request, o *Widget) bool {
 			}
 			above = append(above, id)
 		}
-		return !mb.Permissioner().Lister(r, above...).Denied()
+		return !calendar.Of(mb).Denied(&web.EventContext{R: r}, above...)
 	})
 }

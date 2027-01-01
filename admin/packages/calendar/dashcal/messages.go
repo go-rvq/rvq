@@ -23,14 +23,16 @@ type Messages struct {
 	CalendarLevel       string `i18n:"hint='Field: how the calendar opens — a month, a week, a list….'"`
 	CalendarConnections string `i18n:"hint='Field: the listings connected to the calendar.'"`
 
-	PeriodAll       string `i18n:"hint='Period: all days.'"`
-	PeriodOverdue   string `i18n:"hint='Period: the days before today.'"`
-	PeriodWeek      string `i18n:"hint='Period: the week of today.'"`
-	PeriodNextWeeks string `i18n:"hint='Period: the four weeks after this one.'"`
-	Period7Days     string `i18n:"hint='Period: seven days, from today on.'"`
-	Period30Days    string `i18n:"hint='Period: thirty days, from today on.'"`
-	PeriodCustom    string `i18n:"hint='Period: from a day to another.'"`
-	BadPeriod       string `i18n:"hint='Error: the last day is before the first.'"`
+	PeriodAll        string `i18n:"hint='Period: all days.'"`
+	PeriodOverdue    string `i18n:"hint='Period: the days before today.'"`
+	PeriodWeek       string `i18n:"hint='Period: the week of today.'"`
+	PeriodRestOfWeek string `i18n:"hint='Period: from today to the end of this week.'"`
+	PeriodAfterWeek  string `i18n:"hint='Period: every day after this week.'"`
+	PeriodNextWeeks  string `i18n:"hint='Period: the four weeks after this one.'"`
+	Period7Days      string `i18n:"hint='Period: seven days, from today on.'"`
+	Period30Days     string `i18n:"hint='Period: thirty days, from today on.'"`
+	PeriodCustom     string `i18n:"hint='Period: from a day to another.'"`
+	BadPeriod        string `i18n:"hint='Error: the last day is before the first.'"`
 
 	Connect    string `i18n:"hint='Button that connects one more listing.'"`
 	Disconnect string `i18n:"hint='Button that takes a listing out.'"`
@@ -69,6 +71,8 @@ var Messages_en_US = &Messages{
 	PeriodAll:           "All days",
 	PeriodOverdue:       "Before today",
 	PeriodWeek:          "This week",
+	PeriodRestOfWeek:    "From today to the end of the week",
+	PeriodAfterWeek:     "After this week",
 	PeriodNextWeeks:     "Next 4 weeks",
 	Period7Days:         "7 days from today",
 	Period30Days:        "30 days from today",
@@ -110,6 +114,8 @@ var Messages_pt_BR = &Messages{
 	PeriodAll:           "Todos os dias",
 	PeriodOverdue:       "Antes de hoje",
 	PeriodWeek:          "Esta semana",
+	PeriodRestOfWeek:    "De hoje ao fim da semana",
+	PeriodAfterWeek:     "Depois desta semana",
 	PeriodNextWeeks:     "Próximas 4 semanas",
 	Period7Days:         "7 dias a partir de hoje",
 	Period30Days:        "30 dias a partir de hoje",
@@ -151,5 +157,6 @@ func GetMessages(ctx context.Context) *Messages {
 
 func (m *Messages) period(p string) string {
 	return map[string]string{All: m.PeriodAll, Overdue: m.PeriodOverdue, ThisWeek: m.PeriodWeek, NextWeeks: m.PeriodNextWeeks,
+		RestOfWeek: m.PeriodRestOfWeek, AfterWeek: m.PeriodAfterWeek,
 		Days7: m.Period7Days, Days30: m.Period30Days, Custom: m.PeriodCustom}[p]
 }

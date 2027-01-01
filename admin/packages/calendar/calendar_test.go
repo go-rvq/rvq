@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"html"
@@ -46,6 +47,8 @@ type calTask struct {
 func (t *calTask) String() string { return t.Title }
 
 type app struct {
+	// page is where its event is asked (none: the tasks of the team 1)
+	page     string
 	t        *testing.T
 	p        *presets.Builder
 	db       *gorm.DB
@@ -161,7 +164,7 @@ func (a *app) show(id string, l Level, day string, args url.Values, extra ...str
 	if args.Get("team") == "" {
 		args.Set("team", "1")
 	}
-	mb := multipartestutils.NewMultipartBuilder().PageURL("/admin/teams/1/tasks").EventFunc(Event).
+	mb := multipartestutils.NewMultipartBuilder().PageURL(cmp.Or(a.page, "/admin/teams/1/tasks")).EventFunc(Event).
 		Query(paramID, id).Query(paramSource, "tasks").Query(paramArgs, args.Encode()).
 		Query(paramLevel, string(l)).Query(paramDate, day)
 	for i := 0; i < len(extra); i += 2 {
