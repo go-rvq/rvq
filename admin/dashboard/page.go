@@ -15,6 +15,7 @@ import (
 	"github.com/go-rvq/rvq/admin/packages/user"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	"github.com/google/uuid"
 	"golang.org/x/text/language"
@@ -355,7 +356,7 @@ func (b *Panel) section(ctx *web.EventContext, msgs *Messages, ss []Section, s S
 	if title != "" || customize {
 		head := h.Div(
 			h.If(icon != "", v.VIcon(icon).Size(v.SizeSmall).Class("me-2 text-medium-emphasis")),
-			h.Div(h.Text(cmp.Or(title, msgs.Untitled))).Class("text-subtitle-1 font-weight-bold").
+			h.Div(inert.Text(cmp.Or(title, msgs.Untitled))).Class("text-subtitle-1 font-weight-bold").
 				ClassIf("text-disabled", title == ""),
 			v.VSpacer(),
 		).Class("d-flex align-center mb-2")
@@ -544,7 +545,7 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 	}
 	card := widgetCard(
 		h.Div(
-			h.Div(h.Text(title)).Class("text-subtitle-2 text-truncate").Title(title),
+			h.Div(inert.Text(title)).Class("text-subtitle-2 text-truncate").Title(title),
 			h.If(w.Periodic, v.VIcon("mdi-calendar-range").Size(v.SizeXSmall).Class("ms-1 text-medium-emphasis").Attr("title", msgs.FollowsPeriod)),
 			v.VSpacer(),
 			h.Div(tools...).Class("d-flex align-center flex-shrink-0"),

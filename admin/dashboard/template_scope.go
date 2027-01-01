@@ -14,6 +14,7 @@ import (
 	"github.com/go-rvq/rvq/admin/packages/helper"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 	vx "github.com/go-rvq/rvq/x/ui/vuetifyx"
 	"github.com/google/uuid"
@@ -158,13 +159,36 @@ func (t *Template) keys(obj Instance, n int) (ids []model.ID, ok bool) {
 	return ids, true
 }
 
-// reaches says the user of ctx reaches the records of the scope of obj from
-// the field from down (those before are the panel's, already read): each
-// read under the ones above.
+// reads says the user of ctx may read the record id of mb under the parents
+// above, and the record: its permission of reading and its fetch, as its page
+// does.
+func reads(ctx *web.EventContext, mb *presets.ModelBuilder, above []model.ID, id model.ID) (any, bool) {
+	pctx := *ctx
+	pctx.R = ctx.R.WithContext(context.WithValue(ctx.R.Context(), presets.ParentsModelIDKey, model.IDSlice(above)))
+	if mb.Permissioner().Reader(pctx.R, id, above...).Denied() {
+		return nil, false
+	}
+	rec := mb.NewModel()
+	fetch := mb.Detailing().GetFetchFunc()
+	if fetch == nil || fetch(rec, id, &pctx) != nil {
+		return nil, false
+	}
+	return rec, true
+}
+
+// reaches says the user of ctx reaches the records of the scope of obj, each
+// read under the ones above: those before the field from are the panel's (its
+// record's parents, from an address: read, not trusted); from it down, the
+// user's choice, which they must be able to list too.
 func (t *Template) reaches(ctx *web.EventContext, obj Instance, from int) bool {
 	ids, ok := t.keys(obj, len(t.scope))
 	if !ok {
 		return false
+	}
+	for i := range ids[:from] {
+		if _, ok := reads(ctx, t.scope[i].mb, ids[:i], ids[i]); !ok {
+			return false
+		}
 	}
 	for i := from; i < len(ids); i++ {
 		if id, _ := helper.RecordSelect(t.scope[i].mb).Parents(ids[:i]...).Value(ids[i].String()).Chosen(ctx); id == "" {
@@ -238,6 +262,9 @@ func (b *Builder) formScope(ctx *web.EventContext) (*Panel, *web.EventContext, b
 		for i, mb := range chain {
 			pid, err := mb.ParseRecordID(parts[i])
 			if err != nil || pid.IsZero() {
+				return nil, ctx, false
+			}
+			if _, ok := reads(ctx, mb, s.Parents, pid); !ok {
 				return nil, ctx, false
 			}
 			s.Parents = append(s.Parents, pid)
@@ -352,16 +379,13 @@ func (b *Builder) scopeComponent(t *Template, i int, field *presets.FieldContext
 	}
 	value := keyOf(obj, f.name)
 	if fixed {
-		title := value
+		title := "—" // one they may not read: not said
 		if id, err := f.mb.ParseRecordID(value); err == nil {
-			pctx := *ctx
-			pctx.R = ctx.R.WithContext(context.WithValue(ctx.R.Context(), presets.ParentsModelIDKey, model.IDSlice(above)))
-			rec := f.mb.NewModel()
-			if fetch := f.mb.Detailing().GetFetchFunc(); fetch != nil && fetch(rec, id, &pctx) == nil {
+			if rec, ok := reads(ctx, f.mb, above, id); ok {
 				title = f.mb.RecordTitle(rec, ctx)
 			}
 		}
-		return h.Div(vx.VXReadonlyField(h.Text(title)).Label(field.Label)).Attr("data-dashboard-scope-fixed", f.name)
+		return h.Div(vx.VXReadonlyField(inert.Text(title)).Label(field.Label)).Attr("data-dashboard-scope-fixed", f.name)
 	}
 	rs := helper.RecordSelect(f.mb).Label(field.Label).Parents(above...).Value(value).
 		Attr(web.VField(field.FormKey, value)...)

@@ -10,6 +10,7 @@ import (
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/admin/presets"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 )
 
@@ -142,7 +143,7 @@ func (b *Panel) widgetPage(ctx *web.EventContext) (r web.PageResponse, err error
 		h.Div(
 			v.VBtn(msgs.BackToDashboard).PrependIcon("mdi-arrow-left").Variant(v.VariantText).Size(v.SizeSmall).
 				Href(back).Attr("data-dashboard-back", true),
-			h.Div(h.Text(title)).Class("text-h6 text-truncate").Title(title),
+			h.Div(inert.Text(title)).Class("text-h6 text-truncate").Title(title),
 			v.VSpacer(),
 			h.Div(tools...).Class("d-flex align-center ga-2 flex-shrink-0"),
 		).Class("d-flex flex-wrap align-center ga-2 mb-3"),

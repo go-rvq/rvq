@@ -6,6 +6,7 @@ import (
 
 	h "github.com/go-rvq/htmlgo"
 	"github.com/go-rvq/rvq/web"
+	"github.com/go-rvq/rvq/x/inert"
 	v "github.com/go-rvq/rvq/x/ui/vuetify"
 )
 
@@ -51,7 +52,7 @@ func (b *Panel) panelCard(ctx *web.EventContext, msgs *Messages, w *Widget, peri
 	)
 	return widgetCard(
 		h.Div(
-			h.Div(h.Text(title)).Class("text-subtitle-2 text-truncate").Title(title),
+			h.Div(inert.Text(title)).Class("text-subtitle-2 text-truncate").Title(title),
 			v.VSpacer(),
 			h.Div(tools...).Class("d-flex align-center flex-shrink-0"),
 		).Class("d-flex align-center px-4 pt-3"),

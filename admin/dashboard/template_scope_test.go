@@ -27,8 +27,9 @@ import (
 )
 
 type scTeam struct {
-	ID   uint
-	Name string
+	ID     uint
+	Name   string
+	Closed bool
 }
 
 func (t *scTeam) String() string { return t.Name }
@@ -76,7 +77,7 @@ func newScApp(t *testing.T) *scApp {
 	if err := db.AutoMigrate(&scTeam{}, &scProject{}, &scList{}); err != nil {
 		t.Fatal(err)
 	}
-	db.Create([]scTeam{{1, "Blue"}, {2, "Red"}})
+	db.Create([]scTeam{{1, "Blue", false}, {2, "Red", false}})
 	db.Create([]scProject{{10, 1, "Site", false}, {11, 1, "App", false}, {12, 1, "Hidden", true}, {20, 2, "Shop", false}})
 	p := presets.New(i18n.New()).URIPrefix("/admin")
 	p.DataOperator(gorm2op.DataOperator(db))
@@ -84,6 +85,14 @@ func newScApp(t *testing.T) *scApp {
 	helper.EnsureMessages(p.I18n())
 	teams := p.Model(&scTeam{}).URIName("teams")
 	teams.Detailing("Name")
+	teams.UpdateDataOperator(func(do presets.DataOperator) presets.DataOperator {
+		return do.(*gorm2op.DataOperatorBuilder).WithReadCallbacks(func(cb *gorm2op.Callbacks[*gorm2op.DataOperatorBuilder]) {
+			cb.Pre(func(state *gorm2op.CallbackState) error {
+				state.DB = state.DB.Where("closed = ?", false)
+				return nil
+			})
+		})
+	})
 	projects := presets.NewModelBuilder(p, &scProject{}, presets.ModelConfig().SetId("projects")).URIName("projects")
 	teams.AddChild(projects)
 	projects.Detailing("Name")
@@ -285,6 +294,29 @@ func TestRegisteredInstances(t *testing.T) {
 	a.form(ana, actions.Create, "proj", "", url.Values{paramRegistered: {"later"}}, map[string]string{"Filter": "x"})
 	a.form(ana, actions.Create, "proj", "1/10", nil, map[string]string{"Filter": "refused"})
 	if rows = a.rows(); len(rows) != 0 {
+		t.Errorf("written: %+v", rows)
+	}
+}
+
+// The parents of the record of a panel come from an address: one the user may
+// not read, no widget of it, no form, nothing written; a title is never a
+// template of the page.
+func TestScopeParentsRead(t *testing.T) {
+	a := newScApp(t)
+	ana := uuid.New()
+	const site, overdue = "/admin/teams/1/projects/10/painel", "tasks/list~overdue"
+	reg := url.Values{paramRegistered: {"overdue"}}
+
+	a.db.Model(&scTeam{}).Where("id = 1").Update("name", "{{ 6*7 }}")
+	form := a.form(ana, actions.New, "proj", "1/10", reg, nil)
+	has(t, "a title of braces", form, `\u003cspan v-pre\u003e{{ 6*7 }}`)
+
+	a.db.Model(&scTeam{}).Where("id = 1").Update("closed", true)
+	hasNot(t, "a team not theirs", a.get(ana, site), "data-dashboard-widget='"+overdue)
+	hasNot(t, "a team not theirs, loaded", a.load(ana, site, "proj", overdue), "team 1")
+	hasNot(t, "a team not theirs, its form", a.form(ana, actions.New, "proj", "1/10", reg, nil), "6*7", "Site")
+	a.form(ana, actions.Create, "proj", "1/10", reg, map[string]string{"Filter": "x"})
+	if rows := a.rows(); len(rows) != 0 {
 		t.Errorf("written: %+v", rows)
 	}
 }
