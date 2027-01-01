@@ -265,10 +265,12 @@ func (b *Builder) detailHost(ctx *web.EventContext, id string) *presets.FormHost
 
 func detailRef(id string) string { return "vars.$calendar_" + strings.ReplaceAll(id, "-", "$") }
 
-// openDetail is the script that opens the detail at href, an expression.
+// openDetail is the script that opens the detail at href, an expression. Not
+// in parentheses: Vue takes an @click that begins as "(… () =>" for the
+// handler itself and runs it as it draws — the detail opened by itself.
 func (c *Context) openDetail(href string) string {
 	ref := detailRef(c.ID)
-	return fmt.Sprintf("(%[1]s.id = %[2]s, %[1]s.listing = %[3]s, %[1]s.refresh = () => { %[4]s }, %[1]s.show = true)",
+	return fmt.Sprintf("%[1]s.id = %[2]s, %[1]s.listing = %[3]s, %[1]s.refresh = () => { %[4]s }, %[1]s.show = true",
 		ref, h.JSONString(path.Base(href)), h.JSONString(path.Dir(href)), c.Reload())
 }
 

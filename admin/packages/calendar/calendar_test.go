@@ -487,6 +487,29 @@ func TestSelection(t *testing.T) {
 	hasNot(t, "year", y, "data-calendar-mark=")
 }
 
+// fnExp is how Vue tells an @click that is a function — the handler itself,
+// made as the page is drawn — from a script to run at the click
+// (compiler-core fnExpRE).
+var fnExp = regexp.MustCompile(`^\s*(async\s*)?(?:\([^)]*?\)|[\w$_]+)\s*(:[^=]+)?=>`)
+
+// No click of the calendar is taken for a function: it would run as it is
+// drawn (the detail of a record opened by itself).
+func TestClicksAreScripts(t *testing.T) {
+	a := newApp(t, "DueAt")
+	a.db.Create(&calTask{ID: 1, TeamID: 1, Title: "Rent", DueAt: a.now})
+	for _, l := range []Level{Day, Week, Month, Year} {
+		clicks := find(`@click='([^']*)'`, a.show("c", l, "2027-01-12", nil))
+		if len(clicks) == 0 || (l != Year && !strings.Contains(strings.Join(clicks, "\n"), ".show = true")) {
+			t.Errorf("%s: no click that opens the record: %q", l, clicks)
+		}
+		for _, c := range clicks {
+			if fnExp.MatchString(c) {
+				t.Errorf("%s: run as it is drawn: %s", l, c)
+			}
+		}
+	}
+}
+
 // On a page: its portal, its selection (or the page's), where it opens a
 // record; drawn again, the portal alone.
 func TestComponent(t *testing.T) {
