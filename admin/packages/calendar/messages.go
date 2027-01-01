@@ -42,6 +42,14 @@ type Messages struct {
 	Error   string `i18n:"hint='Said in place of the calendar when it could not be read.'"`
 	Denied  string `i18n:"hint='Said in place of the calendar to who may not see the records.'"`
 
+	Layers       string `i18n:"hint='The list of the calendars drawn over each other, each turned on and off.'"`
+	LayersOn     string `i18n:"hint='Button that opens that list: {on} turned on, of {count}.'"`
+	AllLayers    string `i18n:"hint='Button that turns all of them on.'"`
+	NoLayers     string `i18n:"hint='Button that turns all of them off.'"`
+	OnlyLayer    string `i18n:"hint='Button that turns one on and the others off.'"`
+	LayerError   string `i18n:"hint='Said of one of them that could not be read.'"`
+	OtherListing string `i18n:"hint='Why a record may not be marked with those of another listing.'"`
+
 	Select        string `i18n:"hint='Button that begins the choice of several records.'"`
 	EndSelection  string `i18n:"hint='Button that leaves the choice of several records.'"`
 	SelectedOne   string `i18n:"hint='One record is marked.'"`
@@ -76,6 +84,13 @@ var Messages_en_US = &Messages{
 	Open:              "Open",
 	Error:             "The calendar could not be loaded.",
 	Denied:            "You have no access to these records.",
+	Layers:            "Calendars",
+	LayersOn:          "Calendars {on}/{count}",
+	AllLayers:         "All",
+	NoLayers:          "None",
+	OnlyLayer:         "Only this",
+	LayerError:        "This calendar could not be loaded.",
+	OtherListing:      "It is of another listing than the ones marked.",
 	Select:            "Select several",
 	EndSelection:      "Leave the selection",
 	SelectedOne:       "1 selected",
@@ -110,6 +125,13 @@ var Messages_pt_BR = &Messages{
 	Open:              "Abrir",
 	Error:             "Não foi possível carregar o calendário.",
 	Denied:            "Você não tem acesso a estes registros.",
+	Layers:            "Agendas",
+	LayersOn:          "Agendas {on}/{count}",
+	AllLayers:         "Todas",
+	NoLayers:          "Nenhuma",
+	OnlyLayer:         "Só esta",
+	LayerError:        "Não foi possível carregar esta agenda.",
+	OtherListing:      "É de outra listagem que a dos já marcados.",
 	Select:            "Selecionar vários",
 	EndSelection:      "Sair da seleção",
 	SelectedOne:       "1 selecionado",

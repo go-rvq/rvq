@@ -479,6 +479,10 @@ func TestSelection(t *testing.T) {
 		if l == Month {
 			// (of the chip, not of its day too)
 			has(t, string(l), s, "@click.stop='void 0'")
+			// why not is its tooltip, no other over it
+			if n := strings.Count(s, " title='Locked 0'"); n != 1 || !strings.Contains(s, `&& "It is locked" || "Locked 0"`) {
+				t.Errorf("the tooltip of a record not to be marked: %d", n)
+			}
 		}
 		hasNot(t, string(l), s, "calendarSelection")
 	}

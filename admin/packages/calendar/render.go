@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,10 @@ import (
 // narrow is the width of the calendar (of it, not of the screen: a widget of
 // half a page) under which a month shows marks, and the list of a day.
 const narrow = 560
+
+// layersWide is the width of the calendar from which the list of its layers
+// is beside it, open.
+const layersWide = 800
 
 // draw is the calendar s, or why it could not be.
 func (b *Builder) draw(ctx *web.EventContext, s Show, sel string) h.HTMLComponent {
@@ -51,13 +56,24 @@ func (b *Builder) draw(ctx *web.EventContext, s Show, sel string) h.HTMLComponen
 	default:
 		body = c.monthView(pg)
 	}
+	if c.several && len(c.layers) > 0 {
+		body = h.Div(c.layersList(), h.Div(body).Class("rvq-cal-main")).Class("rvq-cal-with")
+		if s.first && !b.keepsHere() {
+			body = h.Components(c.restore(), body)
+		}
+	}
 	root := h.Div(style, c.bar(pg), body, c.selectionBar()).Class("rvq-cal").
 		Attr("data-calendar", c.ID).Attr("data-calendar-level", string(c.Level)).
 		Attr("data-calendar-date", c.Date.Format(dayLayout))
-	if c.Source.Mark != nil {
+	if c.markable() {
 		root.Attr("@keydown.esc", fmt.Sprintf("%s.on && ($event.stopPropagation(), %s)", sel, c.EndSelection()))
 	}
 	return root
+}
+
+// markable says some record shown may be marked.
+func (c *Context) markable() bool {
+	return slices.ContainsFunc(c.shown(), func(l *Context) bool { return l.Source.Mark != nil })
 }
 
 func iconBtn(icon, label string) *v.VBtnBuilder {
@@ -70,8 +86,7 @@ func (c *Context) bar(pg *page) h.HTMLComponent {
 	lim := c.limits()
 	move := func(n int) (time.Time, bool) {
 		to := step(c.Level, c.Date, n)
-		_, ok := periodOf(c.Level, to, c.firstWeekday()).and(lim)
-		return to, ok
+		return to, lim.meets(periodOf(c.Level, to, c.firstWeekday()))
 	}
 	nav := func(icon, label, name string, n int) h.HTMLComponent {
 		to, ok := move(n)
@@ -90,7 +105,10 @@ func (c *Context) bar(pg *page) h.HTMLComponent {
 		h.Div(c.totals(pg.total)...).Class("rvq-cal-totals").Attr("data-calendar-total", pg.count),
 		v.VSpacer(),
 	}
-	if c.Source.Mark != nil {
+	if c.several && len(c.layers) > 0 {
+		items = append(items, c.layersButton())
+	}
+	if c.markable() {
 		items = append(items,
 			iconBtn("mdi-checkbox-multiple-marked-outline", c.msgs.Select).Attr("v-if", "!"+c.selection+".on").
 				Attr("@click", c.selection+".on = true").Attr("data-calendar-select", true),
@@ -131,13 +149,24 @@ func (c *Context) totals(ts []TotalValue) (out []h.HTMLComponent) {
 	return
 }
 
-// label is what a screen reader says of a part: its name, how many, totals.
-func (c *Context) label(name string, n int, ts []TotalValue) string {
-	s := name
-	if n > 0 {
-		s += ": " + c.msgs.count(n)
+// label is what a screen reader says of the part k: its name, how many — of
+// each layer —, totals.
+func (c *Context) label(name, k string, pg *page) string {
+	var how []string
+	if c.several {
+		for _, l := range c.shown() {
+			if n := l.pg.counts[k]; n > 0 {
+				how = append(how, l.layerName()+", "+c.msgs.count(n))
+			}
+		}
+	} else if n := pg.counts[k]; n > 0 {
+		how = append(how, c.msgs.count(n))
 	}
-	for _, t := range ts {
+	s := name
+	if len(how) > 0 {
+		s += ": " + strings.Join(how, "; ")
+	}
+	for _, t := range pg.totals[k] {
 		s += ", " + strings.TrimSpace(t.Label+" "+t.Text)
 	}
 	return s
@@ -146,18 +175,23 @@ func (c *Context) label(name string, n int, ts []TotalValue) string {
 // record is a record to be drawn.
 type record struct {
 	Item
+	c    *Context
 	id   string
 	mark *Mark
 }
 
 func (c *Context) record(obj any) (r record) {
 	mb := c.Builder.mb
+	r.c = c
 	r.id = mb.MustRecordID(obj).String()
 	if c.Builder.item != nil {
 		r.Item = c.Builder.item(c, obj)
 	}
 	if r.Text == "" {
 		r.Text = mb.RecordTitle(obj, c.EventContext)
+	}
+	if r.Icon == "" && c.Layer != nil {
+		r.Icon = c.Layer.Icon
 	}
 	if r.Open == "" && mb.Info().HasDetailing() && mb.CanDetailObj(obj, c.EventContext) &&
 		!mb.Permissioner().ReqObjectReader(c.R, obj).Denied() {
@@ -171,7 +205,8 @@ func (c *Context) record(obj any) (r record) {
 }
 
 // blocked is the expression of why the record may not be marked now ("" it
-// may): its own reason, or the group of the first marked.
+// may): its own reason; of several layers, that it is of another listing than
+// the first marked; or its group.
 func (c *Context) blocked(m *Mark) string {
 	if m.Reason != "" {
 		return h.JSONString(m.Reason)
@@ -181,14 +216,62 @@ func (c *Context) blocked(m *Mark) string {
 		why = c.msgs.OtherGroup
 	}
 	g := h.JSONString(m.Group)
-	return fmt.Sprintf("((Object.values(%s.items)[0] || {group: %s}).group === %s ? '' : %s)", c.selection, g, g, h.JSONString(why))
+	group := fmt.Sprintf("((Object.values(%s.items)[0] || {group: %s}).group === %s ? '' : %s)", c.selection, g, g, h.JSONString(why))
+	if c.Layer == nil {
+		return group
+	}
+	of := h.JSONString(c.scope)
+	return fmt.Sprintf("((Object.values(%s.items)[0] || {of: %s}).of === %s ? %s : %s)", c.selection, of, of, group, h.JSONString(c.msgs.OtherListing))
 }
 
-func (c *Context) marked(id string) string { return c.selection + ".items[" + h.JSONString(id) + "]" }
+func (c *Context) markOf(id string) string { return c.selection + ".items[" + h.JSONString(id) + "]" }
+
+// marked is the expression of whether the record id is: ids of several
+// listings may be the same.
+func (c *Context) marked(id string) string {
+	if c.Layer == nil {
+		return c.markOf(id)
+	}
+	return fmt.Sprintf("((%s || {}).of === %s)", c.markOf(id), h.JSONString(c.scope))
+}
 
 func (c *Context) toggle(r record) string {
-	return fmt.Sprintf("%[1]s ? (delete %[1]s) : (%[2]s || (%[1]s = %[3]s))", c.marked(r.id), c.blocked(r.mark),
-		h.JSONString(map[string]any{"group": r.mark.Group, "data": r.mark.Data}))
+	item := map[string]any{"group": r.mark.Group, "data": r.mark.Data}
+	if c.Layer != nil {
+		item["of"], item["in"] = c.scope, c.showing(r.id)
+	}
+	return fmt.Sprintf("%s ? (delete %[2]s) : (%[3]s || (%[2]s = %[4]s))", c.marked(r.id), c.markOf(r.id), c.blocked(r.mark), h.JSONString(item))
+}
+
+// showing are the layers that show the record id of the listing of c.
+func (c *Context) showing(id string) (out []string) {
+	for _, l := range c.root.shown() {
+		if l.scope == c.scope && (l == c || l.pg.has(l, id)) {
+			out = append(out, l.Layer.ID)
+		}
+	}
+	return
+}
+
+func (pg *page) has(c *Context, id string) bool {
+	if pg.ids == nil {
+		pg.ids = map[string]bool{}
+		for _, rs := range pg.records {
+			for _, e := range rs {
+				pg.ids[c.Builder.mb.MustRecordID(e.obj).String()] = true
+			}
+		}
+	}
+	return pg.ids[id]
+}
+
+// of gives what draws the record r the color and the name of its layer.
+func (r record) of(el *h.HTMLTagBuilder) *h.HTMLTagBuilder {
+	if r.c.Layer == nil {
+		return el
+	}
+	return el.Class("rvq-cal-of").Style(r.c.paint()).Attr("data-calendar-of", r.c.Layer.ID).
+		AppendChildren(h.Span("").Children(inert.Text(r.c.layerName())).Class("d-sr-only"))
 }
 
 // line is a record in a list: a click opens it; in the selection, marks it.
@@ -204,7 +287,7 @@ func (c *Context) line(obj any) h.HTMLComponent {
 			Attr("data-calendar-mark", r.id))
 	}
 	if r.Icon != "" {
-		kids = append(kids, v.VIcon(r.Icon).Size(v.SizeSmall).Color(r.Color))
+		kids = append(kids, v.VIcon(r.Icon).Size(v.SizeSmall).Color(r.Color).Class(r.tint()))
 	}
 	text := inert.Text(r.Text).Class("rvq-cal-text")
 	if r.Open != "" {
@@ -227,7 +310,7 @@ func (c *Context) line(obj any) h.HTMLComponent {
 		}
 		kids = append(kids, acts)
 	}
-	line := h.Div(kids...).Class("rvq-cal-line").Attr("data-calendar-record", r.id)
+	line := r.of(h.Div(kids...).Class("rvq-cal-line").Attr("data-calendar-record", r.id))
 	if r.Muted {
 		line.Class("rvq-cal-muted")
 	}
@@ -246,10 +329,18 @@ func (c *Context) line(obj any) h.HTMLComponent {
 	return line
 }
 
+// tint is the class of an icon of no color of its own: the layer's.
+func (r record) tint() string {
+	if r.c.Layer != nil && r.Color == "" {
+		return "rvq-cal-tint"
+	}
+	return ""
+}
+
 // lines are the records of the day k, and how many more it has.
 func (c *Context) lines(pg *page, k string) (out h.HTMLComponents) {
 	for _, r := range pg.records[k] {
-		out = append(out, c.line(r))
+		out = append(out, r.c.line(r.obj))
 	}
 	if n := pg.counts[k] - len(pg.records[k]); n > 0 && len(out) > 0 {
 		out = append(out, h.Div(h.Text(c.more(n))).Class("text-caption text-medium-emphasis px-2"))
@@ -280,7 +371,7 @@ func (c *Context) weekView(pg *page) h.HTMLComponent {
 		name := c.msgs.shortDay(c.Context(), b.from)
 		head := h.Tag("button").Attr("type", "button").Class("rvq-cal-weekday").Children(
 			h.Span(name), h.Span("").Children(c.totals(pg.totals[b.key])...).Class("rvq-cal-totals")).
-			Attr("aria-label", c.label(c.msgs.day(c.Context(), b.from), pg.counts[b.key], pg.totals[b.key]))
+			Attr("aria-label", c.label(c.msgs.day(c.Context(), b.from), b.key, pg))
 		row := h.Div(head, h.Div(c.lines(pg, b.key)...).Class("rvq-cal-list")).Class("rvq-cal-weekrow").
 			Attr("data-calendar-day", b.key)
 		if b.from.Equal(c.Today) {
@@ -337,11 +428,11 @@ func (c *Context) monthView(pg *page) h.HTMLComponent {
 }
 
 // cell is the day b of a month.
-func (c *Context) cell(pg *page, b bucket, lim span) h.HTMLComponent {
+func (c *Context) cell(pg *page, b bucket, lim spans) h.HTMLComponent {
 	recs, n := pg.records[b.key], pg.counts[b.key]
 	at := b.from.Equal(c.Date)
 	cell := h.Div().Class("rvq-cal-cell").Attr("role", "gridcell", "data-calendar-day", b.key).
-		Attr("aria-label", c.label(c.msgs.day(c.Context(), b.from), n, pg.totals[b.key]))
+		Attr("aria-label", c.label(c.msgs.day(c.Context(), b.from), b.key, pg))
 	if at {
 		cell.Attr("tabindex", "0", "aria-selected", "true").Class("rvq-cal-at")
 	} else {
@@ -361,14 +452,16 @@ func (c *Context) cell(pg *page, b bucket, lim span) h.HTMLComponent {
 	cell.Attr("@click", fmt.Sprintf("$event.currentTarget.closest('[data-calendar]').clientWidth < %d ? %s : %s",
 		narrow, c.goTo(Month, b.from).Go(), c.goTo(c.at(Day), b.from).Go()))
 	var items, dots h.HTMLComponents
-	for i, obj := range recs {
+	for i, e := range recs {
 		if i == c.Builder.monthRows {
 			break // (the day it is at has them all, for its list)
 		}
-		r := c.record(obj)
-		items = append(items, c.chip(r, b.from))
+		r := e.c.record(e.obj)
+		items = append(items, e.c.chip(r, b.from))
 		dot := h.Span("").Class("rvq-cal-dot")
-		if r.Color != "" {
+		if e.c.Layer != nil {
+			dot.Class("rvq-cal-of").Style(e.c.paint())
+		} else if r.Color != "" {
 			dot.Class("bg-" + r.Color)
 		}
 		dots = append(dots, dot)
@@ -385,18 +478,30 @@ func (c *Context) cell(pg *page, b bucket, lim span) h.HTMLComponent {
 // chip is a record in a day of a month: a click shows its card; in the
 // selection, marks it.
 func (c *Context) chip(r record, d time.Time) h.HTMLComponent {
+	title := strings.TrimSpace(r.Text + " " + r.Detail)
+	if c.Layer != nil {
+		title += " · " + c.layerName()
+	}
 	chip := func() *h.HTMLTagBuilder {
 		var kids h.HTMLComponents
 		if r.Icon != "" {
-			kids = append(kids, v.VIcon(r.Icon).Size(v.SizeXSmall))
+			icon := v.VIcon(r.Icon).Size(v.SizeXSmall).Class(r.tint())
+			if c.Layer != nil {
+				icon.Color(r.Color)
+			}
+			kids = append(kids, icon)
 		}
 		kids = append(kids, inert.Text(r.Text).Class("rvq-cal-text"))
 		if r.Detail != "" {
-			kids = append(kids, inert.Text(r.Detail).Class("rvq-cal-detail"))
+			d := inert.Text(r.Detail).Class("rvq-cal-detail")
+			if c.Layer != nil && r.Color != "" {
+				d.Class("text-" + r.Color)
+			}
+			kids = append(kids, d)
 		}
-		b := h.Tag("button").Attr("type", "button").Class("rvq-cal-chip").Children(kids...).
-			Attr("data-calendar-record", r.id).Attr("title", strings.TrimSpace(r.Text+" "+r.Detail))
-		if r.Color != "" {
+		b := r.of(h.Tag("button").Attr("type", "button").Class("rvq-cal-chip").Children(kids...).
+			Attr("data-calendar-record", r.id))
+		if c.Layer == nil && r.Color != "" {
 			b.Class("text-" + r.Color)
 		}
 		if r.Muted {
@@ -407,6 +512,10 @@ func (c *Context) chip(r record, d time.Time) h.HTMLComponent {
 	body := h.HTMLComponents{
 		h.Div(inert.Text(r.Text)).Class("text-subtitle-1 font-weight-medium"),
 		h.Div(h.Text(c.msgs.day(c.Context(), d))).Class("text-caption text-medium-emphasis"),
+	}
+	if c.Layer != nil {
+		body = append(body, h.Div(h.Span("").Class("rvq-cal-dot rvq-cal-of"), inert.Text(c.layerName())).
+			Class("rvq-cal-cardlayer text-caption").Style(c.paint()).Attr("data-calendar-card-layer", c.Layer.ID))
 	}
 	if r.Detail != "" {
 		det := h.Div(inert.Text(r.Detail)).Class("text-body-1 mt-1")
@@ -432,7 +541,7 @@ func (c *Context) chip(r record, d time.Time) h.HTMLComponent {
 	}
 	card := v.VCard(parts...).MinWidth(240).MaxWidth(360).Attr("data-calendar-card", r.id)
 	menu := v.VMenu(
-		web.Slot(chip().Attr("v-bind", "props")).Name("activator").Scope("{ props }"),
+		web.Slot(chip().Attr("title", title).Attr("v-bind", "props")).Name("activator").Scope("{ props }"),
 		card,
 	).Location("bottom")
 	// (a click on a chip is not the day's)
@@ -444,7 +553,7 @@ func (c *Context) chip(r record, d time.Time) h.HTMLComponent {
 		Attr("aria-label", strings.ReplaceAll(c.msgs.MarkRecord, "{title}", r.Text)).
 		Attr(":aria-pressed", "!!"+c.marked(r.id)).
 		Attr(":disabled", "!"+c.marked(r.id)+" && !!"+c.blocked(r.mark)).
-		Attr(":title", "!"+c.marked(r.id)+" && "+c.blocked(r.mark)+" || null").
+		Attr(":title", "!"+c.marked(r.id)+" && "+c.blocked(r.mark)+" || "+h.JSONString(title)).
 		Attr(":class", fmt.Sprintf("{'rvq-cal-marked': !!%s}", c.marked(r.id))).
 		Attr("data-calendar-mark", r.id)
 	return out.Children(h.Tag("template").Attr("v-if", "!"+c.selection+".on").Children(menu), mark)
@@ -454,8 +563,7 @@ func (c *Context) chip(r record, d time.Time) h.HTMLComponent {
 // Home and End, the week; the pages, a month; Enter, the day.
 func (c *Context) keys() string {
 	to := func(d string) string {
-		e := *c
-		return e.event().Query(paramDate, web.Var(d)).Query(paramFocus, "1").Go()
+		return c.event().Query(paramDate, web.Var(d)).Query(paramFocus, "1").Go()
 	}
 	return fmt.Sprintf(`(e) => {
 	const c = e.target, g = e.currentTarget
@@ -487,7 +595,7 @@ func (c *Context) yearView(pg *page) h.HTMLComponent {
 	lim := c.limits()
 	months := monthNames(c.Context())
 	var out h.HTMLComponents
-	if c.Source.Mark != nil {
+	if c.markable() {
 		out = append(out, h.Div(h.Text(c.msgs.NoYearMarking)).Class("text-caption text-medium-emphasis mb-2").
 			Attr("v-if", c.selection+".on"))
 	}
@@ -495,10 +603,14 @@ func (c *Context) yearView(pg *page) h.HTMLComponent {
 	for _, b := range bucketsOf(Year, pg.grid) {
 		n, ts := pg.counts[b.key], pg.totals[b.key]
 		m := h.Tag("button").Attr("type", "button").Class("rvq-cal-monthcard").
-			Attr("data-calendar-month", b.from.Format("2006-01")).Attr("aria-label", c.label(months[b.from.Month()], n, ts))
+			Attr("data-calendar-month", b.from.Format("2006-01")).Attr("aria-label", c.label(months[b.from.Month()], b.key, pg))
 		kids := h.HTMLComponents{h.Div(h.Text(months[b.from.Month()])).Class("font-weight-medium")}
 		if n > 0 {
-			kids = append(kids, h.Div(h.Text(c.msgs.count(n))).Class("text-caption text-medium-emphasis"))
+			if c.several {
+				kids = append(kids, c.layerCounts(b.key))
+			} else {
+				kids = append(kids, h.Div(h.Text(c.msgs.count(n))).Class("text-caption text-medium-emphasis"))
+			}
 			if len(ts) > 0 {
 				kids = append(kids, h.Div(c.totals(ts)...).Class("rvq-cal-totals"))
 			}
@@ -506,7 +618,7 @@ func (c *Context) yearView(pg *page) h.HTMLComponent {
 		if Date(c.Today.Year(), c.Today.Month(), 1).Equal(b.from) {
 			m.Class("rvq-cal-today").Attr("aria-current", "date")
 		}
-		if _, ok := b.and(lim); ok {
+		if lim.meets(b.span) {
 			d := b.from
 			if b.has(c.Date) {
 				d = c.Date
@@ -520,18 +632,45 @@ func (c *Context) yearView(pg *page) h.HTMLComponent {
 	return h.Div(append(out, h.Div(cards...).Class("rvq-cal-year"))...)
 }
 
+// layerCounts are how many records of each layer the month k has.
+func (c *Context) layerCounts(k string) h.HTMLComponent {
+	out := h.Div().Class("rvq-cal-counts text-caption")
+	for _, l := range c.shown() {
+		if n := l.pg.counts[k]; n > 0 {
+			out.AppendChildren(h.Span("").Children(h.Span("").Class("rvq-cal-dot rvq-cal-of"), h.Text(strconv.Itoa(n))).
+				Style(l.paint()).Attr("title", l.layerName()+": "+c.msgs.count(n)).
+				Attr("data-calendar-count-of", l.Layer.ID))
+		}
+	}
+	return out
+}
+
 // selectionBar is how many are marked, and what may be done with them: of
-// every period, not only the one shown.
+// every period, not only the one shown. Of several layers, the buttons are
+// those of the listing of the first marked.
 func (c *Context) selectionBar() h.HTMLComponent {
-	if c.Source.Mark == nil {
+	if !c.markable() {
 		return nil
 	}
 	n := c.SelectedIDs() + ".length"
 	text := fmt.Sprintf("%s === 1 ? %s : %s.replace('{count}', %[1]s)", n, h.JSONString(c.msgs.SelectedOne), h.JSONString(c.msgs.Selected))
 	bar := h.Div(h.Span("").Attr("v-text", text).Attr("role", "status").Attr("data-calendar-selected", true)).
 		Class("rvq-cal-selection").Attr("v-if", c.selection+".on")
-	if c.Source.SelectionBar != nil {
-		bar.AppendChildren(v.VSpacer(), c.Source.SelectionBar(c))
+	if !c.several {
+		if c.Source.SelectionBar != nil {
+			bar.AppendChildren(v.VSpacer(), c.Source.SelectionBar(c))
+		}
+		return bar
+	}
+	bar.AppendChildren(v.VSpacer())
+	done := map[string]bool{}
+	for _, l := range c.shown() {
+		if l.Source.Mark == nil || l.Source.SelectionBar == nil || done[l.scope] {
+			continue
+		}
+		done[l.scope] = true
+		bar.AppendChildren(h.Tag("template").Attr("v-if", fmt.Sprintf("(Object.values(%s.items)[0] || {}).of === %s", c.selection, h.JSONString(l.scope))).
+			Children(l.Source.SelectionBar(l)))
 	}
 	return bar
 }

@@ -92,6 +92,22 @@ type column struct {
 	dialect string
 }
 
+// dateField is the field of the date of the records.
+func (c *Context) dateField() string {
+	if c.Source.Date != "" {
+		return c.Source.Date
+	}
+	return c.Builder.date
+}
+
+// said is what was said (WholeDays, InZone) of field.
+func said[T any](m map[string]T, field, date string) (v T, ok bool) {
+	if v, ok = m[field]; !ok && field == date {
+		v, ok = m[""]
+	}
+	return
+}
+
 // operator is the database of the model, nil of another kind of operator.
 func (b *Builder) operator() *gorm.DB {
 	if op, ok := b.mb.CurrentDataOperator().(interface{ DB() *gorm.DB }); ok {
@@ -101,9 +117,10 @@ func (b *Builder) operator() *gorm.DB {
 }
 
 // whole says the date of a record is a day, not an instant.
-func (b *Builder) whole() bool {
-	if b.days != nil {
-		return *b.days
+func (c *Context) whole() bool {
+	b, field := c.Builder, c.dateField()
+	if v, ok := said(b.days, field, b.date); ok {
+		return v
 	}
 	db := b.operator()
 	if db == nil {
@@ -113,41 +130,42 @@ func (b *Builder) whole() bool {
 	if stmt.Parse(b.mb.NewModel()) != nil {
 		return false
 	}
-	f := stmt.Schema.LookUpField(b.date)
+	f := stmt.Schema.LookUpField(field)
 	return f != nil && (strings.EqualFold(string(f.DataType), "date") || strings.EqualFold(f.TagSettings["TYPE"], "date"))
 }
 
-func (b *Builder) zoneOf(ctx *web.EventContext) *time.Location {
-	if b.zone != nil {
-		return b.zone
+func (c *Context) zone() *time.Location {
+	if z, ok := said(c.Builder.zones, c.dateField(), c.Builder.date); ok && z != nil {
+		return z
 	}
-	return presets.TimeLocationOf(ctx)
+	return presets.TimeLocationOf(c.EventContext)
 }
 
 // column is the date in the SQL: compared as text of one form — the literals
 // are ours, of days alone.
-func (b *Builder) column(ctx *web.EventContext) (c column, err error) {
+func (cc *Context) column() (c column, err error) {
+	b := cc.Builder
 	var f model.Field
 	for _, it := range b.mb.Schema().Fields() {
-		if it.Name() == b.date {
+		if it.Name() == cc.dateField() {
 			f = it
 		}
 	}
 	if f == nil {
-		return c, fmt.Errorf("calendar: no column of %s", b.date)
+		return c, fmt.Errorf("calendar: no column of %q", cc.dateField())
 	}
 	c.expr = f.QuotedFullDBName()
 	if db := b.operator(); db != nil {
 		c.dialect = db.Dialector.Name()
 	}
-	if b.whole() {
+	if cc.whole() {
 		c.literal = func(d time.Time) string { return "'" + d.Format(dayLayout) + "'" }
 		if c.dialect == "sqlite" {
 			c.expr = "substr(" + c.expr + ", 1, 10)"
 		}
 		return
 	}
-	loc := b.zoneOf(ctx)
+	loc := cc.zone()
 	instant := func(d time.Time) time.Time {
 		return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, loc).UTC()
 	}
@@ -242,9 +260,9 @@ func (b *Builder) orderOf() string {
 	return strings.Join(b.mb.Schema().PrimaryFields().QuotedFullDBNames(), ", ")
 }
 
-// day is the day of obj; ok false: of none.
-func (c *Context) day(obj any) (time.Time, bool) {
-	v := reflect.Indirect(reflect.ValueOf(obj)).FieldByName(c.Builder.date)
+// instant is the date of obj, in the zone its day is read in; ok false: none.
+func (c *Context) instant(obj any) (time.Time, bool) {
+	v := reflect.Indirect(reflect.ValueOf(obj)).FieldByName(c.dateField())
 	for v.Kind() == reflect.Pointer {
 		if v.IsNil() {
 			return time.Time{}, false
@@ -267,20 +285,50 @@ func (c *Context) day(obj any) (time.Time, bool) {
 	if t.IsZero() {
 		return t, false
 	}
-	if !c.Builder.whole() {
-		t = t.In(c.Builder.zoneOf(c.EventContext))
+	if !c.whole() {
+		t = t.In(c.zone())
 	}
-	return dayOf(t), true
+	return t, true
 }
 
-// nearest is the day of the record nearest to today (none: today).
-func (b *Builder) nearest(c *Context) (time.Time, error) {
-	col, err := b.column(c.EventContext)
+// day is the day of obj; ok false: of none.
+func (c *Context) day(obj any) (time.Time, bool) {
+	t, ok := c.instant(obj)
+	return dayOf(t), ok
+}
+
+// nearest is the day of the record nearest to today, of the layers turned on
+// (none: today); of two as near, the later.
+func (c *Context) nearest() (best time.Time, err error) {
+	found := false
+	for _, l := range c.shown() {
+		d, ok, err := l.nearestOwn()
+		switch {
+		case err != nil && c.several:
+			l.fail(err)
+			continue
+		case err != nil:
+			return c.Today, err
+		case !ok:
+			continue
+		}
+		if near, far := d.Sub(c.Today).Abs(), best.Sub(c.Today).Abs(); !found || near < far || (near == far && d.After(best)) {
+			best, found = d, true
+		}
+	}
+	if !found {
+		best = c.Today
+	}
+	return
+}
+
+func (c *Context) nearestOwn() (day time.Time, ok bool, err error) {
+	col, err := c.column()
 	if err != nil {
-		return c.Today, err
+		return
 	}
 	one := func(s span, dir string) (time.Time, bool, error) {
-		s, ok := s.and(c.limits())
+		s, ok := s.and(c.span())
 		if !ok {
 			return time.Time{}, false, nil
 		}
@@ -293,39 +341,109 @@ func (b *Builder) nearest(c *Context) (time.Time, error) {
 	}
 	next, hasNext, err := one(span{from: c.Today}, "ASC")
 	if err != nil || (hasNext && next.Equal(c.Today)) {
-		return c.Today, err
+		return next, hasNext, err
 	}
 	last, hasLast, err := one(span{to: c.Today}, "DESC")
-	switch {
-	case err != nil || (!hasNext && !hasLast):
-		return c.Today, err
-	case !hasLast || (hasNext && next.Sub(c.Today) <= c.Today.Sub(last)):
-		return next, nil
+	if err != nil || !hasLast || (hasNext && next.Sub(c.Today) <= c.Today.Sub(last)) {
+		return next, hasNext, err
 	}
-	return last, nil
+	return last, true, nil
 }
 
 // page is what the calendar shows: of each part its records (some), how many
 // it has, its totals; those of the period.
 type page struct {
 	period, grid span
-	records      map[string][]any
+	records      map[string][]entry
 	counts       map[string]int
 	totals       map[string][]TotalValue
 	total        []TotalValue
 	count        int
+	ids          map[string]bool
 }
 
+// load reads the layers turned on, and puts them together: an error in one of
+// several is of that one.
 func (c *Context) load() (*page, error) {
-	b := c.Builder
 	first := c.firstWeekday()
-	pg := &page{period: periodOf(c.Level, c.Date, first), records: map[string][]any{}}
-	pg.grid = gridOf(c.Level, pg.period, first)
-	col, err := b.column(c.EventContext)
+	period := periodOf(c.Level, c.Date, first)
+	grid := gridOf(c.Level, period, first)
+	for _, l := range c.shown() {
+		pg, err := l.loadOwn(period, grid)
+		switch {
+		case err != nil && c.several:
+			l.fail(err)
+		case err != nil:
+			return nil, err
+		default:
+			l.pg = pg
+		}
+	}
+	if !c.several {
+		return c.pg, nil
+	}
+	pg := newPage(period, grid)
+	ls := c.shown()
+	for _, l := range ls {
+		pg.count += l.pg.count
+		for k, n := range l.pg.counts {
+			pg.counts[k] += n
+		}
+		for k, rs := range l.pg.records {
+			pg.records[k] = append(pg.records[k], rs...)
+		}
+		if len(ls) > 1 && !l.Layer.Totals {
+			continue
+		}
+		for k, ts := range l.pg.totals {
+			for _, t := range ts {
+				if len(ls) > 1 {
+					// (never summed: a record may be of two layers)
+					t.Label = strings.TrimSpace(l.layerName() + " " + t.Label)
+				}
+				pg.totals[k] = append(pg.totals[k], t)
+			}
+		}
+	}
+	if len(ls) == 1 {
+		pg.total = ls[0].pg.total
+	}
+	rows, whole := c.rows()
+	for k, rs := range pg.records {
+		n := rows
+		if k == whole {
+			n = weekMax
+		}
+		pg.records[k] = merge(rs)[:min(n, len(rs))]
+	}
+	return pg, nil
+}
+
+// rows are how many records of a day are read, and the day read whole.
+func (c *Context) rows() (rows int, whole string) {
+	switch c.Level {
+	case Week:
+		return weekMax, ""
+	case Month:
+		// the day it is at, whole: its list, on a narrow screen
+		return c.root.Builder.monthRows, c.Date.Format(dayLayout)
+	}
+	return dayMax, ""
+}
+
+func newPage(period, grid span) *page {
+	return &page{period: period, grid: grid, records: map[string][]entry{}, counts: map[string]int{}, totals: map[string][]TotalValue{}}
+}
+
+// loadOwn reads the records of the source of c.
+func (c *Context) loadOwn(period, grid span) (*page, error) {
+	b := c.Builder
+	pg := newPage(period, grid)
+	col, err := c.column()
 	if err != nil {
 		return nil, err
 	}
-	shown, ok := pg.grid.and(c.limits())
+	shown, ok := pg.grid.and(c.span())
 	if !ok {
 		return pg, nil
 	}
@@ -335,7 +453,7 @@ func (c *Context) load() (*page, error) {
 	}
 	// the period's own: a total is not the sum of its days' (an average), and
 	// the grid of a month has days of others
-	if period, ok := pg.period.and(c.limits()); ok {
+	if period, ok := pg.period.and(c.span()); ok {
 		counts, totals, err := c.sums(col, period, []bucket{{"", pg.period}})
 		if err != nil {
 			return nil, err
@@ -345,14 +463,7 @@ func (c *Context) load() (*page, error) {
 	if c.Level == Year {
 		return pg, nil
 	}
-	rows, whole := dayMax, ""
-	switch c.Level {
-	case Week:
-		rows = weekMax
-	case Month:
-		// the day it is at, whole: its list, on a narrow screen
-		rows, whole = b.monthRows, c.Date.Format(dayLayout)
-	}
+	rows, whole := c.rows()
 	recs, _, err := c.search(col, shown, func(p *presets.SearchParams) {
 		p.OrderBy = col.expr + " ASC, " + b.orderOf()
 		if b.operator() != nil {
@@ -366,7 +477,7 @@ func (c *Context) load() (*page, error) {
 		if d, ok := c.day(r); ok {
 			k := d.Format(dayLayout)
 			if n := len(pg.records[k]); n < rows || (k == whole && n < weekMax) {
-				pg.records[k] = append(pg.records[k], r)
+				pg.records[k] = append(pg.records[k], entry{c, r})
 			}
 		}
 	}

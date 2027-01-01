@@ -2,12 +2,14 @@
 // theirs: a day, a week, a month or a year, with totals, actions and the
 // choice of several. A plugin of the model (presets.ModelBuilder.Use), for a
 // component of another — a widget of a dashboard, a page — to show
-// (Builder.Component). See README.md.
+// (Builder.Component). Several may be drawn one over the other, each in its
+// color (Builder.Layers). See README.md.
 package calendar
 
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"path"
 	"reflect"
@@ -37,10 +39,14 @@ const (
 	paramLevel  = "cal_level"
 	paramDate   = "cal_date"
 	paramFocus  = "cal_focus"
+	paramLayers = "cal_layers"
+	paramKeep   = "cal_keep"
 )
 
 // Source is what a calendar shows and how it is used, for a request.
 type Source struct {
+	// Date is the field of the date of its records (none: the calendar's).
+	Date string
 	// From and To are the days the calendar is of — To, the first one out —
 	// (Date); zero, no limit. The days out of them are grey, and the
 	// navigation stops at them.
@@ -102,11 +108,26 @@ type Context struct {
 	// Date is the day it is at; Today, the one of who uses it.
 	Date, Today time.Time
 	Source      *Source
+	// Layer is the one of several calendars the record drawn is of
+	// (Builder.Layers); nil, of a calendar of one source.
+	Layer *Layer
 
 	name      string
 	args      url.Values
 	selection string
 	msgs      *Messages
+
+	// A calendar is a list of layers: of one source, itself alone. Each is a
+	// Context — its Builder, its Source —, root the calendar they are of.
+	root    *Context
+	layers  []*Context
+	several bool
+	state   string // of root: what is turned on, where it is not the default
+	on      bool   // the layer is turned on
+	err     error  // why the layer could not be read
+	color   string // of the layer, CSS
+	scope   string // the listing of its records: marked together
+	pg      *page
 }
 
 // Reload is the script that draws the calendar again, where it is: for what
@@ -129,8 +150,8 @@ func (c *Context) EndSelection() string {
 type Builder struct {
 	mb        *presets.ModelBuilder
 	date      string
-	days      *bool
-	zone      *time.Location
+	days      map[string]bool
+	zones     map[string]*time.Location
 	levels    []Level
 	item      func(c *Context, obj any) Item
 	totals    []*TotalBuilder
@@ -141,11 +162,16 @@ type Builder struct {
 	monthRows int
 	first     *time.Weekday
 	sources   map[string]SourceFunc
+	layers    map[string]LayersFunc
+
+	loadLayers func(ctx *web.EventContext, s Show) (LayersChoice, error)
+	saveLayers func(ctx *web.EventContext, s Show, choice LayersChoice) error
 }
 
 // New is a calendar, to install in a model (Use): of its date (Date).
 func New() *Builder {
-	return &Builder{levels: []Level{Month, Week, Day, Year}, monthRows: 3, sources: map[string]SourceFunc{}}
+	return &Builder{levels: []Level{Month, Week, Day, Year}, monthRows: 3, sources: map[string]SourceFunc{}, layers: map[string]LayersFunc{},
+		days: map[string]bool{}, zones: map[string]*time.Location{}}
 }
 
 // Date is the field of the date of a record. A column DATE is a day; any
@@ -154,12 +180,32 @@ func New() *Builder {
 func (b *Builder) Date(field string) *Builder { b.date = field; return b }
 
 // WholeDays says whether the column of the date is a day and not an instant,
-// where its type does not.
-func (b *Builder) WholeDays(v bool) *Builder { b.days = &v; return b }
+// where its type does not: of fields, those of a Source.Date; of none, the
+// calendar's.
+func (b *Builder) WholeDays(v bool, fields ...string) *Builder {
+	for _, f := range orDate(fields) {
+		b.days[f] = v
+	}
+	return b
+}
+
+// orDate are fields, "" — the date of the calendar — when none.
+func orDate(fields []string) []string {
+	if len(fields) == 0 {
+		return []string{""}
+	}
+	return fields
+}
 
 // InZone is the zone the day of an instant is read in, the same for
-// everyone: of a column that keeps days as their midnight there.
-func (b *Builder) InZone(loc *time.Location) *Builder { b.zone = loc; return b }
+// everyone: of a column that keeps days as their midnight there. Of fields,
+// those of a Source.Date; of none, the calendar's.
+func (b *Builder) InZone(loc *time.Location, fields ...string) *Builder {
+	for _, f := range orDate(fields) {
+		b.zones[f] = loc
+	}
+	return b
+}
 
 // Levels are the levels offered, in order; the first, the one it opens at.
 func (b *Builder) Levels(ls ...Level) *Builder { b.levels = ls; return b }
@@ -178,11 +224,15 @@ func (b *Builder) FirstWeekday(d time.Weekday) *Builder { b.first = &d; return b
 
 // Source is the source name of the calendar: what one of its users shows.
 func (b *Builder) Source(name string, f SourceFunc) *Builder {
-	if b.sources[name] != nil {
-		panic(fmt.Sprintf("calendar: the source %q again", name))
-	}
+	b.taken(name)
 	b.sources[name] = f
 	return b
+}
+
+func (b *Builder) taken(name string) {
+	if b.sources[name] != nil || b.layers[name] != nil {
+		panic(fmt.Sprintf("calendar: the source %q again", name))
+	}
 }
 
 // ModelInstall is presets.ModelPlugin's.
@@ -197,8 +247,17 @@ func (b *Builder) ModelInstall(pb *presets.Builder, mb *presets.ModelBuilder) er
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if _, ok := t.FieldByName(b.date); !ok {
-		return fmt.Errorf("calendar: %s has no field %s", t, b.date)
+	fields := []string{b.date}
+	for f := range b.days {
+		fields = append(fields, f)
+	}
+	for f := range b.zones {
+		fields = append(fields, f)
+	}
+	for _, f := range fields {
+		if _, ok := t.FieldByName(f); !ok && f != "" {
+			return fmt.Errorf("calendar: %s has no field %s", t, f)
+		}
 	}
 	if len(b.levels) == 0 {
 		return errors.New("calendar: of no level")
@@ -228,6 +287,9 @@ type Show struct {
 	// Selection is the expression of a reactive {on: false, items: {}} of the
 	// page's, to share what is marked with other components (none: its own).
 	Selection string
+
+	choice LayersChoice
+	first  bool
 }
 
 var idReg = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
@@ -238,8 +300,15 @@ func (b *Builder) Component(ctx *web.EventContext, s Show) h.HTMLComponent {
 	if own {
 		sel = "locals.calendarSelection"
 	}
+	s.first, s.choice = true, nil
+	if b.layers[s.Source] != nil && b.loadLayers != nil {
+		var err error
+		if s.choice, err = b.loadLayers(ctx, s); err != nil {
+			log.Printf("calendar %s: the layers turned on: %v", s.ID, err)
+		}
+	}
 	var out h.HTMLComponent = web.Portal(b.draw(ctx, s, sel)).Name(portalName(s.ID))
-	if b.mb != nil && b.mb.Info().HasDetailing() && idReg.MatchString(s.ID) {
+	if b.mb != nil && (b.mb.Info().HasDetailing() || b.layers[s.Source] != nil) && idReg.MatchString(s.ID) {
 		// out of the portal: drawn again, it keeps the record open
 		out = h.Components(b.detailHost(ctx, s.ID), out)
 	}
@@ -287,6 +356,7 @@ func (b *Builder) onEvent(ctx *web.EventContext) (r web.EventResponse, err error
 	if !idReg.MatchString(s.ID) {
 		return r, fmt.Errorf("calendar: the id %q", s.ID)
 	}
+	s.choice = parseLayers(q.Get(paramLayers))
 	if d := q.Get(paramDate); d != "" {
 		if s.Date, err = time.Parse(dayLayout, d); err != nil {
 			return r, fmt.Errorf("calendar: the day: %w", err)
@@ -297,8 +367,17 @@ func (b *Builder) onEvent(ctx *web.EventContext) (r web.EventResponse, err error
 	if v := q.Get(paramSelection); selectionReg.MatchString(v) {
 		sel = v
 	}
+	if q.Get(paramKeep) != "" && b.layers[s.Source] != nil && b.saveLayers != nil {
+		if err := b.saveLayers(ctx, s, s.choice); err != nil {
+			log.Printf("calendar %s: the layers turned on, to keep: %v", s.ID, err)
+		}
+	}
 	r.UpdatePortals = append(r.UpdatePortals, &web.PortalUpdate{Name: portalName(s.ID), Body: b.draw(ctx, s, sel)})
-	if q.Get(paramFocus) != "" {
+	if f := q.Get(paramFocus); f != "" && f != "1" && idReg.MatchString(f) {
+		// in the list of the layers: on what was used there
+		web.AppendRunScripts(&r, fmt.Sprintf(
+			`setTimeout(() => { const d = document.querySelector('[data-calendar="%s"] [data-calendar-focus="%s"]'); d && d.focus() }, 50)`, s.ID, f))
+	} else if f != "" {
 		// by the keyboard: it goes on from the day it is at
 		web.AppendRunScripts(&r, fmt.Sprintf(
 			`setTimeout(() => { const d = document.querySelector('[data-calendar="%s"] [data-calendar-day][tabindex="0"]'); d && d.focus() }, 50)`, s.ID))
@@ -323,34 +402,49 @@ func (b *Builder) context(ctx *web.EventContext, s Show, sel string) (*Context, 
 	if !selectionReg.MatchString(sel) {
 		return nil, fmt.Errorf("calendar: the selection %q", sel)
 	}
-	f := b.sources[s.Source]
-	if f == nil {
-		return nil, fmt.Errorf("calendar: no source %q", s.Source)
-	}
-	src, err := f(ctx, s.Args)
-	if err != nil {
-		return nil, err
-	}
-	if src == nil {
-		src = &Source{}
-	}
-	if b.mb.Permissioner().Lister(ctx.R, src.Parents...).Denied() {
-		return nil, perm.PermissionDenied
-	}
 	c := &Context{
-		EventContext: ctx, Builder: b, ID: s.ID, Level: s.Level, Source: src, Today: b.Today(ctx),
-		name: s.Source, args: s.Args, selection: sel, msgs: GetMessages(ctx.Context()),
+		EventContext: ctx, Builder: b, ID: s.ID, Level: s.Level, Today: b.Today(ctx),
+		name: s.Source, args: s.Args, selection: sel, msgs: GetMessages(ctx.Context()), on: true,
 	}
+	c.root = c
 	if !slices.Contains(b.levels, c.Level) {
 		c.Level = b.levels[0]
 	}
+	switch {
+	case b.layers[s.Source] != nil:
+		ls, err := b.layers[s.Source](ctx, s.Args)
+		if err != nil {
+			return nil, err
+		}
+		if err = c.layered(ls, s.choice); err != nil {
+			return nil, err
+		}
+	case b.sources[s.Source] != nil:
+		src, err := b.sources[s.Source](ctx, s.Args)
+		if err != nil {
+			return nil, err
+		}
+		if src == nil {
+			src = &Source{}
+		}
+		if b.mb.Permissioner().Lister(ctx.R, src.Parents...).Denied() {
+			return nil, perm.PermissionDenied
+		}
+		c.Source, c.layers = src, []*Context{c}
+	default:
+		return nil, fmt.Errorf("calendar: no source %q", s.Source)
+	}
 	c.Date = s.Date
 	if c.Date.IsZero() {
-		if c.Date, err = b.nearest(c); err != nil {
+		var err error
+		if c.Date, err = c.nearest(); err != nil {
 			return nil, err
 		}
 	}
 	c.Date = c.limits().clamp(dayOf(c.Date))
+	for _, l := range c.layers {
+		l.Level, l.Date = c.Level, c.Date
+	}
 	return c, nil
 }
 
@@ -359,7 +453,8 @@ func (b *Builder) Today(ctx *web.EventContext) time.Time {
 	return dayOf(presets.InTimeLocation(ctx, b.mb.Builder().Now()))
 }
 
-func (c *Context) limits() span {
+// span are the days of the source of c.
+func (c *Context) span() span {
 	s := span{}
 	if !c.Source.From.IsZero() {
 		s.from = dayOf(c.Source.From)
@@ -370,6 +465,14 @@ func (c *Context) limits() span {
 	return s
 }
 
+// limits are the days of the layers turned on, any of them.
+func (c *Context) limits() (out spans) {
+	for _, l := range c.shown() {
+		out = append(out, l.span())
+	}
+	return
+}
+
 func (c *Context) firstWeekday() time.Weekday {
 	if c.Builder.first != nil {
 		return *c.Builder.first
@@ -378,16 +481,17 @@ func (c *Context) firstWeekday() time.Weekday {
 }
 
 // event is the event that draws the calendar again, as it is.
-func (c *Context) event() *web.VueEventTagBuilder {
-	return web.Plaid().URL(c.Builder.mb.Info().ListingHref(c.Source.Parents...)).EventFunc(Event).
-		Query(paramID, c.ID).Query(paramSource, c.name).Query(paramArgs, c.args.Encode()).
-		Query(paramLevel, string(c.Level)).Query(paramDate, c.Date.Format(dayLayout)).
-		Query(paramSelection, c.selection)
-}
+func (c *Context) event() *web.VueEventTagBuilder { return c.goTo(c.root.Level, c.root.Date) }
 
 // goTo is the event that draws it at the level l, the day d.
 func (c *Context) goTo(l Level, d time.Time) *web.VueEventTagBuilder {
-	n := *c
-	n.Level, n.Date = l, d
-	return n.event()
+	r := c.root
+	e := web.Plaid().URL(r.Builder.mb.Info().ListingHref(r.Source.Parents...)).EventFunc(Event).
+		Query(paramID, r.ID).Query(paramSource, r.name).Query(paramArgs, r.args.Encode()).
+		Query(paramLevel, string(l)).Query(paramDate, d.Format(dayLayout)).
+		Query(paramSelection, r.selection)
+	if r.state != "" {
+		e.Query(paramLayers, r.state)
+	}
+	return e
 }

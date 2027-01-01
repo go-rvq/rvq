@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"slices"
 	"time"
 )
 
@@ -53,6 +54,32 @@ func (s span) clamp(d time.Time) time.Time {
 		return s.to.AddDate(0, 0, -1)
 	}
 	return d
+}
+
+// spans are the days of any of them; of none, all days.
+type spans []span
+
+func (ss spans) has(d time.Time) bool {
+	return len(ss) == 0 || slices.ContainsFunc(ss, func(s span) bool { return s.has(d) })
+}
+
+// meets says some day of p is of them.
+func (ss spans) meets(p span) bool {
+	return len(ss) == 0 || slices.ContainsFunc(ss, func(s span) bool { _, ok := s.and(p); return ok })
+}
+
+// clamp is the day of them nearest to d.
+func (ss spans) clamp(d time.Time) time.Time {
+	if ss.has(d) {
+		return d
+	}
+	best := ss[0].clamp(d)
+	for _, s := range ss[1:] {
+		if o := s.clamp(d); o.Sub(d).Abs() < best.Sub(d).Abs() {
+			best = o
+		}
+	}
+	return best
 }
 
 func weekStart(d time.Time, first time.Weekday) time.Time {

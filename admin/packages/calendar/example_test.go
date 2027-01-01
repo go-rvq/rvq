@@ -16,6 +16,7 @@ type Visit struct {
 	ID       uint
 	Customer string
 	At       time.Time
+	AskedAt  time.Time
 	Price    float64
 	Done     bool
 }
@@ -50,6 +51,14 @@ func Example() {
 				},
 			}, nil
 		})
+	// the visits by the day they are, and by the day they were asked: two
+	// calendars, one over the other
+	cal.Layers("both", func(ctx *web.EventContext, args url.Values) ([]*calendar.Layer, error) {
+		return []*calendar.Layer{
+			{ID: "visits", Label: "Visits", Color: "primary"},
+			{ID: "asked", Label: "Asked", Color: "#8e24aa", Off: true, Source: &calendar.Source{Date: "AskedAt"}},
+		}, nil
+	})
 	visits.Use(cal)
 
 	// in a page, a widget of a dashboard (dashboard.Custom), a tab:

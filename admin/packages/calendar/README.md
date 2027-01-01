@@ -46,6 +46,8 @@ under it the list of the day touched.
   calendar (`presets.Builder.TimeLocationFunc`), as "today" is.
 - `InZone(loc)`: a timestamp that keeps days, as their midnight in `loc`.
 - `WholeDays(bool)` says which one, where the type of the column does not.
+- Both are of the calendar's `Date`; with names of fields after
+  (`InZone(loc, "DoneAt")`), of those a `Source.Date` names.
 
 The week begins on the day of the language (the message `FirstWeekday`), or
 on `FirstWeekday(d)`.
@@ -57,6 +59,7 @@ calendar is drawn**, with the `Args` of `Show`, which go to the browser and
 come back: check what they name, as any parameter. Its error is logged, and
 the user is told only that the calendar could not be loaded.
 
+- `Date`: the field of the date, when it is not the calendar's.
 - `From`, `To` (`calendar.Date(y, m, d)`; `To` is the first day out): the days
   out are grey, and ‹ › stop there.
 - `Conditions`, besides those of the model's listing.
@@ -70,6 +73,64 @@ them gets a message.
 The state — level, date, source, arguments — is in the calendar's event, never
 in the address of the page: several calendars on a page do not mix, each with
 its `ID`.
+
+## Several calendars, one over the other
+
+`Layers(name, f)` is a source of several calendars — layers —, each with its
+name and its color, that who uses it turns on and off. It is shown as any
+source, by its name.
+
+```go
+cal.Layers("team", func(ctx *web.EventContext, args url.Values) ([]*calendar.Layer, error) {
+	return []*calendar.Layer{
+		{ID: "open", Label: "To do", Color: "primary", Source: &calendar.Source{Conditions: open}},
+		{ID: "done", Label: "Done", Color: "success", Off: true,
+			Source: &calendar.Source{Date: "DoneAt", Conditions: done}},
+		{ID: "meetings", Label: "Meetings", Group: "Others", Calendar: meetingsCal},
+	}, nil
+})
+```
+
+| `Layer` | |
+|---|---|
+| `ID` | letters, digits, `_` and `-`; unique |
+| `Label`, `Icon` | in the list, and on its records |
+| `Color` | of the theme (`primary`, `error`…) or `#rrggbb`; none: one of a palette, by the `ID` |
+| `Group` | the title it is under in the list |
+| `Off` | it begins turned off |
+| `Calendar` | the calendar of another model, installed in it; none: this one |
+| `Source` | what it shows |
+| `Totals` | its totals in the days and the months too |
+
+As `Source`, `f` is called each time the calendar is drawn: the layers may be
+of the user, of their permissions, of the database.
+
+- **The color tells the records of a layer in every level**: the background
+  and the bar of a record, the mark of a day on a narrow calendar, the count of
+  a month in a `Year`. `Item.Color` is then of the icon and the detail alone.
+  The card of a record and a screen reader say the name of its layer.
+- **Each layer is searched as its model's listing**, with its permissions. One
+  whose records the user may not list is not there. Only those on are read.
+- **An error is of one layer**: it is logged, the list says so, the others are
+  drawn. An error of `f`, an `ID` bad or repeated, is of the calendar.
+- A day shows first the records of whole days, then by the hour, then in the
+  order of the layers; "+n" counts all of them.
+- **Totals are not summed across layers** — a record may be in two. The list
+  has those of each; the days and the months, of the layers with `Totals`, or
+  of the only one on.
+- The days out of every layer on are grey.
+- **The marked are of one listing** (a model, under the same parents): the
+  first marked says which, and `SelectionBar` is the one of its layer. The
+  layers of one listing share theirs: the first with a `SelectionBar` gives
+  it. Turning off the layers a record was marked in unmarks it.
+
+Narrower than 800px, the list opens by its button.
+
+What is on is kept by the browser (`localStorage`), for the user and the
+calendar (`Show.ID`), only where it differs from how the layers begin: a new
+layer is as `Off` says. A page opened with another choice is then drawn twice.
+`LayersState(load, save)` keeps it in a place of the application's, and the
+page is drawn once.
 
 ## Totals
 
