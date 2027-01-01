@@ -24,6 +24,9 @@ types** all work, and **composite keys (two or more columns)** are supported.
 
 ### `NestedSlice` (has-many / many-to-many)
 
+It registers the records of a relation as a child model; how to use it:
+[child models](../../presets/docs/children.md).
+
 - Related rows are **listed** through a filter built from the relationship
   references — `hasManyParentFilter` (`<fk> = ? [AND ...]`) and `m2mParentFilter`
   (an `EXISTS(...)` correlated subquery over the join table). Every reference

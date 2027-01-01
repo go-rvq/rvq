@@ -92,6 +92,7 @@ Detailed docs live under [`docs/`](docs/):
 
 - [Getting started](docs/getting-started.md) — the Builder, registering models, plugins, data operator.
 - [Models](docs/models.md) — Listing / Editing / Creating / Detailing.
+- [Child models](docs/children.md) — the records of a record as a model under it: registering (`NewNestedSliceBuilder`, `TakeFieldAsChild`, `AddChild`), read only (`SetReadonly`), actions in the row, labels from the messages.
 - [Fields](docs/fields.md) — FieldsBuilder, FieldBuilder, FieldContext, the default component funcs, and `MustInput`.
 - [List editor & tables](docs/list-editor.md) — nested slices, the client-side list editor, and the table renderer.
 - [Record IDs](docs/record-id.md) — how primary keys are encoded/parsed.

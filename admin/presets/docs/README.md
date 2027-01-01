@@ -7,6 +7,11 @@ Reference notes for the `presets` admin package. See the package
   `Model`, installing plugins with `Use`, and wiring the data operator.
 - [Models](models.md) — `ModelBuilder` and its `Listing` / `Editing` /
   `Creating` / `Detailing` builders.
+- [Child models](children.md) — a struct registered as a model under its parent
+  (`helper.NewNestedSliceBuilder`, `TakeFieldAsChild`, `AddChild`): its address,
+  its place in the parent's menu, the keys of its labels, the parents of a
+  request, `SetReadonly`, and its actions (`ShowInList`, `Inline`,
+  `AppendNoticeFunc`).
 - [Menu](menu.md) — the side menu as one tree: the key of an entry
   (`m:`/`p:`/`g:`), reserving a place before registration, moving an entry,
   the group chain that is also the URL and the permission, and the resources

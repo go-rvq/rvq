@@ -98,6 +98,12 @@ d.AppendTabsPanelFunc(func(obj any, ctx *web.EventContext) (tab, content h.HTMLC
 - Actions: `UpdateForm` / `UpdateFunc`, `OnClick`, enabled predicates, i18n labels.
 - Tabs: e.g. the `activity` module adds an "Activities" tab.
 
+## Children
+
+A model may be registered under another: its address is the parent's plus its own
+(`/orders/{id}/items`), and it is an item of the parent's row and detail menus.
+See [children.md](children.md).
+
 ## Restrictions
 
 Each builder has restriction hooks that gate operations per request/object:
