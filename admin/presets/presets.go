@@ -1575,7 +1575,7 @@ func (b *Builder) InjectAssets(ctx *web.EventContext) {
 				.vx-list-item--active:hover {
 					background-color: inherit !important;
 				}
-			</style>
+			` + cardStyle + `</style>
 		`))
 
 	// where the cards of the links of the texts are asked, what a card may
