@@ -140,6 +140,28 @@ func TestSearchAggregates(t *testing.T) {
 		}
 	})
 
+	t.Run("MustCount: the count and the aggregates, no record read", func(t *testing.T) {
+		op, db := newAggOperator(t, false)
+		queries := 0
+		if err := db.Callback().Query().Before("gorm:query").Register("test:none", func(db *gorm.DB) {
+			if !db.DryRun {
+				queries++
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		params := aggParams(1)
+		params.MustCount = true
+		var movs []*aggMov
+		_, total, err := op.Search(&movs, params, ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := aggValues(params.AggregateRows); total != 5 || queries != 0 || got["total"] != "50" {
+			t.Fatalf("total %d, %d selects of records, aggregates %v", total, queries, got)
+		}
+	})
+
 	t.Run("grouped: a value of each group, a group out of the page too", func(t *testing.T) {
 		op, _ := newAggOperator(t, false)
 		params := aggParams(1)

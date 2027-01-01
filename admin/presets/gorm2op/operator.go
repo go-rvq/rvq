@@ -247,9 +247,10 @@ func (b *DataOperatorBuilder) Search(obj interface{}, params *presets.SearchPara
 				cdb = state.DB.Session(&gorm.Session{}).Set(CountingConfigKey, true)
 			)
 
-			if q := params.Aggregates; q != nil && len(q.Items) > 0 && !params.MustCount {
+			if q := params.Aggregates; q != nil && len(q.Items) > 0 {
 				// the select of the count brings the aggregates too: the
-				// count and the totals of the filter in one row
+				// count and the totals of the filter in one row (with
+				// MustCount, them alone: no record read)
 				c, params.AggregateRows, err = countWithAggregates(cdb, obj, q)
 				if err != nil {
 					cdb.AddError(err)
