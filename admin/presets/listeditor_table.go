@@ -175,7 +175,7 @@ func (b *ListEditorTableBuilder) Density(v string) *ListEditorTableBuilder {
 // modeLayoutFunc picks the layout override for the field's current mode.
 func (b *ListEditorTableBuilder) modeLayoutFunc(fc *FieldContext) ListEditorTableLayoutFunc {
 	switch {
-	case fc.ReadOnly || fc.Mode.Dot().Has(DETAIL):
+	case fc.ReadOnly:
 		return b.viewLayoutFunc
 	case fc.Mode.Dot().Has(NEW):
 		return b.newLayoutFunc

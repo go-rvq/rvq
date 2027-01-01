@@ -335,7 +335,13 @@ type ListEditorBuilder struct {
 	addItemEvent           string
 }
 
+// NewListEditor is the editor of the list of the field v. In a detail (or a
+// listing) there is nothing to edit: the list is read only there — no add, no
+// delete, no sorter, whatever draws it. In a form, SetReadOnly makes it so.
 func NewListEditor(v *FieldContext) *ListEditorBuilder {
+	if v.Mode.IsDetail() || v.Mode.IsList() {
+		v.ReadOnly = true
+	}
 	return &ListEditorBuilder{
 		fieldContext:           v,
 		addListItemRowEvent:    actions.AddRowEvent,
@@ -343,6 +349,15 @@ func NewListEditor(v *FieldContext) *ListEditorBuilder {
 		sortListItemsEvent:     actions.SortEvent,
 		ComponentBuilder:       &ListEditorListBuilder{},
 	}
+}
+
+// SetReadOnly sets whether the list is read only: no add, no delete, no sorter,
+// the fields of the items read only too, and nothing of the list posted — a save
+// leaves it as it is. By default it is in a detail, and where the permissions let the
+// field be read but not written. From a NestedSlice: its WithEditor.
+func (b *ListEditorBuilder) SetReadOnly(v bool) *ListEditorBuilder {
+	b.fieldContext.ReadOnly = v
+	return b
 }
 
 func (b *ListEditorBuilder) Value(v interface{}) (r *ListEditorBuilder) {
@@ -556,7 +571,7 @@ func (b *ListEditorBuilder) BuildComponent(ctx *web.EventContext) h.HTMLComponen
 					// DeletedItem shown), so the deleted placeholder takes the item's
 					// place and list order is preserved. No wrapping element is added
 					// here, so table rows (<tr>) stay valid direct children.
-					if itemCtx.New {
+					if itemCtx.New || b.fieldContext.ReadOnly {
 						return cb.Item(itemCtx)
 					}
 					return h.Components(
@@ -724,6 +739,12 @@ func (b *ListEditorBuilder) BuildComponent(ctx *web.EventContext) h.HTMLComponen
 
 	scopeSetup.WriteByte('}')
 
+	// read only: nothing of it goes in the form — the items have a copy
+	if b.fieldContext.ReadOnly {
+		scopeSetup.Reset()
+		scopeSetup.WriteString(`({ scope }) => { scope.form = {...form} }`)
+	}
+
 	return h.Div(
 		vue.UserComponent(
 			h.If(!b.fieldContext.ReadOnly,
@@ -784,6 +805,10 @@ func (b *ListEditorBuilder) BuildComponent(ctx *web.EventContext) h.HTMLComponen
 					),
 				// the label and its buttons on one line, centered
 				).Class("d-flex align-center mb-1"),
+			).Else(
+				h.If(b.fieldContext.Label != "",
+					h.Div(h.Label(b.fieldContext.Label).Class("v-label theme--light text-caption")).Class("mb-1"),
+				),
 			),
 			sorter,
 			h.Div(

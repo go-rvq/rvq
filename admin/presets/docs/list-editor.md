@@ -62,6 +62,20 @@ type ListEditorComponentBuilder interface {
 
 The default is `ListEditorListBuilder` — one card per item.
 
+## Read only
+
+The list is read only — no add, no delete, no sorter, no Actions column, whatever
+draws it — in a **detail**, and in a form where the permissions let the field be
+read but not written. By hand, in a form:
+
+```go
+presets.NestedSlice(itemModel, &itemFields).
+    WithEditor(func(e *presets.ListEditorBuilder) { e.SetReadOnly(true) })
+```
+
+The fields of its items are read only too, nothing of the list is posted, and the
+save leaves it as it is.
+
 ## Table renderer
 
 `ListEditorTableBuilder` renders the items as a **table**: one column per field

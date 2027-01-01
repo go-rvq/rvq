@@ -129,7 +129,9 @@ func (b *FieldContextBuilder) Build() (fctx *FieldContext) {
 		Name:               b.field.name,
 		Label:              label,
 		HiddenLabel:        options.HiddenLabel || b.field.hiddenLabel,
-		HiddenHint:         options.HiddenHint,
+		// what is in a field read only is read only
+		ReadOnly:   b.parent != nil && b.parent.ReadOnly,
+		HiddenHint: options.HiddenHint,
 		HintLoader: func() string {
 			if options.Hint != "" {
 				return options.Hint
