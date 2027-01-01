@@ -44,7 +44,7 @@ func (b *Panel) panelCard(ctx *web.EventContext, msgs *Messages, w *Widget, peri
 		tools = append(tools, liveSelector(msgs, w))
 	}
 	tools = append(tools, b.pageBtn(ctx, msgs, w),
-		iconBtn("mdi-refresh", msgs.Refresh, b.loadEvent(ctx.R, w, period).Query("refresh", "1").Go()).Attr("data-dashboard-refresh", w.ID),
+		iconBtn("mdi-refresh", msgs.Refresh, b.refreshEvent(b.loadEvent(ctx.R, w, period), w)).Attr("data-dashboard-refresh", w.ID),
 		v.VMenu(
 			web.Slot(iconBtn("mdi-dots-vertical", title, "").Attr("v-bind", "props")).Name("activator").Scope("{ props }"),
 			v.VList(items...).Density(v.DensityCompact),

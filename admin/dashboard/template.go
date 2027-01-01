@@ -159,9 +159,13 @@ func (t *TemplateBuilder) Title(f func(ctx context.Context) string) *TemplateBui
 	return t
 }
 
-func (t *TemplateBuilder) Size(v Size) *TemplateBuilder         { t.t.widget.Size = v; return t }
-func (t *TemplateBuilder) Order(v int) *TemplateBuilder         { t.t.widget.Order = v; return t }
-func (t *TemplateBuilder) Periodic() *TemplateBuilder           { t.t.widget.Periodic = true; return t }
+func (t *TemplateBuilder) Size(v Size) *TemplateBuilder { t.t.widget.Size = v; return t }
+func (t *TemplateBuilder) Order(v int) *TemplateBuilder { t.t.widget.Order = v; return t }
+func (t *TemplateBuilder) Periodic() *TemplateBuilder   { t.t.widget.Periodic = true; return t }
+
+// Stateful: its widgets have a state of who looks at them, in the address of
+// the page (State).
+func (t *TemplateBuilder) Stateful() *TemplateBuilder           { t.t.widget.Stateful = true; return t }
 func (t *TemplateBuilder) TTL(v time.Duration) *TemplateBuilder { t.t.widget.TTL = v; return t }
 func (t *TemplateBuilder) Doc(v string) *TemplateBuilder        { t.t.widget.Doc = v; return t }
 func (t *TemplateBuilder) Live(ds ...time.Duration) *TemplateBuilder {

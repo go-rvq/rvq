@@ -129,7 +129,7 @@ func (b *Panel) widgetPage(ctx *web.EventContext) (r web.PageResponse, err error
 	if len(w.Live) > 0 {
 		tools = append(tools, liveSelector(msgs, w))
 	}
-	tools = append(tools, iconBtn("mdi-refresh", msgs.Refresh, b.fullLoadEvent(ctx.R, w, period).Query("refresh", "1").Go()).
+	tools = append(tools, iconBtn("mdi-refresh", msgs.Refresh, b.refreshEvent(b.fullLoadEvent(ctx.R, w, period), w)).
 		Attr("data-dashboard-refresh", w.ID))
 
 	back := b.uriPrefix() + "/"

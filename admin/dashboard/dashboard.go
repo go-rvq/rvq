@@ -116,6 +116,8 @@ type Widget struct {
 	Allowed func(r *http.Request) bool
 	// Periodic: it follows the period chosen (its header says it).
 	Periodic bool
+	// Stateful: it has a state, in the address of the page (State).
+	Stateful bool
 	// TTL is how long its blocks are kept for a user and a period (default
 	// a minute); its refresh button skips it.
 	TTL time.Duration

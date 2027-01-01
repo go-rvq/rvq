@@ -109,6 +109,26 @@ models and the ids of the record of the panel and of those it is under.
 
 The [calendar of listings](../packages/calendar/dashcal/README.md) uses them.
 
+## Where the user is in it
+
+The period a chart was moved to is not an option: it is where one user is, now. A
+widget that has such a state says so — `Stateful()`, of a template or of a widget —,
+and its state is in the address of the page: reloaded, gone back to or shared, it is
+the same.
+
+- `State(ctx)`, in `Load`, is the state: a short string of the widget's own. It comes
+  from the address, so anyone may write it: parse it, and take one of no good as none.
+- `StateEvent(ctx, state)` is the script that gives it another one and draws the widget
+  again; `state` is a string, or a `web.Var`. `""` takes it out of the address. It is
+  nil where there is no widget being loaded.
+
+```go
+start := dashboard.State(ctx)            // "", or "2027-01-01"
+v.VBtn("Next").Attr("@click", dashboard.StateEvent(ctx, next).Go())
+```
+
+What is drawn with a state is never kept in the cache.
+
 ## Options no longer good
 
 When an option names something that is gone, do not ignore it: the widget would

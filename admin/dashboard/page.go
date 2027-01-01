@@ -474,7 +474,19 @@ func (b *Panel) loadEvent(r *http.Request, w *Widget, p Period) *web.VueEventTag
 	if b.at == "" {
 		ev.URL(r.URL.EscapedPath())
 	}
+	if w.Stateful {
+		ev.Query(paramState, stateOf(r, w))
+	}
 	return periodQuery(ev, r, p)
+}
+
+// refreshEvent is the load of w again, asked by a button of its header: with
+// the state the address of the page has by then.
+func (b *Panel) refreshEvent(ev *web.VueEventTagBuilder, w *Widget) string {
+	if w.Stateful {
+		ev.Query(paramState, web.Var(stateNow(w)))
+	}
+	return ev.Query("refresh", "1").Go()
 }
 
 func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Prefs, period Period, customize, first, last bool) h.HTMLComponent {
@@ -501,7 +513,7 @@ func (b *Panel) card(ctx *web.EventContext, msgs *Messages, w *Widget, prefs *Pr
 			tools = append(tools, liveSelector(msgs, w))
 		}
 		tools = append(tools, b.pageBtn(ctx, msgs, w),
-			iconBtn("mdi-refresh", msgs.Refresh, b.loadEvent(ctx.R, w, period).Query("refresh", "1").Go()).Attr("data-dashboard-refresh", w.ID))
+			iconBtn("mdi-refresh", msgs.Refresh, b.refreshEvent(b.loadEvent(ctx.R, w, period), w)).Attr("data-dashboard-refresh", w.ID))
 		var items h.HTMLComponents
 		if w.Link != nil {
 			if href := w.Link(ctx); href != "" {
@@ -599,13 +611,19 @@ type cached struct {
 // TTL lasts, unless refresh.
 func (b *Panel) blocks(ctx *web.EventContext, w *Widget, p Period, refresh bool) ([]Block, time.Time, error) {
 	key := cacheKey(userID(ctx.R), w.ID, b.id+"|"+ScopeOf(ctx).Record+"|"+ctx.R.URL.Path, p, IsFull(ctx))
+	// (of a state, never kept: there is no end of them)
+	keep := true
+	if w.Stateful {
+		keep = stateOf(ctx.R, w) == ""
+		ctx = withStated(ctx, &stated{b, w, p})
+	}
 	ttl := cmp.Or(w.TTL, time.Minute)
 	for _, d := range w.Live {
 		// reloaded every d: new blocks each time
 		ttl = min(ttl, d/2)
 	}
 	now := b.Now()
-	if !refresh {
+	if !refresh && keep {
 		if c, ok := b.cache.Load(key); ok && now.Sub(c.(*cached).at) < ttl {
 			return c.(*cached).blocks, c.(*cached).at, nil
 		}
@@ -614,7 +632,9 @@ func (b *Panel) blocks(ctx *web.EventContext, w *Widget, p Period, refresh bool)
 	if err != nil {
 		return nil, now, err
 	}
-	b.cache.Store(key, &cached{blocks: bs, at: now})
+	if keep {
+		b.cache.Store(key, &cached{blocks: bs, at: now})
+	}
 	return bs, now, nil
 }
 
@@ -685,6 +705,9 @@ func (b *Panel) onLoad(ctx *web.EventContext) (r web.EventResponse, err error) {
 		return r, nil
 	}
 	refresh := ctx.R.FormValue("refresh") == "1"
+	if w.Stateful && ctx.R.FormValue(paramStateSet) == "1" {
+		r.RunScript = stateScript(w, stateOf(ctx.R, w))
+	}
 	body := b.Render(ctx, w, b.eventPeriod(ctx), refresh)
 	if refresh {
 		r.UpdatePortal(PortalName(w.ID), body)
