@@ -206,6 +206,31 @@ func TestGitPublished(t *testing.T) {
 // A push asks, of each file it changes, what the IDE asks (AllowedOp): the
 // same rules of paths, the refusal naming the files; a clone asks @get of
 // every file; nothing at all with no !git.
+// TestGitEmptyRepository: a site's repository of no commit yet is cloned,
+// empty, and takes the first push; not by who may not read it.
+func TestGitEmptyRepository(t *testing.T) {
+	empty := func(t *testing.T, repo *Repo) {
+		t.Helper()
+		refs := mustGit(t, repo.GitDir, "--git-dir="+repo.GitDir, "--work-tree="+repo.WorkTree, "for-each-ref", "--format=%(refname)")
+		for _, ref := range strings.Fields(refs) {
+			mustGit(t, repo.GitDir, "--git-dir="+repo.GitDir, "--work-tree="+repo.WorkTree, "update-ref", "-d", ref)
+		}
+	}
+	url, repo, _, _ := gitSite(t, allowAll(), nil)
+	empty(t, repo)
+	clone := filepath.Join(t.TempDir(), "clone")
+	mustGit(t, t.TempDir(), "clone", url("site-files"), clone)
+	if out, err := gitClient(clone, "rev-parse", "--verify", "HEAD"); err == nil {
+		t.Errorf("the clone of an empty repository has a commit: %s", out)
+	}
+
+	url, repo, _, _ = gitSite(t, allowAll(policyOn(perm.Denied, "*:!git")), nil)
+	empty(t, repo)
+	if out, err := gitClient(t.TempDir(), "clone", url("site-files"), "clone"); err == nil {
+		t.Errorf("cloned without !git: %s", out)
+	}
+}
+
 func TestGitPermissionsAsTheIDE(t *testing.T) {
 	var invalid error
 	root := t.TempDir()

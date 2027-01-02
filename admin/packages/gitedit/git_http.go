@@ -60,6 +60,13 @@ func (b *Builder) gitAllowed(r *http.Request, a fs_tools.GitAccess, gitDir, work
 		// over a core.worktree of another machine
 		args = append(args, "--work-tree="+workTree)
 	}
+	// a repository of no commit yet (no ref at all): no file to ask of, its
+	// clone is empty
+	if refs, err := git(r.Context(), gitDir, append(args[:len(args):len(args)], "for-each-ref", "--count=1")...); err != nil {
+		return false
+	} else if strings.TrimSpace(refs) == "" {
+		return true
+	}
 	out, err := git(r.Context(), gitDir, append(args, "ls-tree", "-r", "-z", "--name-only", rev)...)
 	if err != nil {
 		return false
