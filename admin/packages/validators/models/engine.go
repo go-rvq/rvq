@@ -5,23 +5,81 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"time"
 
 	"github.com/gad-lang/gad"
 	"github.com/gad-lang/gad/encoder"
+	"github.com/go-rvq/rvq/x/gaderr"
 )
 
-// The validation contract (GAD): the script receives the value to analyze as its
-// `value` parameter. It signals success by returning a truthy value (typically
-// `return true`) and signals a validation failure by throwing a message key —
-// `throw "MESSAGE_KEY"` — which the engine translates to the user's language via
-// the validator's Messages. A plain falsy return (no throw) is a generic
-// failure. Any other runtime/compile error is a real script error.
+// The validation contract (GAD): the script is a module that exports what it
+// checks by, and — optional — what a field it is of is drawn and kept by:
+//
+//	export mask = "###.###.###-##"
+//	export normalize(value) { … }          // the value alone: no punctuation
+//	export validation(value) { … }         // required
+//
+// validation returns when the value is right; when it is not, it throws the key
+// of the message that says why — `throw error("cpf")` —, translated by the
+// validator's Messages. It answers as the `[validation=…]` of a field of a
+// schemaform does, so the module is the metadata of a field as it is:
+// `[label="CPF", **validators.cpf] cpf str`. As there, a str returned is a key
+// too, and false a generic failure. Any other error is the script's.
+//
+// A script of before — a main, `param value`, that returns true or throws the
+// key — still runs: a user's override of it is not lost.
 
-// compileScript compiles a GAD validation script (self-contained, using only the
-// default builtins and the `value` param) into bytecode.
+// moduleName is what the main that runs a validator imports it by.
+const moduleName = "validator"
+
+// moduleMain runs the validation of the module on `value`, by the contract of
+// a script of before (legacyParam): true, or the key thrown.
+const moduleMain = `
+param value
+
+const v = import("` + moduleName + `")
+r := v.validation(value)
+
+if isNil(r) {
+    return true
+}
+
+if isStr(r) {
+    throw error(str(r))
+}
+
+return r
+`
+
+// legacyParam tells a script of before, a main: a module has no param.
+var legacyParam = regexp.MustCompile(`(?m)^[ \t]*param\b`)
+
+// validationExport is the export a validator must have.
+var validationExport = regexp.MustCompile(`(?m)^[ \t]*export[ \t]+(?:(?:const|var|func)[ \t]+)?validation\b`)
+
+// ErrNoValidation is a validator that exports no validation.
+var ErrNoValidation = errors.New("validator script: no `export validation(value) { … }`")
+
+// RunTimeout is how long a validator may run: its algorithm is written by the
+// users, and runs in their requests.
+var RunTimeout = 2 * time.Second
+
+// compileScript compiles a GAD validation script (self-contained, using only
+// the default builtins) into bytecode: a main of the param `value`.
 func compileScript(script string) (*gad.Bytecode, error) {
 	st := gad.NewSymbolTable(gad.NewBuiltins().Build().Builtins().NameSet)
-	res, err := gad.Compile(st, []byte(script), gad.CompileOptions{})
+	var opts gad.CompileOptions
+	if !legacyParam.MatchString(script) {
+		if !validationExport.MatchString(script) {
+			return nil, ErrNoValidation
+		}
+		mm := gad.NewModuleMap()
+		mm.AddSourceModule(moduleName, []byte(script))
+		opts.ModuleMap = mm
+		script = moduleMain
+	}
+	res, err := gad.Compile(st, []byte(script), opts)
 	if err != nil {
 		return nil, fmt.Errorf("validator script: %w", err)
 	}
@@ -29,8 +87,8 @@ func compileScript(script string) (*gad.Bytecode, error) {
 }
 
 // EncodeScript compiles script and returns its serialized bytecode, for caching
-// in the Validator.Bytecode column. Our scripts use no external modules, so the
-// bytecode is self-contained.
+// in the Validator.Bytecode column. Its one module is the script's own, kept in
+// the bytecode: it is self-contained.
 func EncodeScript(script string) ([]byte, error) {
 	bc, err := compileScript(script)
 	if err != nil {
@@ -54,13 +112,12 @@ func decodeBytecode(data []byte) (*gad.Bytecode, error) {
 // an empty msgKey. A non-thrown error is a real script error.
 func evalBytecode(bc *gad.Bytecode, value string) (ok bool, msgKey string, err error) {
 	vm := gad.NewVM(gad.NewBuiltins().Build(), bc)
+	timer := time.AfterFunc(RunTimeout, vm.Abort)
+	defer timer.Stop()
 	ret, rerr := vm.Run(gad.Str(value))
 	if rerr != nil {
-		// a `throw "KEY"` surfaces as *gad.Error with an empty Name (system
-		// errors carry a Name); treat its Message as the message key.
-		var ge *gad.Error
-		if errors.As(rerr, &ge) && ge.Name == "" && ge.Message != "" {
-			return false, ge.Message, nil
+		if key, thrown := gaderr.Thrown(rerr); thrown {
+			return false, key, nil
 		}
 		return false, "", fmt.Errorf("validator script: %w", rerr)
 	}

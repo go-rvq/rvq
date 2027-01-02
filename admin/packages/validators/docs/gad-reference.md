@@ -5,11 +5,15 @@ the small subset used by validators; see the GAD project for the full language.
 
 ## The contract
 
-- The value to analyze arrives as the `value` parameter: `param value`.
-- `return true` (any truthy value) → **valid**.
-- `throw "MESSAGE_KEY"` → **invalid**, with a translatable reason. The engine
-  translates the key via the validator's `Messages` for the user's language.
-- A plain falsy return (no throw) → generic failure (key `invalid`).
+- The script is a module that exports `validation(value)`.
+- It returns (nothing, `nil` or `true`) → **valid**.
+- `throw error("MESSAGE_KEY")` → **invalid**, with a translatable reason. The
+  engine translates the key via the validator's `Messages` for the user's
+  language. A function it calls may throw it too.
+- `return false` → generic failure (key `invalid`).
+- Any other error — a `TypeError`, an index out of bounds — is the script's.
+- It may export `mask` (`export mask = "###-###"`) and
+  `normalize(value)`.
 - Scripts are self-contained: only the default builtins, no `import`.
 
 ## Values and characters
@@ -58,7 +62,7 @@ for i := 1; i < 11; i++ {
 ```gad
 digits := [] // empty array
 
-digits = append(digits, x) // append
+digits += x // append
 
 weights := [6, 5, 4, 3, 2] // literal
 
@@ -76,13 +80,13 @@ integer division.
 
 ```gad
 if len(digits) != 11 {
-    throw "cpf" // Messages["<lang>"]["cpf"] → user message
+    throw error("cpf") // Messages["<lang>"]["cpf"] → user message
 }
 ```
 
-A thrown **string** becomes the message key. Register the matching entries in the
-validator's `Messages` (`{LANG: {KEY: VALUE}}`); unknown languages fall back to
-`DefaultLang`, then to the key itself.
+Register the matching entries in the validator's `Messages`
+(`{LANG: {KEY: VALUE}}`); unknown languages fall back to `DefaultLang`, then to
+the key itself.
 
 ## Full example (CPF)
 

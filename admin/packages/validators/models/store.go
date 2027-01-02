@@ -29,8 +29,9 @@ func Check(db *gorm.DB, name, value, lang string) error {
 // Seed upserts a registered validator by Name: it inserts it when missing and,
 // when it already exists, refreshes the application-owned registration fields
 // (Description, DefaultLang, Initial*) while preserving the user overrides
-// (Value/Doc/Messages). Use it at application start to (re)register validators.
+// (Value/Doc/Messages). It is of the system (Validator.System): not deleted. Use it at application start to (re)register validators.
 func Seed(db *gorm.DB, v *Validator) error {
+	v.System = true
 	var existing Validator
 	err := db.Where("name = ?", v.Name).First(&existing).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -39,6 +40,7 @@ func Seed(db *gorm.DB, v *Validator) error {
 	if err != nil {
 		return err
 	}
+	existing.System = true
 	existing.Description = v.Description
 	existing.DefaultLang = v.DefaultLang
 	existing.InitialValue = v.InitialValue

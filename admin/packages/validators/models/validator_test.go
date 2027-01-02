@@ -1,12 +1,14 @@
 package models
 
 import (
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/go-rvq/rvq/thirdpart/gorm/datatypes"
 )
 
-// cpfScript validates a Brazilian CPF; it throws the message key "cpf" on any
+// cpfScript validates a Brazilian CPF, by the contract of before (a main); it throws the message key "cpf" on any
 // failure so the engine can translate it.
 const cpfScript = `
 param value
@@ -205,5 +207,60 @@ func TestBytecodeCacheRun(t *testing.T) {
 	}
 	if ok, key, _ := v.Eval("123"); ok || key != "cpf" {
 		t.Errorf("cached bytecode invalid CPF: ok=%v key=%q", ok, key)
+	}
+}
+
+// A validator is a module: what its validation answers, and what it may not be.
+func TestModuleContract(t *testing.T) {
+	const src = `
+export mask = "###"
+
+export normalize(value) {
+    return value + "!"
+}
+
+export validation(value) {
+    return normalize(value) == "123!" ? nil : value == "true" ? true : value == "no" ? false : value == "x" ? "bad" : refused(value)
+}
+
+func refused(value) {
+    if value == "broken" {
+        return int("zz")
+    }
+
+    throw error("thrown")
+}
+`
+	bc, err := EncodeScript(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []*Validator{{InitialValue: src}, {Bytecode: bc}} {
+		for value, want := range map[string]struct {
+			ok  bool
+			key string
+		}{"123": {true, ""}, "true": {true, ""}, "no": {false, ""}, "x": {false, "bad"}, "y": {false, "thrown"}} {
+			if ok, key, err := v.Eval(value); err != nil || ok != want.ok || key != want.key {
+				t.Errorf("%q: ok=%v key=%q err=%v, want %v", value, ok, key, err, want)
+			}
+		}
+	}
+	// an error of the script is not the value's
+	if ok, key, err := (&Validator{InitialValue: src}).Eval("broken"); ok || key != "" || err == nil {
+		t.Errorf("a broken script: ok=%v key=%q err=%v", ok, key, err)
+	}
+	if _, err := EncodeScript("export mask = \"###\""); !errors.Is(err, ErrNoValidation) {
+		t.Errorf("no validation exported: %v", err)
+	}
+}
+
+// An algorithm that does not end is stopped.
+func TestRunTimeout(t *testing.T) {
+	old := RunTimeout
+	RunTimeout = 50 * time.Millisecond
+	defer func() { RunTimeout = old }()
+	v := &Validator{InitialValue: "export validation(value) { for { value = \"a\" } }"}
+	if ok, _, err := v.Eval("x"); ok || err == nil {
+		t.Errorf("ok=%v err=%v, want the run stopped", ok, err)
 	}
 }

@@ -30,38 +30,52 @@ registered default** (an empty override falls back to `Initial*`).
 
 ## The GAD contract
 
-The script receives the value to analyze as its `value` parameter and:
+The script is a **module**. It exports:
 
-- returns a truthy value (typically `return true`) when the value is **valid**;
-- **throws a message key** — `throw "MESSAGE_KEY"` — to signal a failure with a
-  translatable reason. The engine translates the key via the validator's
-  `Messages` for the user's language (falling back to `DefaultLang`, then to the
-  key itself).
+| Export | |
+|---|---|
+| `validation(value)` | required: returns when the value is **valid**; **throws a message key** — `throw error("cpf")` — when it is not |
+| `mask` | how the value is written: `#` a digit, `A` a letter, `*` either |
+| `normalize(value)` | the value alone — no punctuation, one case —: two ways of writing the same value give the same |
 
-A plain falsy return (no throw) is a generic failure (message key `invalid`).
-Any other compile/runtime error is a real script error.
+The engine translates the key via the validator's `Messages` for the user's
+language (falling back to `DefaultLang`, then to the key itself). Any other
+compile/runtime error (a `TypeError`, a division by zero) is a real script
+error, not a failure of the value. As in a form, a key may be returned instead
+of thrown, and `false` is a generic failure (key `invalid`). A run is stopped
+after `models.RunTimeout`.
 
 ```gad
-param value
+export mask = "#####-###"
 
-// keep only the digits
-digits := []
+export normalize(value) {
+    out := ""
 
-for i := 0; i < len(value); i++ {
-    c := value[i]
-
-    if c >= '0' && c <= '9' {
-        digits = append(digits, int(c) - int('0'))
+    for _, c in value {
+        if c != '-' {
+            out += str(c)
+        }
     }
+
+    return out
 }
 
-if len(digits) != 11 {
-    throw "cpf" // translated via Messages["<lang>"]["cpf"]
-}
+export validation(value) {
+    if len(normalize(value)) != 8 {
+        throw error("cep") // translated via Messages["<lang>"]["cep"]
+    }
 
-// … check digits …
-return true
+    return nil
+}
 ```
+
+`validation` and `mask` are what the metadata of a schemaform field of the same
+names take, so the module is the metadata of a field as it is:
+`[label="CPF", **validators.cpf] cpf str` — where the application gives the
+modules to its forms.
+
+A script of before this contract — a main with `param value`, that returns
+`true` or throws the key — still runs: an override a user wrote is not lost.
 
 ## Using validators from Go
 
@@ -125,7 +139,13 @@ type — see [people](../people).
 The `admin.Builder` registers the `validators` resource:
 
 - **create/delete are disabled** — records are seeded by the application;
+- a seeded one is **of the system** (`System`, a mark in the list): it may be
+  changed, never deleted — the model refuses it too (`ErrSystemDelete`);
 - only **Value**, **Doc** and **Messages** are editable;
+- **Value** is edited in the admin's GAD editor (`vx-gad-code`: format,
+  structure, documentation), filled with the algorithm in use; saved as it is
+  registered, it is no override. An algorithm that does not compile, or exports
+  no `validation`, is an error of the field;
 - **Messages** is edited as a `{LANG: {KEY: VALUE}}` map, with a field validator
   enforcing the shape;
 - the **detail view** renders the effective algorithm and the documentation

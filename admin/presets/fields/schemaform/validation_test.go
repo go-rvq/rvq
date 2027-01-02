@@ -204,3 +204,43 @@ func TestRoundDisplayMeta(t *testing.T) {
 		t.Error("a roundDisplay of no function")
 	}
 }
+
+// What a validation throws is why the value is wrong, as what it returns; an
+// error of the function itself is not said to who fills the form.
+func TestValidationThrown(t *testing.T) {
+	b := New()
+	bi := b.Builtins()
+	res, err := gad.Compile(gad.NewSymbolTable(bi.NameSet), []byte(`
+		func check(v) {
+			if v == "broken" {
+				return int("zz")
+			}
+			if v != "ok" {
+				throw error("not ok")
+			}
+		}
+		class Form { [validation=check] a str }
+		return Form`), gad.CompileOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vm := gad.NewVM(bi.Build(), res.Bytecode)
+	cls, err := vm.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := b.Class(vm, cls.(*gad.Class))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for v, want := range map[string][]Issue{
+		"ok":     nil,
+		"x":      {{Path: "a", Code: CodeValidation, Message: "not ok"}},
+		"broken": {{Path: "a", Code: CodeInvalid}},
+	} {
+		_, got := (&Decoder{Schema: s, VM: vm}).Decode(map[string]any{"a": v})
+		if len(got) != len(want) || len(got) > 0 && (got[0].Code != want[0].Code || got[0].Message != want[0].Message) {
+			t.Errorf("%s: %+v, want %+v", v, got, want)
+		}
+	}
+}

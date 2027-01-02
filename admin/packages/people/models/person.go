@@ -39,13 +39,16 @@ func (p *Person) String() string { return p.Name }
 
 var ErrInvalidDocumentType = errors.New("invalid document type")
 
-// BeforeSave validates the document type is a known value. The document content
+// BeforeSave validates the document type is a known value, and writes a CPF or
+// a CNPJ as it is kept (FormatDocument): one of an import or of a seed comes
+// without its punctuation. The document content
 // itself (CPF/CNPJ) is validated through the validators registry — see the
 // document validators (models/validators.go) applied as a field validator in the
 // admin (FieldBuilder.Validators), instead of hardcoded Go functions.
 func (p *Person) BeforeSave(*gorm.DB) error {
 	switch p.DocumentType {
 	case DocumentCPF, DocumentCNPJ, DocumentOther:
+		p.Document = FormatDocument(p.DocumentType, p.Document)
 		return nil
 	}
 	return ErrInvalidDocumentType

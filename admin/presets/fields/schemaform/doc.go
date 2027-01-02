@@ -123,6 +123,8 @@
 // function, a regular expression (`/…/`: the whole value matches it) — or
 // an array of them — that checks the value: kept in Field.Validations,
 // Schema.Validations (a class's after its parents').
+// A function answers nil, or true, when the value is right; why it is not is
+// what it throws, `throw error("…")`, or the str it returns.
 //
 // # Checking: here and on save
 //

@@ -2,15 +2,19 @@ package models
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/go-rvq/rvq/thirdpart/gorm/datatypes"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// Validator is a named validation rule whose algorithm is a GAD script (see the
-// engine): the script receives the value to analyze as its `value` parameter and
-// returns True/False. Records are inserted by the application; end users may only
-// override Value, Doc and Messages. When an override is empty the matching
+// Validator is a named validation rule whose algorithm is a GAD module (see the
+// engine): it exports `validation`, called with the value to analyze, and may
+// export the `mask` the value is written by and its `normalize`. Records are
+// inserted by the application; end users may only override Value, Doc and
+// Messages. When an override is empty the matching
 // Initial* value is used (so clearing a field and saving resets it to the
 // registered default).
 //
@@ -29,6 +33,11 @@ type Validator struct {
 
 	// DefaultLang is the fallback language for Messages (e.g. "pt-BR").
 	DefaultLang string `gorm:"size:20;not null;default:pt-BR"`
+
+	// System says it is the application's: seeded as the database is set up
+	// (Seed). Its algorithm, documentation and messages may be changed; it is
+	// never deleted (BeforeDelete).
+	System bool `gorm:"not null;default:false"`
 
 	// Initial* are the registered defaults, set by the application. They are not
 	// meant to be edited by end users.
@@ -60,11 +69,40 @@ func (v *Validator) BeforeSave(*gorm.DB) error {
 	if err := ValidateMessagesFormat(v.InitialMessages); err != nil {
 		return err
 	}
+	// the registered one as it is: no override, the next version of the
+	// application changes it
+	if strings.TrimSpace(v.Value) == strings.TrimSpace(v.InitialValue) {
+		v.Value = ""
+	}
 	bc, err := EncodeScript(v.EffectiveValue())
 	if err != nil {
 		return err
 	}
 	v.Bytecode = bc
+	return nil
+}
+
+// ErrSystemDelete is a validator of the system deleted.
+var ErrSystemDelete = errors.New("a validator of the system is not deleted")
+
+// BeforeDelete refuses a validator of the system — read by the key and by what
+// the delete says: it may be of a model of no fields.
+func (v *Validator) BeforeDelete(tx *gorm.DB) error {
+	q := tx.Session(&gorm.Session{NewDB: true}).Model(&Validator{}).Where("system")
+	if v.ID != uuid.Nil {
+		q = q.Where("id = ?", v.ID)
+	} else if w, ok := tx.Statement.Clauses["WHERE"]; ok {
+		if where, ok := w.Expression.(clause.Where); ok {
+			q = q.Clauses(where)
+		}
+	}
+	var n int64
+	if err := q.Count(&n).Error; err != nil {
+		return err
+	}
+	if n > 0 {
+		return ErrSystemDelete
+	}
 	return nil
 }
 

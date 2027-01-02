@@ -6,45 +6,46 @@ one — using a Brazilian *PIS/PASEP* validator as the example.
 
 ## 1. Write and test the GAD algorithm
 
-The script receives the value as `param value`, `return true` when valid and
-`throw "KEY"` to fail with a translatable message key. Keep it self-contained
+The script is a module that exports `validation(value)`: it returns when
+the value is valid, and throws a translatable message key — `throw error("pis")`
+— when it is not. It may export the
+`mask` the value is written by. Keep it self-contained
 (only the default builtins). See the [GAD reference](gad-reference.md).
 
 ```gad
-param value
+export mask = "###.####.###-#"
 
-// keep only the digits
-digits := []
+export validation(value) {
+    // keep only the digits
+    digits := []
 
-for i := 0; i < len(value); i++ {
-    c := value[i]
+    for _, c in value {
+        if c >= '0' && c <= '9' {
+            digits += int(c) - int('0')
+        }
+    }
 
-    if c >= '0' && c <= '9' {
-        digits = append(digits, int(c) - int('0'))
+    if len(digits) != 11 {
+        throw error("pis")
+    }
+
+    sum := 0
+    weights := [3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+
+    for i := 0; i < 10; i++ {
+        sum += digits[i] * weights[i]
+    }
+
+    dv := 11 - (sum % 11)
+
+    if dv >= 10 {
+        dv = 0
+    }
+
+    if dv != digits[10] {
+        throw error("pis")
     }
 }
-
-if len(digits) != 11 {
-    throw "pis"
-}
-
-var (sum = 0, weights = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
-
-for i := 0; i < 10; i++ {
-    sum += digits[i] * weights[i]
-}
-
-dv := 11 - (sum % 11)
-
-if dv >= 10 {
-    dv = 0
-}
-
-if dv != digits[10] {
-    throw "pis"
-}
-
-return true
 ```
 
 Test the algorithm directly against the engine (no DB needed):
@@ -52,7 +53,7 @@ Test the algorithm directly against the engine (no DB needed):
 ```go
 func TestPIS(t *testing.T) {
     v := &validators.Validator{InitialValue: pisScript}
-    if ok, _, err := v.Eval("120.6198.767-0"); err != nil || !ok {
+    if ok, _, err := v.Eval("120.6198.767-4"); err != nil || !ok {
         t.Fatalf("valid PIS: ok=%v err=%v", ok, err)
     }
     if ok, key, _ := v.Eval("123"); ok || key != "pis" {
@@ -87,7 +88,7 @@ Register it through a plugin builder so it is also editable in the admin:
 pb.Use(validatorsadmin.New(db).Register(pis))
 ```
 
-Message keys are just the strings the algorithm throws; add one entry per key,
+Message keys are just the strings the validation throws; add one entry per key,
 per language. Missing languages fall back to `DefaultLang`, then to the key.
 
 ## 3. Use it

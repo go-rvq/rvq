@@ -39,7 +39,8 @@ func (b *Builder) configurePerson(pb *presets.Builder) *presets.ModelBuilder {
 // CPFOrCNPJValidator returns a field validator for a free-form document field
 // that must be a valid CPF or CNPJ (no separate document-type field). It passes
 // when the value is empty or either the CPF or the CNPJ validator accepts it;
-// otherwise it reports the CPF validator's (translated) message. Reusable by
+// otherwise it reports the (translated) message of the validator of the one
+// it looks like. Reusable by
 // packages with holder/payer document fields (e.g. finance).
 func CPFOrCNPJValidator(db *gorm.DB) presets.FieldValidatorFunc {
 	return func(field *presets.FieldContext) (verr web.ValidationErrors) {
@@ -52,8 +53,13 @@ func CPFOrCNPJValidator(db *gorm.DB) presets.FieldValidatorFunc {
 		if cpfErr == nil {
 			return
 		}
-		if validators.Check(db, models.CNPJValidatorName, doc, lang) == nil {
+		cnpjErr := validators.Check(db, models.CNPJValidatorName, doc, lang)
+		if cnpjErr == nil {
 			return
+		}
+		if strings.Contains(doc, "/") || len(strings.TrimSpace(doc)) > len("000.000.000-00") || models.FormatDocument(models.DocumentCNPJ, doc) != doc {
+			// written as a CNPJ, or as long as one
+			cpfErr = cnpjErr
 		}
 		verr.FieldError(field.Name, cpfErr.Error())
 		return

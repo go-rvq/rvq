@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gad-lang/gad"
+	"github.com/go-rvq/rvq/x/gaderr"
 )
 
 // The one logic of a form, wherever it is drawn: the values a form posts
@@ -815,10 +816,14 @@ func (d *Decoder) callWith(fn gad.Object, named *gad.NamedArgs, args ...gad.Obje
 
 // result reads what a validation answered: nil or true, nothing wrong;
 // false, the value invalid; a str, why; a dict (of a record: fields), why,
-// field by field. A function that fails is the form's error: logged, the
-// value invalid. It reports whether something was wrong.
+// field by field. A function may throw it too, `throw error("…")`: why. One
+// that fails is the form's error: logged, the value invalid. It reports whether something was wrong.
 func (d *Decoder) result(path string, record bool, call func() (gad.Object, error)) bool {
 	ret, err := call()
+	if msg, thrown := gaderr.Thrown(err); thrown {
+		d.issues = append(d.issues, Issue{Path: path, Code: CodeValidation, Message: msg})
+		return true
+	}
 	if err != nil {
 		log.Printf("ERROR: form: [validation] of %s: %v", orRoot(path), err)
 		d.fail(path, CodeInvalid)
